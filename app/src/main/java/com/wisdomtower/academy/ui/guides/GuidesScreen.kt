@@ -1858,6 +1858,11 @@ private fun UniversitiesContent(
             )
         )
 
+        UniversityLogoMarquee(universities = universities) { abbr ->
+            searchQuery = abbr
+            selectedRegion = ALL_REGIONS
+        }
+
         GuideSearchField(
             value = searchQuery,
             onChange = { searchQuery = it },
@@ -1917,32 +1922,7 @@ private fun UniversityDetailCard(uni: UniversityDetail) {
         borderColor = edge
     ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PillTag(label = uni.abbr, color = WisdomAccentSky)
-                if (uni.featured) {
-                    Icon(Icons.Filled.Star, contentDescription = null, tint = WisdomAccentAmber, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = "FEATURED",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        color = WisdomAccentAmber
-                    )
-                }
-            }
-
-            Text(
-                text = uni.name,
-                fontFamily = OutfitFontFamily,
-                fontSize = 19.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = WisdomInk
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = WisdomAccentSky, modifier = Modifier.size(20.dp))
-                Text(text = uni.location, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = GuideSoftColor)
-            }
+            UniversityCardHeader(uni = uni)
 
             val facts = buildList {
                 if (uni.region.isNotBlank()) add(uni.region)
