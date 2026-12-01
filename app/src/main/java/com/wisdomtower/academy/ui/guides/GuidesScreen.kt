@@ -14,7 +14,6 @@ package com.wisdomtower.academy.ui.guides
 // so opening those tabs no longer freezes.
 
 import android.content.Intent
-import android.provider.Settings
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
@@ -22,7 +21,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -34,22 +32,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
@@ -126,11 +117,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -171,31 +158,9 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomModernCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /* ============================== look and motion tokens ============================== */
-
-private val GuideSide = 16.dp
-private val GuideTextSide = 20.dp
-
-private fun Modifier.guideInset() = this.padding(horizontal = GuideSide)
-
-@Composable
-private fun rememberReduceMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        try {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        } catch (_: Exception) {
-            false
-        }
-    }
-}
 
 private val GuideBodyColor: Color get() = if (AppThemeMode.isDark) Color(0xFFE2E8F0) else WisdomTextPrimary
 private val GuideSoftColor: Color get() = if (AppThemeMode.isDark) Color(0xFFCBD5E1) else WisdomMuted
@@ -254,17 +219,14 @@ private fun Modifier.softClickable(onClick: () -> Unit): Modifier {
 /** Soft entrance of a block: fades in and rises a little, with a small stagger by [index]. */
 @Composable
 private fun Reveal(index: Int, content: @Composable () -> Unit) {
-    val reduceMotion = rememberReduceMotion()
-    var shown by remember { mutableStateOf(reduceMotion) }
-    LaunchedEffect(reduceMotion) {
-        if (!reduceMotion) {
-            delay(minOf(index, 6) * 70L)
-        }
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(minOf(index, 6) * 70L)
         shown = true
     }
     val progress by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 460),
+        animationSpec = tween(durationMillis = 460),
         label = "guideReveal"
     )
     Box(
@@ -272,7 +234,7 @@ private fun Reveal(index: Int, content: @Composable () -> Unit) {
             .fillMaxWidth()
             .graphicsLayer {
                 alpha = progress
-                translationY = if (reduceMotion) 0f else (1f - progress) * 40f
+                translationY = (1f - progress) * 40f
             }
     ) {
         content()
@@ -325,7 +287,6 @@ private fun rememberAfterFirstFrames(): Boolean {
 
 /* ============================== screen ============================== */
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GuidesScreen(
     initialSlug: String = "study-techniques",
@@ -336,30 +297,6 @@ fun GuidesScreen(
     var activeSlug by remember { mutableStateOf(initialSlug) }
     val listState = rememberLazyListState()
     val tabScroll = rememberScrollState()
-    val activeAccent by animateColorAsState(
-        targetValue = GUIDE_TABS.firstOrNull { it.slug == activeSlug }?.accentColor ?: WisdomCyan,
-        animationSpec = tween(260),
-        label = "guideProgressAccent"
-    )
-    val readingProgress by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            if (info.totalItemsCount == 0) return@derivedStateOf 0f
-            val viewportH = (info.viewportEndOffset - info.viewportStartOffset).coerceAtLeast(1)
-            val contentItem = info.visibleItemsInfo.firstOrNull { it.index == 2 }
-            if (contentItem != null) {
-                val maxScroll = (contentItem.size - viewportH * 0.6f).coerceAtLeast(1f)
-                val scrolled = (-contentItem.offset).coerceAtLeast(0).toFloat()
-                (scrolled / maxScroll).coerceIn(0f, 1f)
-            } else if (listState.firstVisibleItemIndex > 2) {
-                1f
-            } else {
-                val idx = listState.firstVisibleItemIndex
-                val off = listState.firstVisibleItemScrollOffset
-                ((idx * 120f + off) / 600f).coerceIn(0f, 0.15f)
-            }
-        }
-    }
 
     // The two big JSON files are read and parsed in the background, never on the main thread.
     val uniData by produceState<UniData?>(initialValue = null, context) {
@@ -381,75 +318,36 @@ fun GuidesScreen(
         if (listState.firstVisibleItemIndex > 1) listState.animateScrollToItem(1)
     }
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
         LazyColumn(
             state = listState,
-            modifier = Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 16.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item(key = "top_nav") {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().guideInset(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GuideBackPill(onBack = onBack)
-                        Spacer(modifier = Modifier.width(14.dp))
-                        // Website heading of the guides list on /academy.
-                        Text(
-                            text = "Other resources",
-                            fontFamily = OutfitFontFamily,
-                            fontSize = 22.sp,
-                            lineHeight = 27.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WisdomInk
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(WisdomInk.copy(alpha = 0.06f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(readingProgress)
-                                .height(2.dp)
-                                .background(activeAccent)
-                        )
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GuideBackPill(onBack = onBack)
+                    Spacer(modifier = Modifier.width(14.dp))
+                    // Website heading of the guides list on /academy.
+                    Text(
+                        text = "Other resources",
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 22.sp,
+                        lineHeight = 27.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WisdomInk
+                    )
                 }
             }
 
-            stickyHeader(key = "switcher_row") {
-                val stickyBg = if (AppThemeMode.isDark) Color(0xEB0B1324) else Color(0xF2F8FAFC)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(stickyBg)
-                        .padding(top = 8.dp)
-                ) {
-                    GuideTabRow(activeSlug = activeSlug, scroll = tabScroll, onSelect = { activeSlug = it })
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(WisdomInk.copy(alpha = 0.06f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(readingProgress)
-                                .height(2.dp)
-                                .background(activeAccent)
-                        )
-                    }
-                }
+            item(key = "switcher_row") {
+                GuideTabRow(activeSlug = activeSlug, scroll = tabScroll, onSelect = { activeSlug = it })
             }
 
             item(key = "guide_content") {
@@ -466,8 +364,8 @@ fun GuidesScreen(
                     when (slug) {
                         "success-stories" -> SuccessStoriesFullSection(stories = storiesList)
                         "campus-life" -> CampusLifeFullSection()
-                        "universities" -> UniversitiesFullSection(data = uniData, listState = listState)
-                        "departments" -> DepartmentsFullSection(data = deptData, listState = listState)
+                        "universities" -> UniversitiesFullSection(data = uniData)
+                        "departments" -> DepartmentsFullSection(data = deptData)
                         "scholarships" -> ScholarshipsFullSection(scholarships = scholarshipsList)
                         else -> StudyTechniquesFullSection()
                     }
@@ -528,7 +426,7 @@ private fun GuideTabRow(activeSlug: String, scroll: ScrollState, onSelect: (Stri
         }
     }
 
-    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = GuideSide)) {
+    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(scroll)) {
         if (targetW != null && targetH != null) {
             Box(
                 modifier = Modifier
@@ -662,24 +560,19 @@ private fun IconTile(icon: ImageVector, accent: Color, tile: Dp = 44.dp, glyph: 
     }
 }
 
-/** Full-width flat guide section separated by 1.dp hairlines and 20.dp side padding. */
+/** Glass card with big rounded corners; an optional accent colours its edge. */
 @Composable
 private fun GuideCard(accent: Color?, content: @Composable ColumnScope.() -> Unit) {
-    val hairline = WisdomInk.copy(alpha = 0.08f)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(accent?.copy(alpha = 0.06f) ?: WisdomGlassFill)
+    WisdomModernCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 28.dp,
+        borderColor = accent?.copy(alpha = 0.35f) ?: WisdomBorderWhite
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairline))
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = GuideTextSide, vertical = 20.dp),
+            modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content
         )
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairline))
     }
 }
 
@@ -690,7 +583,6 @@ private fun GuideHeaderCard(tag: String, accent: Color, icon: ImageVector, title
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.24f), accent.copy(alpha = 0.05f))))
             .border(
@@ -700,7 +592,7 @@ private fun GuideHeaderCard(tag: String, accent: Color, icon: ImageVector, title
                 ),
                 shape
             )
-            .padding(18.dp),
+            .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -767,9 +659,9 @@ private fun PillTag(label: String, color: Color) {
 }
 
 @Composable
-private fun FactBadge(label: String, modifier: Modifier = Modifier) {
+private fun FactBadge(label: String) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .clip(CircleShape)
             .background(WisdomInk.copy(alpha = 0.07f))
             .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
@@ -780,34 +672,26 @@ private fun FactBadge(label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BadgeRow(
-    labels: List<String>,
-    contentPadding: PaddingValues = PaddingValues(horizontal = GuideSide)
-) {
+private fun BadgeRow(labels: List<String>) {
     if (labels.isEmpty()) return
-    LazyRow(
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(labels) { label -> FactBadge(label = label) }
     }
 }
 
-/** Titled flat section inside an expanded card: hairline divider, round icon + title, fading accent line, content. */
+/** Titled box inside an expanded card: round icon, heavy title in the accent colour, then the content. */
 @Composable
 private fun InfoBox(title: String, icon: ImageVector, accent: Color, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .clip(shape)
+            .background(accent.copy(alpha = 0.08f))
+            .border(BorderStroke(1.dp, accent.copy(alpha = 0.3f)), shape)
+            .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(WisdomInk.copy(alpha = 0.08f))
-        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             IconTile(icon = icon, accent = accent, tile = 36.dp, glyph = 20.dp)
             Text(
@@ -820,13 +704,6 @@ private fun InfoBox(title: String, icon: ImageVector, accent: Color, content: @C
                 modifier = Modifier.weight(1f)
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.55f), Color.Transparent)))
-        )
         content()
     }
 }
@@ -854,7 +731,7 @@ private fun IconBullet(text: String, icon: ImageVector, color: Color, style: Tex
     }
 }
 
-/** Tap row that opens and closes smoothly (spring expand + fade, chevron turns), separated by a hairline. */
+/** Tap row that opens and closes smoothly (spring expand + fade, chevron turns), like the sign-up fields. */
 @Composable
 private fun AccordionCard(
     title: String,
@@ -870,30 +747,23 @@ private fun AccordionCard(
         label = "guideChevron"
     )
     val edge by animateColorAsState(
-        targetValue = if (open) accent.copy(alpha = 0.75f) else Color.Transparent,
+        targetValue = if (open) accent.copy(alpha = 0.55f) else WisdomInk.copy(alpha = 0.10f),
         animationSpec = tween(240),
         label = "guideAccordionEdge"
     )
+    val fill by animateColorAsState(
+        targetValue = if (open) accent.copy(alpha = 0.07f) else WisdomGlassFill,
+        animationSpec = tween(240),
+        label = "guideAccordionFill"
+    )
+    val shape = RoundedCornerShape(26.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .drawBehind {
-                val barW = 3.dp.toPx()
-                val barX = -10.dp.toPx()
-                drawRoundRect(
-                    color = edge,
-                    topLeft = Offset(barX, 6.dp.toPx()),
-                    size = Size(barW, (size.height - 8.dp.toPx()).coerceAtLeast(0f)),
-                    cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                )
-            }
+            .clip(shape)
+            .background(fill)
+            .border(BorderStroke(1.dp, edge), shape)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(WisdomInk.copy(alpha = 0.08f))
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -901,7 +771,7 @@ private fun AccordionCard(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) { open = !open }
-                .padding(vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -926,7 +796,7 @@ private fun AccordionCard(
         }
         AnimatedVisibility(visible = open, enter = RevealIn, exit = RevealOut) {
             Column(
-                modifier = Modifier.padding(bottom = 14.dp),
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 content()
@@ -1027,7 +897,7 @@ private fun GuideSearchField(value: String, onChange: (String) -> Unit, placehol
                 )
             }
         } else null,
-        modifier = Modifier.fillMaxWidth().guideInset(),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(30.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = WisdomCyan,
@@ -1145,21 +1015,15 @@ private fun parseTipBlocks(raw: String, labels: List<String>): List<TipBlock> {
 /** "Tip" title row: a softly pulsing glow behind the bulb and a fading line. */
 @Composable
 private fun TipHeader(accent: Color) {
-    val reduceMotion = rememberReduceMotion()
-    val glow = if (reduceMotion) {
-        0.35f
-    } else {
-        val transition = rememberInfiniteTransition(label = "tipGlow")
-        val animated by transition.animateFloat(
-            initialValue = 0.20f,
-            targetValue = 0.55f,
-            animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
-            label = "tipGlowAlpha"
-        )
-        animated
-    }
+    val transition = rememberInfiniteTransition(label = "tipGlow")
+    val glow by transition.animateFloat(
+        initialValue = 0.20f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
+        label = "tipGlowAlpha"
+    )
     Row(
-        modifier = Modifier.fillMaxWidth().guideInset(),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -1192,7 +1056,7 @@ private fun TipHeader(accent: Color) {
     }
 }
 
-/** Full-width Tip section: hairlines, big faded number, round icon, label, accent line, then text / checklist. */
+/** One sectioned card: gradient glass, big faded number, round icon, label, then the text / checklist. */
 @Composable
 private fun TipSectionCard(
     number: String,
@@ -1201,13 +1065,20 @@ private fun TipSectionCard(
     block: TipBlock,
     bulletIcon: ImageVector
 ) {
-    val hairline = WisdomInk.copy(alpha = 0.08f)
+    val shape = RoundedCornerShape(26.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.12f), accent.copy(alpha = 0.02f))))
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.04f))))
+            .border(
+                BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(listOf(accent.copy(alpha = 0.6f), WisdomInk.copy(alpha = 0.06f)))
+                ),
+                shape
+            )
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairline).align(Alignment.TopCenter))
         Text(
             text = number,
             fontFamily = OutfitFontFamily,
@@ -1216,12 +1087,10 @@ private fun TipSectionCard(
             color = accent.copy(alpha = 0.10f),
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 6.dp, end = GuideTextSide)
+                .padding(top = 4.dp, end = 18.dp)
         )
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = GuideTextSide, vertical = 20.dp),
+            modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1237,13 +1106,6 @@ private fun TipSectionCard(
                         .padding(end = 40.dp)
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.55f), Color.Transparent)))
-            )
             if (block.text.isNotBlank()) {
                 Text(text = block.text, style = TipBodyStyle)
             }
@@ -1251,7 +1113,6 @@ private fun TipSectionCard(
                 IconBullet(text = b, icon = bulletIcon, color = accent, style = TipBodyStyle)
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairline).align(Alignment.BottomCenter))
     }
 }
 
@@ -1287,7 +1148,6 @@ private fun TipLanding(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
                         .clip(quoteShape)
                         .background(WisdomAccentAmber.copy(alpha = 0.08f))
                         .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.3f)), quoteShape)
@@ -1541,18 +1401,16 @@ private fun SuccessStoriesFullSection(stories: List<SuccessStory>) {
         }
 
         if (stories.isNotEmpty()) {
-            FactBadge(label = "${stories.size} ${if (stories.size == 1) "story" else "stories"}", modifier = Modifier.guideInset())
+            FactBadge(label = "${stories.size} ${if (stories.size == 1) "story" else "stories"}")
         }
 
         if (stories.isEmpty()) {
-            Box(modifier = Modifier.guideInset()) {
-                if (!FreeResourcesLive.loaded) {
-                    FreeResourcesStateCard(null, "Loading…")
-                } else if (FreeResourcesLive.storiesFailed) {
-                    FreeResourcesStateCard(null, "Could not load stories.")
-                } else {
-                    FreeResourcesStateCard("No stories yet", "Published stories will appear here as large photo cards.")
-                }
+            if (!FreeResourcesLive.loaded) {
+                FreeResourcesStateCard(null, "Loading…")
+            } else if (FreeResourcesLive.storiesFailed) {
+                FreeResourcesStateCard(null, "Could not load stories.")
+            } else {
+                FreeResourcesStateCard("No stories yet", "Published stories will appear here as large photo cards.")
             }
         }
         stories.forEachIndexed { index, story ->
@@ -1574,6 +1432,7 @@ private fun StoryCover(imageUrl: String, description: String) {
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1.6f)
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(Color(0x4D0B1426)),
         contentAlignment = Alignment.Center
     ) {
@@ -1598,14 +1457,17 @@ private fun StoryCover(imageUrl: String, description: String) {
 private fun SuccessStoryCardItem(story: SuccessStory) {
     var expanded by remember { mutableStateOf(false) }
     val longBody = story.body.trim().length > 220
-    val hairline = WisdomInk.copy(alpha = 0.08f)
+    val edge by animateColorAsState(
+        targetValue = if (expanded) WisdomAccentAmber.copy(alpha = 0.55f) else WisdomBorderWhite,
+        animationSpec = tween(240),
+        label = "storyEdge"
+    )
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(WisdomGlassFill)
+    WisdomModernCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 28.dp,
+        borderColor = edge
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairline))
         Column {
             StoryCover(
                 imageUrl = story.imageUrl,
@@ -1615,7 +1477,7 @@ private fun SuccessStoryCardItem(story: SuccessStory) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f))
-                    .padding(horizontal = GuideTextSide, vertical = 20.dp),
+                    .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
@@ -1687,7 +1549,6 @@ private fun SuccessStoryCardItem(story: SuccessStory) {
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairline))
     }
 }
 
@@ -1916,17 +1777,12 @@ private val UNI_TIP_ACCENTS = listOf(WisdomAccentAmber, WisdomAccentSky, WisdomA
 
 /** Waits for the background load and for the loader's first frames; shows the brand loader until then. */
 @Composable
-private fun UniversitiesFullSection(data: UniData?, listState: LazyListState? = null) {
+private fun UniversitiesFullSection(data: UniData?) {
     val ready = rememberAfterFirstFrames()
     if (data == null || !ready) {
         GuideLoading()
     } else {
-        UniversitiesContent(
-            introParagraphs = data.intro,
-            closing = data.closing,
-            universities = data.list,
-            listState = listState
-        )
+        UniversitiesContent(introParagraphs = data.intro, closing = data.closing, universities = data.list)
     }
 }
 
@@ -1934,8 +1790,7 @@ private fun UniversitiesFullSection(data: UniData?, listState: LazyListState? = 
 private fun UniversitiesContent(
     introParagraphs: List<String>,
     closing: String,
-    universities: List<UniversityDetail>,
-    listState: LazyListState? = null
+    universities: List<UniversityDetail>
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedRegion by remember { mutableStateOf(ALL_REGIONS) }
@@ -2003,11 +1858,9 @@ private fun UniversitiesContent(
             )
         )
 
-        Box(modifier = Modifier.guideInset()) {
-            UniversityLogoMarquee(universities = universities) { abbr ->
-                searchQuery = abbr
-                selectedRegion = ALL_REGIONS
-            }
+        UniversityLogoMarquee(universities = universities) { abbr ->
+            searchQuery = abbr
+            selectedRegion = ALL_REGIONS
         }
 
         GuideSearchField(
@@ -2016,7 +1869,7 @@ private fun UniversitiesContent(
             placeholder = "Search by university name, abbr (AAU, ASTU...), or city..."
         )
 
-        LazyRow(contentPadding = PaddingValues(horizontal = GuideSide), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "featured_chip") {
                 FilterChip(label = "Featured", selected = featuredOnly, accent = WisdomAccentAmber) {
                     featuredOnly = !featuredOnly
@@ -2039,7 +1892,7 @@ private fun UniversitiesContent(
         }
         filteredList.take(visibleCount).forEachIndexed { index, uni ->
             key(uni.id) {
-                Reveal(index % 6) { UniversityDetailCard(uni = uni, listState = listState) }
+                Reveal(index % 6) { UniversityDetailCard(uni = uni) }
             }
         }
     }
@@ -2052,273 +1905,130 @@ private const val ALL_REGIONS = "All Regions"
  * the details BELOW the button. So the button stays under the finger and the card grows downward; a second
  * "Show less" button at the end of the details closes it without scrolling back up.
  */
-/** Large university logo hero in the expanded card with edge-fade gradients into the background. */
 @Composable
-private fun UniversityExpandedHero(uni: UniversityDetail) {
-    val model = universityLogoModel(uni.id)
-    val fadeBg = if (AppThemeMode.isDark) Color(0xFF0E172A) else Color(0xFFF8FAFC)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(144.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.radialGradient(
-                    listOf(
-                        WisdomAccentSky.copy(alpha = 0.24f),
-                        WisdomAccentViolet.copy(alpha = 0.08f),
-                        Color.Transparent
-                    )
-                )
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (model != null) {
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 0.16f }
-            )
-        }
-        UniversityLogoTile(
-            id = uni.id,
-            abbr = uni.abbr,
-            size = 96.dp,
-            ring = WisdomAccentSky.copy(alpha = 0.65f),
-            corner = 28.dp
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to fadeBg.copy(alpha = 0.55f),
-                        0.25f to Color.Transparent,
-                        0.75f to Color.Transparent,
-                        1f to fadeBg.copy(alpha = 0.65f)
-                    )
-                )
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0f to fadeBg.copy(alpha = 0.65f),
-                        0.2f to Color.Transparent,
-                        0.8f to Color.Transparent,
-                        1f to fadeBg.copy(alpha = 0.65f)
-                    )
-                )
-        )
-    }
-}
-
-@Composable
-private fun UniversityDetailCard(uni: UniversityDetail, listState: LazyListState? = null) {
+private fun UniversityDetailCard(uni: UniversityDetail) {
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-    var cardTopInRoot by remember { mutableStateOf(0f) }
-    val sectionYInRoot = remember { mutableStateMapOf<String, Float>() }
     val previewTags = (if (uni.knownFor.isNotEmpty()) uni.knownFor else uni.strengths).take(3)
-    val cardSpring = spring<Dp>(dampingRatio = 0.85f, stiffness = 300f)
-    val sideMargin by animateDpAsState(
-        targetValue = if (expanded) 0.dp else 12.dp,
-        animationSpec = cardSpring,
-        label = "uniSideMargin"
-    )
-    val cornerRadius by animateDpAsState(
-        targetValue = if (expanded) 0.dp else 28.dp,
-        animationSpec = cardSpring,
-        label = "uniCornerRadius"
-    )
-    val innerHPad by animateDpAsState(
-        targetValue = if (expanded) GuideTextSide else 16.dp,
-        animationSpec = cardSpring,
-        label = "uniInnerHPad"
-    )
-    val sideBorderAlpha by animateFloatAsState(
-        targetValue = if (expanded) 0f else 1f,
+    val edge by animateColorAsState(
+        targetValue = if (expanded) WisdomAccentSky.copy(alpha = 0.5f) else WisdomBorderWhite,
         animationSpec = tween(240),
-        label = "uniSideBorderAlpha"
+        label = "uniEdge"
     )
-    val hairlineAlpha by animateFloatAsState(
-        targetValue = if (expanded) 0.08f else 0f,
-        animationSpec = tween(240),
-        label = "uniHairlineAlpha"
-    )
-
-    LaunchedEffect(expanded) {
-        if (expanded && listState != null) {
-            val stickyBottomPx = with(density) { 76.dp.toPx() }
-            if (cardTopInRoot < stickyBottomPx) {
-                listState.animateScrollBy(cardTopInRoot - stickyBottomPx)
-            }
-        }
-    }
 
     WisdomModernCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = sideMargin)
-            .onGloballyPositioned { cardTopInRoot = it.positionInRoot().y },
-        cornerRadius = cornerRadius,
-        borderColor = WisdomBorderWhite.copy(alpha = WisdomBorderWhite.alpha * sideBorderAlpha)
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 28.dp,
+        borderColor = edge
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (hairlineAlpha > 0f) {
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(WisdomInk.copy(alpha = hairlineAlpha)))
-            }
-            Column(
-                modifier = Modifier.padding(horizontal = innerHPad, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                UniversityCardHeader(uni = uni)
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            UniversityCardHeader(uni = uni)
 
-                val facts = buildList {
-                    if (uni.region.isNotBlank()) add(uni.region)
-                    if (uni.distanceFromAddisKm != null) {
-                        add(if (uni.distanceFromAddisKm == 0) "In Capital" else "~${uni.distanceFromAddisKm} km")
-                    }
-                    if (uni.elevationM != null) add("~${uni.elevationM}m")
-                    if (uni.founded.isNotBlank()) add("Est. ${uni.founded}")
+            val facts = buildList {
+                if (uni.region.isNotBlank()) add(uni.region)
+                if (uni.distanceFromAddisKm != null) {
+                    add(if (uni.distanceFromAddisKm == 0) "In Capital" else "~${uni.distanceFromAddisKm} km")
                 }
-                BadgeRow(labels = facts, contentPadding = PaddingValues(0.dp))
+                if (uni.elevationM != null) add("~${uni.elevationM}m")
+                if (uni.founded.isNotBlank()) add("Est. ${uni.founded}")
+            }
+            BadgeRow(labels = facts)
 
-                // Preview: always visible, so nothing above the button moves when the card opens.
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    previewTags.forEach { tag ->
-                        IconBullet(text = tag, icon = Icons.Filled.Star, color = WisdomAccentSky)
+            // Preview: always visible, so nothing above the button moves when the card opens.
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                previewTags.forEach { tag ->
+                    IconBullet(text = tag, icon = Icons.Filled.Star, color = WisdomAccentSky)
+                }
+                if (uni.studentFit.isNotBlank()) {
+                    Text(
+                        text = uni.studentFit,
+                        style = GuideBodyStyle,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            ExpandPill(
+                label = if (expanded) "Less" else "More",
+                expanded = expanded,
+                accent = WisdomAccentSky,
+                fullWidth = true,
+                onToggle = { expanded = !expanded }
+            )
+
+            // Details grow DOWNWARD from the button.
+            AnimatedVisibility(visible = expanded, enter = RevealIn, exit = RevealOut) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    var n = 0
+                    if (uni.campuses.isNotBlank()) {
+                        Reveal(n++) {
+                            InfoBox("Campus Geography & Setup", Icons.Filled.LocationOn, WisdomAccentSky) {
+                                Text(text = uni.campuses, style = GuideBodyStyle)
+                            }
+                        }
+                    }
+                    if (uni.climate.isNotBlank()) {
+                        Reveal(n++) {
+                            InfoBox("Weather & Climate", Icons.Filled.WbSunny, WisdomAccentAmber) {
+                                Text(text = uni.climate, style = GuideBodyStyle)
+                            }
+                        }
+                    }
+                    if (uni.distanceNote.isNotBlank()) {
+                        Reveal(n++) {
+                            Text(text = "Travel Context: ${uni.distanceNote}", style = GuideBodyStyle)
+                        }
+                    }
+                    if (uni.knownFor.isNotEmpty()) {
+                        Reveal(n++) {
+                            InfoBox("Prominent Disciplines", Icons.Filled.School, WisdomAccentViolet) {
+                                uni.knownFor.forEach { IconBullet(text = it, icon = Icons.Filled.Star, color = WisdomAccentViolet) }
+                            }
+                        }
+                    }
+                    if (uni.strengths.isNotEmpty()) {
+                        Reveal(n++) {
+                            InfoBox("Academic Strengths", Icons.Filled.EmojiEvents, WisdomAccentSky) {
+                                uni.strengths.forEach { IconBullet(text = it, icon = Icons.Filled.CheckCircle, color = WisdomAccentSky) }
+                            }
+                        }
                     }
                     if (uni.studentFit.isNotBlank()) {
-                        Text(
-                            text = uni.studentFit,
-                            style = GuideBodyStyle,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Reveal(n++) {
+                            InfoBox("Student Fit", Icons.Filled.Person, WisdomAccentEmerald) {
+                                Text(text = uni.studentFit, style = GuideBodyStyle)
+                            }
+                        }
                     }
-                }
-
-                ExpandPill(
-                    label = if (expanded) "Less" else "More",
-                    expanded = expanded,
-                    accent = WisdomAccentSky,
-                    fullWidth = true,
-                    onToggle = { expanded = !expanded }
-                )
-
-                // Details grow DOWNWARD from the button.
-                AnimatedVisibility(visible = expanded, enter = RevealIn, exit = RevealOut) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        UniversityExpandedHero(uni = uni)
-                        val jumpChips = buildList {
-                            if (uni.campuses.isNotBlank()) add("Campus")
-                            if (uni.climate.isNotBlank()) add("Climate")
-                            if (uni.studentFit.isNotBlank()) add("Fit")
-                            if (uni.tips.isNotEmpty()) add("Tips")
-                        }
-                        if (jumpChips.isNotEmpty()) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(jumpChips) { chip ->
-                                    FilterChip(label = chip, selected = false, accent = WisdomAccentSky) {
-                                        val targetY = sectionYInRoot[chip]
-                                        if (targetY != null && listState != null) {
-                                            val topOffset = with(density) { 84.dp.toPx() }
-                                            scope.launch {
-                                                listState.animateScrollBy(targetY - topOffset)
-                                            }
-                                        }
-                                    }
-                                }
+                    if (uni.whatToExpect.isNotEmpty()) {
+                        Reveal(n++) {
+                            InfoBox("Campus Life Reality", Icons.Filled.Groups, WisdomCyan) {
+                                uni.whatToExpect.forEach { Text(text = it, style = GuideBodyStyle) }
                             }
                         }
-                        var n = 0
-                        if (uni.campuses.isNotBlank()) {
-                            Reveal(n++) {
-                                Box(modifier = Modifier.onGloballyPositioned { sectionYInRoot["Campus"] = it.positionInRoot().y }) {
-                                    InfoBox("Campus Geography & Setup", Icons.Filled.LocationOn, WisdomAccentSky) {
-                                        Text(text = uni.campuses, style = GuideBodyStyle)
-                                    }
-                                }
-                            }
-                        }
-                        if (uni.climate.isNotBlank()) {
-                            Reveal(n++) {
-                                Box(modifier = Modifier.onGloballyPositioned { sectionYInRoot["Climate"] = it.positionInRoot().y }) {
-                                    InfoBox("Weather & Climate", Icons.Filled.WbSunny, WisdomAccentAmber) {
-                                        Text(text = uni.climate, style = GuideBodyStyle)
-                                    }
-                                }
-                            }
-                        }
-                        if (uni.distanceNote.isNotBlank()) {
-                            Reveal(n++) {
-                                Text(text = "Travel Context: ${uni.distanceNote}", style = GuideBodyStyle)
-                            }
-                        }
-                        if (uni.knownFor.isNotEmpty()) {
-                            Reveal(n++) {
-                                InfoBox("Prominent Disciplines", Icons.Filled.School, WisdomAccentViolet) {
-                                    uni.knownFor.forEach { IconBullet(text = it, icon = Icons.Filled.Star, color = WisdomAccentViolet) }
-                                }
-                            }
-                        }
-                        if (uni.strengths.isNotEmpty()) {
-                            Reveal(n++) {
-                                InfoBox("Academic Strengths", Icons.Filled.EmojiEvents, WisdomAccentSky) {
-                                    uni.strengths.forEach { IconBullet(text = it, icon = Icons.Filled.CheckCircle, color = WisdomAccentSky) }
-                                }
-                            }
-                        }
-                        if (uni.studentFit.isNotBlank()) {
-                            Reveal(n++) {
-                                Box(modifier = Modifier.onGloballyPositioned { sectionYInRoot["Fit"] = it.positionInRoot().y }) {
-                                    InfoBox("Student Fit", Icons.Filled.Person, WisdomAccentEmerald) {
-                                        Text(text = uni.studentFit, style = GuideBodyStyle)
-                                    }
-                                }
-                            }
-                        }
-                        if (uni.whatToExpect.isNotEmpty()) {
-                            Reveal(n++) {
-                                InfoBox("Campus Life Reality", Icons.Filled.Groups, WisdomCyan) {
-                                    uni.whatToExpect.forEach { Text(text = it, style = GuideBodyStyle) }
-                                }
-                            }
-                        }
-                        if (uni.tips.isNotEmpty()) {
-                            Reveal(n++) {
-                                Box(modifier = Modifier.onGloballyPositioned { sectionYInRoot["Tips"] = it.positionInRoot().y }) {
-                                    InfoBox("Insider Tips for Students", Icons.Filled.Lightbulb, WisdomAccentAmber) {
-                                        uni.tips.forEach { IconBullet(text = it, icon = Icons.Filled.Lightbulb, color = WisdomAccentAmber) }
-                                    }
-                                }
-                            }
-                        }
-                        ExpandPill(
-                            label = "Show less",
-                            expanded = true,
-                            accent = WisdomAccentSky,
-                            fullWidth = true,
-                            onToggle = { expanded = false }
-                        )
                     }
-                }
-
-                if (uni.website.isNotBlank() && uni.website != "#") {
-                    LinkPill(label = "Website", accent = WisdomAccentSky, filled = false) {
-                        openLink(context, uni.website)
+                    if (uni.tips.isNotEmpty()) {
+                        Reveal(n++) {
+                            InfoBox("Insider Tips for Students", Icons.Filled.Lightbulb, WisdomAccentAmber) {
+                                uni.tips.forEach { IconBullet(text = it, icon = Icons.Filled.Lightbulb, color = WisdomAccentAmber) }
+                            }
+                        }
                     }
+                    ExpandPill(
+                        label = "Show less",
+                        expanded = true,
+                        accent = WisdomAccentSky,
+                        fullWidth = true,
+                        onToggle = { expanded = false }
+                    )
                 }
             }
-            if (hairlineAlpha > 0f) {
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(WisdomInk.copy(alpha = hairlineAlpha)))
+
+            if (uni.website.isNotBlank() && uni.website != "#") {
+                LinkPill(label = "Website", accent = WisdomAccentSky, filled = false) {
+                    openLink(context, uni.website)
+                }
             }
         }
     }
@@ -2330,20 +2040,19 @@ private fun UniversityDetailCard(uni: UniversityDetail, listState: LazyListState
 private const val ALL_FIELDS = "All Fields"
 
 @Composable
-private fun DepartmentsFullSection(data: DeptData?, listState: LazyListState? = null) {
+private fun DepartmentsFullSection(data: DeptData?) {
     val ready = rememberAfterFirstFrames()
     if (data == null || !ready) {
         GuideLoading()
     } else {
-        DepartmentsContent(categories = data.categories, departments = data.list, listState = listState)
+        DepartmentsContent(categories = data.categories, departments = data.list)
     }
 }
 
 @Composable
 private fun DepartmentsContent(
     categories: List<DepartmentCategoryDetail>,
-    departments: List<DepartmentDetail>,
-    listState: LazyListState? = null
+    departments: List<DepartmentDetail>
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCat by remember { mutableStateOf(ALL_FIELDS) }
@@ -2387,7 +2096,7 @@ private fun DepartmentsContent(
             placeholder = "Search departments, careers, skills..."
         )
 
-        LazyRow(contentPadding = PaddingValues(horizontal = GuideSide), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(filterOptions) { cat ->
                 FilterChip(label = cat, selected = selectedCat == cat, accent = WisdomAccentOrange) {
                     selectedCat = cat
@@ -2401,77 +2110,31 @@ private fun DepartmentsContent(
         filteredList.take(visibleCount).forEachIndexed { index, dept ->
             val catLabel = categories.find { it.id == dept.categoryId }?.label ?: "Academic Field"
             key(dept.id) {
-                Reveal(index % 6) { DepartmentDetailCard(dept = dept, categoryLabel = catLabel, listState = listState) }
+                Reveal(index % 6) { DepartmentDetailCard(dept = dept, categoryLabel = catLabel) }
             }
         }
     }
 }
 
 @Composable
-private fun DepartmentDetailCard(
-    dept: DepartmentDetail,
-    categoryLabel: String,
-    listState: LazyListState? = null
-) {
+private fun DepartmentDetailCard(dept: DepartmentDetail, categoryLabel: String) {
     var expanded by remember { mutableStateOf(false) }
-    val density = LocalDensity.current
-    var cardTopInRoot by remember { mutableStateOf(0f) }
-    val cardSpring = spring<Dp>(dampingRatio = 0.85f, stiffness = 300f)
-    val sideMargin by animateDpAsState(
-        targetValue = if (expanded) 0.dp else 12.dp,
-        animationSpec = cardSpring,
-        label = "deptSideMargin"
-    )
-    val cornerRadius by animateDpAsState(
-        targetValue = if (expanded) 0.dp else 28.dp,
-        animationSpec = cardSpring,
-        label = "deptCornerRadius"
-    )
-    val innerHPad by animateDpAsState(
-        targetValue = if (expanded) GuideTextSide else 16.dp,
-        animationSpec = cardSpring,
-        label = "deptInnerHPad"
-    )
-    val sideBorderAlpha by animateFloatAsState(
-        targetValue = if (expanded) 0f else 1f,
+    val edge by animateColorAsState(
+        targetValue = if (expanded) WisdomCyan.copy(alpha = 0.5f) else WisdomBorderWhite,
         animationSpec = tween(240),
-        label = "deptSideBorderAlpha"
+        label = "deptEdge"
     )
-    val hairlineAlpha by animateFloatAsState(
-        targetValue = if (expanded) 0.08f else 0f,
-        animationSpec = tween(240),
-        label = "deptHairlineAlpha"
-    )
-
-    LaunchedEffect(expanded) {
-        if (expanded && listState != null) {
-            val stickyBottomPx = with(density) { 76.dp.toPx() }
-            if (cardTopInRoot < stickyBottomPx) {
-                listState.animateScrollBy(cardTopInRoot - stickyBottomPx)
-            }
-        }
-    }
 
     WisdomModernCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = sideMargin)
-            .onGloballyPositioned { cardTopInRoot = it.positionInRoot().y },
-        cornerRadius = cornerRadius,
-        borderColor = WisdomBorderWhite.copy(alpha = WisdomBorderWhite.alpha * sideBorderAlpha)
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 28.dp,
+        borderColor = edge
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (hairlineAlpha > 0f) {
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(WisdomInk.copy(alpha = hairlineAlpha)))
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PillTag(label = categoryLabel.uppercase(), color = WisdomAccentOrange)
             }
-            Column(
-                modifier = Modifier.padding(horizontal = innerHPad, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PillTag(label = categoryLabel.uppercase(), color = WisdomAccentOrange)
-                }
-                if (dept.durationYears.isNotBlank()) BadgeRow(labels = listOf(dept.durationYears), contentPadding = PaddingValues(0.dp))
+            if (dept.durationYears.isNotBlank()) BadgeRow(labels = listOf(dept.durationYears))
 
             Text(
                 text = dept.name,
@@ -2554,10 +2217,6 @@ private fun DepartmentDetailCard(
                         onToggle = { expanded = false }
                     )
                 }
-            }
-            }
-            if (hairlineAlpha > 0f) {
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(WisdomInk.copy(alpha = hairlineAlpha)))
             }
         }
     }
@@ -2725,16 +2384,23 @@ private fun SchArticleView(sections: List<SchArtSection>) {
     }
 }
 
-/** Full-width article section: hairlines, big faded number, round icon + heading, accent line, then content. */
+/** One card: gradient glass, big faded number, round icon + heading, then paragraphs / sub-headings / lists / tips. */
 @Composable
 private fun SchArticleCard(number: String, icon: ImageVector, accent: Color, section: SchArtSection) {
-    val hairline = WisdomInk.copy(alpha = 0.08f)
+    val shape = RoundedCornerShape(26.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.12f), accent.copy(alpha = 0.02f))))
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.04f))))
+            .border(
+                BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(listOf(accent.copy(alpha = 0.6f), WisdomInk.copy(alpha = 0.06f)))
+                ),
+                shape
+            )
     ) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairline).align(Alignment.TopCenter))
         Text(
             text = number,
             fontFamily = OutfitFontFamily,
@@ -2743,12 +2409,10 @@ private fun SchArticleCard(number: String, icon: ImageVector, accent: Color, sec
             color = accent.copy(alpha = 0.10f),
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 6.dp, end = GuideTextSide)
+                .padding(top = 4.dp, end = 18.dp)
         )
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = GuideTextSide, vertical = 20.dp),
+            modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (section.title.isNotBlank()) {
@@ -2766,13 +2430,6 @@ private fun SchArticleCard(number: String, icon: ImageVector, accent: Color, sec
                             .padding(end = 40.dp)
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .clip(CircleShape)
-                        .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.55f), Color.Transparent)))
-                )
             }
             section.items.forEach { item ->
                 when (item) {
@@ -2793,7 +2450,6 @@ private fun SchArticleCard(number: String, icon: ImageVector, accent: Color, sec
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(hairline).align(Alignment.BottomCenter))
     }
 }
 
@@ -2876,21 +2532,19 @@ private fun ScholarshipsFullSection(scholarships: List<ScholarshipOpportunity>) 
         }
 
         if (scholarships.isNotEmpty()) {
-            FactBadge(label = "${scholarships.size} ${if (scholarships.size == 1) "opportunity" else "opportunities"}", modifier = Modifier.guideInset())
+            FactBadge(label = "${scholarships.size} ${if (scholarships.size == 1) "opportunity" else "opportunities"}")
         }
 
         if (scholarships.isEmpty()) {
-            Box(modifier = Modifier.guideInset()) {
-                if (!FreeResourcesLive.loaded) {
-                    FreeResourcesStateCard(null, "Loading scholarships…")
-                } else if (FreeResourcesLive.scholarshipsFailed) {
-                    FreeResourcesStateCard(null, "Unable to load scholarship opportunities right now.")
-                } else {
-                    FreeResourcesStateCard(
-                        null,
-                        "Individual scholarship cards will appear here as we publish them. Use the guide above while preparing applications."
-                    )
-                }
+            if (!FreeResourcesLive.loaded) {
+                FreeResourcesStateCard(null, "Loading scholarships…")
+            } else if (FreeResourcesLive.scholarshipsFailed) {
+                FreeResourcesStateCard(null, "Unable to load scholarship opportunities right now.")
+            } else {
+                FreeResourcesStateCard(
+                    null,
+                    "Individual scholarship cards will appear here as we publish them. Use the guide above while preparing applications."
+                )
             }
         }
         scholarships.forEachIndexed { index, sch ->
@@ -2914,12 +2568,12 @@ private fun ScholarshipCardItem(sch: ScholarshipOpportunity) {
     val context = LocalContext.current
     val longBody = sch.body.trim().length > 240
 
-    WisdomModernCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = 28.dp) {
+    WisdomModernCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 28.dp) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f))
-                .padding(16.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             val facts = buildList {
@@ -2927,7 +2581,7 @@ private fun ScholarshipCardItem(sch: ScholarshipOpportunity) {
                 if (sch.level.isNotBlank()) add(sch.level)
                 if (sch.country.isNotBlank()) add(sch.country)
             }
-            BadgeRow(labels = facts, contentPadding = PaddingValues(0.dp))
+            BadgeRow(labels = facts)
 
             Text(
                 text = sch.title,
