@@ -24,7 +24,7 @@ import com.wisdomtower.academy.ui.theme.WisdomModernCard
  */
 @Composable
 fun FreeResourcesStateCard(heading: String?, message: String) {
-    WisdomModernCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 28.dp) {
+    WisdomModernCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp), cornerRadius = 28.dp) {
         Column(
             modifier = Modifier.padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)

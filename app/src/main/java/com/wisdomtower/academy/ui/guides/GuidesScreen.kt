@@ -22,6 +22,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -161,6 +162,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /* ============================== look and motion tokens ============================== */
+
+/** Side inset of loose items (tabs, search, chips). Reading cards run edge to edge instead. */
+private val GuideSide = 14.dp
 
 private val GuideBodyColor: Color get() = if (AppThemeMode.isDark) Color(0xFFE2E8F0) else WisdomTextPrimary
 private val GuideSoftColor: Color get() = if (AppThemeMode.isDark) Color(0xFFCBD5E1) else WisdomMuted
@@ -324,12 +328,12 @@ fun GuidesScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item(key = "top_nav") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = GuideSide),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     GuideBackPill(onBack = onBack)
@@ -426,7 +430,7 @@ private fun GuideTabRow(activeSlug: String, scroll: ScrollState, onSelect: (Stri
         }
     }
 
-    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(scroll)) {
+    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = GuideSide)) {
         if (targetW != null && targetH != null) {
             Box(
                 modifier = Modifier
@@ -563,23 +567,26 @@ private fun IconTile(icon: ImageVector, accent: Color, tile: Dp = 44.dp, glyph: 
 /** Glass card with big rounded corners; an optional accent colours its edge. */
 @Composable
 private fun GuideCard(accent: Color?, content: @Composable ColumnScope.() -> Unit) {
-    WisdomModernCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 28.dp,
-        borderColor = accent?.copy(alpha = 0.35f) ?: WisdomBorderWhite
+    val line = (accent ?: WisdomInk).copy(alpha = 0.18f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(accent?.copy(alpha = 0.06f) ?: WisdomGlassFill)
     ) {
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(line))
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content
         )
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(line))
     }
 }
 
 /** Page hero: accent glow, big icon, heavy title, body split into readable paragraphs. */
 @Composable
 private fun GuideHeaderCard(tag: String, accent: Color, icon: ImageVector, title: String, body: String?) {
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(0.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -682,16 +689,16 @@ private fun BadgeRow(labels: List<String>) {
 /** Titled box inside an expanded card: round icon, heavy title in the accent colour, then the content. */
 @Composable
 private fun InfoBox(title: String, icon: ImageVector, accent: Color, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(accent.copy(alpha = 0.08f))
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.3f)), shape)
-            .padding(18.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.55f), Color.Transparent)))
+        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             IconTile(icon = icon, accent = accent, tile = 36.dp, glyph = 20.dp)
             Text(
@@ -756,14 +763,8 @@ private fun AccordionCard(
         animationSpec = tween(240),
         label = "guideAccordionFill"
     )
-    val shape = RoundedCornerShape(26.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(fill)
-            .border(BorderStroke(1.dp, edge), shape)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(edge))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -771,7 +772,7 @@ private fun AccordionCard(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) { open = !open }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -796,7 +797,7 @@ private fun AccordionCard(
         }
         AnimatedVisibility(visible = open, enter = RevealIn, exit = RevealOut) {
             Column(
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                modifier = Modifier.padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 content()
@@ -897,7 +898,7 @@ private fun GuideSearchField(value: String, onChange: (String) -> Unit, placehol
                 )
             }
         } else null,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = GuideSide),
         shape = RoundedCornerShape(30.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = WisdomCyan,
@@ -1065,7 +1066,7 @@ private fun TipSectionCard(
     block: TipBlock,
     bulletIcon: ImageVector
 ) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(0.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1130,7 +1131,7 @@ private fun TipLanding(
     closing: String? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Reveal(0) { TipHeader(accent = accent) }
+        Reveal(0) { Box(modifier = Modifier.padding(horizontal = GuideSide)) { TipHeader(accent = accent) } }
         blocks.forEachIndexed { i, block ->
             Reveal(i + 1) {
                 TipSectionCard(
@@ -1148,6 +1149,7 @@ private fun TipLanding(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = GuideSide)
                         .clip(quoteShape)
                         .background(WisdomAccentAmber.copy(alpha = 0.08f))
                         .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.3f)), quoteShape)
@@ -1401,7 +1403,9 @@ private fun SuccessStoriesFullSection(stories: List<SuccessStory>) {
         }
 
         if (stories.isNotEmpty()) {
-            FactBadge(label = "${stories.size} ${if (stories.size == 1) "story" else "stories"}")
+            Box(modifier = Modifier.padding(horizontal = GuideSide)) {
+                FactBadge(label = "${stories.size} ${if (stories.size == 1) "story" else "stories"}")
+            }
         }
 
         if (stories.isEmpty()) {
@@ -1464,7 +1468,7 @@ private fun SuccessStoryCardItem(story: SuccessStory) {
     )
 
     WisdomModernCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = GuideSide),
         cornerRadius = 28.dp,
         borderColor = edge
     ) {
@@ -1850,13 +1854,15 @@ private fun UniversitiesContent(
         )
 
         val detailedCount = remember(universities) { universities.count { it.detailed } }
-        BadgeRow(
-            labels = listOf(
-                "${universities.size} Institutions",
-                "$detailedCount In-Depth Guides",
-                "All Ethiopian Regions"
+        Box(modifier = Modifier.padding(horizontal = GuideSide)) {
+            BadgeRow(
+                labels = listOf(
+                    "${universities.size} Institutions",
+                    "$detailedCount In-Depth Guides",
+                    "All Ethiopian Regions"
+                )
             )
-        )
+        }
 
         UniversityLogoMarquee(universities = universities) { abbr ->
             searchQuery = abbr
@@ -1869,7 +1875,7 @@ private fun UniversitiesContent(
             placeholder = "Search by university name, abbr (AAU, ASTU...), or city..."
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = GuideSide)) {
             item(key = "featured_chip") {
                 FilterChip(label = "Featured", selected = featuredOnly, accent = WisdomAccentAmber) {
                     featuredOnly = !featuredOnly
@@ -1916,9 +1922,19 @@ private fun UniversityDetailCard(uni: UniversityDetail) {
         label = "uniEdge"
     )
 
+    val side by animateDpAsState(
+        targetValue = if (expanded) 0.dp else GuideSide,
+        animationSpec = tween(320),
+        label = "uniSide"
+    )
+    val radius by animateDpAsState(
+        targetValue = if (expanded) 0.dp else 28.dp,
+        animationSpec = tween(320),
+        label = "uniRadius"
+    )
     WisdomModernCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 28.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = side),
+        cornerRadius = radius,
         borderColor = edge
     ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -2088,7 +2104,9 @@ private fun DepartmentsContent(
             )
         }
 
-        BadgeRow(labels = listOf("${departments.size} Academic Fields & Engineering Streams"))
+        Box(modifier = Modifier.padding(horizontal = GuideSide)) {
+            BadgeRow(labels = listOf("${departments.size} Academic Fields & Engineering Streams"))
+        }
 
         GuideSearchField(
             value = searchQuery,
@@ -2096,7 +2114,7 @@ private fun DepartmentsContent(
             placeholder = "Search departments, careers, skills..."
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = GuideSide)) {
             items(filterOptions) { cat ->
                 FilterChip(label = cat, selected = selectedCat == cat, accent = WisdomAccentOrange) {
                     selectedCat = cat
@@ -2125,9 +2143,19 @@ private fun DepartmentDetailCard(dept: DepartmentDetail, categoryLabel: String) 
         label = "deptEdge"
     )
 
+    val side by animateDpAsState(
+        targetValue = if (expanded) 0.dp else GuideSide,
+        animationSpec = tween(320),
+        label = "deptSide"
+    )
+    val radius by animateDpAsState(
+        targetValue = if (expanded) 0.dp else 28.dp,
+        animationSpec = tween(320),
+        label = "deptRadius"
+    )
     WisdomModernCard(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 28.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = side),
+        cornerRadius = radius,
         borderColor = edge
     ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -2387,7 +2415,7 @@ private fun SchArticleView(sections: List<SchArtSection>) {
 /** One card: gradient glass, big faded number, round icon + heading, then paragraphs / sub-headings / lists / tips. */
 @Composable
 private fun SchArticleCard(number: String, icon: ImageVector, accent: Color, section: SchArtSection) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(0.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -2532,7 +2560,9 @@ private fun ScholarshipsFullSection(scholarships: List<ScholarshipOpportunity>) 
         }
 
         if (scholarships.isNotEmpty()) {
-            FactBadge(label = "${scholarships.size} ${if (scholarships.size == 1) "opportunity" else "opportunities"}")
+            Box(modifier = Modifier.padding(horizontal = GuideSide)) {
+                FactBadge(label = "${scholarships.size} ${if (scholarships.size == 1) "opportunity" else "opportunities"}")
+            }
         }
 
         if (scholarships.isEmpty()) {
@@ -2568,7 +2598,7 @@ private fun ScholarshipCardItem(sch: ScholarshipOpportunity) {
     val context = LocalContext.current
     val longBody = sch.body.trim().length > 240
 
-    WisdomModernCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 28.dp) {
+    WisdomModernCard(modifier = Modifier.fillMaxWidth().padding(horizontal = GuideSide), cornerRadius = 28.dp) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
