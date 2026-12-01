@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.BrandLogo
+import com.wisdomtower.academy.data.auth.AcademicLevels
 import com.wisdomtower.academy.data.auth.AuthFailureKind
 import com.wisdomtower.academy.data.auth.SignUpProfileWriter
 import com.wisdomtower.academy.data.auth.SupabaseAuthClient
@@ -206,6 +207,7 @@ fun NativeSignInScreen(
     var educationLevel by remember { mutableStateOf<String?>(null) }
     var gender by remember { mutableStateOf<String?>(null) }
     var customLevel by remember { mutableStateOf("") }
+    var schoolName by remember { mutableStateOf("") }
     var signUpStep by remember { mutableStateOf(1) }
     var showPassword by remember { mutableStateOf(false) }
     var agreedToTerms by remember { mutableStateOf(true) }
@@ -307,7 +309,13 @@ fun NativeSignInScreen(
             when (val result = SupabaseAuthClient.signUp(fullName.trim(), id, password, chosenLevel, appContext)) {
                 is SupabaseAuthResult.Success -> {
                     // Save the sign-up answers on the student's own profile row (best effort), then continue.
-                    SignUpProfileWriter.write(result, chosenLevel, chosenGender, otherText.ifEmpty { null })
+                    SignUpProfileWriter.write(
+                        result,
+                        chosenLevel,
+                        chosenGender,
+                        otherText.ifEmpty { null },
+                        schoolName.trim().takeIf { AcademicLevels.isUniversityLevel(chosenLevel) && it.isNotEmpty() }
+                    )
                     onSuccess(result)
                 }
                 is SupabaseAuthResult.Failure -> {
@@ -552,9 +560,14 @@ fun NativeSignInScreen(
                             gender = gender,
                             onGender = { gender = it },
                             level = educationLevel,
-                            onLevel = { educationLevel = it },
+                            onLevel = {
+                                educationLevel = it
+                                if (!AcademicLevels.isUniversityLevel(it)) schoolName = ""
+                            },
                             customLevel = customLevel,
                             onCustomLevel = { customLevel = it },
+                            school = schoolName,
+                            onSchool = { schoolName = it },
                             gap = gap
                         )
                     }

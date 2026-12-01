@@ -88,6 +88,7 @@ import com.wisdomtower.academy.data.auth.ProfileSubjectsSync
 import com.wisdomtower.academy.data.content.MySubjectsStore
 import com.wisdomtower.academy.data.model.UserProfile
 import com.wisdomtower.academy.ui.auth.NativeSignInScreen
+import com.wisdomtower.academy.ui.guides.UniversityPickerField
 import com.wisdomtower.academy.ui.settings.MySubjectsEditor
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
@@ -787,118 +788,8 @@ private fun ProfileCompletionGauge(score: Int) {
 
 @Composable
 private fun UniversityPicker(selected: String, onSelect: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    val chevron by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(250),
-        label = "university_chevron"
-    )
-    val shape = RoundedCornerShape(14.dp)
-    val filtered = remember(query) {
-        val q = query.trim()
-        if (q.isEmpty()) UNIVERSITY_OPTIONS else UNIVERSITY_OPTIONS.filter { it.contains(q, ignoreCase = true) }
-    }
-
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(WisdomInk.copy(alpha = 0.06f))
-                .border(BorderStroke(1.dp, if (expanded) WisdomCyan else WisdomBorderWhite), shape)
-                .semantics(mergeDescendants = true) {
-                    stateDescription = if (expanded) "Expanded" else "Collapsed"
-                }
-                .wisdomPressClickable(role = Role.DropdownList, onClick = { expanded = !expanded })
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = selected.ifBlank { "Select your university" },
-                fontSize = 13.sp,
-                fontWeight = if (selected.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (selected.isBlank()) WisdomMuted else WisdomInk,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = WisdomMuted,
-                modifier = Modifier
-                    .size(20.dp)
-                    .graphicsLayer { rotationZ = chevron }
-            )
-        }
-
-        AnimatedVisibility(visible = expanded) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text("Search universities", fontSize = 11.sp) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = shape,
-                    colors = fieldColors()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 260.dp)
-                        .clip(shape)
-                        .background(WisdomInk.copy(alpha = 0.04f))
-                        .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
-                ) {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        filtered.forEach { name ->
-                            UniversityRow(
-                                name = name,
-                                selected = name == selected,
-                                onClick = {
-                                    onSelect(name)
-                                    query = ""
-                                    expanded = false
-                                }
-                            )
-                        }
-                        if (filtered.isEmpty()) {
-                            Text(
-                                text = "No university matches your search",
-                                fontSize = 12.sp,
-                                color = WisdomMuted,
-                                modifier = Modifier.padding(14.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UniversityRow(name: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .semantics { this.selected = selected }
-            .wisdomPressClickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = name,
-            fontSize = 12.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) WisdomCyan else dayNight(Color(0xFFE2E8F0), WisdomTextPrimary),
-            modifier = Modifier.weight(1f)
-        )
-        if (selected) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = WisdomCyan, modifier = Modifier.size(14.dp))
-        }
-    }
+    // Logos, search and the "Other university" row live in ui/guides/UniversityPickerField.kt (shared with the sign-up).
+    UniversityPickerField(selected = selected, options = UNIVERSITY_OPTIONS, onSelect = onSelect)
 }
 
 // ---------------------------------------------------------------------------

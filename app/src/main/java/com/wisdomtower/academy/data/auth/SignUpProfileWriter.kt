@@ -38,7 +38,8 @@ object SignUpProfileWriter {
         session: SupabaseAuthResult.Success,
         educationLevel: String,
         gender: String?,
-        customLevel: String?
+        customLevel: String?,
+        schoolName: String? = null
     ): Boolean = withContext(Dispatchers.IO) {
         try {
             val token = JSONObject(session.sessionJson).optString("access_token")
@@ -48,6 +49,9 @@ object SignUpProfileWriter {
             if (!gender.isNullOrBlank()) body.put("gender", gender)
             if (educationLevel == "Other" && !customLevel.isNullOrBlank()) {
                 body.put("custom_education_level", customLevel.trim().take(80))
+            }
+            if (!schoolName.isNullOrBlank()) {
+                body.put("school_name", schoolName.trim().take(150))
             }
 
             // The row normally exists already (created by the database when the account is created): update it.
