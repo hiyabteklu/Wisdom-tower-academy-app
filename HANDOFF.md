@@ -1,13 +1,3 @@
-# Handoff (current status only)
-CLOSED: repo-cleanup / APK-size task (owner decision 2026-11-27). Nothing pending from it. Owner installed the APK after the cleanup: it works.
-Next: new task from the owner. Live plan otherwise: docs/ECE_STATUS.md.
-Blocked: none.
-
-## What was done
-- website-reference/ removed; AGENTS.md is the entry point; docs moved to docs/; old handoff in docs/HISTORY.md.
-- .env.example restored; backup and hard rule in docs/ENV_EXAMPLE_BACKUP.md.
-
-## Decisions (do not redo unless the owner asks)
-- Tinos fonts: KEEP as is. Both sets are used (res/font by Compose Type.kt, assets/fonts by notes/richtext.css). Duplicate stays.
-- Root server.js, src/, index.html, vite.config.ts, package.json, tsconfig.json: verified not used by Gradle or CI, but KEPT (owner chose to keep the current setup).
-Note: other docs may still link old root paths; not scanned.
+done: Completed entire docs/PLAN_2026-11-30_RESOURCES_EDGE_TO_EDGE.md (Slices 1–4) in GuidesScreen.kt via scripts/patch_resources_edge_to_edge.py (full-width LazyColumn + guideInset(), flat GuideCard/InfoBox/AccordionCard/TipSectionCard/SchArticleCard/SuccessStoryCardItem, container-transform expand on UniversityDetailCard & DepartmentDetailCard from 12dp/28dp-corner/16dp-pad to 0dp/0dp-corner/20dp-pad with scroll-to-header if off-screen, stickyHeader tab row + 2dp reading progress bar, UniversityExpandedHero logo banner + "Campus"/"Climate"/"Fit"/"Tips" jump chips, reduce-motion support, and 640dp max-width centering). NOT BUILT locally (no Android SDK/Gradle in AI Studio container); UNSURE: git branch push/PR from container (.git not mounted; run scripts/patch_resources_edge_to_edge.py via Apply pending patches workflow).
+next: Run GitHub Action "Apply pending patches" with scripts/patch_resources_edge_to_edge.py (or export from AI Studio), verify green CI build and test dark/light modes on phone.
+blocked: none.
