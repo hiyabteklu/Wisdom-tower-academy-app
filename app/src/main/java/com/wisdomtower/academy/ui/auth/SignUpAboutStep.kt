@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.auth.AcademicLevels
+import com.wisdomtower.academy.ui.account.UNIVERSITY_OPTIONS
+import com.wisdomtower.academy.ui.guides.UniversityPickerField
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
@@ -65,6 +67,8 @@ internal fun SignUpAboutStep(
     onLevel: (String) -> Unit,
     customLevel: String,
     onCustomLevel: (String) -> Unit,
+    school: String = "",
+    onSchool: (String) -> Unit = {},
     gap: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -124,6 +128,14 @@ internal fun SignUpAboutStep(
                 placeholder = "e.g. Master's, Diploma, Self-learner...",
                 leadingIcon = Icons.Filled.School
             )
+        }
+
+        // Above Grade 12: the student can pick the university (with its logo) or type it with "Other university".
+        if (level != null && AcademicLevels.isUniversityLevel(level)) {
+            Spacer(modifier = Modifier.height(gap))
+            StepLabel("UNIVERSITY (OPTIONAL)")
+            Spacer(modifier = Modifier.height(6.dp))
+            UniversityPickerField(selected = school, options = UNIVERSITY_OPTIONS, onSelect = onSchool)
         }
         Spacer(modifier = Modifier.height(gap))
     }
