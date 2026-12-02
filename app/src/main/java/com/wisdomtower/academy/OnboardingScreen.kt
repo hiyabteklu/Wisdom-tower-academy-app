@@ -12,6 +12,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -30,9 +31,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,33 +43,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -85,7 +84,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -98,19 +96,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.wisdomtower.academy.ui.account.UNIVERSITY_OPTIONS
 import com.wisdomtower.academy.ui.guides.UniversityLogoTile
-import com.wisdomtower.academy.ui.guides.UniversityPickerField
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
@@ -131,161 +125,34 @@ import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
 
-private const val PAGE_COUNT = 4
+private const val PAGE_COUNT = 5
 
-private data class JourneyStage(
-    val step: String,
-    val title: String,
-    val subtitle: String,
-    val tag: String,
-    val accent: Color
-)
-
-private data class ShowcaseUni(
-    val id: String,
-    val abbr: String,
-    val name: String,
-    val city: String,
-    val highlight: String,
-    val accent: Color
-)
-
-private data class OrbitToolItem(
+private data class IconNode(
     val label: String,
-    val subtitle: String,
     val icon: ImageVector,
     val accent: Color
 )
 
-private val showcaseUniversities: List<ShowcaseUni>
-    get() = listOf(
-        ShowcaseUni(
-            id = "aau",
-            abbr = "AAU",
-            name = "Addis Ababa University",
-            city = "Addis Ababa · Est. 1950",
-            highlight = "Flagship 5Kilo Engineering, Medicine & Natural Sciences campuses.",
-            accent = WisdomAccentAmber
-        ),
-        ShowcaseUni(
-            id = "aastu",
-            abbr = "AASTU",
-            name = "Addis Ababa Science & Technology University",
-            city = "Addis Ababa · Science & Tech",
-            highlight = "Dedicated applied engineering, ECE, software & industrial research hubs.",
-            accent = WisdomCyan
-        ),
-        ShowcaseUni(
-            id = "astu-adama",
-            abbr = "ASTU",
-            name = "Adama Science & Technology University",
-            city = "Adama · Center of Excellence",
-            highlight = "Specialized science, electrical, computing & engineering schools.",
-            accent = WisdomAccentViolet
-        ),
-        ShowcaseUni(
-            id = "bdu",
-            abbr = "BDU",
-            name = "Bahir Dar University",
-            city = "Bahir Dar · BiT Engineering",
-            highlight = "Bahir Dar Institute of Technology, Poly campus & lakeside academic life.",
-            accent = WisdomAccentSky
-        ),
-        ShowcaseUni(
-            id = "ju",
-            abbr = "JU",
-            name = "Jimma University",
-            city = "Jimma · Community-Based Education",
-            highlight = "Renowned Institute of Technology (JiT), health sciences & research.",
-            accent = WisdomAccentEmerald
-        ),
-        ShowcaseUni(
-            id = "mu",
-            abbr = "MU",
-            name = "Mekelle University",
-            city = "Mekelle · MIT & Endayesus",
-            highlight = "Strong engineering, technology, dryland agriculture & law faculties.",
-            accent = WisdomAccentOrange
-        ),
-        ShowcaseUni(
-            id = "hwu",
-            abbr = "HwU",
-            name = "Hawassa University",
-            city = "Hawassa · IoT & Main Campus",
-            highlight = "Vibrant campus life, Institute of Technology & multidisciplinary programs.",
-            accent = WisdomAccentRose
-        ),
-        ShowcaseUni(
-            id = "uog",
-            abbr = "UoG",
-            name = "University of Gondar",
-            city = "Gondar · Maraki & Atse Tewodros",
-            highlight = "Historic medical college, engineering & comprehensive undergraduate streams.",
-            accent = WisdomAccentAmber
-        ),
-        ShowcaseUni(
-            id = "hru",
-            abbr = "HRU",
-            name = "Haramaya University",
-            city = "Haramaya · HiT & Main Campus",
-            highlight = "Pioneering research institution with strong technology and science streams.",
-            accent = WisdomCyan
-        ),
-        ShowcaseUni(
-            id = "amu",
-            abbr = "AMU",
-            name = "Arba Minch University",
-            city = "Arba Minch · AMiT & Water Tech",
-            highlight = "National leader in water technology, civil, electrical & computing fields.",
-            accent = WisdomAccentSky
-        ),
-        ShowcaseUni(
-            id = "dbu",
-            abbr = "DBU",
-            name = "Debre Berhan University",
-            city = "Debre Berhan · Highland Campus",
-            highlight = "Fast-growing engineering, computing & health sciences faculties.",
-            accent = WisdomAccentViolet
-        ),
-        ShowcaseUni(
-            id = "ddu",
-            abbr = "DDU",
-            name = "Dire Dawa University",
-            city = "Dire Dawa · DDiT Technology",
-            highlight = "Industrial and engineering focus in eastern Ethiopia's hub city.",
-            accent = WisdomAccentEmerald
-        )
-    )
-
-private val allShowcaseLogoPairs = listOf(
-    "aau" to "AAU", "aastu" to "AASTU", "astu-adama" to "ASTU", "bdu" to "BDU",
-    "ju" to "JU", "mu" to "MU", "hwu" to "HwU", "uog" to "UoG",
-    "hru" to "HRU", "amu" to "AMU", "axu" to "AXU", "au" to "AU",
-    "dbu" to "DBU", "dmu" to "DMU", "du" to "DU", "ddu" to "DDU",
-    "wou" to "WOU", "wsu" to "WSU", "jgu" to "JGU", "mwu" to "MWU",
-    "mtu" to "MTU", "su" to "SU", "kmu" to "KMU", "agu" to "AGU",
-    "asu" to "ASU", "bhu" to "BHU", "dbtu" to "DBTU", "meu" to "MEU",
-    "wcu" to "WCU", "wku" to "WKU", "wdu" to "WDU", "aru" to "ARU",
-    "gmu" to "GMU", "obu" to "OBU", "slu" to "SLU", "dedu" to "DeDU",
-    "dku" to "DKU", "bu" to "BU", "wru" to "WRU", "jnu" to "JNU",
-    "kdu" to "KDU", "iu" to "IU", "ru" to "RU", "mkau" to "MkAU",
-    "wu" to "WU"
+private data class UniSpotlight(
+    val id: String,
+    val abbr: String,
+    val name: String,
+    val accent: Color
 )
 
-private val innerOrbitTools: List<OrbitToolItem>
-    get() = listOf(
-        OrbitToolItem("AI Tutor", "Instant step-by-step explanations & problem solving", Icons.Filled.AutoAwesome, WisdomCyan),
-        OrbitToolItem("Study Planner", "Smart weekly schedules, targets & exam countdowns", Icons.Filled.CalendarMonth, WisdomAccentViolet),
-        OrbitToolItem("Short Notes", "High-yield summaries, formulas & active recall cues", Icons.Filled.EditNote, WisdomAccentAmber)
-    )
-
-private val outerOrbitTools: List<OrbitToolItem>
-    get() = listOf(
-        OrbitToolItem("Scholarships", "Verified local & international funding guides", Icons.Filled.School, WisdomAccentRose),
-        OrbitToolItem("Universities", "45+ campus profiles, departments & student fit", Icons.Filled.Info, WisdomAccentSky),
-        OrbitToolItem("Exam Banks", "Past EUEE, Freshman, ECE & Exit Exam questions", Icons.Filled.Calculate, WisdomAccentEmerald),
-        OrbitToolItem("Books & Labs", "Offline PDFs, life-savers & flashcard decks", Icons.AutoMirrored.Filled.MenuBook, WisdomAccentOrange)
-    )
+private val featuredUniversities = listOf(
+    UniSpotlight("aau", "AAU", "Addis Ababa University", WisdomAccentAmber),
+    UniSpotlight("aastu", "AASTU", "Addis Ababa Science & Tech", WisdomCyan),
+    UniSpotlight("astu-adama", "ASTU", "Adama Science & Tech", WisdomAccentViolet),
+    UniSpotlight("bdu", "BDU", "Bahir Dar University", WisdomAccentSky),
+    UniSpotlight("ju", "JU", "Jimma University", WisdomAccentEmerald),
+    UniSpotlight("mu", "MU", "Mekelle University", WisdomAccentOrange),
+    UniSpotlight("hwu", "HwU", "Hawassa University", WisdomAccentRose),
+    UniSpotlight("uog", "UoG", "University of Gondar", WisdomAccentAmber),
+    UniSpotlight("hru", "HRU", "Haramaya University", WisdomCyan),
+    UniSpotlight("amu", "AMU", "Arba Minch University", WisdomAccentSky),
+    UniSpotlight("dbu", "DBU", "Debre Berhan University", WisdomAccentViolet)
+)
 
 @Composable
 fun OnboardingScreen(
@@ -297,7 +164,11 @@ fun OnboardingScreen(
     var drag by remember { mutableFloatStateOf(0f) }
     val animate = remember {
         runCatching {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) > 0f
         }.getOrDefault(true)
     }
 
@@ -352,8 +223,8 @@ fun OnboardingScreen(
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         when {
-                            drag < -80f -> next()
-                            drag > 80f -> prev()
+                            drag < -70f -> next()
+                            drag > 70f -> prev()
                         }
                         drag = 0f
                     },
@@ -373,52 +244,33 @@ fun OnboardingScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top bar: step badge on left, Back / Skip on right
+            // Clean top bar: Back button + Skip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
+                    .height(42.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (page > 0) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(WisdomGlassFillStrong)
-                                .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
-                                .clickable(role = Role.Button, onClick = { prev() }),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Previous page",
-                                tint = WisdomInk,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
+                if (page > 0) {
                     Box(
                         modifier = Modifier
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(WisdomCyan.copy(alpha = 0.14f))
-                            .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.40f)), CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .background(WisdomGlassFillStrong)
+                            .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
+                            .clickable(role = Role.Button, onClick = { prev() }),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "0${page + 1} / 0$PAGE_COUNT",
-                            fontFamily = OutfitFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = WisdomCyan
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Previous",
+                            tint = WisdomInk,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
+                } else {
+                    Spacer(modifier = Modifier.size(38.dp))
                 }
 
                 if (page < PAGE_COUNT - 1) {
@@ -431,50 +283,54 @@ fun OnboardingScreen(
                             fontSize = 14.sp
                         )
                     }
+                } else {
+                    Spacer(modifier = Modifier.width(48.dp))
                 }
             }
 
+            // Horizontal-only page stage (zero vertical scrolling)
             AnimatedContent(
                 targetState = page,
                 transitionSpec = {
                     if (targetState >= initialState) {
-                        (slideInHorizontally { it / 3 } + fadeIn(tween(280)))
-                            .togetherWith(slideOutHorizontally { -it / 3 } + fadeOut(tween(200)))
+                        (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(180)))
+                            .togetherWith(slideOutHorizontally(tween(180)) { -it / 2 } + fadeOut(tween(140)))
                     } else {
-                        (slideInHorizontally { -it / 3 } + fadeIn(tween(280)))
-                            .togetherWith(slideOutHorizontally { it / 3 } + fadeOut(tween(200)))
+                        (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 2 } + fadeIn(tween(180)))
+                            .togetherWith(slideOutHorizontally(tween(180)) { it / 2 } + fadeOut(tween(140)))
                     }
                 },
-                label = "onboardPage",
+                label = "onboardHorizontalStage",
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) { index ->
                 when (index) {
-                    0 -> WelcomePage(animate = animate)
-                    1 -> JourneyPage(animate = animate)
-                    2 -> UniversitiesShowcasePage(animate = animate)
-                    else -> EcosystemOrbitPage(animate = animate)
+                    0 -> AllAcademicNeedsPage(animate = animate)
+                    1 -> HighSchoolToUniversityPage(animate = animate)
+                    2 -> SixLearningHubsPage(animate = animate)
+                    3 -> UniversitiesVisualPage(animate = animate)
+                    else -> ReadyToStartPage(animate = animate)
                 }
             }
 
-            // Animated expanding pill page indicator
+            // Horizontal pill indicators (tappable to jump to any page)
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
+                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
             ) {
                 for (i in 0 until PAGE_COUNT) {
                     val selected = i == page
                     val indicatorW by animateDpAsState(
                         targetValue = if (selected) 28.dp else 8.dp,
-                        animationSpec = spring(dampingRatio = 0.75f, stiffness = 380f),
-                        label = "onboardDotW"
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+                        label = "dotW"
                     )
                     val indicatorColor by animateColorAsState(
                         targetValue = if (selected) WisdomCyan else WisdomInk.copy(alpha = 0.22f),
-                        animationSpec = tween(220),
-                        label = "onboardDotColor"
+                        animationSpec = tween(160),
+                        label = "dotColor"
                     )
                     Box(
                         modifier = Modifier
@@ -483,11 +339,12 @@ fun OnboardingScreen(
                             .height(8.dp)
                             .clip(CircleShape)
                             .background(indicatorColor)
+                            .clickable { page = i }
                     )
                 }
             }
 
-            // Bottom CTA Controls
+            // Bottom action buttons
             if (page < PAGE_COUNT - 1) {
                 Button(
                     onClick = { next() },
@@ -501,7 +358,7 @@ fun OnboardingScreen(
                         .height(54.dp)
                 ) {
                     Text(
-                        text = "Continue",
+                        text = "Next",
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 16.sp
@@ -526,7 +383,7 @@ fun OnboardingScreen(
                         .height(54.dp)
                 ) {
                     Text(
-                        text = "Start learning",
+                        text = "Start Learning",
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 17.sp
@@ -538,49 +395,28 @@ fun OnboardingScreen(
                         modifier = Modifier.size(18.dp)
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (onOpenAuth != null) {
-                        OutlinedButton(
-                            onClick = { finishOnboarding(openAuth = true) },
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Login,
-                                contentDescription = null,
-                                tint = WisdomCyan,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Sign in / Join",
-                                fontFamily = PlusJakartaSansFontFamily,
-                                color = WisdomInk,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.5.sp
-                            )
-                        }
-                    }
+                if (onOpenAuth != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { onFinished() },
+                        onClick = { finishOnboarding(openAuth = true) },
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, WisdomBorderWhite),
+                        border = BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.55f)),
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .height(46.dp)
                     ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Login,
+                            contentDescription = null,
+                            tint = WisdomCyan,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Not now",
+                            text = "Sign in / Create Account",
                             fontFamily = PlusJakartaSansFontFamily,
-                            color = WisdomMuted,
-                            fontWeight = FontWeight.SemiBold,
+                            color = WisdomInk,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 13.5.sp
                         )
                     }
@@ -591,672 +427,461 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun OnboardingHeaderBlock(
-    eyebrow: String,
-    title: String,
-    subtitle: String,
-    accent: Color = WisdomCyan
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(accent.copy(alpha = 0.14f))
-                .border(BorderStroke(1.dp, accent.copy(alpha = 0.42f)), CircleShape)
-                .padding(horizontal = 12.dp, vertical = 4.dp)
-        ) {
-            Text(
-                text = eyebrow.uppercase(),
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.sp,
-                color = accent
-            )
-        }
-        Text(
-            text = title,
-            fontFamily = OutfitFontFamily,
-            color = WisdomInk,
-            fontSize = 26.sp,
-            lineHeight = 31.sp,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(horizontal = 6.dp)
-                .semantics { heading() }
-        )
-        Text(
-            text = subtitle,
-            fontFamily = PlusJakartaSansFontFamily,
-            color = WisdomMuted,
-            fontSize = 13.5.sp,
-            lineHeight = 19.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 10.dp)
-        )
-    }
+private fun CleanPageTitle(title: String) {
+    Text(
+        text = title,
+        fontFamily = OutfitFontFamily,
+        color = WisdomInk,
+        fontSize = 26.sp,
+        lineHeight = 31.sp,
+        fontWeight = FontWeight.Black,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .semantics { heading() }
+    )
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Screen 1: Welcome Hero & Architectural Pillars
+// Screen 1: All Your Academic Needs in One (AI Tutor, Cover Page Maker, GPA Calculator, Study Timer, Planner, Notes)
 // ---------------------------------------------------------------------------------------------------------------
 
 @Composable
-private fun WelcomePage(animate: Boolean) {
-    val transition = rememberInfiniteTransition(label = "welcomeRings")
-    val ringPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing)),
-        label = "ringPhase"
-    )
-    val orbitAngle by transition.animateFloat(
+private fun AllAcademicNeedsPage(animate: Boolean) {
+    val tools = remember {
+        listOf(
+            IconNode("AI Tutor", Icons.Filled.Psychology, WisdomCyan),
+            IconNode("Cover Page Maker", Icons.Filled.Description, WisdomAccentAmber),
+            IconNode("GPA Calculator", Icons.Filled.Calculate, WisdomAccentEmerald),
+            IconNode("Study Timer", Icons.Filled.Timer, WisdomAccentRose),
+            IconNode("Study Planner", Icons.Filled.CalendarMonth, WisdomAccentViolet),
+            IconNode("Short Notes", Icons.Filled.EditNote, WisdomAccentSky)
+        )
+    }
+
+    // Fast entrance pop (~420ms total) + continuous lively orbit
+    val popProgress = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (animate) {
+            popProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(420, easing = FastOutSlowInEasing)
+            )
+        } else {
+            popProgress.snapTo(1f)
+        }
+    }
+
+    val infinite = rememberInfiniteTransition(label = "toolsOrbit")
+    val orbitDeg by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(18000, easing = LinearEasing)),
-        label = "welcomeOrbitAngle"
+        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
+        label = "orbitDeg"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse"
     )
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceEvenly
     ) {
-        // Architectural Brand Emblem with precision radar rings
-        Box(
-            modifier = Modifier.size(216.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val cyanColor = WisdomCyan
-            val violetColor = WisdomAccentViolet
-            val amberColor = WisdomAccentAmber
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val maxR = size.minDimension / 2f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(cyanColor.copy(alpha = 0.20f), violetColor.copy(alpha = 0.06f), Color.Transparent)
-                    ),
-                    radius = maxR
-                )
-                for (k in 0..2) {
-                    val ph = if (animate) (ringPhase + k * 0.33f) % 1f else 0.35f + k * 0.25f
-                    drawCircle(
-                        color = cyanColor.copy(alpha = (1f - ph) * 0.42f),
-                        radius = maxR * (0.42f + 0.56f * ph),
-                        center = center,
-                        style = Stroke(width = 1.6.dp.toPx())
-                    )
-                }
-                drawCircle(
-                    color = violetColor.copy(alpha = 0.32f),
-                    radius = maxR * 0.78f,
-                    center = center,
-                    style = Stroke(
-                        width = 1.2.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f)
-                    )
-                )
-                val rad = Math.toRadians((if (animate) orbitAngle else 45f).toDouble())
-                val dotR = maxR * 0.78f
-                val dotX = center.x + (cos(rad) * dotR).toFloat()
-                val dotY = center.y + (sin(rad) * dotR).toFloat()
-                drawCircle(amberColor.copy(alpha = 0.35f), radius = 9.dp.toPx(), center = Offset(dotX, dotY))
-                drawCircle(amberColor, radius = 4.dp.toPx(), center = Offset(dotX, dotY))
-            }
-            BrandLoader(size = 132.dp)
-        }
-
-        OnboardingHeaderBlock(
-            eyebrow = "Ethiopia's Academic Excellence Platform",
-            title = "Welcome to\nWisdom Tower Academy",
-            subtitle = "Structured courses, offline books, exam banks, and interactive tools built for Ethiopian students."
-        )
-
-        // 3 Stand-out Feature Pillars
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            WelcomePillarCard(
-                icon = Icons.AutoMirrored.Filled.MenuBook,
-                title = "6 Native Learning Hubs per Course",
-                subtitle = "Books, Short Notes, Flashcards, Question Banks, Exams & Life-Savers.",
-                accent = WisdomCyan
-            )
-            WelcomePillarCard(
-                icon = Icons.Filled.Bolt,
-                title = "Built for Offline & Low-Data Study",
-                subtitle = "Save PDFs, notes, and past papers once and revise anywhere without interruption.",
-                accent = WisdomAccentAmber
-            )
-            WelcomePillarCard(
-                icon = Icons.Filled.EmojiEvents,
-                title = "Live Competitions & Smart Analytics",
-                subtitle = "Track your mastery, compete on national leaderboards, and stay exam-ready.",
-                accent = WisdomAccentViolet
-            )
-        }
-    }
-}
-
-@Composable
-private fun WelcomePillarCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    accent: Color
-) {
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(accent.copy(alpha = 0.16f), WisdomGlassFill)
-                )
-            )
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.42f)), shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = 0.20f))
-                .border(BorderStroke(1.dp, accent.copy(alpha = 0.50f)), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                fontFamily = OutfitFontFamily,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = WisdomInk
-            )
-            Text(
-                text = subtitle,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = WisdomMuted
-            )
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Screen 2: The Complete Academic Journey (Elevated Architectural Timeline)
-// ---------------------------------------------------------------------------------------------------------------
-
-@Composable
-private fun JourneyPage(animate: Boolean) {
-    val stages = listOf(
-        JourneyStage("01", "Grades 9–12", "Secondary curriculum textbooks, notes & unit quizzes", "HIGH SCHOOL", WisdomAccentSky),
-        JourneyStage("02", "EUEE & UAT", "National entrance past papers by year & stream", "ENTRANCE", WisdomCyan),
-        JourneyStage("03", "Remedial & Freshman", "First-year common courses & GPA calculator", "FOUNDATION", WisdomAccentViolet),
-        JourneyStage("04", "University & ECE", "Year 1–5 semester courses & engineering streams", "DEGREE", WisdomAccentEmerald),
-        JourneyStage("05", "Exit Exam, COC & GAT", "National graduation & competency preparation", "MASTERY", WisdomAccentAmber)
-    )
-
-    val progress = remember { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (animate) {
-            delay(220)
-            progress.animateTo(1f, tween(2400, easing = FastOutSlowInEasing))
-        } else {
-            progress.snapTo(1f)
-        }
-    }
-
-    val n = stages.size
-    val g = progress.value * (n - 1)
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        OnboardingHeaderBlock(
-            eyebrow = "Continuous Academic Pathway",
-            title = "Every Stage of Your Journey",
-            subtitle = "From high school foundations through university engineering streams and national exit exams.",
-            accent = WisdomAccentViolet
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            stages.forEachIndexed { i, stage ->
-                val lit = ((g - i) * 3.5f + 1f).coerceIn(0f, 1f)
-                val above = if (i == 0) 0f else (g - (i - 1)).coerceIn(0f, 1f)
-                val below = if (i == n - 1) 0f else (g - i).coerceIn(0f, 1f)
-                JourneyStageCardRow(
-                    stage = stage,
-                    lit = lit,
-                    above = above,
-                    below = below,
-                    isFirst = i == 0,
-                    isLast = i == n - 1
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Specialty tracks footer banner
-        Row(
+        // Big animated orbital hub of tools
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(WisdomAccentAmber.copy(alpha = 0.12f))
-                .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.45f)), RoundedCornerShape(16.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .height(330.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = WisdomAccentAmber,
-                    modifier = Modifier.size(18.dp)
+            val density = LocalDensity.current
+            val radiusDp = minOf(maxWidth, maxHeight) * 0.37f
+            val radiusPx = with(density) { radiusDp.toPx() }
+            val cyan = WisdomCyan
+            val violet = WisdomAccentViolet
+
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val c = center
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(cyan.copy(alpha = 0.20f), violet.copy(alpha = 0.05f), Color.Transparent)
+                    ),
+                    radius = radiusPx * 1.15f * pulse,
+                    center = c
                 )
-                Text(
-                    text = "Includes Special Tracks:",
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = WisdomInk
+                drawCircle(
+                    color = cyan.copy(alpha = 0.28f),
+                    radius = radiusPx * popProgress.value,
+                    center = c,
+                    style = Stroke(
+                        width = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+                    )
                 )
+                tools.forEachIndexed { index, tool ->
+                    val itemScale = ((popProgress.value * tools.size - index * 0.5f).coerceIn(0f, 1f))
+                    val angle = Math.toRadians(((if (animate) orbitDeg * 0.35f else 0f) + index * 60f - 90f).toDouble())
+                    val x = c.x + (cos(angle) * radiusPx * itemScale).toFloat()
+                    val y = c.y + (sin(angle) * radiusPx * itemScale).toFloat()
+                    drawLine(
+                        color = tool.accent.copy(alpha = 0.30f * itemScale),
+                        start = c,
+                        end = Offset(x, y),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("ECE Y1–Y5", "UAT", "COC", "GAT").forEach { chip ->
+
+            // Center emblem
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape)
+                    .background(WisdomGlassFillStrong)
+                    .border(BorderStroke(2.dp, WisdomCyan.copy(alpha = 0.65f)), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                BrandLoader(size = 70.dp, showCard = false)
+            }
+
+            // 6 orbiting tool badges
+            tools.forEachIndexed { index, tool ->
+                val itemPop = ((popProgress.value * 1.6f - index * 0.1f).coerceIn(0f, 1f))
+                val angle = Math.toRadians(((if (animate) orbitDeg * 0.35f else 0f) + index * 60f - 90f).toDouble())
+                val offsetX = with(density) { (cos(angle) * radiusPx * itemPop).toFloat().toDp() }
+                val offsetY = with(density) { (sin(angle) * radiusPx * itemPop).toFloat().toDp() }
+
+                Column(
+                    modifier = Modifier
+                        .offset(x = offsetX, y = offsetY)
+                        .graphicsLayer {
+                            scaleX = itemPop
+                            scaleY = itemPop
+                            alpha = itemPop
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(WisdomGlassFillStrong)
+                            .border(BorderStroke(1.5.dp, tool.accent), RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = tool.icon,
+                            contentDescription = tool.label,
+                            tint = tool.accent,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(WisdomAccentAmber.copy(alpha = 0.20f))
-                            .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.55f)), CircleShape)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .background(WisdomGlassFillStrong)
+                            .border(BorderStroke(1.dp, tool.accent.copy(alpha = 0.55f)), CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = chip,
+                            text = tool.label,
+                            fontFamily = OutfitFontFamily,
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = WisdomAccentAmber
+                            color = WisdomInk,
+                            maxLines = 1
                         )
                     }
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun JourneyStageCardRow(
-    stage: JourneyStage,
-    lit: Float,
-    above: Float,
-    below: Float,
-    isFirst: Boolean,
-    isLast: Boolean
-) {
-    val trackColor = WisdomInk.copy(alpha = 0.15f)
-    val accent = stage.accent
-    val shape = RoundedCornerShape(16.dp)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(66.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Canvas(
-            modifier = Modifier
-                .width(34.dp)
-                .fillMaxHeight()
-        ) {
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val w = 2.5.dp.toPx()
-            if (!isFirst) drawLine(trackColor, Offset(cx, 0f), Offset(cx, cy), w)
-            if (!isLast) drawLine(trackColor, Offset(cx, cy), Offset(cx, size.height), w)
-
-            val upper = (above * 2f - 1f).coerceIn(0f, 1f)
-            val lower = (below * 2f).coerceIn(0f, 1f)
-            if (!isFirst && upper > 0f) {
-                drawLine(accent, Offset(cx, 0f), Offset(cx, cy * upper), w)
-            }
-            if (!isLast && lower > 0f) {
-                val endY = cy + (size.height - cy) * lower
-                drawLine(accent, Offset(cx, cy), Offset(cx, endY), w)
-            }
-
-            if (lit > 0f) {
-                drawCircle(
-                    accent.copy(alpha = 0.25f * lit),
-                    13.dp.toPx() * (0.65f + 0.35f * lit),
-                    Offset(cx, cy)
-                )
-                drawCircle(accent, 6.5.dp.toPx(), Offset(cx, cy))
-            } else {
-                drawCircle(trackColor, 5.dp.toPx(), Offset(cx, cy))
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .graphicsLayer {
-                    alpha = 0.25f + 0.75f * lit
-                    translationX = (1f - lit) * 20f
-                }
-                .clip(shape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            accent.copy(alpha = 0.18f * lit),
-                            WisdomGlassFill
-                        )
-                    )
-                )
-                .border(
-                    BorderStroke(1.dp, accent.copy(alpha = 0.18f + 0.35f * lit)),
-                    shape
-                )
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = stage.step,
-                        fontFamily = OutfitFontFamily,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
-                        color = accent
-                    )
-                    Text(
-                        text = stage.title,
-                        fontFamily = OutfitFontFamily,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = WisdomInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Text(
-                    text = stage.subtitle,
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 11.5.sp,
-                    color = WisdomMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.16f))
-                    .border(BorderStroke(1.dp, accent.copy(alpha = 0.42f)), CircleShape)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
-            ) {
-                Text(
-                    text = stage.tag,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.6.sp,
-                    color = accent
-                )
-            }
-        }
+        CleanPageTitle("All Your Academic Needs\nin One Place")
     }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Screen 3: Redesigned Ethiopian Universities Showcase (Replaces the flat pyramid)
+// Screen 2: From High School to University (Fast 550ms visual progression)
 // ---------------------------------------------------------------------------------------------------------------
 
-/**
- * Replaces the old flat 9-row triangle pyramid of 30dp squares with an interactive, high-contrast
- * Ethiopian Universities Spotlight & Showcase:
- *  - Featured Spotlight Card at the top showing the selected university's real [UniversityLogoTile] emblem,
- *    full name, location/founded badge, and academic highlight.
- *  - Interactive Bento Grid of featured Ethiopian universities (tap any card to spotlight it, or let it auto-cycle).
- *  - Full 45+ Ethiopian Universities logo ribbon + interactive "Find your university (or Other)" preview modal/card
- *    powered by the shared [UniversityPickerField] so students can see every university logo and the "Other university" option.
- */
 @Composable
-private fun UniversitiesShowcasePage(animate: Boolean) {
-    val universities = showcaseUniversities
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    var userInteracted by remember { mutableStateOf(false) }
-    var previewSchool by remember { mutableStateOf("") }
-    var showPickerPreview by remember { mutableStateOf(false) }
+private fun HighSchoolToUniversityPage(animate: Boolean) {
+    val stages = remember {
+        listOf(
+            Triple("Grades 9–12", Icons.AutoMirrored.Filled.MenuBook, WisdomAccentSky),
+            Triple("EUEE & UAT", Icons.Filled.Quiz, WisdomCyan),
+            Triple("Remedial & Freshman", Icons.Filled.School, WisdomAccentViolet),
+            Triple("ECE Year 1–5", Icons.Filled.Calculate, WisdomAccentEmerald),
+            Triple("Exit Exam & COC", Icons.Filled.EmojiEvents, WisdomAccentAmber)
+        )
+    }
 
-    // Gently cycle the spotlighted university until the student taps one
-    LaunchedEffect(animate, userInteracted) {
-        if (animate && !userInteracted) {
-            while (true) {
-                delay(2800)
-                if (userInteracted) break
-                selectedIndex = (selectedIndex + 1) % universities.size
-            }
+    // Fast 520ms cascade so every stage lights up immediately
+    val flowProgress = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (animate) {
+            flowProgress.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        } else {
+            flowProgress.snapTo(1f)
         }
     }
 
-    val activeUni = universities[selectedIndex.coerceIn(0, universities.lastIndex)]
-    val accent = activeUni.accent
+    val infinite = rememberInfiniteTransition(label = "journeyPulse")
+    val activeIdxFloat by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = stages.size.toFloat(),
+        animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing)),
+        label = "activeStagePulse"
+    )
+    val highlightedIndex = activeIdxFloat.toInt() % stages.size
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalArrangement = Arrangement.SpaceEvenly
     ) {
-        OnboardingHeaderBlock(
-            eyebrow = "45+ Public Universities & Custom Campuses",
-            title = "Every Ethiopian University,\nConnected",
-            subtitle = "Explore in-depth campus guides, logos, academic strengths, and department profiles across all regions.",
-            accent = WisdomAccentAmber
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            stages.forEachIndexed { index, (label, icon, accent) ->
+                val itemPop = ((flowProgress.value * 1.8f - index * 0.16f).coerceIn(0f, 1f))
+                val isPulseActive = animate && highlightedIndex == index
+                val scale by animateFloatAsState(
+                    targetValue = if (isPulseActive) 1.03f else 1f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "stageScale"
+                )
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // 1. Hero Spotlight Card for the active university
-        val spotlightShape = RoundedCornerShape(22.dp)
-        AnimatedContent(
-            targetState = activeUni,
-            transitionSpec = {
-                fadeIn(tween(260)) togetherWith fadeOut(tween(180))
-            },
-            label = "uniSpotlight"
-        ) { uni ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(spotlightShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                uni.accent.copy(alpha = 0.24f),
-                                WisdomAccentViolet.copy(alpha = 0.10f),
-                                WisdomGlassFillStrong
-                            )
-                        )
-                    )
-                    .border(BorderStroke(1.5.dp, uni.accent.copy(alpha = 0.55f)), spotlightShape)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .graphicsLayer {
+                            alpha = itemPop
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = (1f - itemPop) * 36f
+                        },
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    UniversityLogoTile(
-                        id = uni.id,
-                        abbr = uni.abbr,
-                        size = 64.dp,
-                        ring = uni.accent
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    // Glowing vertical node + connector
+                    Box(
+                        modifier = Modifier
+                            .width(36.dp)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val lineColor = accent.copy(alpha = 0.55f)
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            if (index > 0) {
+                                drawLine(lineColor, Offset(cx, 0f), Offset(cx, cy), 2.5.dp.toPx())
+                            }
+                            if (index < stages.lastIndex) {
+                                drawLine(lineColor, Offset(cx, cy), Offset(cx, size.height), 2.5.dp.toPx())
+                            }
+                            if (isPulseActive) {
+                                drawCircle(accent.copy(alpha = 0.30f), 13.dp.toPx(), Offset(cx, cy))
+                            }
+                            drawCircle(accent, 6.dp.toPx(), Offset(cx, cy))
+                        }
+                    }
+
+                    // Clean visual badge card: Icon + Stage name + Step pill
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        accent.copy(alpha = if (isPulseActive) 0.26f else 0.14f),
+                                        WisdomGlassFillStrong
+                                    )
+                                )
+                            )
+                            .border(
+                                BorderStroke(
+                                    if (isPulseActive) 1.6.dp else 1.dp,
+                                    accent.copy(alpha = if (isPulseActive) 0.85f else 0.38f)
+                                ),
+                                RoundedCornerShape(18.dp)
+                            )
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(uni.accent.copy(alpha = 0.20f))
-                                    .border(BorderStroke(1.dp, uni.accent.copy(alpha = 0.55f)), CircleShape)
-                                    .padding(horizontal = 10.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = uni.abbr,
-                                    fontFamily = OutfitFontFamily,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = uni.accent
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(accent.copy(alpha = 0.22f)),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.LocationOn,
+                                    imageVector = icon,
                                     contentDescription = null,
-                                    tint = uni.accent,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = uni.city,
-                                    fontFamily = PlusJakartaSansFontFamily,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = WisdomMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    tint = accent,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
+                            Text(
+                                text = label,
+                                fontFamily = OutfitFontFamily,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = WisdomInk
+                            )
                         }
-                        Text(
-                            text = uni.name,
-                            fontFamily = OutfitFontFamily,
-                            fontSize = 17.sp,
-                            lineHeight = 21.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = WisdomInk,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(accent.copy(alpha = 0.18f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "0${index + 1}",
+                                fontFamily = OutfitFontFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black,
+                                color = accent
+                            )
+                        }
                     }
                 }
-                Text(
-                    text = uni.highlight,
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.5.sp,
-                    color = WisdomInk.copy(alpha = 0.88f)
-                )
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        CleanPageTitle("From High School\nto University")
+    }
+}
 
-        // 2. Interactive 3x4 Bento Grid of Featured Universities (tap any emblem card to spotlight)
+// ---------------------------------------------------------------------------------------------------------------
+// Screen 3: 6 Learning Hubs in Every Subject (Visual 2x3 Icon Grid)
+// ---------------------------------------------------------------------------------------------------------------
+
+@Composable
+private fun SixLearningHubsPage(animate: Boolean) {
+    val hubs = remember {
+        listOf(
+            IconNode("Books", Icons.AutoMirrored.Filled.MenuBook, WisdomCyan),
+            IconNode("Short Notes", Icons.Filled.EditNote, WisdomAccentAmber),
+            IconNode("Flashcards", Icons.Filled.Style, WisdomAccentViolet),
+            IconNode("Question Banks", Icons.Filled.Quiz, WisdomAccentEmerald),
+            IconNode("Exams", Icons.Filled.Timer, WisdomAccentSky),
+            IconNode("Life-Savers", Icons.Filled.Favorite, WisdomAccentRose)
+        )
+    }
+
+    val pop = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (animate) {
+            pop.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        } else {
+            pop.snapTo(1f)
+        }
+    }
+
+    val infinite = rememberInfiniteTransition(label = "hubBeat")
+    val highlightFloat by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 6f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+        label = "hubIdx"
+    )
+    val activeHub = highlightFloat.toInt() % 6
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceEvenly
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "TAP A CAMPUS TO SPOTLIGHT · 45+ LOGOS & OTHER",
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.8.sp,
-                color = WisdomMuted,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-
-            universities.chunked(4).forEach { rowUnis ->
+            for (row in 0 until 3) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    rowUnis.forEach { uni ->
-                        val isSelected = uni.id == activeUni.id
-                        val cardShape = RoundedCornerShape(16.dp)
+                    for (col in 0 until 2) {
+                        val idx = row * 2 + col
+                        val hub = hubs[idx]
+                        val itemPop = ((pop.value * 1.7f - idx * 0.11f).coerceIn(0f, 1f))
+                        val isGlowing = animate && activeHub == idx
+                        val cardScale by animateFloatAsState(
+                            targetValue = if (isGlowing) 1.04f else 1f,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "hubScale"
+                        )
+
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(cardShape)
+                                .height(96.dp)
+                                .graphicsLayer {
+                                    scaleX = itemPop * cardScale
+                                    scaleY = itemPop * cardScale
+                                    alpha = itemPop
+                                }
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(
-                                    if (isSelected) uni.accent.copy(alpha = 0.22f)
-                                    else WisdomGlassFill
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            hub.accent.copy(alpha = if (isGlowing) 0.28f else 0.14f),
+                                            WisdomGlassFillStrong
+                                        )
+                                    )
                                 )
                                 .border(
                                     BorderStroke(
-                                        if (isSelected) 1.5.dp else 1.dp,
-                                        if (isSelected) uni.accent else WisdomBorderWhite
+                                        if (isGlowing) 1.8.dp else 1.dp,
+                                        hub.accent.copy(alpha = if (isGlowing) 0.90f else 0.40f)
                                     ),
-                                    cardShape
+                                    RoundedCornerShape(22.dp)
                                 )
-                                .clickable(role = Role.Button) {
-                                    userInteracted = true
-                                    selectedIndex = universities.indexOfFirst { it.id == uni.id }.coerceAtLeast(0)
-                                }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            UniversityLogoTile(
-                                id = uni.id,
-                                abbr = uni.abbr,
-                                size = 40.dp,
-                                ring = if (isSelected) uni.accent else WisdomBorderWhite,
-                                corner = 12.dp
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(hub.accent.copy(alpha = 0.22f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = hub.icon,
+                                    contentDescription = hub.label,
+                                    tint = hub.accent,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = uni.abbr,
+                                text = hub.label,
                                 fontFamily = OutfitFontFamily,
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
-                                color = if (isSelected) uni.accent else WisdomInk,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = WisdomInk,
                                 maxLines = 1
                             )
                         }
@@ -1265,411 +890,326 @@ private fun UniversitiesShowcasePage(animate: Boolean) {
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        CleanPageTitle("6 Learning Hubs\nin Every Subject")
+    }
+}
 
-        // 3. Scrollable 45-University Emblem Strip + "Other University" support badge / interactive picker preview
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(WisdomGlassFill)
-                .border(BorderStroke(1.dp, WisdomBorderWhite), RoundedCornerShape(18.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                allShowcaseLogoPairs.forEach { (id, abbr) ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                        modifier = Modifier.clickable(role = Role.Button) {
-                            userInteracted = true
-                            val idx = universities.indexOfFirst { it.id == id }
-                            if (idx >= 0) selectedIndex = idx
-                        }
-                    ) {
-                        UniversityLogoTile(
-                            id = id,
-                            abbr = abbr,
-                            size = 34.dp,
-                            ring = accent.copy(alpha = 0.5f),
-                            corner = 10.dp
-                        )
-                        Text(
-                            text = abbr,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WisdomMuted
-                        )
-                    }
-                }
-                // "+ Other" tile at the end of the strip
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.clickable(role = Role.Button) {
-                        userInteracted = true
-                        showPickerPreview = !showPickerPreview
-                    }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(WisdomCyan.copy(alpha = 0.18f))
-                            .border(BorderStroke(1.dp, WisdomCyan), RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Edit,
-                            contentDescription = "Other university",
-                            tint = WisdomCyan,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Text(
-                        text = "Other",
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = WisdomCyan
-                    )
-                }
+// ---------------------------------------------------------------------------------------------------------------
+// Screen 4: 45+ Ethiopian Universities (Interactive Logo Constellation — Replaces the flat pyramid)
+// ---------------------------------------------------------------------------------------------------------------
+
+@Composable
+private fun UniversitiesVisualPage(animate: Boolean) {
+    var selectedIdx by remember { mutableIntStateOf(0) }
+    var userTapped by remember { mutableStateOf(false) }
+
+    // Fast auto-cycle every 1.1s so logos pop immediately until tapped
+    LaunchedEffect(animate, userTapped) {
+        if (animate && !userTapped) {
+            while (true) {
+                delay(1100)
+                if (userTapped) break
+                selectedIdx = (selectedIdx + 1) % featuredUniversities.size
             }
+        }
+    }
 
+    val pop = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (animate) {
+            pop.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+        } else {
+            pop.snapTo(1f)
+        }
+    }
+
+    val activeUni = featuredUniversities[selectedIdx]
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceEvenly
+    ) {
+        // Spotlight hero emblem badge (fast crossfade, zero dense text)
+        AnimatedContent(
+            targetState = activeUni,
+            transitionSpec = {
+                fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+            },
+            label = "uniHeroBadge"
+        ) { uni ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(WisdomCyan.copy(alpha = 0.10f))
-                    .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.35f)), RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button) {
-                        userInteracted = true
-                        showPickerPreview = !showPickerPreview
-                    }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(uni.accent.copy(alpha = 0.25f), WisdomGlassFillStrong)
+                        )
+                    )
+                    .border(BorderStroke(1.5.dp, uni.accent.copy(alpha = 0.70f)), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Apartment,
-                        contentDescription = null,
-                        tint = WisdomCyan,
-                        modifier = Modifier.size(16.dp)
+                UniversityLogoTile(
+                    universityId = uni.id,
+                    shortName = uni.abbr,
+                    accent = uni.accent,
+                    size = 64.dp
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = uni.abbr,
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        color = uni.accent
                     )
                     Text(
-                        text = if (previewSchool.isNotBlank()) "Selected: $previewSchool"
-                        else "Preview university picker (45 logos + Other)",
-                        fontFamily = PlusJakartaSansFontFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = uni.name,
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = WisdomInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
-                    text = if (showPickerPreview) "Hide" else "Try it",
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = WisdomCyan
-                )
-            }
-
-            if (showPickerPreview) {
-                UniversityPickerField(
-                    selected = previewSchool,
-                    options = UNIVERSITY_OPTIONS,
-                    onSelect = { previewSchool = it }
-                )
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Screen 4: Everything in One Place (Interactive Orbital Command Center + Detail Spotlight)
-// ---------------------------------------------------------------------------------------------------------------
-
-@Composable
-private fun EcosystemOrbitPage(animate: Boolean) {
-    val entry = remember { Animatable(if (animate) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (animate) entry.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) else entry.snapTo(1f)
-    }
-    val transition = rememberInfiniteTransition(label = "orbit")
-    val innerPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing)),
-        label = "innerPhase"
-    )
-    val outerPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(36000, easing = LinearEasing)),
-        label = "outerPhase"
-    )
-
-    val allTools = innerOrbitTools + outerOrbitTools
-    var selectedToolLabel by remember { mutableStateOf(allTools.first().label) }
-    val selectedTool = allTools.firstOrNull { it.label == selectedToolLabel } ?: allTools.first()
-
-    val innerRadius = 74.dp
-    val outerRadius = 118.dp
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        OnboardingHeaderBlock(
-            eyebrow = "Complete Study Suite",
-            title = "Everything in One Place",
-            subtitle = "Tap any orbiting tool below to preview how Wisdom Tower powers your daily study workflow.",
-            accent = WisdomCyan
-        )
-
-        Box(
-            modifier = Modifier.size(276.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val cyan = WisdomCyan
-            val violet = WisdomAccentViolet
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val e = entry.value
-                val sw = 1.3.dp.toPx()
-                drawCircle(
-                    color = cyan.copy(alpha = 0.24f * e),
-                    radius = innerRadius.toPx() * e,
-                    center = center,
-                    style = Stroke(width = sw)
-                )
-                drawCircle(
-                    color = violet.copy(alpha = 0.20f * e),
-                    radius = outerRadius.toPx() * e,
-                    center = center,
-                    style = Stroke(
-                        width = sw,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
-                    )
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(112.dp)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(selectedTool.accent.copy(alpha = 0.32f), Color.Transparent)
-                        ),
-                        CircleShape
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .size(68.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .border(BorderStroke(1.5.dp, WisdomCyan.copy(alpha = 0.55f)), RoundedCornerShape(18.dp))
-            ) {
-                BrandLogo(size = 68.dp)
-            }
-
-            innerOrbitTools.forEachIndexed { i, tool ->
-                val base = i * (360f / innerOrbitTools.size) - 90f
-                OrbitToolNode(
-                    tool = tool,
-                    isSelected = tool.label == selectedTool.label,
-                    radius = innerRadius,
-                    angleDeg = { base + (if (animate) innerPhase else 0f) * 360f },
-                    entry = { entry.value },
-                    onClick = { selectedToolLabel = tool.label }
-                )
-            }
-            outerOrbitTools.forEachIndexed { i, tool ->
-                val base = i * (360f / outerOrbitTools.size) - 45f
-                OrbitToolNode(
-                    tool = tool,
-                    isSelected = tool.label == selectedTool.label,
-                    radius = outerRadius,
-                    angleDeg = { base - (if (animate) outerPhase else 0f) * 360f },
-                    entry = { entry.value },
-                    onClick = { selectedToolLabel = tool.label }
-                )
             }
         }
 
-        // Spotlight Card for the selected tool + quick-select pills
+        // Clean 4x3 interactive logo wall (11 flagship logos + "45+ & Other" tile)
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val cardShape = RoundedCornerShape(20.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(cardShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(selectedTool.accent.copy(alpha = 0.22f), WisdomGlassFillStrong)
-                        )
-                    )
-                    .border(BorderStroke(1.5.dp, selectedTool.accent.copy(alpha = 0.55f)), cardShape)
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(selectedTool.accent.copy(alpha = 0.22f))
-                        .border(BorderStroke(1.dp, selectedTool.accent.copy(alpha = 0.55f)), CircleShape),
-                    contentAlignment = Alignment.Center
+            for (row in 0 until 3) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = selectedTool.icon,
-                        contentDescription = null,
-                        tint = selectedTool.accent,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = selectedTool.label,
-                        fontFamily = OutfitFontFamily,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = WisdomInk
-                    )
-                    Text(
-                        text = selectedTool.subtitle,
-                        fontFamily = PlusJakartaSansFontFamily,
-                        fontSize = 12.5.sp,
-                        lineHeight = 17.sp,
-                        color = WisdomMuted
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = selectedTool.accent,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                allTools.forEach { tool ->
-                    val active = tool.label == selectedTool.label
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (active) tool.accent.copy(alpha = 0.22f) else WisdomGlassFill)
-                            .border(
-                                BorderStroke(1.dp, if (active) tool.accent else WisdomBorderWhite),
-                                CircleShape
-                            )
-                            .clickable(role = Role.Button) { selectedToolLabel = tool.label }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = tool.icon,
-                            contentDescription = null,
-                            tint = if (active) tool.accent else WisdomMuted,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = tool.label,
-                            fontFamily = PlusJakartaSansFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            color = if (active) tool.accent else WisdomInk
-                        )
+                    for (col in 0 until 4) {
+                        val idx = row * 4 + col
+                        val itemPop = ((pop.value * 1.7f - idx * 0.08f).coerceIn(0f, 1f))
+                        if (idx < featuredUniversities.size) {
+                            val uni = featuredUniversities[idx]
+                            val isSelected = idx == selectedIdx
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .graphicsLayer {
+                                        scaleX = itemPop
+                                        scaleY = itemPop
+                                        alpha = itemPop
+                                    }
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(
+                                        if (isSelected) uni.accent.copy(alpha = 0.22f)
+                                        else WisdomGlassFill
+                                    )
+                                    .border(
+                                        BorderStroke(
+                                            if (isSelected) 1.6.dp else 1.dp,
+                                            if (isSelected) uni.accent else WisdomBorderWhite
+                                        ),
+                                        RoundedCornerShape(18.dp)
+                                    )
+                                    .clickable {
+                                        userTapped = true
+                                        selectedIdx = idx
+                                    }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                UniversityLogoTile(
+                                    universityId = uni.id,
+                                    shortName = uni.abbr,
+                                    accent = uni.accent,
+                                    size = 44.dp
+                                )
+                                Text(
+                                    text = uni.abbr,
+                                    fontFamily = OutfitFontFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isSelected) uni.accent else WisdomInk
+                                )
+                            }
+                        } else {
+                            // "+34 & Other" badge tile
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .graphicsLayer {
+                                        scaleX = itemPop
+                                        scaleY = itemPop
+                                        alpha = itemPop
+                                    }
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(WisdomCyan.copy(alpha = 0.14f))
+                                    .border(BorderStroke(1.2.dp, WisdomCyan.copy(alpha = 0.55f)), RoundedCornerShape(18.dp))
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(WisdomCyan.copy(alpha = 0.22f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Apartment,
+                                        contentDescription = "Other universities",
+                                        tint = WisdomCyan,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "+34 & Other",
+                                    fontFamily = OutfitFontFamily,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = WisdomCyan,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+
+        CleanPageTitle("45+ Ethiopian Universities\n& Campus Guides")
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Screen 5: Compete, Practice Offline & Excel (Fast Animated Trophy & Launch Hub)
+// ---------------------------------------------------------------------------------------------------------------
 
 @Composable
-private fun OrbitToolNode(
-    tool: OrbitToolItem,
-    isSelected: Boolean,
-    radius: Dp,
-    angleDeg: () -> Float,
-    entry: () -> Float,
-    onClick: () -> Unit
-) {
-    val radiusPx = with(LocalDensity.current) { radius.toPx() }
-    val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.16f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
-        label = "orbitNodeScale"
-    )
-    val nodeBg = if (AppThemeMode.isDark) Color(0xE60C1526) else Color(0xF2FFFFFF)
-
-    Box(
-        modifier = Modifier
-            .graphicsLayer {
-                val a = Math.toRadians(angleDeg().toDouble())
-                val e = entry()
-                translationX = (cos(a) * radiusPx * e).toFloat()
-                translationY = (sin(a) * radiusPx * e).toFloat()
-                alpha = e
-                scaleX = scale
-                scaleY = scale
-            }
-            .size(46.dp)
-            .clip(CircleShape)
-            .background(nodeBg)
-            .border(
-                BorderStroke(
-                    if (isSelected) 2.dp else 1.2.dp,
-                    if (isSelected) tool.accent else tool.accent.copy(alpha = 0.55f)
-                ),
-                CircleShape
-            )
-            .semantics { contentDescription = tool.label }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = tool.icon,
-            contentDescription = null,
-            tint = tool.accent,
-            modifier = Modifier.size(22.dp)
+private fun ReadyToStartPage(animate: Boolean) {
+    val badges = remember {
+        listOf(
+            IconNode("Offline Study", Icons.AutoMirrored.Filled.MenuBook, WisdomCyan),
+            IconNode("Live Arenas", Icons.Filled.EmojiEvents, WisdomAccentAmber),
+            IconNode("Scholarships", Icons.Filled.School, WisdomAccentViolet)
         )
     }
-}
 
-fun hasCompletedOnboarding(context: android.content.Context): Boolean {
-    return context.getSharedPreferences("wta_prefs", android.content.Context.MODE_PRIVATE)
-        .getBoolean("onboarding_done", false)
-}
+    val pop = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (animate) {
+            pop.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+        } else {
+            pop.snapTo(1f)
+        }
+    }
 
-fun setOnboardingCompleted(context: android.content.Context) {
-    context.getSharedPreferences("wta_prefs", android.content.Context.MODE_PRIVATE)
-        .edit()
-        .putBoolean("onboarding_done", true)
-        .apply()
+    val infinite = rememberInfiniteTransition(label = "readyRings")
+    val ringWave by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing)),
+        label = "ringWave"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceEvenly
+    ) {
+        // Fast pulsing radar + brand emblem
+        Box(
+            modifier = Modifier
+                .size(210.dp)
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                    alpha = pop.value
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            val cyan = WisdomCyan
+            val amber = WisdomAccentAmber
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val maxR = size.minDimension / 2f
+                for (i in 0..2) {
+                    val ph = if (animate) (ringWave + i * 0.33f) % 1f else 0.3f + i * 0.25f
+                    drawCircle(
+                        color = cyan.copy(alpha = (1f - ph) * 0.45f),
+                        radius = maxR * (0.45f + 0.55f * ph),
+                        center = center,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(amber.copy(alpha = 0.22f), cyan.copy(alpha = 0.10f), Color.Transparent)
+                    ),
+                    radius = maxR * 0.85f
+                )
+            }
+            BrandSplashLoader(size = 152.dp)
+        }
+
+        // 3 clean visual icon tiles
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            badges.forEachIndexed { idx, badge ->
+                val itemPop = ((pop.value * 1.5f - idx * 0.12f).coerceIn(0f, 1f))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            scaleX = itemPop
+                            scaleY = itemPop
+                            alpha = itemPop
+                        }
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(badge.accent.copy(alpha = 0.20f), WisdomGlassFillStrong)
+                            )
+                        )
+                        .border(BorderStroke(1.2.dp, badge.accent.copy(alpha = 0.55f)), RoundedCornerShape(20.dp))
+                        .padding(vertical = 14.dp, horizontal = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(badge.accent.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = badge.icon,
+                            contentDescription = badge.label,
+                            tint = badge.accent,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Text(
+                        text = badge.label,
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = WisdomInk,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        CleanPageTitle("There's a Better Way\nto Learn!")
+    }
 }

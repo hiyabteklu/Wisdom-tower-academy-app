@@ -4442,6 +4442,24 @@ fun MainScreen(
         // Draws the chosen app background, a big loader, and swallows ALL touches so nothing underneath can be tapped
         // or scrolled while the app starts. Ends when isInitialLoading ends (first page rendered, or the 3.5 s
         // fail-safe), then fades out in 220 ms. No enter animation: it must be there from the first frame.
+        var startupTickFraction by remember { mutableStateOf(0.28f) }
+        LaunchedEffect(isInitialLoading) {
+            if (isInitialLoading) {
+                val steps = listOf(0.34f, 0.48f, 0.62f, 0.76f, 0.88f, 0.96f)
+                for (step in steps) {
+                    delay(260L)
+                    if (step > startupTickFraction) startupTickFraction = step
+                }
+            } else {
+                startupTickFraction = 1f
+            }
+        }
+        val liveLaunchProgress = when {
+            !isInitialLoading || (pageRendered && minSplashElapsed) -> 1f
+            pageRendered -> maxOf(startupTickFraction, 0.94f)
+            webProgress > 0 -> maxOf(startupTickFraction, 0.30f + (webProgress.coerceIn(0, 100) / 100f) * 0.64f)
+            else -> startupTickFraction
+        }
         AnimatedVisibility(
             visible = isInitialLoading,
             enter = androidx.compose.animation.EnterTransition.None,
@@ -4451,7 +4469,8 @@ fun MainScreen(
                 .zIndex(1000f)
         ) {
             AcademyLaunchScreen(
-                statusLabel = if (isInitiallyOnline) "Preparing your academic workspace…" else "Loading offline academic vault…"
+                statusLabel = if (isInitiallyOnline) "Preparing your academic workspace…" else "Loading offline academic vault…",
+                progress = liveLaunchProgress
             )
         }
     }

@@ -57,14 +57,12 @@ private object SecureWindowFlag {
             activeReaders = 0
         }
         activeReaders += 1
-        // DISABLED 2026-11-06 (owner order, marketing captures):
-        // window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     fun refresh(window: Window) = synchronized(lock) {
         if (protectedWindow === window && activeReaders > 0) {
-            // DISABLED 2026-11-06 (owner order, marketing captures):
-            // window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 

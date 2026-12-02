@@ -298,12 +298,12 @@ fun PackageDetailScreen(
                     }
                 } else if (subject == null) {
                     openGrid("entrance_subjects", stream.subjects) { sub ->
-                        OpenCard(sub.name, null) { subjectId = sub.id }
+                        OpenCard(sub.name, sub.image) { subjectId = sub.id }
                     }
                 } else {
                     item(key = "entrance_years_label") { SubjectsLabel("Exam year") }
                     openGrid("entrance_years", ENTRANCE_YEARS) { year ->
-                        OpenCard(year, null) {
+                        OpenCard(year, entranceYearCover(year)) {
                             onOpenSubjectWorkspace(
                                 "${subject.name} $year",
                                 "Entrance Questions · ${stream.label}",

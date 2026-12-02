@@ -195,7 +195,9 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
 @Composable
 fun AcademyLaunchScreen(
     modifier: Modifier = Modifier,
-    statusLabel: String = "Preparing your academic workspace…"
+    statusLabel: String = "Preparing your academic workspace…",
+    progress: Float? = null,
+    stageText: String? = null
 ) {
     val isDark = AppThemeMode.isDark
     val bgTop = if (isDark) Color(0xFF040914) else Color(0xFFF5F8FC)
@@ -216,11 +218,34 @@ fun AcademyLaunchScreen(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = LinearEasing),
+            animation = tween(1400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "launchShimmer"
     )
+    val fallbackRamp by transition.animateFloat(
+        initialValue = 0.14f,
+        targetValue = 0.94f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "launchFallbackRamp"
+    )
+
+    val rawFraction = (progress ?: fallbackRamp).coerceIn(0.05f, 1f)
+    val animatedFraction by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = rawFraction,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "launchProgressFraction"
+    )
+    val percentInt = (animatedFraction * 100f).toInt().coerceIn(1, 100)
+    val resolvedStage = stageText ?: when {
+        percentInt < 28 -> "Verifying release & study vault…"
+        percentInt < 56 -> "Indexing EUEE, Freshman & ECE modules…"
+        percentInt < 86 -> "Synchronizing offline study engine…"
+        else -> "Workspace ready — launching…"
+    }
 
     val cyan = WisdomCyan
     val violet = WisdomAccentViolet
@@ -230,7 +255,7 @@ fun AcademyLaunchScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(bgTop, bgMid, bgBottom)))
-            .semantics { contentDescription = "Wisdom Tower Academy, loading" }
+            .semantics { contentDescription = "Wisdom Tower Academy, loading $percentInt percent" }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -245,7 +270,7 @@ fun AcademyLaunchScreen(
         // Architectural background radar / orbital rings
         Canvas(modifier = Modifier.fillMaxSize()) {
             val minDim = size.minDimension
-            val c = Offset(size.width / 2f, size.height * 0.42f)
+            val c = Offset(size.width / 2f, size.height * 0.39f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -261,13 +286,13 @@ fun AcademyLaunchScreen(
             )
             drawCircle(
                 color = cyan.copy(alpha = 0.14f),
-                radius = minDim * 0.34f,
+                radius = minDim * 0.33f,
                 center = c,
                 style = Stroke(width = 1.dp.toPx())
             )
             drawCircle(
                 color = violet.copy(alpha = 0.12f),
-                radius = minDim * 0.46f,
+                radius = minDim * 0.45f,
                 center = c,
                 style = Stroke(
                     width = 1.dp.toPx(),
@@ -281,18 +306,18 @@ fun AcademyLaunchScreen(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 28.dp, vertical = 28.dp),
+                .padding(horizontal = 24.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top badge pill
+            // Top badge pill: "There's a better way to learn!"
             Row(
                 modifier = Modifier
-                    .padding(top = 8.dp)
+                    .padding(top = 6.dp)
                     .clip(CircleShape)
                     .background(cyan.copy(alpha = 0.12f))
                     .border(BorderStroke(1.dp, cyan.copy(alpha = 0.38f)), CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -303,11 +328,11 @@ fun AcademyLaunchScreen(
                         .background(amber)
                 )
                 Text(
-                    text = "ETHIOPIA'S ACADEMIC EXCELLENCE PLATFORM",
+                    text = "There's a better way to learn!",
                     fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.sp,
+                    letterSpacing = 0.3.sp,
                     color = cyan
                 )
             }
@@ -315,13 +340,13 @@ fun AcademyLaunchScreen(
             // Center emblem + brand title + discipline tags
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Box(
-                    modifier = Modifier.size(188.dp),
+                    modifier = Modifier.size(180.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    BrandSplashLoader(size = 168.dp)
+                    BrandSplashLoader(size = 162.dp)
                 }
 
                 Column(
@@ -360,27 +385,101 @@ fun AcademyLaunchScreen(
                 )
             }
 
-            // Bottom progress indicator card
+            // Prominent real-progress HUD card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(WisdomGlassFill)
-                    .border(BorderStroke(1.dp, WisdomBorderWhite), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = if (isDark) {
+                                listOf(Color(0xE60B1528), Color(0xF2070E1C))
+                            } else {
+                                listOf(Color(0xF5FFFFFF), Color(0xEBF1F6FD))
+                            }
+                        )
+                    )
+                    .border(
+                        BorderStroke(
+                            1.2.dp,
+                            Brush.horizontalGradient(
+                                listOf(
+                                    cyan.copy(alpha = 0.55f),
+                                    violet.copy(alpha = 0.45f),
+                                    cyan.copy(alpha = 0.30f)
+                                )
+                            )
+                        ),
+                        RoundedCornerShape(24.dp)
+                    )
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            fontFamily = OutfitFontFamily,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = WisdomInk
+                        )
+                        Text(
+                            text = resolvedStage,
+                            fontFamily = PlusJakartaSansFontFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cyan
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cyan.copy(alpha = 0.14f))
+                            .border(BorderStroke(1.dp, cyan.copy(alpha = 0.42f)), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "$percentInt%",
+                            fontFamily = OutfitFontFamily,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Black,
+                            color = cyan
+                        )
+                    }
+                }
+
+                // High-impact glowing progress bar with live fill + subtle shimmer sweep
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(5.dp)
+                        .height(10.dp)
                         .clip(CircleShape)
-                        .background(WisdomInk.copy(alpha = 0.10f))
+                        .background(WisdomInk.copy(alpha = if (isDark) 0.12f else 0.10f))
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.45f)
+                            .fillMaxWidth(animatedFraction)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(cyan, violet, cyan)
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.32f)
                             .fillMaxHeight()
                             .graphicsLayer {
                                 translationX = (shimmer * 1.4f - 0.2f) * size.width
@@ -388,22 +487,66 @@ fun AcademyLaunchScreen(
                             .clip(CircleShape)
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(Color.Transparent, cyan, violet, Color.Transparent)
+                                    listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.45f),
+                                        Color.Transparent
+                                    )
                                 )
                             )
                     )
                 }
+
+                // 4-step milestone chips showing real startup progression
+                val milestones = listOf(
+                    "Core Engine" to 20,
+                    "Catalog" to 45,
+                    "Study Vault" to 75,
+                    "Ready" to 95
+                )
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = statusLabel,
-                        fontFamily = PlusJakartaSansFontFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = WisdomMuted
-                    )
+                    milestones.forEach { (label, threshold) ->
+                        val reached = percentInt >= threshold
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (reached) cyan.copy(alpha = 0.15f)
+                                    else WisdomInk.copy(alpha = 0.05f)
+                                )
+                                .border(
+                                    BorderStroke(
+                                        1.dp,
+                                        if (reached) cyan.copy(alpha = 0.45f)
+                                        else WisdomBorderWhite
+                                    ),
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(if (reached) cyan else WisdomMuted.copy(alpha = 0.45f))
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = label,
+                                fontFamily = PlusJakartaSansFontFamily,
+                                fontSize = 10.sp,
+                                fontWeight = if (reached) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (reached) WisdomInk else WisdomMuted,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

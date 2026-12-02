@@ -18,7 +18,8 @@ val ENTRANCE_YEARS = listOf("2014", "2015", "2016", "2017", "2018", "2019")
 
 data class NativeEntranceSubject(
     val id: String,
-    val name: String
+    val name: String,
+    val image: String = codeCoverUri("entrance-subject/$id")
 )
 
 data class NativeEntranceStream(
@@ -60,6 +61,10 @@ val ENTRANCE_STREAMS = listOf(
         )
     )
 )
+
+/** Code-based thumbnail cover for an Entrance exam year card ("2014".."2019"). */
+fun entranceYearCover(year: String): String =
+    codeCoverUri("entrance-year/$year")
 
 /** Same shape as the website helper `entranceScope`, but for the page address. */
 fun entranceYearPath(streamId: String, subjectId: String, year: String): String =
