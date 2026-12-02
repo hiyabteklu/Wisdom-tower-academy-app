@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import coil.Coil
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -104,7 +105,14 @@ class WisdomTowerApplication : Application(), ImageLoaderFactory {
         }
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                // FLAG_SECURE: blocks screenshots, screen recording and the recent-apps preview for every screen.
+                // Set here so it applies to every activity, including MainActivity, without opening that file.
+                activity.window.setFlags(
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                    WindowManager.LayoutParams.FLAG_SECURE
+                )
+            }
             override fun onActivityStarted(activity: Activity) {}
             override fun onActivityResumed(activity: Activity) {
                 AuthStateManager.onAppForeground(activity)

@@ -119,10 +119,10 @@ fun AcademyLaunchScreen(
     )
     val percentInt = (animatedFraction * 100f).toInt().coerceIn(1, 100)
     val resolvedStage = stageText ?: when {
-        percentInt < 28 -> "Verifying"
-        percentInt < 56 -> "Indexing"
-        percentInt < 86 -> "Syncing"
-        else -> "Ready"
+        percentInt < 28 -> "Getting your books ready"
+        percentInt < 56 -> "Getting your notes ready"
+        percentInt < 86 -> "Getting your exams ready"
+        else -> "Almost ready"
     }
 
     val appear = remember { Animatable(0f) }
@@ -230,13 +230,13 @@ fun AcademyLaunchScreen(
             }
         }
 
-        // Bottom HUD: one line of text, percent never wraps
+        // HUD sits well above the bottom edge; one line of text, percent never wraps
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 32.dp, vertical = 36.dp),
+                .padding(start = 32.dp, end = 32.dp, top = 36.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -287,7 +287,7 @@ fun AcademyLaunchScreen(
             Text(
                 text = resolvedStage,
                 fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = WisdomMuted
             )
