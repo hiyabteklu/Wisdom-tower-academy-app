@@ -5,11 +5,13 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -71,11 +73,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.content.ContentAccess
@@ -295,8 +300,9 @@ val OTHER_RESOURCES: List<ResourceGuide>
         ResourceGuide("Scholarships Guide", "/academy/scholarships", Icons.Default.School, WisdomAccentRose)
     )
 
-private val HORIZONTAL_CARD_WIDTH = 264.dp
-private val HORIZONTAL_CARD_SPACING = 14.dp
+private val RESOURCE_CARD_HEIGHT = 156.dp
+private val RESOURCE_CARD_SPACING = 12.dp
+private val RESOURCE_SCREEN_PAD = 16.dp
 
 @Composable
 fun HomeScreen(
@@ -835,6 +841,7 @@ private fun buildSuccessStoriesSectionCards(
  * - Scrolls itself by one card when it first appears on screen so the student notices it can scroll.
  *   Happens once per row, and stops immediately on touch.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ResourceHorizontalSection(
     guide: ResourceGuide,
@@ -844,6 +851,9 @@ private fun ResourceHorizontalSection(
     onOpenCard: (ResourceSectionCardData) -> Unit
 ) {
     val rowState = rememberLazyListState()
+    // Column width = screen - 16 start padding - 12 gap - 28 peek of the next column.
+    val columnWidth = (LocalConfiguration.current.screenWidthDp - 56).coerceIn(240, 440).dp
+    val pairs = remember(cards) { cards.chunked(2) }
     val density = LocalDensity.current
     var hasAutoScrolled by rememberSaveable(guide.path) { mutableStateOf(false) }
     var userTouched by remember(guide.path) { mutableStateOf(false) }
@@ -862,7 +872,11 @@ private fun ResourceHorizontalSection(
             delay(480L + (sectionIndex % 3) * 110L)
             if (!userTouched && !hasAutoScrolled) {
                 hasAutoScrolled = true
-                val targetPx = with(density) { (HORIZONTAL_CARD_WIDTH + HORIZONTAL_CARD_SPACING).toPx() }
+                val firstItem = rowState.layoutInfo.visibleItemsInfo.firstOrNull()
+                val targetPx = with(density) {
+                    ((firstItem?.size ?: 0) + RESOURCE_CARD_SPACING.roundToPx()).toFloat()
+                }
+                if (targetPx <= 0f) return@LaunchedEffect
                 try {
                     val steps = 28
                     val stepDurationMs = 18L
@@ -966,8 +980,9 @@ private fun ResourceHorizontalSection(
 
         LazyRow(
             state = rowState,
+            flingBehavior = rememberSnapFlingBehavior(rowState),
             modifier = Modifier
-                .fillMaxWidth()
+                .bleedPastScreenPadding(RESOURCE_SCREEN_PAD)
                 .pointerInput(guide.path) {
                     awaitPointerEventScope {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -975,26 +990,47 @@ private fun ResourceHorizontalSection(
                         hasAutoScrolled = true
                     }
                 },
-            horizontalArrangement = Arrangement.spacedBy(HORIZONTAL_CARD_SPACING),
-            contentPadding = PaddingValues(end = 16.dp)
+            horizontalArrangement = Arrangement.spacedBy(RESOURCE_CARD_SPACING),
+            contentPadding = PaddingValues(horizontal = RESOURCE_SCREEN_PAD)
         ) {
             itemsIndexed(
-                items = cards,
-                key = { _, card -> card.id }
-            ) { _, card ->
-                if (card.universityId != null) {
-                    UniversityHorizontalCard(
-                        card = card,
-                        onClick = { onOpenCard(card) }
-                    )
-                } else {
-                    ResourceSectionCard(
-                        card = card,
-                        onClick = { onOpenCard(card) }
-                    )
+                items = pairs,
+                key = { _, pair -> pair.first().id }
+            ) { _, pair ->
+                // One snap target = one column of two stacked cards.
+                Column(
+                    modifier = Modifier.width(columnWidth),
+                    verticalArrangement = Arrangement.spacedBy(RESOURCE_CARD_SPACING)
+                ) {
+                    pair.forEach { card ->
+                        if (card.universityId != null) {
+                            UniversityHorizontalCard(
+                                card = card,
+                                onClick = { onOpenCard(card) }
+                            )
+                        } else {
+                            ResourceSectionCard(
+                                card = card,
+                                onClick = { onOpenCard(card) }
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * Lets a row grow 16dp past each side of the screen padding so its cards slide to the real screen edge
+ * (a LazyRow clips to its own bounds; inside the padded list that was 16dp short of the screen).
+ */
+private fun Modifier.bleedPastScreenPadding(pad: Dp): Modifier = this.layout { measurable, constraints ->
+    val extra = (pad * 2).roundToPx()
+    val wide = constraints.maxWidth + extra
+    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+    layout(constraints.maxWidth, placeable.height) {
+        placeable.place(-extra / 2, 0)
     }
 }
 
@@ -1021,8 +1057,8 @@ private fun UniversityHorizontalCard(
 
     Column(
         modifier = Modifier
-            .width(HORIZONTAL_CARD_WIDTH)
-            .height(196.dp)
+            .fillMaxWidth()
+            .height(RESOURCE_CARD_HEIGHT)
             .wisdomCardSource(cardSource)
             .graphicsLayer {
                 scaleX = pressScale
@@ -1107,16 +1143,6 @@ private fun UniversityHorizontalCard(
                     )
                 }
             }
-
-            Text(
-                text = card.subtitle,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 12.5.sp,
-                lineHeight = 17.5.sp,
-                color = WisdomMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
 
         Row(
@@ -1185,8 +1211,8 @@ private fun ResourceSectionCard(
 
     Column(
         modifier = Modifier
-            .width(HORIZONTAL_CARD_WIDTH)
-            .height(196.dp)
+            .fillMaxWidth()
+            .height(RESOURCE_CARD_HEIGHT)
             .wisdomCardSource(cardSource)
             .graphicsLayer {
                 scaleX = pressScale
@@ -1261,16 +1287,6 @@ private fun ResourceSectionCard(
                 lineHeight = 21.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = WisdomInk,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Text(
-                text = card.subtitle,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 12.5.sp,
-                lineHeight = 17.5.sp,
-                color = WisdomMuted,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
