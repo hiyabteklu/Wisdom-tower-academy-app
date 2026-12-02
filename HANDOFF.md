@@ -1,5 +1,6 @@
 # Handoff (current status only)
 CLOSED: repo-cleanup / APK-size task (owner decision 2026-11-27). Nothing pending from it.
+NEXT (owner order 2026-12-02): execute docs/LAST_PLAN.md = (1) Home "Other resources" cards in neutral palette colours, (2) fix the vertical scroll freezing after a horizontal swipe on those rows, (3) remove the splash sparkles/glow, all in one push to main. NOT started, nothing compiled.
 PATCH READY (2026-12-02): scripts/patch_home_two_row_snap.py = Home "Other resources" as 2 rows + snap scrolling (HomeScreen.kt). UNTESTED: not applied, not compiled. Owner runs Actions > Apply pending patches with a new branch name, checks the build, tests on phone, then merges. Not logged in docs/ECE_STATUS.md (not read).
 TASK (2026-12-02): splash + onboarding redesign. Plan: docs/SPLASH_ONBOARDING_PLAN.md.
 DONE on main (owner asked for everything at once, no small slices), NOT yet compiled or tested on a device:
