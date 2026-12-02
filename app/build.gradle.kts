@@ -11,6 +11,12 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+// BUILD FIX (Gradle 9): the old `setProperty("archivesBaseName", ...)` was removed in Gradle 9 and failed with
+// "Could not set unknown property 'archivesBaseName'". The replacement is the `base` extension.
+base {
+  archivesName.set("Wisdom-tower-academy")
+}
+
 android {
   namespace = "com.wisdomtower.academy"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -23,7 +29,6 @@ android {
     versionName = "1.1.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    setProperty("archivesBaseName", "Wisdom-tower-academy")
 
     // TELEGRAM BUILD SWITCH (owner order 2026-10-23, docs/TELEGRAM_PAID_BUILD_PLAN.md): false for the Play Store build,
     // true only when Gradle runs with -PpaidUi=true (the CI step "Build Telegram APK"). Paid screens read BuildConfig.PAID_UI.
