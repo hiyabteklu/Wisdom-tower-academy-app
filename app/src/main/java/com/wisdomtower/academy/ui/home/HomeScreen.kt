@@ -5,13 +5,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -28,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -63,20 +62,19 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.content.ContentAccess
@@ -95,7 +93,6 @@ import com.wisdomtower.academy.ui.packages.OpenCard
 import com.wisdomtower.academy.ui.packages.OpenCardLayout
 import com.wisdomtower.academy.ui.packages.codeCoverUri
 import com.wisdomtower.academy.ui.packages.eceYearCover
-import com.wisdomtower.academy.ui.packages.openGrid
 import com.wisdomtower.academy.ui.study.HubGateDialog
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
@@ -122,8 +119,11 @@ import com.wisdomtower.academy.ui.theme.wisdomHeaderParallax
 import com.wisdomtower.academy.ui.theme.wisdomPressClickable
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -300,6 +300,41 @@ private val RESOURCE_CARD_HEIGHT = 156.dp
 private val RESOURCE_CARD_SPACING = 12.dp
 private val RESOURCE_SCREEN_PAD = 16.dp
 
+/**
+ * Two cards per row, same look and same entrance as `openGrid` (ui/packages/OpenCard.kt), but each row pads itself with
+ * the 16 dp screen margin. FREEZE FIX (2026-12-02): the Home LazyColumn now has NO horizontal contentPadding, so the
+ * horizontal rows under "Other resources" can use the full screen width on their own, without the old negative-offset
+ * layout hack. Only Home uses this; every other screen keeps `openGrid`.
+ */
+private fun <T> LazyListScope.homeOpenGrid(
+    prefix: String,
+    list: List<T>,
+    card: @Composable (T) -> Unit
+) {
+    items(
+        count = (list.size + 1) / 2,
+        key = { rowIndex -> "${prefix}_row_$rowIndex" }
+    ) { rowIndex ->
+        val first = list[rowIndex * 2]
+        val second = list.getOrNull(rowIndex * 2 + 1)
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = RESOURCE_SCREEN_PAD)
+                .wisdomReveal("${prefix}_row_$rowIndex", rowIndex),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) { card(first) }
+            if (second != null) {
+                Box(modifier = Modifier.weight(1f)) { card(second) }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -341,25 +376,34 @@ fun HomeScreen(
         // Atmospheric radial background
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
+        // No horizontal contentPadding here (freeze fix): every item adds its own 16 dp side margin, except the
+        // horizontal rows of "Other resources", which run edge to edge and pad their own content.
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().wisdomScreenEntrance(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+            contentPadding = PaddingValues(vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             // 1. Signed out only: one row, "New here? Create a free account" + "Sign in".
             if (!isLoggedIn) {
                 item(key = "hero_section") {
-                    HeroSection(
-                        onSignIn = { onNavigateToUrl("/login") },
-                        onSignUp = { onNavigateToUrl("/signup") }
-                    )
+                    Box(modifier = Modifier.padding(horizontal = RESOURCE_SCREEN_PAD)) {
+                        HeroSection(
+                            onSignIn = { onNavigateToUrl("/login") },
+                            onSignUp = { onNavigateToUrl("/signup") }
+                        )
+                    }
                 }
             }
 
             // 2. Welcome card: the shared card layout (picture, title, Open).
             item(key = "welcome_card") {
-                Box(modifier = Modifier.wisdomHeaderParallax(listState, "welcome_card").wisdomReveal("home_welcome_card", 0)) {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = RESOURCE_SCREEN_PAD)
+                        .wisdomHeaderParallax(listState, "welcome_card")
+                        .wisdomReveal("home_welcome_card", 0)
+                ) {
                     if (isLoggedIn) {
                         OpenCardLayout(
                             image = bannerImage,
@@ -377,8 +421,8 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Program cards: the shared OpenCard, two per row (each row already rises in through openGrid)
-            openGrid("programs", programs) { program ->
+            // 3. Program cards: the shared OpenCard, two per row (each row already rises in through homeOpenGrid)
+            homeOpenGrid("programs", programs) { program ->
                 OpenCard(program.name, program.assetImage) {
                     if (program.id == "gat" || program.id == "exit-exam") {
                         comingSoonProgram = program.name
@@ -398,6 +442,7 @@ fun HomeScreen(
                     fontWeight = FontWeight.Black,
                     color = WisdomTextPrimary,
                     modifier = Modifier
+                        .padding(horizontal = RESOURCE_SCREEN_PAD)
                         .wisdomReveal("home_resources_header", 0)
                         .padding(top = 10.dp, bottom = 2.dp)
                 )
@@ -832,13 +877,15 @@ private fun buildSuccessStoriesSectionCards(
 
 /**
  * One vertical section under "Other resources":
- * - Big section heading + "Explore" action, all in the single brand accent.
- * - Horizontally scrolling, snapping row of two-card columns beneath it.
+ * - Big section heading + "Explore" action, all in the single brand accent (padded 16 dp from the screen edge).
+ * - Horizontally scrolling row of two-card columns beneath it. The row is the full screen width and pads its own
+ *   content by 16 dp, so cards slide to the real screen edge. FREEZE FIX (2026-12-02, second pass): the old negative
+ *   offset layout hack (bleedPastScreenPadding) and the snap fling behaviour were removed. They were the two remaining
+ *   suspects for the page scroll freezing after a horizontal swipe. A plain scroll plus a small "settle" effect now
+ *   brings the nearest column to the start when the row stops.
  * - Scrolls itself by one column once, when the row first appears, as a hint. It is ONE animation (no loop of small
- *   scrolls) and it stops the moment the row is touched or dragged. LAST_PLAN: the old loop and the custom touch
- *   listener were the main suspects for the page scroll freezing after a horizontal swipe.
+ *   scrolls) and it stops the moment the row is touched or dragged.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ResourceHorizontalSection(
     guide: ResourceGuide,
@@ -875,6 +922,27 @@ private fun ResourceHorizontalSection(
         }
     }
 
+    // Settle: when the row stops moving (after a swipe or a fling), glide to the nearest column so a whole column
+    // rests at the start. Not at the very end of the row. A touch during the glide simply takes over.
+    LaunchedEffect(rowState, pairs.size) {
+        snapshotFlow { rowState.isScrollInProgress }.collect { moving ->
+            if (!moving && pairs.size > 1 && rowState.canScrollForward) {
+                val offset = rowState.firstVisibleItemScrollOffset
+                val width = rowState.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
+                if (offset > 0 && width > 0) {
+                    val first = rowState.firstVisibleItemIndex
+                    val target = if (offset > width / 2) first + 1 else first
+                    try {
+                        rowState.animateScrollToItem(target.coerceIn(0, pairs.lastIndex))
+                    } catch (e: CancellationException) {
+                        // The finger took over (or the screen left): keep listening unless this effect is really cancelled.
+                        currentCoroutineContext().ensureActive()
+                    }
+                }
+            }
+        }
+    }
+
     val headerCardSource = rememberWisdomCardSource()
     val accent = WisdomCyan
 
@@ -887,6 +955,7 @@ private fun ResourceHorizontalSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = RESOURCE_SCREEN_PAD)
                 .wisdomCardSource(headerCardSource)
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(
@@ -959,8 +1028,7 @@ private fun ResourceHorizontalSection(
 
         LazyRow(
             state = rowState,
-            flingBehavior = rememberSnapFlingBehavior(rowState),
-            modifier = Modifier.bleedPastScreenPadding(RESOURCE_SCREEN_PAD),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(RESOURCE_CARD_SPACING),
             contentPadding = PaddingValues(horizontal = RESOURCE_SCREEN_PAD)
         ) {
@@ -968,7 +1036,7 @@ private fun ResourceHorizontalSection(
                 items = pairs,
                 key = { _, pair -> pair.first().id }
             ) { _, pair ->
-                // One snap target = one column of two stacked cards.
+                // One column of two stacked cards.
                 Column(
                     modifier = Modifier.width(columnWidth),
                     verticalArrangement = Arrangement.spacedBy(RESOURCE_CARD_SPACING)
@@ -989,19 +1057,6 @@ private fun ResourceHorizontalSection(
                 }
             }
         }
-    }
-}
-
-/**
- * Lets a row grow 16dp past each side of the screen padding so its cards slide to the real screen edge
- * (a LazyRow clips to its own bounds; inside the padded list that was 16dp short of the screen).
- */
-private fun Modifier.bleedPastScreenPadding(pad: Dp): Modifier = this.layout { measurable, constraints ->
-    val extra = (pad * 2).roundToPx()
-    val wide = constraints.maxWidth + extra
-    val placeable = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
-    layout(constraints.maxWidth, placeable.height) {
-        placeable.place(-extra / 2, 0)
     }
 }
 

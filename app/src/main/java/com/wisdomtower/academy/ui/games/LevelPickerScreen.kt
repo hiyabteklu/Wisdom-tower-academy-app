@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,6 +47,11 @@ import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
  * is always built from the real tuning numbers and can never disagree with the game.
  * Slice R3 (first part): [bestFor] gives the best result kept on this phone for a level (null = never played); a card
  * with a result shows "Best" stars and how many times it was played.
+ *
+ * PLAY BUTTON FIX (2026-12-02, owner: the Play button was sometimes cut off at the bottom, on small phones and on the
+ * owner's phone): the three level cards now sit in their own scrollable area that takes whatever height is left, and the
+ * Play button is pinned under it, outside the scroll. So the Play button is always on screen, whatever the phone height,
+ * font size or number of "Best" lines; if the cards do not fit they scroll instead of pushing the button out.
  */
 @Composable
 fun LevelPickerScreen(
@@ -87,7 +94,14 @@ fun LevelPickerScreen(
             )
             Spacer(Modifier.height(16.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // The cards take the height that is left and scroll when they do not fit.
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 for (level in GameLevel.values()) {
                     val best = remember(level) { bestFor(level) }
                     LevelCard(
@@ -100,8 +114,9 @@ fun LevelPickerScreen(
                 }
             }
 
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(12.dp))
 
+            // Pinned: always visible.
             val playShape = RoundedCornerShape(28.dp)
             Box(
                 Modifier.wisdomTouchFeel()
