@@ -191,6 +191,11 @@ class CourseLocks internal constructor(
  * 2026-11-05 (docs/PLAN_2026-11-05_PACKAGES_WIRING.md): [unlockPackageIds] now knows `gat` and `exit-exam`, so a student
  * who owns one of them is no longer shown "Package required" once the admin opens it.
  *
+ * 2026-12-02 (owner): BUNDLES. Owning `freshman` also opens `coc`, and owning `grade-12` also opens
+ * `entrance-questions` (EUEE) at no extra cost ([BUNDLED_WITH] in [ownsPackageId]). Same rule added on the server in
+ * `content_guard.resource_visible` (migration bundle_coc_with_freshman_euee_with_grade12). `my_package_access` is
+ * unchanged. NOT compiled, NOT tested on a device.
+ *
  * STATUS: written, NOT compiled, NOT tested on a device.
  */
 object ContentAccess {
@@ -461,8 +466,15 @@ object ContentAccess {
 
     private val RE_ECE_YEAR_PREFIX = Regex("^ece-y[1-5]-sem-")
 
+    /** Bundles (owner, 2026-12-02): the key package opens with the value package, no extra payment. Same as the server. */
+    private val BUNDLED_WITH = mapOf(
+        "coc" to "freshman",
+        "entrance-questions" to "grade-12"
+    )
+
     private fun ownsPackageId(id: String, packages: Set<String>): Boolean {
         if (id in packages) return true
+        BUNDLED_WITH[id]?.let { owner -> if (owner in packages) return true }
         val year = RE_ECE_YEAR_PREFIX.find(id)?.value ?: return false
         return packages.any { it.startsWith(year) }
     }
