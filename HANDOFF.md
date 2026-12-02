@@ -1,6 +1,8 @@
 # Handoff (current status only)
 CLOSED: repo-cleanup / APK-size task (owner decision 2026-11-27). Nothing pending from it. Owner installed the APK after the cleanup: it works.
-NEW TASK (2026-12-02): redesign splash + onboarding. Plan: docs/SPLASH_ONBOARDING_PLAN.md. Next slice: S1 (splash). Slices done: none.
+NEW TASK (2026-12-02): redesign splash + onboarding. Plan: docs/SPLASH_ONBOARDING_PLAN.md.
+S1 (splash): script scripts/patch_splash_s1.py pushed, UNTESTED against the real repo (logic tested on a fake file only). Owner runs it via Actions > Apply pending patches, branch name splash-s1, then tests on phone and merges. Not logged in docs/ECE_STATUS.md (not read, quota).
+Next after S1 is merged: O1 (see plan). Check HorizontalPager support first.
 Other live plan: docs/ECE_STATUS.md.
 Blocked: none.
 
