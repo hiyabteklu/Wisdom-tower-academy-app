@@ -83,45 +83,43 @@ private enum class PurchaseStep { Offer, Pay, Pending }
 
 /**
  * What the student gets after paying, shown on the Offer step as a "What you get" card with clean bullets.
- * Texts are the owner's own words (2026-12-02). The owner said every package has the same structure and the same
- * service, so EVERY package shows this card. Only the lines about "full year, both semesters" are limited to the ECE
- * year packages (`ece-yN-sem-1` / `ece-yN-sem-2`, where owning one semester unlocks the other); the other packages
- * show a neutral "Included in this package" line instead (nothing about semesters is invented for them).
+ * Owner decision (2026-12-02): the SAME card and the SAME bullets (no subject list) for every package, in this order:
+ * both semesters (Grades 9-12, Freshman, Remedial, ECE years; not UAT), Explain with AI (AI tutor, first highlight),
+ * short notes, question banks, exams, worksheets and previous years' papers (all with verified solutions), all in-app
+ * features and tools at no extra cost, Wisdom Defense and matching games. Freshman adds "COC included" and Grade 12 adds
+ * "EUEE questions included" (Amharic: no extra payment).
  */
 private class PackageBenefits(
-    val headline: String?,
     val subline: String,
     val items: List<String>
 )
 
-/** ECE year packages: `ece-y1-sem-1` ... `ece-y5-sem-2` (owning one semester unlocks the other, so the offer is the full year). */
+/** Packages that cover two semesters: Grades 9-12, Freshman, Remedial and the ECE years (`ece-yN-sem-1` / `ece-yN-sem-2`). */
 private val ECE_YEAR_PACKAGE_ID = Regex("^ece-y[1-5]-sem-[12]$")
 
-/** The same list for every package (owner, 2026-12-02), including unlimited AI credit for the AI tutor. */
-private val PACKAGE_BENEFIT_ITEMS = listOf(
-    "Official books and references",
-    "Short notes",
-    "Flashcards",
-    "Question bank",
-    "Exams",
-    "Worksheets, solved and organized cleanly",
-    "Unlimited AI credit for the AI tutor"
-)
+private fun hasBothSemesters(packageId: String): Boolean =
+    packageId.startsWith("grade-") ||
+        packageId == "freshman" ||
+        packageId == "remedial" ||
+        ECE_YEAR_PACKAGE_ID.matches(packageId)
 
-private fun packageBenefits(packageId: String): PackageBenefits =
-    if (ECE_YEAR_PACKAGE_ID.matches(packageId)) {
-        PackageBenefits(
-            headline = "Full year \u00B7 both semesters",
-            subline = "For all courses in each semester:",
-            items = PACKAGE_BENEFIT_ITEMS
-        )
-    } else {
-        PackageBenefits(
-            headline = null,
-            subline = "Included in this package:",
-            items = PACKAGE_BENEFIT_ITEMS
-        )
+/** Same list for every package; the first line and the last extra line depend on the package. */
+private fun packageBenefits(packageId: String): PackageBenefits {
+    val items = mutableListOf<String>()
+    if (hasBothSemesters(packageId)) items += "Both semesters"
+    items += "Explain with AI: your personal AI tutor, anytime"
+    items += "Short notes"
+    items += "Question banks with verified solutions for every chapter"
+    items += "Exams with verified solutions for every chapter"
+    items += "Worksheets and previous years' papers with verified solutions"
+    items += "All in-app features and tools at no extra cost"
+    items += "Wisdom Defense and matching games"
+    when (packageId) {
+        "freshman" -> items += "COC \u1241\u1325\u122D \u12EB\u1208 \u1270\u1328\u121B\u122A \u12AD\u134D\u12EB"
+        "grade-12" -> items += "EUEE \u1325\u12EB\u1244\u12CE\u127D \u12EB\u1208 \u1270\u1328\u121B\u122A \u12AD\u134D\u12EB"
     }
+    return PackageBenefits(subline = "Included in this package:", items = items)
+}
 
 /**
  * TELEGRAM BUILD ONLY (S2, `docs/PLAN_TELEGRAM_PAID_NATIVE_V2.md`): the native purchase flow, all inside the app, no web
@@ -141,8 +139,7 @@ private fun packageBenefits(packageId: String): PackageBenefits =
  * badge on Pending. Only existing theme colours; icons are Material filled icons (Lock, Close, Check, ContentCopy, AttachFile).
  *
  * WHAT YOU GET (2026-12-02, owner request): the Offer step lists what the package contains, as clean bullets, between
- * the price card and "How it works" (see [packageBenefits]). Same card for every package; includes unlimited AI credit
- * for the AI tutor.
+ * the price card and "How it works" (see [packageBenefits]). Same card for every package.
  *
  * STATUS: written, NOT compiled (redesign and "What you get"), logic compiled and seen working on the owner's phone (Offer screen).
  */
@@ -294,18 +291,7 @@ internal fun PaidPurchaseScreen(packageId: String, price: Double, onClose: () ->
                             val benefits = packageBenefits(packageId)
                             GlassCard {
                                 Text(text = "What you get", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    val headline = benefits.headline
-                                    if (headline != null) {
-                                        Text(
-                                            text = headline,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = WisdomCyan
-                                        )
-                                    }
-                                    Text(text = benefits.subline, fontSize = 13.sp, color = WisdomMuted)
-                                }
+                                Text(text = benefits.subline, fontSize = 13.sp, color = WisdomMuted)
                                 for (item in benefits.items) {
                                     BulletRow(item)
                                 }
