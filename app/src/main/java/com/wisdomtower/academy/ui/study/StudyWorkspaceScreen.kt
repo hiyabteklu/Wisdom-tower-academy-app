@@ -183,7 +183,8 @@ fun StudyWorkspaceScreen(
     basePath: String,
     onBack: () -> Unit,
     onOpenHub: (hubId: String, hubUrl: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSubViewActiveChanged: ((Boolean) -> Unit)? = null
 ) {
     val entranceUrl = remember(basePath) { entranceYearUrl(basePath) }
     val contentScope = remember(basePath) { contentScopePath(basePath) }
@@ -216,6 +217,16 @@ fun StudyWorkspaceScreen(
     }
     var locksResolved by remember(basePath, loggedIn) { mutableStateOf(false) }
     var gateMessage by remember(basePath) { mutableStateOf<GateMessage?>(null) }
+
+    val hasInnerDepth = view != null || gateMessage != null || noContentHub != null
+    SideEffect {
+        onSubViewActiveChanged?.invoke(hasInnerDepth)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            onSubViewActiveChanged?.invoke(false)
+        }
+    }
 
     // P3 (Telegram build): what the "Package required" card needs. Harmless in the Play build (the card ignores it).
     SideEffect {
@@ -287,7 +298,16 @@ fun StudyWorkspaceScreen(
         }
     }
 
-    BackHandler(enabled = view != null && view !is WorkspaceView.Quiz) {
+    BackHandler(enabled = (view != null && view !is WorkspaceView.Quiz) || gateMessage != null || noContentHub != null) {
+        if (noContentHub != null) {
+            noContentHub = null
+            return@BackHandler
+        }
+        if (gateMessage != null) {
+            gateMessage = null
+            if (uatHubDirect) onBack()
+            return@BackHandler
+        }
         val open = view
         if (open is WorkspaceView.HubList && (entranceUrl != null || uatHubDirect)) {
             onBack()

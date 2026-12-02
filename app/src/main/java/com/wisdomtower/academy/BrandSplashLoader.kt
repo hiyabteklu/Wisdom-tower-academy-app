@@ -1,28 +1,67 @@
 package com.wisdomtower.academy
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
+import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.OutfitFontFamily
+import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
+import com.wisdomtower.academy.ui.theme.WisdomAccentViolet
+import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMuted
 
 /**
  * The splash loader (neon rings, spinning gear ticks, animated brand logo in the middle) as a public composable, so
@@ -145,5 +184,228 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
         }
 
         BrandLoader(size = brandSize, showCard = false)
+    }
+}
+
+/**
+ * Full-screen designed launch screen that stays up from the moment the Android system SplashScreen hands off to
+ * Compose until the app and Home screen are ready, with zero blank or transparent frames.
+ * Respects Day / Dark mode and TalkBack accessibility.
+ */
+@Composable
+fun AcademyLaunchScreen(
+    modifier: Modifier = Modifier,
+    statusLabel: String = "Preparing your academic workspace…"
+) {
+    val isDark = AppThemeMode.isDark
+    val bgTop = if (isDark) Color(0xFF040914) else Color(0xFFF5F8FC)
+    val bgMid = if (isDark) Color(0xFF060B15) else Color(0xFFEEF3FA)
+    val bgBottom = if (isDark) Color(0xFF0A1426) else Color(0xFFE5EDF8)
+
+    val transition = rememberInfiniteTransition(label = "launchScreen")
+    val pulse by transition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "launchPulse"
+    )
+    val shimmer by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "launchShimmer"
+    )
+
+    val cyan = WisdomCyan
+    val violet = WisdomAccentViolet
+    val amber = WisdomAccentAmber
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(bgTop, bgMid, bgBottom)))
+            .semantics { contentDescription = "Wisdom Tower Academy, loading" }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            }
+    ) {
+        AtmosphereBackground(modifier = Modifier.fillMaxSize())
+
+        // Architectural background radar / orbital rings
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val minDim = size.minDimension
+            val c = Offset(size.width / 2f, size.height * 0.42f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        cyan.copy(alpha = if (isDark) 0.16f else 0.12f),
+                        violet.copy(alpha = if (isDark) 0.08f else 0.05f),
+                        Color.Transparent
+                    ),
+                    center = c,
+                    radius = minDim * 0.62f * pulse
+                ),
+                radius = minDim * 0.62f * pulse,
+                center = c
+            )
+            drawCircle(
+                color = cyan.copy(alpha = 0.14f),
+                radius = minDim * 0.34f,
+                center = c,
+                style = Stroke(width = 1.dp.toPx())
+            )
+            drawCircle(
+                color = violet.copy(alpha = 0.12f),
+                radius = minDim * 0.46f,
+                center = c,
+                style = Stroke(
+                    width = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 12f), 0f)
+                )
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 28.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top badge pill
+            Row(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .clip(CircleShape)
+                    .background(cyan.copy(alpha = 0.12f))
+                    .border(BorderStroke(1.dp, cyan.copy(alpha = 0.38f)), CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(amber)
+                )
+                Text(
+                    text = "ETHIOPIA'S ACADEMIC EXCELLENCE PLATFORM",
+                    fontFamily = PlusJakartaSansFontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    color = cyan
+                )
+            }
+
+            // Center emblem + brand title + discipline tags
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(188.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BrandSplashLoader(size = 168.dp)
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Wisdom Tower",
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 32.sp,
+                        lineHeight = 36.sp,
+                        fontWeight = FontWeight.Black,
+                        color = WisdomInk,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "A C A D E M Y",
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 4.sp,
+                        color = cyan,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Text(
+                    text = "Grades 9–12 · EUEE · Remedial · Freshman · ECE Y1–Y5 · Exit Exam",
+                    fontFamily = PlusJakartaSansFontFamily,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = WisdomMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+            }
+
+            // Bottom progress indicator card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(WisdomGlassFill)
+                    .border(BorderStroke(1.dp, WisdomBorderWhite), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(WisdomInk.copy(alpha = 0.10f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.45f)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                translationX = (shimmer * 1.4f - 0.2f) * size.width
+                            }
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color.Transparent, cyan, violet, Color.Transparent)
+                                )
+                            )
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = statusLabel,
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WisdomMuted
+                    )
+                }
+            }
+        }
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -130,35 +131,50 @@ fun PackageDetailScreen(
     val isCoc = pkg.id == "coc"
     val hasSubjectList = isFreshman || isEce || isGrade || isRemedial || isEntrance
 
-    // Entrance Questions drill-down state (stream -> subject)
-    var streamId by rememberSaveable { mutableStateOf<String?>(null) }
-    var subjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    val yearKey = remember(pkg.id) {
+        if (isEce) eceTreeYearFor(pkg.id)?.id ?: "y3" else pkg.id
+    }
+
+    // Entrance Questions drill-down state (stream -> subject), keyed by pkg.id so state never leaks across packages
+    var streamId by rememberSaveable(pkg.id) { mutableStateOf<String?>(null) }
+    var subjectId by rememberSaveable(pkg.id) { mutableStateOf<String?>(null) }
     val stream = if (isEntrance) ENTRANCE_STREAMS.firstOrNull { it.id == streamId } else null
     val subject = stream?.subjects?.firstOrNull { it.id == subjectId }
 
-    // ECE drill-down state (semester cards -> that semester's courses). The year (1, 2, 3, 4 or 5) comes from the package id.
-    var eceSemesterId by rememberSaveable { mutableStateOf<String?>(null) }
-    var eceStreamId by rememberSaveable { mutableStateOf<String?>(null) }
-    var cocStreamLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    // ECE drill-down state (semester cards -> stream chooser -> courses), keyed by pkg.id and yearKey so state never leaks
+    var eceSemesterId by rememberSaveable(pkg.id, yearKey) { mutableStateOf<String?>(null) }
+    var eceStreamId by rememberSaveable(pkg.id, yearKey) { mutableStateOf<String?>(null) }
+    var cocStreamLabel by rememberSaveable(pkg.id) { mutableStateOf<String?>(null) }
     val eceYearLabel = if (isEce) eceYearLabelFor(pkg.id) else ECE_YEAR_LABEL
     val eceSemesters = if (isEce) eceSemesterEntriesFor(pkg.id) else emptyList()
     val eceSemester = if (isEce) eceSemesters.firstOrNull { it.id == eceSemesterId } else null
     val eceStream = eceSemester?.streams?.firstOrNull { it.id == eceStreamId }
 
     val goBack: () -> Unit = {
-        if (subject != null) {
-            subjectId = null
-        } else if (stream != null) {
-            streamId = null
-        } else if (eceStream != null) {
-            eceStreamId = null
-        } else if (eceSemester != null) {
-            eceSemesterId = null
-        } else {
-            onBack()
+        when {
+            cocStreamLabel != null -> cocStreamLabel = null
+            subject != null -> subjectId = null
+            stream != null -> {
+                subjectId = null
+                streamId = null
+            }
+            eceStream != null -> eceStreamId = null
+            eceSemester != null -> {
+                eceStreamId = null
+                eceSemesterId = null
+            }
+            else -> onBack()
         }
     }
-    BackHandler(enabled = backEnabled && (stream != null || eceStream != null || eceSemester != null)) { goBack() } // BACKFIX-S7
+    BackHandler(
+        enabled = backEnabled && (
+            cocStreamLabel != null ||
+                subject != null ||
+                stream != null ||
+                eceStream != null ||
+                eceSemester != null
+            )
+    ) { goBack() } // BACKFIX-S7
 
     // ONE small line: where am I (current level only)
     val pageTitle: String = when {
@@ -216,7 +232,10 @@ fun PackageDetailScreen(
             if (isEce) {
                 if (eceSemester == null) {
                     openGrid("ece_semesters", eceSemesters) { sem ->
-                        OpenCard(sem.label, sem.image) { eceSemesterId = sem.id }
+                        OpenCard(sem.label, sem.image) {
+                            eceStreamId = null
+                            eceSemesterId = sem.id
+                        }
                     }
                 } else if (eceSemester.streams.isNotEmpty() && eceStream == null) {
                     // Stream chooser (Year 4 Semester 2, Year 5): one cover card per stream
@@ -272,7 +291,10 @@ fun PackageDetailScreen(
             if (isEntrance) {
                 if (stream == null) {
                     openGrid("entrance_streams", ENTRANCE_STREAMS) { s ->
-                        OpenCard(s.label, s.image) { streamId = s.id }
+                        OpenCard(s.label, s.image) {
+                            subjectId = null
+                            streamId = s.id
+                        }
                     }
                 } else if (subject == null) {
                     openGrid("entrance_subjects", stream.subjects) { sub ->

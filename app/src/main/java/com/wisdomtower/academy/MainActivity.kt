@@ -963,7 +963,7 @@ class MainActivity : ComponentActivity() {
                             onNotificationUrlConsumed = { pendingNotificationUrl.value = null }
                         )
                     } else {
-                        Box(Modifier.fillMaxSize().background(Color(0xFF060B15)))
+                        AcademyLaunchScreen()
                     }
                     UpdateGateState.Unavailable -> UpdateCheckBlocked(
                         onRetry = {
@@ -2016,6 +2016,9 @@ fun MainScreen(
                 // O3: start-up cover again until the first page renders (fail-safe 3.5 s applies again)
                 isInitialLoading = true
                 requestNotificationPermission()
+            },
+            onOpenAuth = {
+                selectedIndex = 3
             }
         )
         return
@@ -2058,9 +2061,17 @@ fun MainScreen(
         } else if (pathPart.contains("/academy/scholarships") || pathPart == "/scholarships") {
             activeGuideSlug = "scholarships"
         } else {
+            val cleanEcePath = pathPart.trimEnd('/')
+            val eceYearMatch = Regex("^/academy/special-packages/electrical-computer-engineering/(?:y([1-5])(?:-(sem-[12]))?|(sem-[12]))$", RegexOption.IGNORE_CASE)
+                .matchEntire(cleanEcePath)
+            val canonicalEcePkgId = eceYearMatch?.let { m ->
+                val yr = m.groupValues[1].ifBlank { "3" }
+                "ece-y$yr-sem-1"
+            }
             val matchedPkg = catalogPackages.find {
                 it.path.equals(pathPart, ignoreCase = true) ||
-                (pathPart.trimEnd('/').equals("/academy/special-packages/electrical-computer-engineering", ignoreCase = true) && it.id == "ece-y3-sem-1") ||
+                (canonicalEcePkgId != null && it.id.equals(canonicalEcePkgId, ignoreCase = true)) ||
+                (cleanEcePath.equals("/academy/special-packages/electrical-computer-engineering", ignoreCase = true) && it.id == "ece-y3-sem-1") ||
                 it.id.equals(pathPart.removePrefix("/academy/"), ignoreCase = true) ||
                 it.id.equals(pathPart.removePrefix("/packages/"), ignoreCase = true)
             }
@@ -3484,7 +3495,15 @@ fun MainScreen(
                 }
 
                 // Native Study Workspace (6 Learning Hubs Depth)
-                WisdomPushLayer(item = activeWorkspace, zIndexValue = 18f, onBack = { activeWorkspace = null }) { currentWs ->
+                var workspaceHasInnerSubView by remember { mutableStateOf(false) }
+                LaunchedEffect(activeWorkspace) {
+                    if (activeWorkspace == null) workspaceHasInnerSubView = false
+                }
+                WisdomPushLayer(
+                    item = activeWorkspace,
+                    zIndexValue = 18f,
+                    onBack = if (workspaceHasInnerSubView) null else ({ activeWorkspace = null })
+                ) { currentWs ->
                     StudyWorkspaceScreen(
                         title = currentWs.first,
                         scopeSubtitle = currentWs.second,
@@ -3500,7 +3519,8 @@ fun MainScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .appBackdrop()
-                            .zIndex(18f)
+                            .zIndex(18f),
+                        onSubViewActiveChanged = { hasInner -> workspaceHasInnerSubView = hasInner }
                     )
                 }
 
@@ -4425,34 +4445,14 @@ fun MainScreen(
         AnimatedVisibility(
             visible = isInitialLoading,
             enter = androidx.compose.animation.EnterTransition.None,
-            exit = fadeOut(tween(220, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(420, easing = FastOutSlowInEasing)),
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(1000f)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .appBackdrop()
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                event.changes.forEach { it.consume() }
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                FuturisticGearRings(
-                    size = 160.dp,
-                    brandSize = 92.dp,
-                    numTicks = 16,
-                    tickInnerRatio = 0.68f,
-                    tickOuterRatio = 0.88f,
-                    tickWidth = 4.dp
-                )
-            }
+            AcademyLaunchScreen(
+                statusLabel = if (isInitiallyOnline) "Preparing your academic workspace…" else "Loading offline academic vault…"
+            )
         }
     }
 }
