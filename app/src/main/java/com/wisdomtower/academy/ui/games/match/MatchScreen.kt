@@ -419,7 +419,8 @@ private fun MatchCardView(
     onClick: () -> Unit
 ) {
     val density = LocalDensity.current.density
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
+    val innerShape = RoundedCornerShape(13.dp)
 
     // New cards scale in.
     val appear = remember { Animatable(if (reduceMotion) 1f else 0.6f) }
@@ -435,8 +436,9 @@ private fun MatchCardView(
     }
     val showBack by remember { derivedStateOf { flip.value > 90f } }
 
-    // Selected card lifts.
-    val lift by animateFloatAsState(if (selected) 1.06f else 1f, tween(if (reduceMotion) 0 else 120), label = "matchLift")
+    // Selected card lifts with subtle 3D pitch tilt.
+    val lift by animateFloatAsState(if (selected) 1.06f else 1f, tween(if (reduceMotion) 0 else 130), label = "matchLift")
+    val pitch by animateFloatAsState(if (selected && !reduceMotion) -5f else 0f, tween(if (reduceMotion) 0 else 130), label = "matchPitch")
 
     // Matched card: green pulse, then shrink and fade (0.14 s each, so the slot is refilled after 0.32 s).
     val pulse = remember { Animatable(0f) }
@@ -472,17 +474,22 @@ private fun MatchCardView(
         hint -> green
         wrong -> Color(0xFFF43F5E)
         selected -> WisdomCyan
-        else -> Color(0x5522E0FF)
+        else -> Color(0x6622E0FF)
     }
-    val baseBg = when {
-        hint -> green.copy(alpha = 0.30f)
-        selected -> Color(0x6622E0FF)
-        wrong -> Color(0x33F43F5E)
-        else -> Color(0x3314243A)
+    val baseBgTop = when {
+        hint -> Color(0x6622C55E)
+        selected -> Color(0x88164E63)
+        wrong -> Color(0x55881337)
+        else -> Color(0x661E3350)
     }
-    val bg = lerp(baseBg, green.copy(alpha = 0.45f), pulse.value)
-    // Glass look: the card is lighter at the top and darker at the bottom.
-    val bgBottom = lerp(bg, Color(0xCC050B14), 0.5f)
+    val baseBgBottom = when {
+        hint -> Color(0x44064E3B)
+        selected -> Color(0xCC082F49)
+        wrong -> Color(0x884C0519)
+        else -> Color(0xCC091322)
+    }
+    val bgTop = lerp(baseBgTop, green.copy(alpha = 0.58f), pulse.value)
+    val bgBottom = lerp(baseBgBottom, Color(0xCC064E3B), pulse.value)
 
     Box(
         modifier = Modifier
@@ -494,41 +501,74 @@ private fun MatchCardView(
                 scaleY = s
                 alpha = exit.value
                 translationX = shake.value * density
+                translationY = if (selected && !reduceMotion) -3f * density else 0f
                 cameraDistance = 12f * density
                 rotationY = flip.value
+                rotationX = pitch
             }
             .shadow(
-                elevation = if (selected) 10.dp else 0.dp,
+                elevation = if (selected || leaving) 12.dp else 4.dp,
                 shape = shape,
-                ambientColor = WisdomCyan,
-                spotColor = WisdomCyan
+                ambientColor = if (leaving) green else WisdomCyan,
+                spotColor = if (leaving) green else WisdomCyan
             )
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(bg, bgBottom)))
-            .border(if (selected || leaving || hint) 4.dp else 2.dp, borderColor, shape)
+            .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
+            .border(if (selected || leaving || hint) 3.dp else 1.5.dp, borderColor, shape)
             .clickable(enabled = !leaving, onClick = onClick)
-            .padding(if (compact) 6.dp else 12.dp),
+            .padding(3.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (showBack) {
-            // Card back: a plain mark that looks the same mirrored, so it is never shown reversed.
-            Text(
-                text = "W",
-                color = WisdomCyan.copy(alpha = 0.55f),
-                fontSize = if (compact) 22.sp else 30.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-        } else {
-            Text(
-                text = text,
-                color = WisdomInk,
-                fontSize = if (compact) 12.sp else 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = if (compact) 5 else 6,
-                overflow = TextOverflow.Ellipsis
-            )
+        // Inner bevel frame for realistic physical card thickness
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(innerShape)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (selected) 0.28f else 0.14f),
+                            Color.Transparent,
+                            borderColor.copy(alpha = 0.18f)
+                        )
+                    ),
+                    shape = innerShape
+                )
+                .padding(if (compact) 5.dp else 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (showBack) {
+                // Ornate symmetrical crest on the card back (looks identical mirrored during flip)
+                Box(
+                    modifier = Modifier
+                        .aspectRatio(1f)
+                        .padding(if (compact) 6.dp else 10.dp)
+                        .graphicsLayer { rotationZ = 45f }
+                        .border(1.5.dp, WisdomCyan.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                        .background(WisdomCyan.copy(alpha = 0.08f), RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "W",
+                        color = WisdomCyan.copy(alpha = 0.75f),
+                        fontSize = if (compact) 20.sp else 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.graphicsLayer { rotationZ = -45f }
+                    )
+                }
+            } else {
+                Text(
+                    text = text,
+                    color = WisdomInk,
+                    fontSize = if (compact) 12.sp else 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (compact) 5 else 6,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

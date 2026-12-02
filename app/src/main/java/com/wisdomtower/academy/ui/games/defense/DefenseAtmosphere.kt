@@ -72,6 +72,24 @@ internal fun DrawScope.drawDefenseAtmosphere(
         center = c2
     )
 
+    // Distant mountain range behind the fortress skyline for deep 3D horizon scale.
+    val mtnColor = Color(0xFF0A1324).copy(alpha = 0.72f)
+    for (peak in 0..5) {
+        val px = w * (0.08f + peak * 0.17f) + (if (reduceMotion) 0f else sin(drift * 0.04f + peak) * w * 0.01f)
+        val pw = w * (0.28f + (peak % 3) * 0.08f)
+        val ph = h * (0.14f + (peak % 2) * 0.06f)
+        val baseY = h * 0.44f
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(tint.al(0.10f), mtnColor, Color.Transparent),
+                startY = baseY - ph,
+                endY = baseY + ph * 0.3f
+            ),
+            topLeft = Offset(px - pw * 0.5f, baseY - ph),
+            size = Size(pw, ph * 1.3f)
+        )
+    }
+
     // Distant fortress skyline: low-contrast silhouettes give the lane a world to sit inside.
     // Keep them on the outer edges and below the glow so the question and enemy silhouettes stay dominant.
     val skylineShift = if (reduceMotion) 0f else drift * 0.006f
@@ -84,16 +102,37 @@ internal fun DrawScope.drawDefenseAtmosphere(
             val bw = w * (0.035f + starRand(seed, 7) * 0.025f)
             val bh = h * (0.07f + starRand(seed, 8) * 0.12f)
             val baseY = h * (0.39f + starRand(seed, 9) * 0.07f)
-            val body = Color(0xFF101C31).copy(alpha = 0.50f + starRand(seed, 10) * 0.16f)
+            val body = Color(0xFF101C31).copy(alpha = 0.56f + starRand(seed, 10) * 0.18f)
             drawRect(body, Offset(x - bw / 2f, baseY - bh), Size(bw, bh))
-            // Small stepped roof makes the silhouettes read as fortress structures, not random blocks.
+            // Small stepped roof and spire make the silhouettes read as citadel towers.
             drawRect(body, Offset(x - bw * 0.34f, baseY - bh - bw * 0.12f), Size(bw * 0.68f, bw * 0.12f))
-            val windowColor = tint.copy(alpha = if (reduceMotion) 0.20f else 0.14f + 0.08f * (0.5f + 0.5f * sin(clock * 0.7f + seed)))
+            drawLine(
+                tint.al(0.22f),
+                Offset(x - bw / 2f, baseY - bh),
+                Offset(x + bw / 2f, baseY - bh),
+                strokeWidth = 1.2f
+            )
+            val windowColor = tint.copy(alpha = if (reduceMotion) 0.22f else 0.16f + 0.10f * (0.5f + 0.5f * sin(clock * 0.7f + seed)))
             if (bw > w * 0.04f) {
                 drawRect(windowColor, Offset(x - bw * 0.18f, baseY - bh * 0.65f), Size(bw * 0.12f, bh * 0.10f))
                 drawRect(windowColor, Offset(x + bw * 0.06f, baseY - bh * 0.65f), Size(bw * 0.12f, bh * 0.10f))
             }
         }
+    }
+
+    // Drifting volumetric horizon mist bands to separate distant towers from the foreground road.
+    for (m in 0..1) {
+        val mistX = w * (0.5f + (if (reduceMotion) 0f else 0.08f * sin(drift * 0.18f + m * 2.1f)))
+        val mistY = h * (0.36f + m * 0.07f)
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, tint.al(0.08f), Color.Transparent),
+                startY = mistY - h * 0.05f,
+                endY = mistY + h * 0.05f
+            ),
+            topLeft = Offset(mistX - w * 0.55f, mistY - h * 0.05f),
+            size = Size(w * 1.1f, h * 0.10f)
+        )
     }
 
     // Stars in 3 layers
@@ -116,9 +155,14 @@ internal fun DrawScope.drawDefenseLaneGlow(w: Float, h: Float, clock: Float, tin
     val topHalf = w * 0.11f
     val botHalf = w * 0.40f
     val pulse = if (reduceMotion) 0.5f else 0.5f + 0.5f * sin(clock * 1.6f)
-    val a = 0.10f + 0.10f * pulse
-    drawLine(tint.al(a), Offset(cx - topHalf, 0f), Offset(cx - botHalf, h), strokeWidth = 14f)
-    drawLine(tint.al(a), Offset(cx + topHalf, 0f), Offset(cx + botHalf, h), strokeWidth = 14f)
-    drawLine(tint.al(a * 0.6f), Offset(cx - topHalf, 0f), Offset(cx - botHalf, h), strokeWidth = 7f)
-    drawLine(tint.al(a * 0.6f), Offset(cx + topHalf, 0f), Offset(cx + botHalf, h), strokeWidth = 7f)
+    val a = 0.11f + 0.11f * pulse
+    // Outer soft aura
+    drawLine(tint.al(a * 0.65f), Offset(cx - topHalf, 0f), Offset(cx - botHalf, h), strokeWidth = 22f)
+    drawLine(tint.al(a * 0.65f), Offset(cx + topHalf, 0f), Offset(cx + botHalf, h), strokeWidth = 22f)
+    // Raised stone curb edge
+    drawLine(tint.al(a), Offset(cx - topHalf, 0f), Offset(cx - botHalf, h), strokeWidth = 12f)
+    drawLine(tint.al(a), Offset(cx + topHalf, 0f), Offset(cx + botHalf, h), strokeWidth = 12f)
+    // Crisp inner rim highlight
+    drawLine(Color.White.al(0.18f + 0.08f * pulse), Offset(cx - topHalf, 0f), Offset(cx - botHalf, h), strokeWidth = 2.5f)
+    drawLine(Color.White.al(0.18f + 0.08f * pulse), Offset(cx + topHalf, 0f), Offset(cx + botHalf, h), strokeWidth = 2.5f)
 }

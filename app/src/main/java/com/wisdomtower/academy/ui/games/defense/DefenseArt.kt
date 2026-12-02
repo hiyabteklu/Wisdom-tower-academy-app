@@ -251,15 +251,34 @@ internal fun DrawScope.drawDefenseEmpire(w: Float, h: Float, clock: Float) {
     )
 }
 
-/** Ring on the ground under the enemy the next shot will hit. */
+/** Ring on the ground under the enemy the next shot will hit: dual lock-on reticle with ticks. */
 internal fun DrawScope.drawDefenseTargetRing(x: Float, footY: Float, unit: Float, clock: Float) {
     val pulse = 0.5f + 0.5f * sin(clock * 6f)
+    val rx = unit * 1.55f
+    val ry = unit * 0.34f
+    // Soft ground glow under the targeted enemy
     drawOval(
-        WisdomCyan.a(0.5f + 0.35f * pulse),
-        Offset(x - unit * 1.5f, footY - unit * 0.3f),
-        Size(unit * 3f, unit * 0.6f),
-        style = Stroke(width = 3f)
+        WisdomCyan.a(0.14f + 0.08f * pulse),
+        Offset(x - rx * 1.15f, footY - ry * 1.15f),
+        Size(rx * 2.3f, ry * 2.3f)
     )
+    // Outer ring
+    drawOval(
+        WisdomCyan.a(0.55f + 0.35f * pulse),
+        Offset(x - rx, footY - ry),
+        Size(rx * 2f, ry * 2f),
+        style = Stroke(width = 2.8f)
+    )
+    // Inner precision ring
+    drawOval(
+        Color.White.a(0.35f + 0.25f * pulse),
+        Offset(x - rx * 0.62f, footY - ry * 0.62f),
+        Size(rx * 1.24f, ry * 1.24f),
+        style = Stroke(width = 1.4f)
+    )
+    // Cardinal crosshair ticks
+    drawLine(WisdomCyan.a(0.8f), Offset(x - rx * 1.22f, footY), Offset(x - rx * 0.82f, footY), strokeWidth = 2f)
+    drawLine(WisdomCyan.a(0.8f), Offset(x + rx * 0.82f, footY), Offset(x + rx * 1.22f, footY), strokeWidth = 2f)
 }
 
 /**
@@ -340,40 +359,66 @@ internal fun DrawScope.drawDefenseEnemy(
 
 private fun DrawScope.drawSlime(x: Float, foot: Float, u: Float, clk: Float, seed: Int, al: Float, skin: DefenseSkin) {
     val bob = sin(clk * 5f + seed)
-    val bw = u * 1.15f
-    val bh = u * 1.5f * (1f + 0.07f * bob)
+    val squash = 1f - 0.05f * bob
+    val bw = u * 1.18f * squash
+    val bh = u * 1.52f * (1f + 0.07f * bob)
     val top = foot - bh
+
+    // Translucent puddle base ring on the ground
+    drawOval(
+        skin.slimeBottom.a(0.38f * al),
+        Offset(x - bw * 1.12f, foot - u * 0.14f),
+        Size(bw * 2.24f, u * 0.28f)
+    )
+
     val body = Path().apply {
         moveTo(x - bw, foot)
-        cubicTo(x - bw * 1.05f, top + bh * 0.15f, x - bw * 0.5f, top, x, top)
-        cubicTo(x + bw * 0.5f, top, x + bw * 1.05f, top + bh * 0.15f, x + bw, foot)
+        cubicTo(x - bw * 1.08f, top + bh * 0.15f, x - bw * 0.52f, top, x, top)
+        cubicTo(x + bw * 0.52f, top, x + bw * 1.08f, top + bh * 0.15f, x + bw, foot)
         close()
     }
     drawPath(
         body,
         Brush.verticalGradient(
-            colors = listOf(skin.slimeTop.a(al), skin.slimeBottom.a(al)),
+            colors = listOf(skin.slimeTop.a(0.92f * al), skin.slimeBottom.a(0.96f * al)),
             startY = top,
             endY = foot
         )
     )
-    // A restrained rim catches the light and separates the slime from the road at small sizes.
+    // Floating inner nucleus (lags slightly behind the outer gelatinous bounce for realism)
+    val coreBob = sin(clk * 5f + seed - 0.55f)
+    val coreCenter = Offset(x, foot - bh * (0.42f + 0.04f * coreBob))
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.a(0.55f * al), skin.slimeTop.a(0.35f * al), Color.Transparent),
+            center = coreCenter,
+            radius = u * 0.55f
+        ),
+        radius = u * 0.55f,
+        center = coreCenter
+    )
+    // Suspended micro-bubbles inside the gel
+    drawCircle(Color.White.a(0.32f * al), u * 0.09f, Offset(x - bw * 0.45f, foot - bh * 0.28f))
+    drawCircle(Color.White.a(0.26f * al), u * 0.07f, Offset(x + bw * 0.48f, foot - bh * 0.34f))
+
+    // Rim light & glossy specular highlight
     drawPath(
         body,
-        Color.White.a(0.28f * al),
-        style = Stroke(width = (u * 0.045f).coerceAtLeast(1f))
+        Color.White.a(0.34f * al),
+        style = Stroke(width = (u * 0.05f).coerceAtLeast(1f))
     )
     drawOval(
-        Color.White.a(0.35f * al),
-        Offset(x - bw * 0.6f, top + bh * 0.12f),
-        Size(bw * 0.55f, bh * 0.2f)
+        Color.White.a(0.42f * al),
+        Offset(x - bw * 0.58f, top + bh * 0.11f),
+        Size(bw * 0.52f, bh * 0.18f)
     )
     val ink = Color(0xFF111827).a(al)
     for (s in floatArrayOf(-1f, 1f)) {
         val ex = x + s * bw * 0.38f
         val ey = top + bh * 0.48f
-        drawCircle(Color.White.a(al), u * 0.24f, Offset(ex, ey))
-        drawCircle(ink, u * 0.11f, Offset(ex, ey + u * 0.05f))
+        drawCircle(Color.White.a(al), u * 0.25f, Offset(ex, ey))
+        drawCircle(ink, u * 0.12f, Offset(ex, ey + u * 0.05f))
+        drawCircle(Color.White.a(0.9f * al), u * 0.045f, Offset(ex - u * 0.04f, ey + u * 0.01f))
         drawLine(
             ink,
             Offset(ex + s * u * 0.32f, ey - u * 0.34f),
@@ -392,20 +437,35 @@ private fun DrawScope.drawBat(x: Float, foot: Float, u: Float, clk: Float, seed:
         moveTo(x + s * u * 0.4f, cy - u * 0.1f)
         quadraticBezierTo(
             x + s * u * 1.4f, cy - u * 0.9f + fl * u * 0.5f,
-            x + s * u * 2.1f, cy - u * 0.2f + fl * u * 0.8f
+            x + s * u * 2.15f, cy - u * 0.2f + fl * u * 0.82f
         )
-        quadraticBezierTo(x + s * u * 1.5f, cy + u * 0.1f, x + s * u * 1.2f, cy + u * 0.6f)
+        quadraticBezierTo(x + s * u * 1.5f, cy + u * 0.1f, x + s * u * 1.2f, cy + u * 0.62f)
         quadraticBezierTo(x + s * u * 0.85f, cy + u * 0.2f, x + s * u * 0.4f, cy + u * 0.45f)
         close()
     }
 
     for (s in floatArrayOf(-1f, 1f)) {
-        // Faint second wing at another flap phase: reads as wing blur.
-        drawPath(wingPath(s, sin(clk * 14f + seed + 1.3f)), wingCol.a(0.30f))
+        // Motion-blurred trailing wing ghost
+        drawPath(wingPath(s, sin(clk * 14f + seed + 1.3f)), wingCol.a(0.28f))
         val wing = wingPath(s, flap)
         drawPath(wing, wingCol)
+        // Articulated wing bone struts inside membrane
+        val tipY = cy - u * 0.2f + flap * u * 0.82f
+        val midRibY = cy + u * 0.55f + flap * u * 0.25f
+        drawLine(
+            Color(0xFFE9D5FF).a(0.32f * al),
+            Offset(x + s * u * 0.45f, cy - u * 0.05f),
+            Offset(x + s * u * 1.2f, midRibY),
+            strokeWidth = (u * 0.03f).coerceAtLeast(0.7f)
+        )
+        drawLine(
+            Color(0xFFE9D5FF).a(0.26f * al),
+            Offset(x + s * u * 0.95f, cy - u * 0.35f + flap * u * 0.35f),
+            Offset(x + s * u * 2.0f, tipY),
+            strokeWidth = (u * 0.03f).coerceAtLeast(0.7f)
+        )
         // Fine edge light keeps the thin wings readable against the dark battlefield.
-        drawPath(wing, Color(0xFFE9D5FF).a(0.48f * al), style = Stroke(width = (u * 0.035f).coerceAtLeast(0.8f)))
+        drawPath(wing, Color(0xFFE9D5FF).a(0.52f * al), style = Stroke(width = (u * 0.038f).coerceAtLeast(0.8f)))
     }
     val bodyTop = skin.batTop.a(al)
     val bodyBottom = skin.batBottom.a(al)
@@ -413,7 +473,7 @@ private fun DrawScope.drawBat(x: Float, foot: Float, u: Float, clk: Float, seed:
         val ear = Path().apply {
             moveTo(x + s * u * 0.15f, cy - u * 0.5f)
             lineTo(x + s * u * 0.55f, cy - u * 0.5f)
-            lineTo(x + s * u * 0.45f, cy - u * 0.95f)
+            lineTo(x + s * u * 0.45f, cy - u * 0.98f)
             close()
         }
         drawPath(ear, bodyBottom)
@@ -421,19 +481,26 @@ private fun DrawScope.drawBat(x: Float, foot: Float, u: Float, clk: Float, seed:
     drawCircle(
         brush = Brush.verticalGradient(
             colors = listOf(bodyTop, bodyBottom),
-            startY = cy - u * 0.6f,
-            endY = cy + u * 0.6f
+            startY = cy - u * 0.62f,
+            endY = cy + u * 0.62f
         ),
-        radius = u * 0.6f,
+        radius = u * 0.62f,
         center = Offset(x, cy)
     )
+    // Chest fur highlight arc
+    drawOval(
+        Color.White.a(0.16f * al),
+        Offset(x - u * 0.34f, cy - u * 0.36f),
+        Size(u * 0.68f, u * 0.32f)
+    )
     for (s in floatArrayOf(-1f, 1f)) {
-        drawCircle(Color(0xFFF43F5E).a(0.35f * al), u * 0.24f, Offset(x + s * u * 0.24f, cy - u * 0.08f))
+        drawCircle(Color(0xFFF43F5E).a(0.40f * al), u * 0.25f, Offset(x + s * u * 0.24f, cy - u * 0.08f))
         drawCircle(Color(0xFFF43F5E).a(al), u * 0.13f, Offset(x + s * u * 0.24f, cy - u * 0.08f))
+        drawCircle(Color.White.a(0.85f * al), u * 0.04f, Offset(x + s * u * 0.22f, cy - u * 0.10f))
         val fang = Path().apply {
             moveTo(x + s * u * 0.2f, cy + u * 0.2f)
             lineTo(x + s * u * 0.08f, cy + u * 0.2f)
-            lineTo(x + s * u * 0.14f, cy + u * 0.42f)
+            lineTo(x + s * u * 0.14f, cy + u * 0.44f)
             close()
         }
         drawPath(fang, Color.White.a(al))
@@ -456,74 +523,82 @@ private fun DrawScope.drawGolem(
     val stone = skin.golemStone.a(al)
     val dark = skin.golemDark.a(al)
     val light = skin.golemLight.a(al)
-    val crack = Color(0xFF1E293B).a(0.8f * al)
-    val bodyTop = f - u * 1.9f
+    val crack = Color(0xFF1E293B).a(0.85f * al)
+    val bodyTop = f - u * 1.92f
+    val leftStride = step * u * 0.12f
+    val rightStride = -step * u * 0.12f
 
     // Stomp dust when a foot hits the ground.
     val contact = abs(step)
-    if (contact < 0.15f) {
-        val k = 1f - contact / 0.15f
-        val dust = Color(0xFFCBD5E1).a(0.28f * k * al)
-        drawCircle(dust, u * (0.12f + 0.22f * (1f - k)), Offset(x - u * 1.05f, foot - u * 0.05f))
-        drawCircle(dust, u * (0.12f + 0.22f * (1f - k)), Offset(x + u * 1.05f, foot - u * 0.05f))
+    if (contact < 0.18f) {
+        val k = 1f - contact / 0.18f
+        val dust = Color(0xFFCBD5E1).a(0.32f * k * al)
+        drawCircle(dust, u * (0.14f + 0.24f * (1f - k)), Offset(x - u * 1.05f, foot - u * 0.05f))
+        drawCircle(dust, u * (0.14f + 0.24f * (1f - k)), Offset(x + u * 1.05f, foot - u * 0.05f))
     }
 
-    // legs
-    drawRoundRect(dark, Offset(x - u * 0.75f, f - u * 0.5f), Size(u * 0.6f, u * 0.5f), CornerRadius(u * 0.1f))
-    drawRoundRect(dark, Offset(x + u * 0.15f, f - u * 0.5f), Size(u * 0.6f, u * 0.5f), CornerRadius(u * 0.1f))
-    // arms
-    drawRoundRect(dark, Offset(x - u * 1.3f, bodyTop + u * 0.55f), Size(u * 0.4f, u * 0.85f), CornerRadius(u * 0.1f))
-    drawRoundRect(dark, Offset(x + u * 0.9f, bodyTop + u * 0.55f), Size(u * 0.4f, u * 0.85f), CornerRadius(u * 0.1f))
-    // body
+    // Articulated legs with alternating stride offset
+    drawRoundRect(dark, Offset(x - u * 0.76f, f - u * 0.52f + leftStride * 0.5f), Size(u * 0.62f, u * 0.52f), CornerRadius(u * 0.12f))
+    drawRoundRect(dark, Offset(x + u * 0.14f, f - u * 0.52f + rightStride * 0.5f), Size(u * 0.62f, u * 0.52f), CornerRadius(u * 0.12f))
+    // Swinging forearms and heavy stone fists
+    drawRoundRect(dark, Offset(x - u * 1.34f, bodyTop + u * 0.52f - leftStride), Size(u * 0.42f, u * 0.88f), CornerRadius(u * 0.12f))
+    drawRoundRect(dark, Offset(x + u * 0.92f, bodyTop + u * 0.52f - rightStride), Size(u * 0.42f, u * 0.88f), CornerRadius(u * 0.12f))
+    drawRoundRect(light, Offset(x - u * 1.38f, bodyTop + u * 1.15f - leftStride), Size(u * 0.50f, u * 0.34f), CornerRadius(u * 0.10f))
+    drawRoundRect(light, Offset(x + u * 0.88f, bodyTop + u * 1.15f - rightStride), Size(u * 0.50f, u * 0.34f), CornerRadius(u * 0.10f))
+
+    // Torso
     drawRoundRect(
-        brush = Brush.verticalGradient(colors = listOf(light, stone), startY = bodyTop, endY = bodyTop + u * 1.45f),
-        topLeft = Offset(x - u * 0.95f, bodyTop),
-        size = Size(u * 1.9f, u * 1.45f),
-        cornerRadius = CornerRadius(u * 0.2f)
+        brush = Brush.verticalGradient(colors = listOf(light, stone, dark), startY = bodyTop, endY = bodyTop + u * 1.48f),
+        topLeft = Offset(x - u * 0.96f, bodyTop),
+        size = Size(u * 1.92f, u * 1.48f),
+        cornerRadius = CornerRadius(u * 0.22f)
     )
-    // A narrow cool highlight gives the stone torso a bevel without making it look metallic.
+    // Stone bevel highlights
     drawLine(
-        Color.White.a(0.22f * al),
+        Color.White.a(0.25f * al),
         Offset(x - u * 0.76f, bodyTop + u * 0.18f),
-        Offset(x - u * 0.76f, bodyTop + u * 1.12f),
-        strokeWidth = u * 0.045f
-    )
-    drawLine(
-        Color(0xFF0F172A).a(0.22f * al),
-        Offset(x + u * 0.78f, bodyTop + u * 0.22f),
-        Offset(x + u * 0.78f, bodyTop + u * 1.20f),
+        Offset(x - u * 0.76f, bodyTop + u * 1.14f),
         strokeWidth = u * 0.05f
     )
-    // shoulders
-    drawRoundRect(light, Offset(x - u * 1.35f, bodyTop - u * 0.05f), Size(u * 0.6f, u * 0.6f), CornerRadius(u * 0.15f))
-    drawRoundRect(light, Offset(x + u * 0.75f, bodyTop - u * 0.05f), Size(u * 0.6f, u * 0.6f), CornerRadius(u * 0.15f))
-    // head
-    drawRoundRect(light, Offset(x - u * 0.5f, bodyTop - u * 0.65f), Size(u * 1.0f, u * 0.75f), CornerRadius(u * 0.15f))
+    drawLine(
+        Color(0xFF0F172A).a(0.26f * al),
+        Offset(x + u * 0.78f, bodyTop + u * 0.22f),
+        Offset(x + u * 0.78f, bodyTop + u * 1.22f),
+        strokeWidth = u * 0.055f
+    )
+    // Massive pauldrons (shoulders)
+    drawRoundRect(light, Offset(x - u * 1.38f, bodyTop - u * 0.06f), Size(u * 0.62f, u * 0.62f), CornerRadius(u * 0.16f))
+    drawRoundRect(light, Offset(x + u * 0.76f, bodyTop - u * 0.06f), Size(u * 0.62f, u * 0.62f), CornerRadius(u * 0.16f))
+    // Head with brow ridge
+    drawRoundRect(light, Offset(x - u * 0.52f, bodyTop - u * 0.66f), Size(u * 1.04f, u * 0.76f), CornerRadius(u * 0.16f))
+    drawLine(dark, Offset(x - u * 0.38f, bodyTop - u * 0.38f), Offset(x + u * 0.38f, bodyTop - u * 0.38f), strokeWidth = u * 0.07f)
     for (s in floatArrayOf(-1f, 1f)) {
-        val c = Offset(x + s * u * 0.2f, bodyTop - u * 0.28f)
-        drawCircle(Color(0xFFFB923C).a(0.35f * al), u * 0.2f, c)
-        drawCircle(Color(0xFFFDBA74).a(al), u * 0.09f, c)
+        val c = Offset(x + s * u * 0.21f, bodyTop - u * 0.27f)
+        drawCircle(Color(0xFFFB923C).a(0.42f * al), u * 0.22f, c)
+        drawCircle(Color(0xFFFDBA74).a(al), u * 0.10f, c)
     }
-    // cracks and core
-    drawLine(crack, Offset(x - u * 0.2f, bodyTop + u * 0.2f), Offset(x + u * 0.05f, bodyTop + u * 0.7f), strokeWidth = u * 0.05f)
-    drawLine(crack, Offset(x + u * 0.5f, bodyTop + u * 0.3f), Offset(x + u * 0.35f, bodyTop + u * 0.8f), strokeWidth = u * 0.05f)
-    drawCircle(Color(0xFFFB923C).a(0.45f * al), u * 0.28f, Offset(x, bodyTop + u * 0.95f))
-    drawCircle(Color(0xFFFDBA74).a(al), u * 0.12f, Offset(x, bodyTop + u * 0.95f))
+    // Glowing magma cracks and chest reactor core
+    val corePulse = 0.75f + 0.25f * sin(clk * 4.5f + seed)
+    drawLine(crack, Offset(x - u * 0.22f, bodyTop + u * 0.2f), Offset(x + u * 0.04f, bodyTop + u * 0.75f), strokeWidth = u * 0.06f)
+    drawLine(Color(0xFFFB923C).a(0.45f * corePulse * al), Offset(x - u * 0.22f, bodyTop + u * 0.2f), Offset(x + u * 0.04f, bodyTop + u * 0.75f), strokeWidth = u * 0.025f)
+    drawLine(crack, Offset(x + u * 0.5f, bodyTop + u * 0.3f), Offset(x + u * 0.32f, bodyTop + u * 0.82f), strokeWidth = u * 0.06f)
+    drawCircle(Color(0xFFFB923C).a(0.52f * corePulse * al), u * 0.32f, Offset(x, bodyTop + u * 0.95f))
+    drawCircle(Color(0xFFFDBA74).a(al), u * 0.14f, Offset(x, bodyTop + u * 0.95f))
 
     // Armor plates (only while armor is left): shoulders go first, the chest plate on the last armor point.
     if (armor >= 2) {
         val gold = Color(0xFFFBBF24).a(al)
-        val plate = Color(0xFFE2E8F0).a(0.75f * al)
-        drawRoundRect(plate, Offset(x - u * 1.42f, bodyTop - u * 0.12f), Size(u * 0.74f, u * 0.5f), CornerRadius(u * 0.12f))
-        drawRoundRect(plate, Offset(x + u * 0.68f, bodyTop - u * 0.12f), Size(u * 0.74f, u * 0.5f), CornerRadius(u * 0.12f))
-        drawRoundRect(gold, Offset(x - u * 1.42f, bodyTop - u * 0.12f), Size(u * 0.74f, u * 0.5f), CornerRadius(u * 0.12f), style = Stroke(width = u * 0.07f))
-        drawRoundRect(gold, Offset(x + u * 0.68f, bodyTop - u * 0.12f), Size(u * 0.74f, u * 0.5f), CornerRadius(u * 0.12f), style = Stroke(width = u * 0.07f))
+        val plate = Color(0xFFE2E8F0).a(0.80f * al)
+        drawRoundRect(plate, Offset(x - u * 1.44f, bodyTop - u * 0.12f), Size(u * 0.76f, u * 0.52f), CornerRadius(u * 0.12f))
+        drawRoundRect(plate, Offset(x + u * 0.68f, bodyTop - u * 0.12f), Size(u * 0.76f, u * 0.52f), CornerRadius(u * 0.12f))
+        drawRoundRect(gold, Offset(x - u * 1.44f, bodyTop - u * 0.12f), Size(u * 0.76f, u * 0.52f), CornerRadius(u * 0.12f), style = Stroke(width = u * 0.075f))
+        drawRoundRect(gold, Offset(x + u * 0.68f, bodyTop - u * 0.12f), Size(u * 0.76f, u * 0.52f), CornerRadius(u * 0.12f), style = Stroke(width = u * 0.075f))
     }
     if (armor >= 1) {
         val gold = Color(0xFFFBBF24).a(al)
-        val plate = Color(0xFFE2E8F0).a(0.75f * al)
-        drawRoundRect(plate, Offset(x - u * 0.8f, bodyTop + u * 0.2f), Size(u * 1.6f, u * 0.85f), CornerRadius(u * 0.14f))
-        drawRoundRect(gold, Offset(x - u * 0.8f, bodyTop + u * 0.2f), Size(u * 1.6f, u * 0.85f), CornerRadius(u * 0.14f), style = Stroke(width = u * 0.07f))
-        drawCircle(Color(0xFFFB923C).a(0.45f * al), u * 0.28f, Offset(x, bodyTop + u * 0.95f))
+        val plate = Color(0xFFE2E8F0).a(0.80f * al)
+        drawRoundRect(plate, Offset(x - u * 0.82f, bodyTop + u * 0.2f), Size(u * 1.64f, u * 0.86f), CornerRadius(u * 0.14f))
+        drawRoundRect(gold, Offset(x - u * 0.82f, bodyTop + u * 0.2f), Size(u * 1.64f, u * 0.86f), CornerRadius(u * 0.14f), style = Stroke(width = u * 0.075f))
+        drawCircle(Color(0xFFFB923C).a(0.5f * al), u * 0.28f, Offset(x, bodyTop + u * 0.95f))
     }
 }

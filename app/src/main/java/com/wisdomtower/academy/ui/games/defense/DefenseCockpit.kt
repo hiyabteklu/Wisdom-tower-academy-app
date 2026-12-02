@@ -289,47 +289,58 @@ private fun DrawScope.drawCockpitConsole(
     val d = 1.dp.toPx()
     val r = 18f * d
     drawRoundRect(
-        brush = Brush.verticalGradient(listOf(Color(0xFF111C2E), Color(0xFF0A1220))),
+        brush = Brush.verticalGradient(listOf(Color(0xFF142238), Color(0xFF0B1424), Color(0xFF070D18))),
         cornerRadius = CornerRadius(r)
     )
     drawRoundRect(
-        color = WisdomCyan.copy(alpha = 0.30f),
+        color = WisdomCyan.copy(alpha = 0.35f),
         cornerRadius = CornerRadius(r),
         style = Stroke(width = 1.5f * d)
     )
+    // Inner machined bevel frame
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.05f),
+        color = Color.White.copy(alpha = 0.07f),
         topLeft = Offset(3f * d, 3f * d),
         size = Size(w - 6f * d, h - 6f * d),
         cornerRadius = CornerRadius(r - 3f * d),
         style = Stroke(width = 1f * d)
     )
+    // Corner telemetry bolts
+    for (cx in floatArrayOf(12f * d, w - 12f * d)) {
+        for (cy in floatArrayOf(10f * d, h - 10f * d)) {
+            drawCircle(WisdomCyan.copy(alpha = 0.35f), 2f * d, Offset(cx, cy))
+        }
+    }
 
-    // Cables at the middle height of both answer rows, both sides.
+    // Dual energy conduits at the middle height of both answer rows, both sides.
     val ys = floatArrayOf(topY + buttonH / 2f, topY + buttonH + gap + buttonH / 2f)
     val leftX = w * SIDE_FRACTION
     val rightX = w * (1f - SIDE_FRACTION)
     val midX = w * 0.5f
-    val stop = w * 0.09f
+    val stop = w * 0.085f
     for ((k, y) in ys.withIndex()) {
-        drawLine(WisdomCyan.copy(alpha = 0.22f), Offset(leftX, y), Offset(midX - stop, y), strokeWidth = 2f * d)
-        drawLine(WisdomCyan.copy(alpha = 0.22f), Offset(rightX, y), Offset(midX + stop, y), strokeWidth = 2f * d)
+        drawLine(WisdomCyan.copy(alpha = 0.26f), Offset(leftX, y), Offset(midX - stop, y), strokeWidth = 2.4f * d)
+        drawLine(WisdomCyan.copy(alpha = 0.26f), Offset(rightX, y), Offset(midX + stop, y), strokeWidth = 2.4f * d)
+        drawLine(Color.White.copy(alpha = 0.08f), Offset(leftX, y - 2.5f * d), Offset(midX - stop, y - 2.5f * d), strokeWidth = 1f * d)
+        drawLine(Color.White.copy(alpha = 0.08f), Offset(rightX, y - 2.5f * d), Offset(midX + stop, y - 2.5f * d), strokeWidth = 1f * d)
         if (!reduceMotion) {
-            val t = (clock * 0.7f + k * 0.5f) % 1f
+            val t = (clock * 0.75f + k * 0.5f) % 1f
             val lx = leftX + (midX - stop - leftX) * t
             val rx = rightX - (rightX - midX - stop) * t
-            val glow = Color(0xFFA5F3FC).copy(alpha = 0.9f * (1f - 0.5f * t))
-            drawCircle(glow, 2.5f * d, Offset(lx, y))
-            drawCircle(glow, 2.5f * d, Offset(rx, y))
+            val glow = Color(0xFFA5F3FC).copy(alpha = 0.92f * (1f - 0.45f * t))
+            drawCircle(WisdomCyan.copy(alpha = 0.35f), 5.5f * d, Offset(lx, y))
+            drawCircle(glow, 2.6f * d, Offset(lx, y))
+            drawCircle(WisdomCyan.copy(alpha = 0.35f), 5.5f * d, Offset(rx, y))
+            drawCircle(glow, 2.6f * d, Offset(rx, y))
         }
     }
 }
 
 /**
  * The cannon, drawn in a canvas [size] wide and [COCKPIT_HEIGHT] tall; the barrel goes above the canvas.
- * Parts: lit base plate with bolts, angular housing with cylinder shading, vents and a pulsing core, then the barrel
- * (turned [aimDeg] around the pivot) with a mantlet, energy rings and a muzzle brake. While a shot flies ([shotProgress]
- * 0..1, null otherwise) the barrel kicks back and the muzzle flashes. With [reduceMotion] there is no kick and no pulse.
+ * Parts: lit base plate with bolts, holographic turret compass arc, angular housing with cylinder shading, vents and a
+ * pulsing core, then the barrel (turned [aimDeg] around the pivot) with a mantlet, energy rings, laser sight and a
+ * muzzle brake. While a shot flies ([shotProgress] 0..1, null otherwise) the barrel kicks back and the muzzle flashes.
  */
 internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, reduceMotion: Boolean, aimDeg: Float) {
     val d = 1.dp.toPx()
@@ -347,12 +358,24 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
     val glowC = Offset(cx, ch - 20f * d)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(WisdomCyan.copy(alpha = 0.22f + 0.10f * pulse), WisdomCyan.copy(alpha = 0f)),
+            colors = listOf(WisdomCyan.copy(alpha = 0.25f + 0.12f * pulse), WisdomCyan.copy(alpha = 0f)),
             center = glowC,
-            radius = cw * 0.75f
+            radius = cw * 0.78f
         ),
-        radius = cw * 0.75f,
+        radius = cw * 0.78f,
         center = glowC
+    )
+
+    // Holographic targeting arc around the turret pivot
+    val arcR = cw * 0.44f
+    drawArc(
+        color = WisdomCyan.copy(alpha = 0.26f + 0.12f * pulse),
+        startAngle = 205f,
+        sweepAngle = 130f,
+        useCenter = false,
+        topLeft = Offset(pivot.x - arcR, pivot.y - arcR),
+        size = Size(arcR * 2f, arcR * 2f),
+        style = Stroke(width = 1.4f * d)
     )
 
     // Base plate.
@@ -364,16 +387,16 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
         lineTo(cx - cw * 0.50f, ch - 2f * d)
         close()
     }
-    drawPath(base, Brush.verticalGradient(listOf(Color(0xFF1C3552), Color(0xFF0B1626)), startY = baseTop, endY = ch))
-    drawPath(base, WisdomCyan.copy(alpha = 0.55f), style = Stroke(width = 1.5f * d))
+    drawPath(base, Brush.verticalGradient(listOf(Color(0xFF1F3B5C), Color(0xFF0B1626)), startY = baseTop, endY = ch))
+    drawPath(base, WisdomCyan.copy(alpha = 0.58f), style = Stroke(width = 1.5f * d))
     for (sx in floatArrayOf(-0.38f, -0.18f, 0.18f, 0.38f)) {
-        drawCircle(Color(0xFF8FB3D1).copy(alpha = 0.7f), 1.6f * d, Offset(cx + cw * sx, baseTop + 12f * d))
+        drawCircle(Color(0xFF8FB3D1).copy(alpha = 0.75f), 1.7f * d, Offset(cx + cw * sx, baseTop + 12f * d))
     }
     drawLine(
-        WisdomCyan.copy(alpha = 0.35f + 0.25f * pulse),
+        WisdomCyan.copy(alpha = 0.40f + 0.25f * pulse),
         Offset(cx - cw * 0.34f, baseTop + 22f * d),
         Offset(cx + cw * 0.34f, baseTop + 22f * d),
-        strokeWidth = 2f * d
+        strokeWidth = 2.2f * d
     )
 
     // Housing.
@@ -392,15 +415,15 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
     drawPath(
         housing,
         Brush.horizontalGradient(
-            colors = listOf(Color(0xFF0D1B2E), Color(0xFF2F628F), Color(0xFF0D1B2E)),
+            colors = listOf(Color(0xFF0D1B2E), Color(0xFF356D9E), Color(0xFF0D1B2E)),
             startX = cx - cw * 0.44f,
             endX = cx + cw * 0.44f
         )
     )
-    drawPath(housing, WisdomCyan.copy(alpha = 0.6f), style = Stroke(width = 1.5f * d))
+    drawPath(housing, WisdomCyan.copy(alpha = 0.65f), style = Stroke(width = 1.5f * d))
     for (s in floatArrayOf(-1f, 1f)) {
         drawLine(
-            Color.White.copy(alpha = 0.12f),
+            Color.White.copy(alpha = 0.14f),
             Offset(cx + s * cw * 0.17f, hTop + hh * 0.34f),
             Offset(cx + s * cw * 0.17f, hBot),
             strokeWidth = 1f * d
@@ -417,18 +440,31 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
     }
     // Core.
     val coreC = Offset(cx, hTop + hh * 0.66f)
-    drawCircle(WisdomCyan.copy(alpha = 0.30f + 0.25f * pulse), cw * 0.13f, coreC)
-    drawCircle(Color(0xFFA5F3FC), cw * 0.065f, coreC)
-    drawCircle(Color.White.copy(alpha = 0.8f), cw * 0.025f, coreC)
+    drawCircle(WisdomCyan.copy(alpha = 0.34f + 0.25f * pulse), cw * 0.14f, coreC)
+    drawCircle(Color(0xFFA5F3FC), cw * 0.07f, coreC)
+    drawCircle(Color.White.copy(alpha = 0.88f), cw * 0.03f, coreC)
 
     // Barrel group, turned around the pivot.
     rotate(aimDeg, pivot) {
         val bw = cw * 0.20f
         val top = pivot.y - barrelLen + kick
         val tubeH = pivot.y - top + 4f * d
+
+        // Faint laser sight beam extending forward from the muzzle into the lane
+        drawLine(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, WisdomCyan.copy(alpha = 0.22f + 0.12f * pulse)),
+                startY = top - 58f * d,
+                endY = top - 2f * d
+            ),
+            start = Offset(cx, top - 58f * d),
+            end = Offset(cx, top - 2f * d),
+            strokeWidth = 1.4f * d
+        )
+
         drawRoundRect(
             brush = Brush.horizontalGradient(
-                colors = listOf(Color(0xFF0F2A44), Color(0xFF4A93C4), Color(0xFF0F2A44)),
+                colors = listOf(Color(0xFF0F2A44), Color(0xFF52A0D4), Color(0xFF0F2A44)),
                 startX = cx - bw / 2f,
                 endX = cx + bw / 2f
             ),
@@ -437,7 +473,7 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
             cornerRadius = CornerRadius(3f * d)
         )
         drawRoundRect(
-            color = WisdomCyan.copy(alpha = 0.6f),
+            color = WisdomCyan.copy(alpha = 0.65f),
             topLeft = Offset(cx - bw / 2f, top),
             size = Size(bw, tubeH),
             cornerRadius = CornerRadius(3f * d),
@@ -445,7 +481,7 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
         )
         // Narrow metallic highlight gives the barrel a clearer cylindrical, machined finish.
         drawLine(
-            Color.White.copy(alpha = 0.24f),
+            Color.White.copy(alpha = 0.28f),
             Offset(cx - bw * 0.22f, top + 7f * d),
             Offset(cx - bw * 0.22f, pivot.y - 13f * d),
             strokeWidth = 1.5f * d
@@ -453,24 +489,24 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
         // Energy rings along the tube.
         for (k in 0..2) {
             val y = top + 26f * d + k * 15f * d
-            val a = if (reduceMotion) 0.7f else 0.35f + 0.55f * (0.5f + 0.5f * sin(clock * 5f - k * 1.2f))
+            val a = if (reduceMotion) 0.7f else 0.38f + 0.55f * (0.5f + 0.5f * sin(clock * 5f - k * 1.2f))
             drawRoundRect(
                 color = Color(0xFFA5F3FC).copy(alpha = a),
-                topLeft = Offset(cx - bw * 0.62f, y),
-                size = Size(bw * 1.24f, 3f * d),
-                cornerRadius = CornerRadius(1.5f * d)
+                topLeft = Offset(cx - bw * 0.64f, y),
+                size = Size(bw * 1.28f, 3.2f * d),
+                cornerRadius = CornerRadius(1.6f * d)
             )
         }
         // Muzzle brake with two slots.
-        val mw = bw * 1.55f
+        val mw = bw * 1.58f
         drawRoundRect(
-            color = Color(0xFF1B3B5C),
+            color = Color(0xFF1E4266),
             topLeft = Offset(cx - mw / 2f, top - 2f * d),
             size = Size(mw, 14f * d),
             cornerRadius = CornerRadius(3f * d)
         )
         drawRoundRect(
-            color = WisdomCyan.copy(alpha = 0.7f),
+            color = WisdomCyan.copy(alpha = 0.75f),
             topLeft = Offset(cx - mw / 2f, top - 2f * d),
             size = Size(mw, 14f * d),
             cornerRadius = CornerRadius(3f * d),
@@ -486,13 +522,13 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
         }
         // Mantlet where the barrel enters the housing.
         drawRoundRect(
-            color = Color(0xFF1B3B5C),
+            color = Color(0xFF1E4266),
             topLeft = Offset(cx - cw * 0.27f, pivot.y - 8f * d),
             size = Size(cw * 0.54f, 16f * d),
             cornerRadius = CornerRadius(6f * d)
         )
         drawRoundRect(
-            color = WisdomCyan.copy(alpha = 0.6f),
+            color = WisdomCyan.copy(alpha = 0.65f),
             topLeft = Offset(cx - cw * 0.27f, pivot.y - 8f * d),
             size = Size(cw * 0.54f, 16f * d),
             cornerRadius = CornerRadius(6f * d),
@@ -501,12 +537,12 @@ internal fun DrawScope.drawDefenseCannon(shotProgress: Float?, clock: Float, red
         // Muzzle flash.
         if (flash > 0f) {
             val tip = Offset(cx, top - 2f * d)
-            val fr = (16f + 30f * flash) * d
+            val fr = (18f + 32f * flash) * d
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.95f * flash),
-                        WisdomCyan.copy(alpha = 0.45f * flash),
+                        Color.White.copy(alpha = 0.98f * flash),
+                        WisdomCyan.copy(alpha = 0.52f * flash),
                         WisdomCyan.copy(alpha = 0f)
                     ),
                     center = tip,
