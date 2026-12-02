@@ -4384,6 +4384,42 @@ fun MainScreen(
                                     }
                                 )
                             }
+                            // TELEGRAM-JOIN (owner order 2026-12-03): "Join us on Telegram" button at the end of the drawer
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Accent.copy(alpha = 0.16f))
+                                    .border(BorderStroke(1.dp, Accent.copy(alpha = 0.55f)), RoundedCornerShape(14.dp))
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        menuExpanded = false
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/wisdom_tower_academy")))
+                                        } catch (_: Exception) {
+                                            Toast.makeText(context, "Could not open Telegram.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = null,
+                                    tint = Accent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Join us on Telegram",
+                                    color = Accent,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
 
                     }
