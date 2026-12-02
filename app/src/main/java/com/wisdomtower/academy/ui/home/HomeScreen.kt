@@ -12,7 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -67,12 +66,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -126,10 +122,8 @@ import com.wisdomtower.academy.ui.theme.wisdomHeaderParallax
 import com.wisdomtower.academy.ui.theme.wisdomPressClickable
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -290,14 +284,16 @@ val HOME_PROGRAMS: List<ProgramItem>
         ),
     )
 
+// LAST_PLAN: the Other resources section is neutral, one accent (WisdomCyan) for every guide. The card builders below
+// still pass their old accent values, but the cards and headers ignore them and draw with WisdomCyan.
 val OTHER_RESOURCES: List<ResourceGuide>
     get() = listOf(
-        ResourceGuide("Success Stories", "/academy/success-stories", Icons.Default.EmojiEvents, WisdomAccentAmber),
+        ResourceGuide("Success Stories", "/academy/success-stories", Icons.Default.EmojiEvents, WisdomCyan),
         ResourceGuide("Study Techniques", "/academy/study-techniques", Icons.Default.Lightbulb, WisdomCyan),
-        ResourceGuide("Campus Life", "/academy/campus-life", Icons.Default.Park, WisdomAccentSky),
-        ResourceGuide("Universities Directory", "/academy/universities", Icons.Default.Apartment, WisdomAccentViolet),
-        ResourceGuide("Departments Guide", "/academy/departments", Icons.AutoMirrored.Filled.MenuBook, WisdomAccentOrange),
-        ResourceGuide("Scholarships Guide", "/academy/scholarships", Icons.Default.School, WisdomAccentRose)
+        ResourceGuide("Campus Life", "/academy/campus-life", Icons.Default.Park, WisdomCyan),
+        ResourceGuide("Universities Directory", "/academy/universities", Icons.Default.Apartment, WisdomCyan),
+        ResourceGuide("Departments Guide", "/academy/departments", Icons.AutoMirrored.Filled.MenuBook, WisdomCyan),
+        ResourceGuide("Scholarships Guide", "/academy/scholarships", Icons.Default.School, WisdomCyan)
     )
 
 private val RESOURCE_CARD_HEIGHT = 156.dp
@@ -836,10 +832,11 @@ private fun buildSuccessStoriesSectionCards(
 
 /**
  * One vertical section under "Other resources":
- * - Big section heading (e.g. "Universities Directory", "Campus Life", "Study Techniques", etc.) + "See all" action.
- * - Horizontally scrolling row of cards beneath it.
- * - Scrolls itself by one card when it first appears on screen so the student notices it can scroll.
- *   Happens once per row, and stops immediately on touch.
+ * - Big section heading + "Explore" action, all in the single brand accent.
+ * - Horizontally scrolling, snapping row of two-card columns beneath it.
+ * - Scrolls itself by one column once, when the row first appears, as a hint. It is ONE animation (no loop of small
+ *   scrolls) and it stops the moment the row is touched or dragged. LAST_PLAN: the old loop and the custom touch
+ *   listener were the main suspects for the page scroll freezing after a horizontal swipe.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -856,48 +853,30 @@ private fun ResourceHorizontalSection(
     val pairs = remember(cards) { cards.chunked(2) }
     val density = LocalDensity.current
     var hasAutoScrolled by rememberSaveable(guide.path) { mutableStateOf(false) }
-    var userTouched by remember(guide.path) { mutableStateOf(false) }
     val isDragged by rowState.interactionSource.collectIsDraggedAsState()
 
     LaunchedEffect(isDragged) {
-        if (isDragged) {
-            userTouched = true
-            hasAutoScrolled = true
-        }
+        if (isDragged) hasAutoScrolled = true
     }
 
-    // Auto-scroll by one card once when this row first enters composition on screen, stopping on touch.
-    LaunchedEffect(guide.path, cards.size) {
-        if (!hasAutoScrolled && !userTouched && cards.size > 1) {
+    LaunchedEffect(guide.path, pairs.size) {
+        if (!hasAutoScrolled && pairs.size > 1) {
             delay(480L + (sectionIndex % 3) * 110L)
-            if (!userTouched && !hasAutoScrolled) {
+            if (!hasAutoScrolled && !rowState.isScrollInProgress) {
                 hasAutoScrolled = true
                 val firstItem = rowState.layoutInfo.visibleItemsInfo.firstOrNull()
                 val targetPx = with(density) {
                     ((firstItem?.size ?: 0) + RESOURCE_CARD_SPACING.roundToPx()).toFloat()
                 }
-                if (targetPx <= 0f) return@LaunchedEffect
-                try {
-                    val steps = 28
-                    val stepDurationMs = 18L
-                    var prevPx = 0f
-                    for (i in 1..steps) {
-                        if (userTouched || !isActive) break
-                        val t = i.toFloat() / steps.toFloat()
-                        val eased = FastOutSlowInEasing.transform(t)
-                        val nowPx = targetPx * eased
-                        val delta = nowPx - prevPx
-                        prevPx = nowPx
-                        rowState.animateScrollBy(delta, tween(durationMillis = stepDurationMs.toInt()))
-                    }
-                } catch (_: CancellationException) {
-                } catch (_: Exception) {
+                if (targetPx > 0f) {
+                    rowState.animateScrollBy(targetPx, tween(450, easing = FastOutSlowInEasing))
                 }
             }
         }
     }
 
     val headerCardSource = rememberWisdomCardSource()
+    val accent = WisdomCyan
 
     Column(
         modifier = Modifier
@@ -930,14 +909,14 @@ private fun ResourceHorizontalSection(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(guide.accentColor.copy(alpha = 0.18f))
-                        .border(BorderStroke(1.dp, guide.accentColor.copy(alpha = 0.45f)), CircleShape),
+                        .background(accent.copy(alpha = 0.12f))
+                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = guide.icon,
                         contentDescription = null,
-                        tint = guide.accentColor,
+                        tint = accent,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -958,8 +937,8 @@ private fun ResourceHorizontalSection(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(guide.accentColor.copy(alpha = 0.14f))
-                    .border(BorderStroke(1.dp, guide.accentColor.copy(alpha = 0.38f)), CircleShape)
+                    .background(accent.copy(alpha = 0.10f))
+                    .border(BorderStroke(1.dp, accent.copy(alpha = 0.28f)), CircleShape)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text(
@@ -967,12 +946,12 @@ private fun ResourceHorizontalSection(
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = guide.accentColor
+                    color = accent
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = guide.accentColor,
+                    tint = accent,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -981,15 +960,7 @@ private fun ResourceHorizontalSection(
         LazyRow(
             state = rowState,
             flingBehavior = rememberSnapFlingBehavior(rowState),
-            modifier = Modifier
-                .bleedPastScreenPadding(RESOURCE_SCREEN_PAD)
-                .pointerInput(guide.path) {
-                    awaitPointerEventScope {
-                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        userTouched = true
-                        hasAutoScrolled = true
-                    }
-                },
+            modifier = Modifier.bleedPastScreenPadding(RESOURCE_SCREEN_PAD),
             horizontalArrangement = Arrangement.spacedBy(RESOURCE_CARD_SPACING),
             contentPadding = PaddingValues(horizontal = RESOURCE_SCREEN_PAD)
         ) {
@@ -1035,9 +1006,8 @@ private fun Modifier.bleedPastScreenPadding(pad: Dp): Modifier = this.layout { m
 }
 
 /**
- * University card in the horizontal Universities Directory row:
- * Shows the university's logo with [UniversityLogoTile], abbreviation badge, full name, student fit/known-for summary,
- * and location.
+ * University card in the horizontal Universities Directory row: logo tile, abbreviation badge, full name, location.
+ * Neutral card surface, one cyan accent.
  */
 @Composable
 private fun UniversityHorizontalCard(
@@ -1052,7 +1022,7 @@ private fun UniversityHorizontalCard(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "uniHorizontalCardPress"
     )
-    val accent = card.accentColor
+    val accent = WisdomCyan
     val shape = RoundedCornerShape(24.dp)
 
     Column(
@@ -1065,15 +1035,8 @@ private fun UniversityHorizontalCard(
                 scaleY = pressScale
             }
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        accent.copy(alpha = 0.20f),
-                        WisdomGlassFill
-                    )
-                )
-            )
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.42f)), shape)
+            .background(WisdomGlassFill)
+            .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -1109,8 +1072,8 @@ private fun UniversityHorizontalCard(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(accent.copy(alpha = 0.18f))
-                                .border(BorderStroke(1.dp, accent.copy(alpha = 0.45f)), CircleShape)
+                                .background(accent.copy(alpha = 0.12f))
+                                .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape)
                                 .padding(horizontal = 10.dp, vertical = 3.dp)
                         ) {
                             Text(
@@ -1126,7 +1089,7 @@ private fun UniversityHorizontalCard(
                             Icon(
                                 imageVector = Icons.Filled.Star,
                                 contentDescription = null,
-                                tint = WisdomAccentAmber,
+                                tint = accent,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -1166,7 +1129,7 @@ private fun UniversityHorizontalCard(
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = WisdomInk.copy(alpha = 0.85f),
+                    color = WisdomMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1192,6 +1155,7 @@ private fun UniversityHorizontalCard(
 
 /**
  * Horizontal card for Campus Life, Study Techniques, Departments Guide, Scholarships Guide, and Success Stories.
+ * Neutral card surface, one cyan accent.
  */
 @Composable
 private fun ResourceSectionCard(
@@ -1206,7 +1170,7 @@ private fun ResourceSectionCard(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "resourceHorizontalCardPress"
     )
-    val accent = card.accentColor
+    val accent = WisdomCyan
     val shape = RoundedCornerShape(24.dp)
 
     Column(
@@ -1219,15 +1183,8 @@ private fun ResourceSectionCard(
                 scaleY = pressScale
             }
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        accent.copy(alpha = 0.18f),
-                        WisdomGlassFill
-                    )
-                )
-            )
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.40f)), shape)
+            .background(WisdomGlassFill)
+            .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -1249,8 +1206,8 @@ private fun ResourceSectionCard(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.16f))
-                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.42f)), CircleShape)
+                        .background(accent.copy(alpha = 0.12f))
+                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape)
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -1267,8 +1224,8 @@ private fun ResourceSectionCard(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.18f))
-                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.45f)), CircleShape),
+                        .background(accent.copy(alpha = 0.12f))
+                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1302,7 +1259,7 @@ private fun ResourceSectionCard(
                 fontFamily = PlusJakartaSansFontFamily,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = accent,
+                color = WisdomMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
