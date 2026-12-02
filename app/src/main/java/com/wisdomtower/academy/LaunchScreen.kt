@@ -1,18 +1,16 @@
 package com.wisdomtower.academy
 
-// SPLASH_S1_V2: alive launch screen. Drifting sparks, glowing logo, rotating tagline, one-line HUD (percent can no longer wrap).
+// SPLASH_S1_V3: clean launch screen. No sparks, no glow (owner order 2026-12-02). Logo loader, rotating tagline, one-line HUD.
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,8 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,8 +53,6 @@ import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 private val launchLines = listOf(
@@ -91,24 +85,6 @@ fun AcademyLaunchScreen(
             repeatMode = RepeatMode.Restart
         ),
         label = "launchFallbackRamp"
-    )
-    val drift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "launchDrift"
-    )
-    val glow by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "launchGlow"
     )
 
     val rawFraction = (progress ?: fallbackRamp).coerceIn(0.05f, 1f)
@@ -152,25 +128,7 @@ fun AcademyLaunchScreen(
                 }
             }
     ) {
-        // Sparks drifting upward, slow and faint
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val count = 22
-            val unit = 1.dp.toPx()
-            for (i in 0 until count) {
-                val seed = (i * 0.61803f) % 1f
-                val x = ((seed * 7.3f) % 1f) * size.width
-                val t = (drift * (0.6f + (i % 4) * 0.2f) + i.toFloat() / count) % 1f
-                val y = size.height * (1f - t)
-                val a = (sin(PI.toFloat() * t) * 0.55f).coerceIn(0f, 1f)
-                drawCircle(
-                    color = WisdomCyan.copy(alpha = a * (if (isDark) 0.8f else 0.5f)),
-                    radius = (1.2f + (i % 3) * 0.9f) * unit,
-                    center = Offset(x, y)
-                )
-            }
-        }
-
-        // Centre: glowing spinner + rotating line
+        // Centre: logo loader + rotating line (plain, no glow)
         Column(
             modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -183,21 +141,6 @@ fun AcademyLaunchScreen(
                         alpha = appear.value
                         scaleX = 0.85f + 0.15f * appear.value
                         scaleY = 0.85f + 0.15f * appear.value
-                    }
-                    .drawBehind {
-                        val r = size.minDimension / 2f
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    WisdomCyan.copy(alpha = 0.30f * glow),
-                                    Color.Transparent
-                                ),
-                                center = center,
-                                radius = r
-                            ),
-                            radius = r,
-                            center = center
-                        )
                     },
                 contentAlignment = Alignment.Center
             ) {
