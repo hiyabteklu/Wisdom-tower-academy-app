@@ -83,11 +83,13 @@ private enum class PurchaseStep { Offer, Pay, Pending }
 
 /**
  * What the student gets after paying, shown on the Offer step as a "What you get" card with clean bullets.
- * Texts are the owner's own words (2026-12-02). A package that is not listed in [packageBenefits] shows no card
- * (nothing is invented); add its text there when the owner gives it.
+ * Texts are the owner's own words (2026-12-02). The owner said every package has the same structure and the same
+ * service, so EVERY package shows this card. Only the lines about "full year, both semesters" are limited to the ECE
+ * year packages (`ece-yN-sem-1` / `ece-yN-sem-2`, where owning one semester unlocks the other); the other packages
+ * show a neutral "Included in this package" line instead (nothing about semesters is invented for them).
  */
 private class PackageBenefits(
-    val headline: String,
+    val headline: String?,
     val subline: String,
     val items: List<String>
 )
@@ -95,29 +97,37 @@ private class PackageBenefits(
 /** ECE year packages: `ece-y1-sem-1` ... `ece-y5-sem-2` (owning one semester unlocks the other, so the offer is the full year). */
 private val ECE_YEAR_PACKAGE_ID = Regex("^ece-y[1-5]-sem-[12]$")
 
-private fun packageBenefits(packageId: String): PackageBenefits? =
+/** The same list for every package (owner, 2026-12-02), including unlimited AI credit for the AI tutor. */
+private val PACKAGE_BENEFIT_ITEMS = listOf(
+    "Official books and references",
+    "Short notes",
+    "Flashcards",
+    "Question bank",
+    "Exams",
+    "Worksheets, solved and organized cleanly",
+    "Unlimited AI credit for the AI tutor"
+)
+
+private fun packageBenefits(packageId: String): PackageBenefits =
     if (ECE_YEAR_PACKAGE_ID.matches(packageId)) {
         PackageBenefits(
             headline = "Full year \u00B7 both semesters",
             subline = "For all courses in each semester:",
-            items = listOf(
-                "Official books and references",
-                "Short notes",
-                "Flashcards",
-                "Question bank",
-                "Exams",
-                "Worksheets, solved and organized cleanly"
-            )
+            items = PACKAGE_BENEFIT_ITEMS
         )
     } else {
-        null
+        PackageBenefits(
+            headline = null,
+            subline = "Included in this package:",
+            items = PACKAGE_BENEFIT_ITEMS
+        )
     }
 
 /**
  * TELEGRAM BUILD ONLY (S2, `docs/PLAN_TELEGRAM_PAID_NATIVE_V2.md`): the native purchase flow, all inside the app, no web
  * page at any point. Shown (by [HubGateDialog]) when a student taps an Owned-only row and the package has a price in the
  * admin dashboard.
- *  1. Offer: package name, price, what you get (ECE year packages), button "Pay".
+ *  1. Offer: package name, price, what you get (every package), button "Pay".
  *  2. Pay: the account cards (logo, name, number with Copy), the instructions, the inquiries line, a transaction id field,
  *     "Attach screenshot" and "Submit". Needs a transaction id or a screenshot.
  *  3. Pending: "Pending. We will approve your request in a few minutes." (also shown at once when this student already
@@ -130,8 +140,9 @@ private fun packageBenefits(packageId: String): PackageBenefits? =
  * with the three real steps of the flow (no invented text), bank cards with a selected check and a copy icon, a big check
  * badge on Pending. Only existing theme colours; icons are Material filled icons (Lock, Close, Check, ContentCopy, AttachFile).
  *
- * WHAT YOU GET (2026-12-02, owner request): the Offer step now lists what the package contains, as clean bullets, between
- * the price card and "How it works" (see [packageBenefits]).
+ * WHAT YOU GET (2026-12-02, owner request): the Offer step lists what the package contains, as clean bullets, between
+ * the price card and "How it works" (see [packageBenefits]). Same card for every package; includes unlimited AI credit
+ * for the AI tutor.
  *
  * STATUS: written, NOT compiled (redesign and "What you get"), logic compiled and seen working on the owner's phone (Offer screen).
  */
@@ -279,23 +290,24 @@ internal fun PaidPurchaseScreen(packageId: String, price: Double, onClose: () ->
                                     textAlign = TextAlign.Center
                                 )
                             }
-                            // What you get: the owner's text for this package, as clean bullets (no card for a package without text)
+                            // What you get: the same clean bullets for every package
                             val benefits = packageBenefits(packageId)
-                            if (benefits != null) {
-                                GlassCard {
-                                    Text(text = "What you get", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            GlassCard {
+                                Text(text = "What you get", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    val headline = benefits.headline
+                                    if (headline != null) {
                                         Text(
-                                            text = benefits.headline,
+                                            text = headline,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = WisdomCyan
                                         )
-                                        Text(text = benefits.subline, fontSize = 13.sp, color = WisdomMuted)
                                     }
-                                    for (item in benefits.items) {
-                                        BulletRow(item)
-                                    }
+                                    Text(text = benefits.subline, fontSize = 13.sp, color = WisdomMuted)
+                                }
+                                for (item in benefits.items) {
+                                    BulletRow(item)
                                 }
                             }
                             // How it works (the three real steps of this flow)
