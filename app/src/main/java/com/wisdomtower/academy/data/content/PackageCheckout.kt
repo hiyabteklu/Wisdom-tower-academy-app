@@ -57,4 +57,13 @@ object PaidCheckout {
             else -> null
         }
     }
+
+    /**
+     * The package that is SOLD for the course at [scope] (2026-12-02, owner): same as [packageIdForScope], except that
+     * EUEE questions (`entrance`) are not sold alone, they come with Grade 12, so the offer is `grade-12`.
+     * Use this ONLY for the purchase offer; lock modes keep using [packageIdForScope] (so `package:entrance-questions`
+     * still decides the lock).
+     */
+    fun offerPackageIdForScope(scope: String): String? =
+        if (scope == "entrance" || scope.startsWith("entrance/")) "grade-12" else packageIdForScope(scope)
 }

@@ -25,14 +25,15 @@ internal fun rememberPaidOffer(): PaidOffer? = rememberPaidOfferForScope(PaidChe
 
 /**
  * Same as [rememberPaidOffer] for an explicit course scope path (2026-12-02: the Games tab has no course page on
- * screen, so it passes the scope of the locked chapter, for example `freshman/physics`).
+ * screen, so it passes the scope of the locked chapter, for example `freshman/physics`). EUEE questions are offered as
+ * Grade 12 ([PaidCheckout.offerPackageIdForScope]).
  */
 @Composable
 internal fun rememberPaidOfferForScope(scope: String?): PaidOffer? {
     if (!BuildConfig.PAID_UI) return null
     val prices by PackagePrices.prices.collectAsState()
     val courseScope = scope ?: return null
-    val packageId = PaidCheckout.packageIdForScope(courseScope) ?: return null
+    val packageId = PaidCheckout.offerPackageIdForScope(courseScope) ?: return null
     val price = prices[packageId] ?: return null
     return PaidOffer(packageId = packageId, price = price)
 }
