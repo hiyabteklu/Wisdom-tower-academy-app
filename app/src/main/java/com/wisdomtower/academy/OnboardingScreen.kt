@@ -953,10 +953,10 @@ private fun UniversitiesVisualPage(animate: Boolean) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 UniversityLogoTile(
-                    universityId = uni.id,
-                    shortName = uni.abbr,
-                    accent = uni.accent,
-                    size = 64.dp
+                    id = uni.id,
+                    abbr = uni.abbr,
+                    size = 64.dp,
+                    ring = uni.accent
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -1024,10 +1024,10 @@ private fun UniversitiesVisualPage(animate: Boolean) {
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 UniversityLogoTile(
-                                    universityId = uni.id,
-                                    shortName = uni.abbr,
-                                    accent = uni.accent,
-                                    size = 44.dp
+                                    id = uni.id,
+                                    abbr = uni.abbr,
+                                    size = 44.dp,
+                                    ring = uni.accent
                                 )
                                 Text(
                                     text = uni.abbr,
@@ -1212,4 +1212,20 @@ private fun ReadyToStartPage(animate: Boolean) {
 
         CleanPageTitle("There's a Better Way\nto Learn!")
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// First-run flag. Public API used by MainActivity (restored: the Dec 2 rewrite of this file dropped it).
+// ---------------------------------------------------------------------------------------------------------------
+
+fun hasCompletedOnboarding(context: android.content.Context): Boolean {
+    return context.getSharedPreferences("wta_prefs", android.content.Context.MODE_PRIVATE)
+        .getBoolean("onboarding_done", false)
+}
+
+fun setOnboardingCompleted(context: android.content.Context) {
+    context.getSharedPreferences("wta_prefs", android.content.Context.MODE_PRIVATE)
+        .edit()
+        .putBoolean("onboarding_done", true)
+        .apply()
 }
