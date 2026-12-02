@@ -21,11 +21,18 @@ internal class PaidOffer(
  * S2 (2026-10-23): the old "Buy now" / "My orders" website opener is gone; [HubGateDialog] shows [PaidPurchaseScreen] instead.
  */
 @Composable
-internal fun rememberPaidOffer(): PaidOffer? {
+internal fun rememberPaidOffer(): PaidOffer? = rememberPaidOfferForScope(PaidCheckout.scope)
+
+/**
+ * Same as [rememberPaidOffer] for an explicit course scope path (2026-12-02: the Games tab has no course page on
+ * screen, so it passes the scope of the locked chapter, for example `freshman/physics`).
+ */
+@Composable
+internal fun rememberPaidOfferForScope(scope: String?): PaidOffer? {
     if (!BuildConfig.PAID_UI) return null
     val prices by PackagePrices.prices.collectAsState()
-    val scope = PaidCheckout.scope ?: return null
-    val packageId = PaidCheckout.packageIdForScope(scope) ?: return null
+    val courseScope = scope ?: return null
+    val packageId = PaidCheckout.packageIdForScope(courseScope) ?: return null
     val price = prices[packageId] ?: return null
     return PaidOffer(packageId = packageId, price = price)
 }

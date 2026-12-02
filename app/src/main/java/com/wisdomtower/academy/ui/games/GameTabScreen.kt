@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.auth.AcademicLevels
 import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.data.content.HubGate
+import com.wisdomtower.academy.data.content.PackagePrices
 import com.wisdomtower.academy.data.games.GameAccess
 import com.wisdomtower.academy.data.games.GameLevel
 import com.wisdomtower.academy.data.games.GameLevelPrefs
@@ -32,6 +33,8 @@ import com.wisdomtower.academy.data.games.GameSetsResult
 import com.wisdomtower.academy.ui.games.defense.WisdomDefenseScreen
 import com.wisdomtower.academy.ui.games.match.MatchScreen
 import com.wisdomtower.academy.ui.packages.NativePackage
+import com.wisdomtower.academy.ui.study.PaidPurchaseScreen
+import com.wisdomtower.academy.ui.study.rememberPaidOfferForScope
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomMuted
@@ -57,6 +60,10 @@ import kotlinx.coroutines.launch
  *
  * 2026-11-28 (A1, docs/PLAN_2026-11-28_SIGNUP_AND_GAMES_NAV.md): a student whose academic level has no games yet
  * (Exit Exam, COC, GAT, EUEE, UAT, Other, see [AcademicLevels.hasGames]) sees a "Coming soon" message instead of the hub.
+ *
+ * 2026-12-02 (owner): a locked game chapter (Package required) opens the SAME native purchase screen as the learning
+ * hubs ([PaidPurchaseScreen]) for the package of that chapter's course ([purchaseScope]). Coming soon, the Play build
+ * and a package without a dashboard price keep the old text message. NOT compiled, NOT tested on a device.
  */
 @Composable
 fun GameTabScreen(
@@ -83,12 +90,16 @@ fun GameTabScreen(
     var gameScope by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Subject path of a locked chapter the student tapped: shows the purchase screen of its package.
+    var purchaseScope by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { GameLaunch.kind = null }
     // Send results that were waiting from an offline game (does nothing when signed out or nothing waits).
     LaunchedEffect(Unit) { GameResultsRepository.flushPending(context) }
+    // Dashboard prices, needed by the purchase screen.
+    LaunchedEffect(Unit) { PackagePrices.refresh() }
 
     BackHandler(
         enabled = pendingMatch != null || activeMatch != null ||
@@ -203,7 +214,10 @@ fun GameTabScreen(
                 GameHubScreen(
                     packageList = enrolledPackages,
                     modifier = Modifier.fillMaxSize(),
-                    onLocked = { gate -> error = GameAccess.message(gate) },
+                    onLocked = { gate, lockedScope ->
+                        if (gate == HubGate.PackageRequired) purchaseScope = lockedScope
+                        else error = GameAccess.message(gate)
+                    },
                     onPlay = { game, scopePath, chapter ->
                         if (game != GameSetsRepository.GAME_MATCH && game != GameSetsRepository.GAME_DEFENSE) {
                             error = "Unknown game."
@@ -216,7 +230,8 @@ fun GameTabScreen(
                             // Authoritative ownership check: nothing is loaded for a chapter that is not open.
                             val gate = GameAccess.gate(scopePath, chapter)
                             if (gate != HubGate.Open) {
-                                error = GameAccess.message(gate)
+                                if (gate == HubGate.PackageRequired) purchaseScope = scopePath
+                                else error = GameAccess.message(gate)
                                 loading = false
                                 return@launch
                             }
@@ -251,6 +266,25 @@ fun GameTabScreen(
                         }
                     }
                 )
+            }
+        }
+
+        // The purchase screen of the package that owns the locked chapter (same screen as the learning hubs).
+        val offerScope = purchaseScope
+        if (offerScope != null) {
+            val offer = rememberPaidOfferForScope(offerScope)
+            if (offer != null) {
+                PaidPurchaseScreen(
+                    packageId = offer.packageId,
+                    price = offer.price,
+                    onClose = { purchaseScope = null }
+                )
+            } else {
+                // Play build or no dashboard price: keep the old text message.
+                LaunchedEffect(offerScope) {
+                    error = GameAccess.message(HubGate.PackageRequired)
+                    purchaseScope = null
+                }
             }
         }
     }
