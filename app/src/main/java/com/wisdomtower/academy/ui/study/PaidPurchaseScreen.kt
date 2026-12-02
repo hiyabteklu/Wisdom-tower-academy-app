@@ -115,8 +115,8 @@ private fun packageBenefits(packageId: String): PackageBenefits {
     items += "All in-app features and tools at no extra cost"
     items += "Wisdom Defense and matching games"
     when (packageId) {
-        "freshman" -> items += "COC \u1241\u1325\u122D \u12EB\u1208 \u1270\u1328\u121B\u122A \u12AD\u134D\u12EB"
-        "grade-12" -> items += "EUEE \u1325\u12EB\u1244\u12CE\u127D \u12EB\u1208 \u1270\u1328\u121B\u122A \u12AD\u134D\u12EB"
+        "freshman" -> items += "COC ያለ ተጨማሪ ክፍያ"
+        "grade-12" -> items += "EUEE ጥያቄዎች ያለ ተጨማሪ ክፍያ"
     }
     return PackageBenefits(subline = "Included in this package:", items = items)
 }
