@@ -82,10 +82,42 @@ import kotlinx.coroutines.launch
 private enum class PurchaseStep { Offer, Pay, Pending }
 
 /**
+ * What the student gets after paying, shown on the Offer step as a "What you get" card with clean bullets.
+ * Texts are the owner's own words (2026-12-02). A package that is not listed in [packageBenefits] shows no card
+ * (nothing is invented); add its text there when the owner gives it.
+ */
+private class PackageBenefits(
+    val headline: String,
+    val subline: String,
+    val items: List<String>
+)
+
+/** ECE year packages: `ece-y1-sem-1` ... `ece-y5-sem-2` (owning one semester unlocks the other, so the offer is the full year). */
+private val ECE_YEAR_PACKAGE_ID = Regex("^ece-y[1-5]-sem-[12]$")
+
+private fun packageBenefits(packageId: String): PackageBenefits? =
+    if (ECE_YEAR_PACKAGE_ID.matches(packageId)) {
+        PackageBenefits(
+            headline = "Full year \u00B7 both semesters",
+            subline = "For all courses in each semester:",
+            items = listOf(
+                "Official books and references",
+                "Short notes",
+                "Flashcards",
+                "Question bank",
+                "Exams",
+                "Worksheets, solved and organized cleanly"
+            )
+        )
+    } else {
+        null
+    }
+
+/**
  * TELEGRAM BUILD ONLY (S2, `docs/PLAN_TELEGRAM_PAID_NATIVE_V2.md`): the native purchase flow, all inside the app, no web
  * page at any point. Shown (by [HubGateDialog]) when a student taps an Owned-only row and the package has a price in the
  * admin dashboard.
- *  1. Offer: package name, price, button "Pay".
+ *  1. Offer: package name, price, what you get (ECE year packages), button "Pay".
  *  2. Pay: the account cards (logo, name, number with Copy), the instructions, the inquiries line, a transaction id field,
  *     "Attach screenshot" and "Submit". Needs a transaction id or a screenshot.
  *  3. Pending: "Pending. We will approve your request in a few minutes." (also shown at once when this student already
@@ -98,7 +130,10 @@ private enum class PurchaseStep { Offer, Pay, Pending }
  * with the three real steps of the flow (no invented text), bank cards with a selected check and a copy icon, a big check
  * badge on Pending. Only existing theme colours; icons are Material filled icons (Lock, Close, Check, ContentCopy, AttachFile).
  *
- * STATUS: written, NOT compiled (redesign), logic compiled and seen working on the owner's phone (Offer screen).
+ * WHAT YOU GET (2026-12-02, owner request): the Offer step now lists what the package contains, as clean bullets, between
+ * the price card and "How it works" (see [packageBenefits]).
+ *
+ * STATUS: written, NOT compiled (redesign and "What you get"), logic compiled and seen working on the owner's phone (Offer screen).
  */
 @Composable
 internal fun PaidPurchaseScreen(packageId: String, price: Double, onClose: () -> Unit) {
@@ -243,6 +278,25 @@ internal fun PaidPurchaseScreen(packageId: String, price: Double, onClose: () ->
                                     color = WisdomMuted,
                                     textAlign = TextAlign.Center
                                 )
+                            }
+                            // What you get: the owner's text for this package, as clean bullets (no card for a package without text)
+                            val benefits = packageBenefits(packageId)
+                            if (benefits != null) {
+                                GlassCard {
+                                    Text(text = "What you get", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = benefits.headline,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = WisdomCyan
+                                        )
+                                        Text(text = benefits.subline, fontSize = 13.sp, color = WisdomMuted)
+                                    }
+                                    for (item in benefits.items) {
+                                        BulletRow(item)
+                                    }
+                                }
                             }
                             // How it works (the three real steps of this flow)
                             GlassCard {
@@ -526,6 +580,22 @@ private fun NumberBadge(number: Int) {
 private fun HowRow(number: Int, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         NumberBadge(number)
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(text = text, fontSize = 14.sp, color = WisdomInk, modifier = Modifier.weight(1f))
+    }
+}
+
+/** One clean bullet of the "What you get" card: a small cyan dot and the line of text. */
+@Composable
+private fun BulletRow(text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Box(
+            modifier = Modifier
+                .padding(top = 7.dp)
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(WisdomCyan)
+        )
         Spacer(modifier = Modifier.width(12.dp))
         Text(text = text, fontSize = 14.sp, color = WisdomInk, modifier = Modifier.weight(1f))
     }
