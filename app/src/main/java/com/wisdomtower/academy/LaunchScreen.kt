@@ -1,15 +1,18 @@
 package com.wisdomtower.academy
 
-// SPLASH_S1_DONE (docs/SPLASH_ONBOARDING_PLAN.md). Minimal launch screen: flat background, spinner, one line, thin HUD.
+// SPLASH_S1_V2: alive launch screen. Drifting sparks, glowing logo, rotating tagline, one-line HUD (percent can no longer wrap).
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,16 +25,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
@@ -47,10 +57,19 @@ import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+
+private val launchLines = listOf(
+    "There's a better way to learn",
+    "Books, notes, exams. One tap.",
+    "Your AI tutor, always ready.",
+    "Grade 9 to graduation."
+)
 
 /**
  * Full-screen launch screen shown from the system splash hand-off until the app is ready.
- * Flat background, the spinner, one line, and a thin "Setting up your workspace" HUD. Respects Day / Night and TalkBack.
  * Parameters are unchanged so the caller in MainActivity needs no edit.
  */
 @Composable
@@ -73,6 +92,24 @@ fun AcademyLaunchScreen(
         ),
         label = "launchFallbackRamp"
     )
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(16000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "launchDrift"
+    )
+    val glow by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "launchGlow"
+    )
 
     val rawFraction = (progress ?: fallbackRamp).coerceIn(0.05f, 1f)
     val animatedFraction by animateFloatAsState(
@@ -90,7 +127,15 @@ fun AcademyLaunchScreen(
 
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        appear.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+        appear.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
+    }
+
+    var lineIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2000)
+            lineIndex = (lineIndex + 1) % launchLines.size
+        }
     }
 
     Box(
@@ -107,31 +152,85 @@ fun AcademyLaunchScreen(
                 }
             }
     ) {
-        // Centre: spinner + one line
+        // Sparks drifting upward, slow and faint
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val count = 22
+            val unit = 1.dp.toPx()
+            for (i in 0 until count) {
+                val seed = (i * 0.61803f) % 1f
+                val x = ((seed * 7.3f) % 1f) * size.width
+                val t = (drift * (0.6f + (i % 4) * 0.2f) + i.toFloat() / count) % 1f
+                val y = size.height * (1f - t)
+                val a = (sin(PI.toFloat() * t) * 0.55f).coerceIn(0f, 1f)
+                drawCircle(
+                    color = WisdomCyan.copy(alpha = a * (if (isDark) 0.8f else 0.5f)),
+                    radius = (1.2f + (i % 3) * 0.9f) * unit,
+                    center = Offset(x, y)
+                )
+            }
+        }
+
+        // Centre: glowing spinner + rotating line
         Column(
             modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(28.dp)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            BrandSplashLoader(size = 120.dp)
-            Text(
-                text = "There's a better way to learn",
-                fontFamily = OutfitFontFamily,
-                fontSize = 20.sp,
-                lineHeight = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = WisdomInk,
-                textAlign = TextAlign.Center,
+            Box(
                 modifier = Modifier
-                    .padding(horizontal = 32.dp)
+                    .size(280.dp)
                     .graphicsLayer {
                         alpha = appear.value
-                        translationY = (1f - appear.value) * 16.dp.toPx()
+                        scaleX = 0.85f + 0.15f * appear.value
+                        scaleY = 0.85f + 0.15f * appear.value
                     }
-            )
+                    .drawBehind {
+                        val r = size.minDimension / 2f
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    WisdomCyan.copy(alpha = 0.30f * glow),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = r
+                            ),
+                            radius = r,
+                            center = center
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                BrandSplashLoader(size = 140.dp)
+            }
+            Box(
+                modifier = Modifier
+                    .height(34.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Crossfade(
+                    targetState = lineIndex,
+                    animationSpec = tween(600),
+                    label = "launchLine"
+                ) { index ->
+                    Text(
+                        text = launchLines[index],
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 22.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = WisdomInk,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
 
-        // Bottom HUD: no card, thin line
+        // Bottom HUD: one line of text, percent never wraps
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -142,22 +241,28 @@ fun AcademyLaunchScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = statusLabel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp),
                     fontFamily = OutfitFontFamily,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = WisdomInk
+                    color = WisdomInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "$percentInt%",
                     fontFamily = OutfitFontFamily,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Black,
-                    color = WisdomCyan
+                    color = WisdomCyan,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             Box(
@@ -172,7 +277,11 @@ fun AcademyLaunchScreen(
                         .fillMaxWidth(animatedFraction)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(WisdomCyan)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(WisdomCyan.copy(alpha = 0.35f), WisdomCyan)
+                            )
+                        )
                 )
             }
             Text(
