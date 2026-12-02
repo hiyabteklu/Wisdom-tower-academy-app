@@ -93,6 +93,9 @@ import kotlinx.coroutines.launch
  * "Coming soon" instead of "Play" and a tap calls [onLocked] (gate from [GameAccess.gates]; display only, the
  * authoritative check is done again in GameTabScreen before a set is loaded; docs/PLAN_2026-11-09_GAMES_OWNERSHIP.md).
  *
+ * 2026-12-02: [onLocked] also receives the subject path of the tapped chapter, so GameTabScreen can open the purchase
+ * screen of the right package.
+ *
  * [onPlay] is called when the student taps a game line that has a set and may be opened.
  *
  * STATUS: [~] written, NOT compiled, NOT tested on a phone.
@@ -101,7 +104,7 @@ import kotlinx.coroutines.launch
 fun GameHubScreen(
     packageList: List<NativePackage>,
     modifier: Modifier = Modifier,
-    onLocked: (gate: HubGate) -> Unit = {},
+    onLocked: (gate: HubGate, scopePath: String) -> Unit = { _, _ -> },
     onPlay: (game: String, scopePath: String, chapter: Int) -> Unit = { _, _, _ -> }
 ) {
     // Position of the student. Plain strings so that rememberSaveable can keep them.
@@ -273,7 +276,7 @@ private fun SubjectStep(kicker: String, packageId: String, onPick: (GameHubSubje
 private fun ChapterStep(
     subject: GameHubSubject,
     onPlay: (String, String, Int) -> Unit,
-    onLocked: (HubGate) -> Unit
+    onLocked: (HubGate, String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -357,7 +360,7 @@ private fun ChapterStep(
                                 bestLine = bestLine,
                                 onClick = {
                                     if (available) {
-                                        if (lockedLabel != null) onLocked(gate)
+                                        if (lockedLabel != null) onLocked(gate, subject.scopePath)
                                         else onPlay(game, subject.scopePath, chapter.chapter)
                                     }
                                 },
