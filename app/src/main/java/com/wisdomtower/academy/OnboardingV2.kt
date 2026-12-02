@@ -89,6 +89,7 @@ import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlinx.coroutines.launch
@@ -96,14 +97,13 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Splash + onboarding redesign (docs/SPLASH_ONBOARDING_PLAN.md, slices O1-O3).
+// Splash + onboarding redesign (docs/SPLASH_ONBOARDING_PLAN.md, slices O1-O3, O4 first polish).
 // Rules: one flat background, one accent (WisdomCyan, amber only as a single highlight), no body text,
 // real finger-following pager, animation starts only when a page is the settled current page.
 
 private const val V2_PAGES = 5
 private val V2_NIGHT = Color(0xFF060B14)
 private val V2_DAY = Color(0xFFF7F9FC)
-private val V2_ON_CYAN = Color(0xFF06101E)
 
 // "45+" and the flagship logos come from the previous onboarding code.
 private val v2Unis = listOf(
@@ -123,7 +123,11 @@ private val v2Unis = listOf(
 @Composable
 private fun v2Bg(): Color = if (AppThemeMode.isDark) V2_NIGHT else V2_DAY
 
-/** 0..1 entrance progress. Plays when the page becomes the settled page; snaps to 1 with reduce-motion. */
+/**
+ * 0..1 entrance progress. Plays when the page becomes the settled page; snaps to 1 with reduce-motion.
+ * O4: a page that is no longer the settled page is reset to 0 (it is off-screen then), so swiping back to a page
+ * never shows it fully drawn first and then collapsing to replay.
+ */
 @Composable
 private fun rememberEntrance(active: Boolean, animate: Boolean, durationMs: Int): Float {
     val progress = remember { Animatable(if (animate) 0f else 1f) }
@@ -133,6 +137,8 @@ private fun rememberEntrance(active: Boolean, animate: Boolean, durationMs: Int)
         } else if (active) {
             progress.snapTo(0f)
             progress.animateTo(1f, tween(durationMs, easing = FastOutSlowInEasing))
+        } else {
+            progress.snapTo(0f)
         }
     }
     return progress.value
@@ -235,6 +241,7 @@ private fun GraduationPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 1500)
     val bg = v2Bg()
     val ink = WisdomInk
+    val onAccent = WisdomDarkOnCyan
     val icons = remember {
         listOf(
             Icons.Filled.School,
@@ -281,7 +288,7 @@ private fun GraduationPage(animate: Boolean, active: Boolean) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = lerp(WisdomMuted, V2_ON_CYAN, lit),
+                            tint = lerp(WisdomMuted, onAccent, lit),
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -295,6 +302,7 @@ private fun GraduationPage(animate: Boolean, active: Boolean) {
 @Composable
 private fun OneTapPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 1100)
+    val onAccent = WisdomDarkOnCyan
     val hubs = remember {
         listOf(
             Icons.AutoMirrored.Filled.MenuBook,
@@ -333,7 +341,7 @@ private fun OneTapPage(animate: Boolean, active: Boolean) {
                 Icon(
                     imageVector = Icons.Filled.School,
                     contentDescription = null,
-                    tint = V2_ON_CYAN,
+                    tint = onAccent,
                     modifier = Modifier.size(30.dp)
                 )
             }
@@ -412,13 +420,13 @@ private fun UniversityPage(animate: Boolean, active: Boolean) {
     PageFrame(title = "Your university.", progress = p) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(36.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             Text(
                 text = "$count+",
                 fontFamily = OutfitFontFamily,
-                fontSize = 88.sp,
-                lineHeight = 92.sp,
+                fontSize = 80.sp,
+                lineHeight = 84.sp,
                 fontWeight = FontWeight.Black,
                 color = WisdomCyan,
                 modifier = Modifier.graphicsLayer { alpha = (p * 3f).coerceAtMost(1f) }
@@ -614,7 +622,7 @@ fun OnboardingV2(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = WisdomCyan,
-                        contentColor = V2_ON_CYAN
+                        contentColor = WisdomDarkOnCyan
                     ),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
