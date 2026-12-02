@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Android 12+ splash: navy background + launcher icon -->
+    <!-- Android 12+ splash: flat night colour + launcher icon (matches the Compose launch screen) -->
     <style name="Theme.MyApplication.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/brand_navy</item>
+        <item name="windowSplashScreenBackground">@color/splash_night</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/brand_navy</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/splash_night</item>
         <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
     </style>
 
     <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:statusBarColor">@color/brand_navy</item>
         <item name="android:navigationBarColor">@color/brand_navy</item>
-        <item name="android:windowBackground">@color/brand_navy</item>
+        <item name="android:windowBackground">@color/splash_night</item>
         <item name="android:windowLightStatusBar" tools:targetApi="23">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
     </style>

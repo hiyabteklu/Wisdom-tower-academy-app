@@ -9,4 +9,6 @@
     <color name="white">#FFFFFFFF</color>
     <color name="brand_navy">#FF0F172A</color>
     <color name="brand_accent">#FF00E5FF</color>
+    <!-- Same flat night colour as the Compose splash and onboarding (S2: no flash between system splash and Compose) -->
+    <color name="splash_night">#FF060B14</color>
 </resources>
