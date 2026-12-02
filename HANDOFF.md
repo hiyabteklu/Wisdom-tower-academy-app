@@ -1,6 +1,7 @@
 # Handoff (current status only)
 CLOSED: repo-cleanup / APK-size task (owner decision 2026-11-27). Nothing pending from it. Owner installed the APK after the cleanup: it works.
-Next: new task from the owner. Live plan otherwise: docs/ECE_STATUS.md.
+NEW TASK (2026-12-02): redesign splash + onboarding. Plan: docs/SPLASH_ONBOARDING_PLAN.md. Next slice: S1 (splash). Slices done: none.
+Other live plan: docs/ECE_STATUS.md.
 Blocked: none.
 
 ## What was done
