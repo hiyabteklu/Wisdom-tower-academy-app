@@ -106,12 +106,12 @@ class WisdomTowerApplication : Application(), ImageLoaderFactory {
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
-                // FLAG_SECURE: blocks screenshots, screen recording and the recent-apps preview for every screen.
-                // Set here so it applies to every activity, including MainActivity, without opening that file.
-                activity.window.setFlags(
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                    WindowManager.LayoutParams.FLAG_SECURE
-                )
+                // FLAG_SECURE DISABLED 2026-12-03 (owner order: daily marketing screenshots and screen recordings).
+                // It used to be set here for every activity (blocks screenshots, recording and the recent-apps preview).
+                // clearFlags is kept on purpose so no window can keep the flag. To turn protection back on, replace the
+                // clearFlags call with:
+                //   activity.window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             override fun onActivityStarted(activity: Activity) {}
             override fun onActivityResumed(activity: Activity) {
