@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -93,6 +94,30 @@ private const val APP_FONT_SCALE_CAP = 1.5f
 private val APP_CONTENT_MAX_WIDTH = 720.dp
 
 /**
+ * SCREEN-FIT (2026-12-10, owner report: the app looks clean in the phone's mini-screen mode but small and cramped in
+ * normal mode). Every size in the app is a fixed dp / sp, so on a screen that reports MORE dp of width than a typical
+ * phone (about 420 to 720 dp) the same layout is stretched over more dp and everything looks tiny. The mini-screen mode
+ * reports about 330 to 390 dp, which is what the layout was drawn for.
+ *
+ * Fix, in one place: when the window is wider than [APP_FIT_MIN_WIDTH_DP] and not wider than the 720 dp content cap, the
+ * density is multiplied by width / [APP_REFERENCE_WIDTH_DP] (never above [APP_FIT_MAX_SCALE]). Both dp and sp then grow
+ * together, so the app lays out as if the screen were about [APP_REFERENCE_WIDTH_DP] dp wide, exactly like mini mode.
+ * Screens of 420 dp or less, tablets and landscape (wider than 720 dp) get a factor of 1, so nothing changes there.
+ * To turn the whole feature off, set APP_FIT_ENABLED to false.
+ */
+private const val APP_FIT_ENABLED = true
+private const val APP_REFERENCE_WIDTH_DP = 384f
+private const val APP_FIT_MIN_WIDTH_DP = 420
+private const val APP_FIT_MAX_SCALE = 1.8f
+
+private fun appFitScale(screenWidthDp: Int): Float {
+  if (!APP_FIT_ENABLED) return 1f
+  if (screenWidthDp <= APP_FIT_MIN_WIDTH_DP) return 1f
+  if (screenWidthDp > APP_CONTENT_MAX_WIDTH.value) return 1f
+  return (screenWidthDp / APP_REFERENCE_WIDTH_DP).coerceIn(1f, APP_FIT_MAX_SCALE)
+}
+
+/**
  * D1: day / night follows the saved background choice ([AppThemeMode], [AppBackground]): the sun icon in Settings >
  * Background selects Day, the moon selects Dark. It does not follow the phone's own dark setting. Night is the default.
  * `darkTheme` is read here while composing, so choosing a background re-themes the whole app at once.
@@ -118,8 +143,9 @@ fun MyApplicationTheme(
   SyncSystemBars(darkTheme)
 
   val systemDensity = LocalDensity.current
+  val fit = appFitScale(LocalConfiguration.current.screenWidthDp)
   val liftedDensity = Density(
-    density = systemDensity.density,
+    density = systemDensity.density * fit,
     fontScale = minOf(systemDensity.fontScale * APP_FONT_LIFT, maxOf(systemDensity.fontScale, APP_FONT_SCALE_CAP))
   )
 
