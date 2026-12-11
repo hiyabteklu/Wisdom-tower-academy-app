@@ -75,7 +75,12 @@ import com.wisdomtower.academy.ui.drawer.FaqScreen
 import com.wisdomtower.academy.ui.drawer.PrivacyScreen
 import com.wisdomtower.academy.ui.drawer.TermsScreen
 import com.wisdomtower.academy.ui.theme.WisdomNavy
+import com.wisdomtower.academy.ui.theme.AppBackground
 import com.wisdomtower.academy.ui.theme.AppThemeMode
+import com.wisdomtower.academy.ui.theme.AppUiScale
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalUiScale
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
@@ -85,11 +90,20 @@ import com.wisdomtower.academy.ui.theme.WisdomCardBorderSubtle
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomCyanDark
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
 import com.wisdomtower.academy.ui.theme.appBackdrop
+import com.wisdomtower.academy.ui.theme.atLeastPhysicalSp
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
+import com.wisdomtower.academy.ui.theme.unscaled
 import com.wisdomtower.academy.ui.theme.WisdomTabLayer
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.toArgb
 import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.ui.notifications.NotificationsScreen
 import com.wisdomtower.academy.data.repository.AcademyRepository
@@ -855,6 +869,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         super.onCreate(savedInstanceState)
+        AppUiScale.init(this)
         AuthStateManager.init(this)
         NotificationRepository.init(this) // P15-native-notifications
         NotificationRepository.refreshNotifications()
@@ -2180,20 +2195,21 @@ fun MainScreen(
                         .fillMaxWidth()
                         .background(BarGlass)
                 ) {
-                    // Top App Bar Row
+                    // Phase D4: Compact top bar (7.0% W, full title never truncates, Tick haptics)
+                    val topBarMetrics = LocalWisdomGridMetrics.current
+                    val topBarBtnHit = minOf(maxOf(topBarMetrics.topBarHeight, 44.dp), unscaled(48.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
-                            .padding(horizontal = 6.dp),
+                            .heightIn(min = topBarMetrics.topBarHeight)
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Left: Back button (when studying in WebView) or Hamburger menu button
                         if (activeStudyUrl != null) {
                             IconButton(
                                 onClick = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    performWisdomHaptic(view, WisdomHaptic.Tick)
                                     val wv = webView
                                     if (wv != null && wv.canGoBack()) {
                                         val list = wv.copyBackForwardList()
@@ -2204,75 +2220,82 @@ fun MainScreen(
                                     }
                                     activeStudyUrl = null
                                 },
-                                modifier = Modifier.size(46.dp).wisdomPressScale() // V7 topbar press
+                                modifier = Modifier.size(topBarBtnHit).wisdomPressScale()
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Back to Learning Suite",
                                     tint = Accent,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         } else {
                             IconButton(
                                 onClick = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    performWisdomHaptic(view, WisdomHaptic.Tick)
                                     menuExpanded = true
                                 },
-                                modifier = Modifier.size(46.dp).wisdomPressScale() // V7 topbar press
+                                modifier = Modifier.size(topBarBtnHit).wisdomPressScale()
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Menu,
                                     contentDescription = "Menu",
                                     tint = Accent,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
 
-                        // Center: Brand Logo and Title
+                        // Center: Brand Logo and full Title on one line (never truncated)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 6.dp)
+                                .padding(horizontal = 4.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(30.dp)
                                     .clip(RoundedCornerShape(8.dp))
                                     .border(1.dp, CardBorder, RoundedCornerShape(8.dp))
                             ) {
-                                BrandLogo(size = 34.dp)
+                                BrandLogo(size = 30.dp)
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Crossfade(
                                 targetState = activeStudyUrl != null,
-                                animationSpec = tween(200),
+                                animationSpec = tween(WisdomMotion.QuickMs, easing = WisdomMotion.MoveFadeEasing),
                                 label = "topBarTitle"
                             ) { inStudy ->
+                                val titleText = if (inStudy) "Study Workspace" else "Wisdom Tower Academy"
+                                var titleFontSp by remember(titleText) { mutableStateOf(15f) }
                                 Text(
-                                    text = if (inStudy) "Study Workspace" else "Wisdom Tower Academy",
+                                    text = titleText,
                                     color = WisdomInk,
-                                    fontSize = 15.sp,
+                                    fontSize = titleFontSp.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.2.sp,
+                                    letterSpacing = 0.sp,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    onTextLayout = { result ->
+                                        if (result.didOverflowWidth && titleFontSp > 11.5f) {
+                                            titleFontSp = (titleFontSp - 0.75f).coerceAtLeast(11.5f)
+                                        }
+                                    }
                                 )
                             }
                         }
 
-                        // Right: Small top-right timer indicator + Refresh + Notification Actions
+                        // Right: Timer indicator + Trophy + Notifications
                         Row(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Small top-right indicator while study timer is running (zero floating countdown box)
                             val isTimerActive = (isTimerRunning || (isTimerPaused && timerRemainingSeconds > 0)) && !isTimerDismissed
                             AnimatedVisibility(
                                 visible = isTimerActive,
-                                enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.85f),
-                                exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.85f)
+                                enter = fadeIn(tween(WisdomMotion.QuickMs)) + scaleIn(initialScale = 0.9f),
+                                exit = fadeOut(tween(WisdomMotion.QuickMs)) + scaleOut(targetScale = 0.9f)
                             ) {
                                 val mins = timerRemainingSeconds / 60
                                 val secs = timerRemainingSeconds % 60
@@ -2284,8 +2307,8 @@ fun MainScreen(
                                     border = BorderStroke(1.dp, if (isTimerRunning) Accent.copy(alpha = 0.6f) else dayNight(Color(0x66F59E0B), WisdomAccentAmber.copy(alpha = 0.5f))),
                                     modifier = Modifier
                                         .padding(end = 4.dp)
-                                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { // S3-a11y
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                                            performWisdomHaptic(view, WisdomHaptic.Tick)
                                             showTimerControlDialog = true
                                         }
                                 ) {
@@ -2304,7 +2327,8 @@ fun MainScreen(
                                             text = formatted,
                                             color = WisdomInk,
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum")
                                         )
                                     }
                                 }
@@ -2312,14 +2336,12 @@ fun MainScreen(
 
                             IconButton(
                                 onClick = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                    // C4-competitions-trophy: trophy opens the competitions screen
+                                    performWisdomHaptic(view, WisdomHaptic.Tick)
                                     resetOverlays()
                                     showCompetitions = true
                                 },
-                                modifier = Modifier.size(44.dp).wisdomPressScale() // V7 topbar press
+                                modifier = Modifier.size(topBarBtnHit).wisdomPressScale()
                             ) {
-                                // C5-trophy-dot: same trophy icon, plus a red dot while a contest is new to the student
                                 com.wisdomtower.academy.ui.competition.CompetitionTrophyIcon(
                                     tint = Accent,
                                     refreshKey = showCompetitions
@@ -2328,25 +2350,24 @@ fun MainScreen(
 
                             IconButton(
                                 onClick = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    performWisdomHaptic(view, WisdomHaptic.Tick)
                                     requestNotificationPermission()
-                                    // P15-native-notifications: native screen; items are marked read when tapped
                                     resetOverlays()
                                     showNotifications = true
                                 },
-                                modifier = Modifier.size(44.dp).wisdomPressScale() // V7 topbar press
+                                modifier = Modifier.size(topBarBtnHit).wisdomPressScale()
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Filled.Notifications,
                                         contentDescription = "Notifications",
                                         tint = Accent,
-                                        modifier = Modifier.size(22.dp)
+                                        modifier = Modifier.size(21.dp)
                                     )
-                                    // M7b-bell: spring pop without AnimatedVisibility (it cannot be called here: implicit RowScope receiver)
+                                    val reduceMotion = LocalReduceMotion.current
                                     val bellDotScale by animateFloatAsState(
                                         targetValue = if (unreadNotifCount > 0) 1f else 0f,
-                                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                        animationSpec = if (reduceMotion) snap() else WisdomMotion.IconPopSpring,
                                         label = "bellDotScale"
                                     )
                                     if (bellDotScale > 0.01f) {
@@ -2397,11 +2418,19 @@ fun MainScreen(
                     .padding(padding)
                     .imePadding()
             ) {
-                // Main Web View
+                // Main Web View (Phase D1 textZoom sync + Phase P2-D page-color bg & 150 ms reveal)
+                val activeWebZoom = (LocalUiScale.current.factor * 100f).roundToInt().coerceIn(50, 150)
+                val activeWebBgArgb = AppBackground.selected.base.toArgb()
+                val webReduceMotion = LocalReduceMotion.current
+                val webRevealAlpha by animateFloatAsState(
+                    targetValue = if (pageRendered) 1f else 0f,
+                    animationSpec = if (webReduceMotion) snap() else tween(150, easing = WisdomMotion.EnterEasing),
+                    label = "mainWebViewReveal"
+                )
                 AndroidView(
                     factory = { ctx ->
                         WebView(ctx).apply {
-                            setBackgroundColor(AndroidColor.TRANSPARENT)
+                            setBackgroundColor(activeWebBgArgb)
                             setLayerType(View.LAYER_TYPE_HARDWARE, null)
                             layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2440,6 +2469,7 @@ fun MainScreen(
                                 loadWithOverviewMode = true
                                 offscreenPreRaster = false
                                 cacheMode = WebSettings.LOAD_DEFAULT
+                                textZoom = activeWebZoom
                                 userAgentString = "${settings.userAgentString} WisdomTowerApp wta-native"
                             }
                             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -3388,7 +3418,15 @@ fun MainScreen(
                             webView = this
                         }
                     },
-                    modifier = Modifier.fillMaxSize()
+                    update = { wv ->
+                        wv.setBackgroundColor(activeWebBgArgb)
+                        if (wv.settings.textZoom != activeWebZoom) {
+                            wv.settings.textZoom = activeWebZoom
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = webRevealAlpha }
                 )
 
                 // V2 push depth: recede all native tabs beneath full-screen overlays.
@@ -3755,11 +3793,26 @@ fun MainScreen(
             }
         }
 
-        // Study Tool Overlay Layer (Independent second WebView preserving underlying study page)
+        // Study Tool Overlay Layer (Phase 2 P2-E: scale 0.96 -> 1 + fade 280 ms enter, 180 ms exit)
+        val overlayReduceMotion = LocalReduceMotion.current
         AnimatedVisibility(
             visible = activeToolOverlayUrl != null,
-            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
-            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(160)),
+            enter = if (overlayReduceMotion) {
+                fadeIn(snap())
+            } else {
+                scaleIn(
+                    initialScale = 0.96f,
+                    animationSpec = tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)
+                ) + fadeIn(tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing))
+            },
+            exit = if (overlayReduceMotion) {
+                fadeOut(snap())
+            } else {
+                scaleOut(
+                    targetScale = 0.96f,
+                    animationSpec = tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing)
+                ) + fadeOut(tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing))
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(130f)
@@ -3863,10 +3916,12 @@ fun MainScreen(
                         .appBackdrop()
                 ) {
                     activeToolOverlayUrl?.let { toolUrl ->
+                        val overlayZoom = (LocalUiScale.current.factor * 100f).roundToInt().coerceIn(50, 150)
+                        val overlayBgArgb = AppBackground.selected.base.toArgb()
                         AndroidView(
                             factory = { ctx ->
                                 WebView(ctx).apply {
-                                    setBackgroundColor(AndroidColor.TRANSPARENT)
+                                    setBackgroundColor(overlayBgArgb)
                                     setLayerType(View.LAYER_TYPE_HARDWARE, null)
                                     layoutParams = ViewGroup.LayoutParams(
                                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -3882,6 +3937,7 @@ fun MainScreen(
                                         useWideViewPort = true
                                         loadWithOverviewMode = true
                                         mediaPlaybackRequiresUserGesture = false
+                                        textZoom = overlayZoom
                                         cacheMode = if (isOnline(ctx)) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
                                         userAgentString = "${settings.userAgentString} WisdomTowerApp wta-native"
                                     }
@@ -4143,6 +4199,10 @@ fun MainScreen(
                                 }
                             },
                             update = { wv ->
+                                wv.setBackgroundColor(overlayBgArgb)
+                                if (wv.settings.textZoom != overlayZoom) {
+                                    wv.settings.textZoom = overlayZoom
+                                }
                                 if (lastLoadedOverlayUrl != toolUrl) {
                                     val online = isOnline(wv.context)
                                     wv.settings.cacheMode = if (online) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
@@ -4177,11 +4237,12 @@ fun MainScreen(
             }
         }
 
-        // Native Slide-In Side Menu (solid, anchored to left screen edge, brand only at top)
+        // Native Glass Side Menu (Phase 3 P3-I: Glass1 card radius 24, top-left scale 0.96+fade 280 ms / 180 ms)
+        val drawerReduceMotion = LocalReduceMotion.current
         AnimatedVisibility(
             visible = menuExpanded,
-            enter = fadeIn(tween(260)),
-            exit = fadeOut(tween(200)),
+            enter = if (drawerReduceMotion) fadeIn(snap()) else fadeIn(tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)),
+            exit = if (drawerReduceMotion) fadeOut(snap()) else fadeOut(tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing)),
             modifier = Modifier.zIndex(150f)
         ) {
             BackHandler(enabled = menuExpanded) { menuExpanded = false }
@@ -4189,31 +4250,39 @@ fun MainScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(dayNight(Color(0x8C030812), Color(0x660B1B33))) // BG-READ: slightly stronger dim behind the drawer; D4: day = navy 40 percent
+                    .background(Color.Black.copy(alpha = 0.40f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) { menuExpanded = false }
             ) {
-                // Docked directly to the left screen border
+                val drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(270.dp)
                         .animateEnterExit(
-                            enter = slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it },
-                            exit = slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it }
+                            enter = if (drawerReduceMotion) fadeIn(snap()) else scaleIn(
+                                initialScale = 0.96f,
+                                transformOrigin = TransformOrigin(0f, 0f),
+                                animationSpec = tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)
+                            ) + fadeIn(tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)),
+                            exit = if (drawerReduceMotion) fadeOut(snap()) else scaleOut(
+                                targetScale = 0.96f,
+                                transformOrigin = TransformOrigin(0f, 0f),
+                                animationSpec = tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing)
+                            ) + fadeOut(tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing))
                         )
+                        .clip(drawerShape)
                         .background(
                             Brush.verticalGradient(
-                                listOf(dayNight(Color(0xD9152238), ShellOverlayIvory), dayNight(Color(0xD90D1829), Color(0xEBF4F0E6))) // BG-READ: 85 percent so text does not mix with what is behind; D4: day = frosted ivory 92 percent
+                                listOf(dayNight(Color(0xD9152238), ShellOverlayIvory), dayNight(Color(0xD90D1829), Color(0xEBF4F0E6)))
                             )
                         )
                         .border(
-                            BorderStroke(1.dp, dayNight(Color.White.copy(alpha = 0.10f), WisdomBorderWhite)),
-                            RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
+                            BorderStroke(1.dp, dayNight(Color.White.copy(alpha = 0.14f), WisdomBorderWhite)),
+                            drawerShape
                         )
-                        .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .clickable(
@@ -4540,9 +4609,11 @@ private fun navTabWeight(i: Int, pos: Float): Float =
     1f + NAV_EXTRA_WEIGHT * (1f - kotlin.math.abs(pos - i)).coerceAtLeast(0f)
 
 /**
- * Floating pill navigation (motion v2). One independent capsule track, a slim selection pill, icons only; the active
- * tab's label opens to the right of its icon. ONE spring clock (`pos`) drives everything, read only in the layout and
- * draw phases (no recomposition per frame).
+ * Phase D4 + Phase 2 (P2-A): Floating glass pill bottom navigation bar.
+ * - Height: 7.0% W (compact pill), inset 3.4% W from each side.
+ * - Selected tab: cyan-outlined pill with icon + full label (never truncated); unselected: icon only.
+ * - Spring slide uses WisdomMotion.SettleSpring, icon tint morphs in 180 ms, Tick haptic on tap.
+ * - Respects LocalReduceMotion.
  */
 @Composable
 private fun AliveBottomNav(
@@ -4553,29 +4624,39 @@ private fun AliveBottomNav(
     reselectable: Boolean = false,
 ) {
     val view = LocalView.current
+    val reduceMotion = LocalReduceMotion.current
+    val metrics = LocalWisdomGridMetrics.current
     val lastIndex = (items.size - 1).coerceAtLeast(0)
     val pos = remember { androidx.compose.animation.core.Animatable(selectedIndex.coerceIn(0, lastIndex).toFloat()) }
-    LaunchedEffect(selectedIndex) {
-        pos.animateTo(
-            selectedIndex.coerceIn(0, lastIndex).toFloat(),
-            spring(dampingRatio = 0.85f, stiffness = 420f)
-        )
+    LaunchedEffect(selectedIndex, reduceMotion) {
+        val target = selectedIndex.coerceIn(0, lastIndex).toFloat()
+        if (reduceMotion) {
+            pos.snapTo(target)
+        } else {
+            pos.animateTo(target, WisdomMotion.SettleSpring)
+        }
     }
 
     val trackShape = RoundedCornerShape(999.dp)
+    val barHeight = metrics.bottomBarHeight
+    val sideInset = metrics.bottomBarSideInset
     Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 24.dp, vertical = 10.dp)
+            .padding(horizontal = sideInset, vertical = 8.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(barHeight)
                 .clip(trackShape)
-                .background(dayNight(Color.White.copy(alpha = 0.09f), ShellOverlayIvory)) // BG-NAV: glass track, no outline, no glow (BG-READ: 9 percent); D4: day = ivory track
-                .then(if (AppThemeMode.isDark) Modifier else Modifier.border(1.dp, WisdomBorderWhite, trackShape)) // D4: day gets a hairline, night stays without outline
+                .background(dayNight(Color.White.copy(alpha = 0.10f), ShellOverlayIvory))
+                .border(
+                    1.dp,
+                    dayNight(Color.White.copy(alpha = 0.14f), WisdomBorderWhite),
+                    trackShape
+                )
         ) {
             Layout(
                 modifier = Modifier.fillMaxSize(),
@@ -4589,7 +4670,7 @@ private fun AliveBottomNav(
                                     listOf(Accent.copy(alpha = 0.26f), Accent.copy(alpha = 0.12f))
                                 )
                             )
-                            .border(BorderStroke(1.dp, Accent.copy(alpha = 0.6f)), trackShape)
+                            .border(BorderStroke(1.dp, Accent.copy(alpha = 0.65f)), trackShape)
                     )
                     // children 1..n: the tabs
                     items.forEachIndexed { index, item ->
@@ -4597,13 +4678,13 @@ private fun AliveBottomNav(
                         val interactionSource = remember(index) { MutableInteractionSource() }
                         val isPressed by interactionSource.collectIsPressedAsState()
                         val pressScale by animateFloatAsState(
-                            targetValue = if (isPressed) 0.94f else 1.0f,
-                            animationSpec = tween(120),
+                            targetValue = if (isPressed && !reduceMotion) 0.96f else 1.0f,
+                            animationSpec = if (reduceMotion) snap() else WisdomMotion.PressSpring,
                             label = "tabItemScale"
                         )
                         val tint by animateColorAsState(
                             targetValue = if (selected) Accent else Muted,
-                            animationSpec = tween(260),
+                            animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.QuickMs, easing = WisdomMotion.MoveFadeEasing),
                             label = "tabTint"
                         )
                         Box(
@@ -4612,9 +4693,9 @@ private fun AliveBottomNav(
                                 .clickable(
                                     interactionSource = interactionSource,
                                     indication = null,
-                                    role = androidx.compose.ui.semantics.Role.Tab // S3-a11y
+                                    role = androidx.compose.ui.semantics.Role.Tab
                                 ) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    performWisdomHaptic(view, WisdomHaptic.Tick)
                                     if (index != selectedIndex || reselectable) onItemSelected(index, item)
                                 }
                                 .semantics { this.selected = selected },
@@ -4631,9 +4712,8 @@ private fun AliveBottomNav(
                                     imageVector = item.icon,
                                     contentDescription = item.title,
                                     tint = tint,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                // The label opens with the SAME clock: its width and fade follow `pos`.
                                 Box(
                                     modifier = Modifier
                                         .clipToBounds()
@@ -4653,11 +4733,12 @@ private fun AliveBottomNav(
                                     Text(
                                         text = item.title,
                                         color = tint,
-                                        fontSize = 12.sp,
+                                        fontSize = 12.sp.atLeastPhysicalSp(11f),
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         softWrap = false,
-                                        modifier = Modifier.clearAndSetSemantics { }.padding(start = 6.dp) // S3-a11y: the icon already names the tab
+                                        overflow = TextOverflow.Clip,
+                                        modifier = Modifier.clearAndSetSemantics { }.padding(start = 6.dp)
                                     )
                                 }
                             }
@@ -4667,18 +4748,20 @@ private fun AliveBottomNav(
             ) { measurables, constraints ->
                 val n = measurables.size - 1
                 val insetPx = 4.dp.roundToPx()
-                val pillHeightPx = 40.dp.roundToPx()
                 val trackW = constraints.maxWidth
                 val trackH = constraints.maxHeight
+                val pillHeightPx = (trackH - insetPx * 2).coerceAtLeast(28.dp.roundToPx())
                 if (n <= 0) return@Layout layout(trackW, trackH) {}
                 val innerPx = (trackW - insetPx * 2).coerceAtLeast(0)
 
                 val p = pos.value.coerceIn(0f, (n - 1).coerceAtLeast(0).toFloat())
-                val weights = FloatArray(n) { navTabWeight(it, p) }
+                // Slightly wider active slot (1.55 extra weight) so "Learning" and "Settings" never clip
+                val weights = FloatArray(n) { i ->
+                    1f + 1.55f * (1f - kotlin.math.abs(p - i)).coerceAtLeast(0f)
+                }
                 val total = weights.sum().coerceAtLeast(0.001f)
                 val unit = innerPx / total
 
-                // tab edges (rounded cumulative, so there are no 1 px gaps)
                 val edges = IntArray(n + 1)
                 var cum = 0f
                 for (i in 0 until n) {
@@ -4687,7 +4770,6 @@ private fun AliveBottomNav(
                 }
                 edges[n] = insetPx + innerPx
 
-                // pill: slides from the slot of tab a to the slot of tab a + 1 on the same clock
                 val a = kotlin.math.floor(p).toInt().coerceIn(0, (n - 2).coerceAtLeast(0))
                 val t = p - a
                 val nextW = if (a + 1 < n) weights[a + 1] else weights[a]
@@ -4902,21 +4984,24 @@ private fun DrawerCompactRow(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val view = LocalView.current
+    val metrics = LocalWisdomGridMetrics.current
 
     Row(
         modifier = Modifier
             .wisdomStaggerIn(index)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = metrics.compactRowMinHeight)
+            .clip(RoundedCornerShape(10.dp))
             .background(if (isPressed) dayNight(Color(0x2222E0FF), Accent.copy(alpha = 0.14f)) else Color.Transparent)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Accent.copy(alpha = 0.2f))
+                indication = ripple(color = Accent.copy(alpha = 0.2f)),
+                role = androidx.compose.ui.semantics.Role.Button
             ) {
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                performWisdomHaptic(view, WisdomHaptic.Tick)
                 onClick()
             }
-            .padding(horizontal = 8.dp, vertical = 7.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -4926,8 +5011,8 @@ private fun DrawerCompactRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(dayNight(Color(0x1F22E0FF), Accent.copy(alpha = 0.12f))),
                 contentAlignment = Alignment.Center
             ) {
@@ -4935,20 +5020,20 @@ private fun DrawerCompactRow(
                     imageVector = icon,
                     contentDescription = null,
                     tint = Accent,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
             Text(
                 text = label,
                 color = dayNight(Color(0xFFF1F5F9), WisdomTextPrimary),
-                fontSize = 13.sp,
+                fontSize = 13.5.sp.atLeastPhysicalSp(12f),
                 fontWeight = FontWeight.Medium
             )
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
             contentDescription = null,
-            tint = Muted.copy(alpha = 0.35f),
+            tint = Muted.copy(alpha = 0.45f),
             modifier = Modifier.size(11.dp)
         )
     }

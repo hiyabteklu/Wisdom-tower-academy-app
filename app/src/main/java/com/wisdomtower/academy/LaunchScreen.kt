@@ -73,8 +73,8 @@ fun AcademyLaunchScreen(
     progress: Float? = null,
     stageText: String? = null
 ) {
-    val isDark = AppThemeMode.isDark
-    val background = if (isDark) Color(0xFF060B14) else Color(0xFFF7F9FC)
+    val background = com.wisdomtower.academy.ui.theme.AppBackground.selected.base
+    val reduceMotion = com.wisdomtower.academy.ui.theme.LocalReduceMotion.current
 
     val transition = rememberInfiniteTransition(label = "launchScreen")
     val fallbackRamp by transition.animateFloat(
@@ -90,7 +90,7 @@ fun AcademyLaunchScreen(
     val rawFraction = (progress ?: fallbackRamp).coerceIn(0.05f, 1f)
     val animatedFraction by animateFloatAsState(
         targetValue = rawFraction,
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 240, easing = FastOutSlowInEasing),
         label = "launchProgressFraction"
     )
     val percentInt = (animatedFraction * 100f).toInt().coerceIn(1, 100)
@@ -101,9 +101,13 @@ fun AcademyLaunchScreen(
         else -> "Almost ready"
     }
 
-    val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        appear.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
+    val appear = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            appear.snapTo(1f)
+        } else {
+            appear.animateTo(1f, tween(com.wisdomtower.academy.ui.theme.WisdomMotion.StandardMs, easing = com.wisdomtower.academy.ui.theme.WisdomMotion.EnterEasing))
+        }
     }
 
     var lineIndex by remember { mutableIntStateOf(0) }

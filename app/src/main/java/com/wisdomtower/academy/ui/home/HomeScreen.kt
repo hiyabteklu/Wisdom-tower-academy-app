@@ -2,8 +2,9 @@ package com.wisdomtower.academy.ui.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -15,6 +16,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,16 +65,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,21 +111,22 @@ import com.wisdomtower.academy.ui.theme.WisdomAccentViolet
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
 import com.wisdomtower.academy.ui.theme.markOrigin
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.rememberWisdomCardSource
 import com.wisdomtower.academy.ui.theme.wisdomCardSource
-import com.wisdomtower.academy.ui.theme.wisdomHeaderParallax
 import com.wisdomtower.academy.ui.theme.wisdomPressClickable
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -297,14 +300,11 @@ val OTHER_RESOURCES: List<ResourceGuide>
     )
 
 private val RESOURCE_CARD_HEIGHT = 156.dp
-private val RESOURCE_CARD_SPACING = 12.dp
-private val RESOURCE_SCREEN_PAD = 16.dp
 
 /**
- * Two cards per row, same look and same entrance as `openGrid` (ui/packages/OpenCard.kt), but each row pads itself with
- * the 16 dp screen margin. FREEZE FIX (2026-12-02): the Home LazyColumn now has NO horizontal contentPadding, so the
- * horizontal rows under "Other resources" can use the full screen width on their own, without the old negative-offset
- * layout hack. Only Home uses this; every other screen keeps `openGrid`.
+ * Two cards per row, same look and same entrance as `openGrid` (ui/packages/OpenCard.kt), padded with
+ * the shared [LocalWisdomGridMetrics.sideMargin] and separated by the single equal [LocalWisdomGridMetrics.gridGap].
+ * The Home LazyColumn has NO horizontal contentPadding so horizontal rows under "Other resources" can run edge to edge.
  */
 private fun <T> LazyListScope.homeOpenGrid(
     prefix: String,
@@ -315,15 +315,16 @@ private fun <T> LazyListScope.homeOpenGrid(
         count = (list.size + 1) / 2,
         key = { rowIndex -> "${prefix}_row_$rowIndex" }
     ) { rowIndex ->
+        val metrics = LocalWisdomGridMetrics.current
         val first = list[rowIndex * 2]
         val second = list.getOrNull(rowIndex * 2 + 1)
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = RESOURCE_SCREEN_PAD)
+                .padding(horizontal = metrics.sideMargin)
                 .wisdomReveal("${prefix}_row_$rowIndex", rowIndex),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             Box(modifier = Modifier.weight(1f)) { card(first) }
             if (second != null) {
@@ -372,22 +373,24 @@ fun HomeScreen(
     val liveStories = FreeResourcesLive.stories
     val liveScholarships = FreeResourcesLive.scholarships
 
+    val metrics = LocalWisdomGridMetrics.current
+
     Box(modifier = modifier.fillMaxSize()) {
         // Atmospheric radial background
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        // No horizontal contentPadding here (freeze fix): every item adds its own 16 dp side margin, except the
-        // horizontal rows of "Other resources", which run edge to edge and pad their own content.
+        // No horizontal contentPadding here: every item adds metrics.sideMargin, except the horizontal rows
+        // of "Other resources", which run edge to edge and pad their own content by metrics.sideMargin.
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().wisdomScreenEntrance(),
-            contentPadding = PaddingValues(vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            contentPadding = PaddingValues(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             // 1. Signed out only: one row, "New here? Create a free account" + "Sign in".
             if (!isLoggedIn) {
                 item(key = "hero_section") {
-                    Box(modifier = Modifier.padding(horizontal = RESOURCE_SCREEN_PAD)) {
+                    Box(modifier = Modifier.padding(horizontal = metrics.sideMargin)) {
                         HeroSection(
                             onSignIn = { onNavigateToUrl("/login") },
                             onSignUp = { onNavigateToUrl("/signup") }
@@ -396,12 +399,11 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Welcome card: the shared card layout (picture, title, Open).
+            // 2. Welcome hero card (SPEC-DENSITY D5: w:h = 1.31, 74% photo height, crisp reveal, no header parallax).
             item(key = "welcome_card") {
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = RESOURCE_SCREEN_PAD)
-                        .wisdomHeaderParallax(listState, "welcome_card")
+                        .padding(horizontal = metrics.sideMargin)
                         .wisdomReveal("home_welcome_card", 0)
                 ) {
                     if (isLoggedIn) {
@@ -409,19 +411,32 @@ fun HomeScreen(
                             image = bannerImage,
                             subtitle = null,
                             onClick = { onNavigateToUrl("/learning") },
+                            heroMode = true,
                             titleSlot = { WelcomeTitle(name = userName?.takeIf { it.isNotBlank() } ?: "Student") }
                         )
                     } else {
-                        OpenCard(
-                            title = "Open Learning",
+                        OpenCardLayout(
                             image = bannerImage,
-                            onClick = { onNavigateToUrl("/learning") }
+                            subtitle = null,
+                            onClick = { onNavigateToUrl("/learning") },
+                            heroMode = true,
+                            titleSlot = {
+                                Text(
+                                    text = "Open Learning",
+                                    fontFamily = OutfitFontFamily,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = WisdomInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         )
                     }
                 }
             }
 
-            // 3. Program cards: the shared OpenCard, two per row (each row already rises in through homeOpenGrid)
+            // 3. Program cards: the shared OpenCard, two per row (near-square D2 cards, single equal gap)
             homeOpenGrid("programs", programs) { program ->
                 OpenCard(program.name, program.assetImage) {
                     if (program.id == "gat" || program.id == "exit-exam") {
@@ -437,14 +452,14 @@ fun HomeScreen(
                 Text(
                     text = "Other resources",
                     fontFamily = OutfitFontFamily,
-                    fontSize = 26.sp,
-                    lineHeight = 31.sp,
+                    fontSize = 22.sp,
+                    lineHeight = 27.sp,
                     fontWeight = FontWeight.Black,
                     color = WisdomTextPrimary,
                     modifier = Modifier
-                        .padding(horizontal = RESOURCE_SCREEN_PAD)
+                        .padding(horizontal = metrics.sideMargin)
                         .wisdomReveal("home_resources_header", 0)
-                        .padding(top = 10.dp, bottom = 2.dp)
+                        .padding(top = 12.dp, bottom = 2.dp)
                 )
             }
 
@@ -474,9 +489,9 @@ fun HomeScreen(
                 )
             }
 
-            // Bottom breathing space above bottom bar
+            // Bottom breathing space so the last row clears the floating pill cleanly
             item(key = "bottom_spacer") {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
             }
         }
 
@@ -895,8 +910,9 @@ private fun ResourceHorizontalSection(
     onOpenCard: (ResourceSectionCardData) -> Unit
 ) {
     val rowState = rememberLazyListState()
-    // Column width = screen - 16 start padding - 12 gap - 28 peek of the next column.
-    val columnWidth = (LocalConfiguration.current.screenWidthDp - 56).coerceIn(240, 440).dp
+    val metrics = LocalWisdomGridMetrics.current
+    val reduceMotion = LocalReduceMotion.current
+    val hapticsView = LocalView.current
     val pairs = remember(cards) { cards.chunked(2) }
     val density = LocalDensity.current
     var hasAutoScrolled by rememberSaveable(guide.path) { mutableStateOf(false) }
@@ -906,152 +922,148 @@ private fun ResourceHorizontalSection(
         if (isDragged) hasAutoScrolled = true
     }
 
-    LaunchedEffect(guide.path, pairs.size) {
-        if (!hasAutoScrolled && pairs.size > 1) {
+    // One-time gentle 280 ms hint (never runs under reduce-motion; no post-scroll settle loop).
+    LaunchedEffect(guide.path, pairs.size, reduceMotion) {
+        if (!reduceMotion && !hasAutoScrolled && pairs.size > 1) {
             delay(480L + (sectionIndex % 3) * 110L)
             if (!hasAutoScrolled && !rowState.isScrollInProgress) {
                 hasAutoScrolled = true
                 val firstItem = rowState.layoutInfo.visibleItemsInfo.firstOrNull()
                 val targetPx = with(density) {
-                    ((firstItem?.size ?: 0) + RESOURCE_CARD_SPACING.roundToPx()).toFloat()
+                    ((firstItem?.size ?: 0) + metrics.gridGap.roundToPx()).toFloat()
                 }
                 if (targetPx > 0f) {
-                    rowState.animateScrollBy(targetPx, tween(450, easing = FastOutSlowInEasing))
-                }
-            }
-        }
-    }
-
-    // Settle: when the row stops moving (after a swipe or a fling), glide to the nearest column so a whole column
-    // rests at the start. Not at the very end of the row. A touch during the glide simply takes over.
-    LaunchedEffect(rowState, pairs.size) {
-        snapshotFlow { rowState.isScrollInProgress }.collect { moving ->
-            if (!moving && pairs.size > 1 && rowState.canScrollForward) {
-                val offset = rowState.firstVisibleItemScrollOffset
-                val width = rowState.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
-                if (offset > 0 && width > 0) {
-                    val first = rowState.firstVisibleItemIndex
-                    val target = if (offset > width / 2) first + 1 else first
-                    try {
-                        rowState.animateScrollToItem(target.coerceIn(0, pairs.lastIndex))
-                    } catch (e: CancellationException) {
-                        // The finger took over (or the screen left): keep listening unless this effect is really cancelled.
-                        currentCoroutineContext().ensureActive()
-                    }
+                    rowState.animateScrollBy(targetPx, tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing))
                 }
             }
         }
     }
 
     val headerCardSource = rememberWisdomCardSource()
+    val headerInteraction = remember { MutableInteractionSource() }
+    val headerPressed by headerInteraction.collectIsPressedAsState()
+    val arrowNudge by animateDpAsState(
+        targetValue = if (headerPressed && !reduceMotion) 4.dp else 0.dp,
+        animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.InstantMs, easing = WisdomMotion.EnterEasing),
+        label = "homeExploreArrowNudge"
+    )
     val accent = WisdomCyan
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .wisdomReveal("resource_sec_${guide.path}", sectionIndex),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .wisdomReveal("resource_sec_${guide.path}", sectionIndex)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = RESOURCE_SCREEN_PAD)
-                .wisdomCardSource(headerCardSource)
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(
-                    role = Role.Button,
-                    onClick = {
-                        headerCardSource.markOrigin()
-                        onOpenSection()
-                    }
-                )
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        val columnWidth = (maxWidth - metrics.sideMargin - metrics.gridGap - 28.dp).coerceIn(240.dp, 460.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = metrics.sideMargin)
+                    .wisdomCardSource(headerCardSource)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(
+                        interactionSource = headerInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = {
+                            performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                            headerCardSource.markOrigin()
+                            onOpenSection()
+                        }
+                    )
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.12f))
-                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = guide.icon,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(22.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.12f))
+                            .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = guide.icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Text(
+                        text = guide.name,
+                        fontFamily = OutfitFontFamily,
+                        fontSize = metrics.sectionTitleSp,
+                        lineHeight = (metrics.sectionTitleSp.value + 4f).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = WisdomInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Text(
-                    text = guide.name,
-                    fontFamily = OutfitFontFamily,
-                    fontSize = 22.sp,
-                    lineHeight = 27.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = WisdomInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.10f))
-                    .border(BorderStroke(1.dp, accent.copy(alpha = 0.28f)), CircleShape)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = "Explore",
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
-
-        LazyRow(
-            state = rowState,
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(RESOURCE_CARD_SPACING),
-            contentPadding = PaddingValues(horizontal = RESOURCE_SCREEN_PAD)
-        ) {
-            itemsIndexed(
-                items = pairs,
-                key = { _, pair -> pair.first().id }
-            ) { _, pair ->
-                // One column of two stacked cards.
-                Column(
-                    modifier = Modifier.width(columnWidth),
-                    verticalArrangement = Arrangement.spacedBy(RESOURCE_CARD_SPACING)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.10f))
+                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.28f)), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    pair.forEach { card ->
-                        if (card.universityId != null) {
-                            UniversityHorizontalCard(
-                                card = card,
-                                onClick = { onOpenCard(card) }
-                            )
-                        } else {
-                            ResourceSectionCard(
-                                card = card,
-                                onClick = { onOpenCard(card) }
-                            )
+                    Text(
+                        text = "Explore",
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier
+                            .offset(x = arrowNudge)
+                            .size(14.dp)
+                    )
+                }
+            }
+
+            LazyRow(
+                state = rowState,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(metrics.gridGap),
+                contentPadding = PaddingValues(horizontal = metrics.sideMargin)
+            ) {
+                itemsIndexed(
+                    items = pairs,
+                    key = { _, pair -> pair.first().id }
+                ) { _, pair ->
+                    Column(
+                        modifier = Modifier.width(columnWidth),
+                        verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+                    ) {
+                        pair.forEach { card ->
+                            if (card.universityId != null) {
+                                UniversityHorizontalCard(
+                                    card = card,
+                                    onClick = { onOpenCard(card) }
+                                )
+                            } else {
+                                ResourceSectionCard(
+                                    card = card,
+                                    onClick = { onOpenCard(card) }
+                                )
+                            }
                         }
                     }
                 }
@@ -1070,15 +1082,17 @@ private fun UniversityHorizontalCard(
     onClick: () -> Unit
 ) {
     val cardSource = rememberWisdomCardSource()
+    val reduceMotion = LocalReduceMotion.current
+    val hapticsView = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
+        animationSpec = if (reduceMotion) snap() else if (pressed) WisdomMotion.PressSpring else WisdomMotion.SettleSpring,
         label = "uniHorizontalCardPress"
     )
     val accent = WisdomCyan
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(LocalWisdomGridMetrics.current.cardCornerRadius + 4.dp)
 
     Column(
         modifier = Modifier
@@ -1097,6 +1111,7 @@ private fun UniversityHorizontalCard(
                 indication = null,
                 role = Role.Button,
                 onClick = {
+                    performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
                     cardSource.markOrigin()
                     onClick()
                 }
@@ -1218,15 +1233,17 @@ private fun ResourceSectionCard(
     onClick: () -> Unit
 ) {
     val cardSource = rememberWisdomCardSource()
+    val reduceMotion = LocalReduceMotion.current
+    val hapticsView = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
+        animationSpec = if (reduceMotion) snap() else if (pressed) WisdomMotion.PressSpring else WisdomMotion.SettleSpring,
         label = "resourceHorizontalCardPress"
     )
     val accent = WisdomCyan
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(LocalWisdomGridMetrics.current.cardCornerRadius + 4.dp)
 
     Column(
         modifier = Modifier
@@ -1245,6 +1262,7 @@ private fun ResourceSectionCard(
                 indication = null,
                 role = Role.Button,
                 onClick = {
+                    performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
                     cardSource.markOrigin()
                     onClick()
                 }
@@ -1344,32 +1362,39 @@ private fun ResourceSectionCard(
  */
 @Composable
 private fun WelcomeTitle(name: String) {
-    val first = remember { Animatable(0f) }
-    val second = remember { Animatable(0f) }
-    LaunchedEffect(name) {
-        first.snapTo(0f)
-        second.snapTo(0f)
-        launch { first.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
-        delay(280)
-        second.animateTo(1f, tween(750, easing = FastOutSlowInEasing))
+    val reduceMotion = LocalReduceMotion.current
+    val first = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val second = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(name, reduceMotion) {
+        if (reduceMotion) {
+            first.snapTo(1f)
+            second.snapTo(1f)
+        } else {
+            first.snapTo(0f)
+            second.snapTo(0f)
+            launch { first.animateTo(1f, tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)) }
+            delay(100)
+            second.animateTo(1f, tween(WisdomMotion.EmphasizedMs, easing = WisdomMotion.EnterEasing))
+        }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(
             text = "Welcome back,",
             fontFamily = OutfitFontFamily,
-            fontSize = 18.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold,
             color = WisdomInk,
+            maxLines = 1,
             modifier = Modifier.graphicsLayer {
                 alpha = first.value
-                translationY = (1f - first.value) * 28f
+                translationY = (1f - first.value) * 14f
             }
         )
         Text(
             text = name,
             fontFamily = OutfitFontFamily,
-            fontSize = 26.sp,
-            lineHeight = 31.sp,
+            fontSize = 21.sp,
+            lineHeight = 25.sp,
             fontWeight = FontWeight.Black,
             color = WisdomCyan,
             maxLines = 1,
@@ -1377,9 +1402,9 @@ private fun WelcomeTitle(name: String) {
             modifier = Modifier.graphicsLayer {
                 val v = second.value
                 alpha = v
-                translationY = (1f - v) * 28f
-                scaleX = 0.92f + 0.08f * v
-                scaleY = 0.92f + 0.08f * v
+                translationY = (1f - v) * 14f
+                scaleX = 0.96f + 0.04f * v
+                scaleY = 0.96f + 0.04f * v
             }
         )
     }

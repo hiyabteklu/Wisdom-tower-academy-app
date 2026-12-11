@@ -3,14 +3,19 @@ package com.wisdomtower.academy.ui.account
 import android.content.Context
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -43,6 +48,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -73,10 +79,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,6 +100,8 @@ import com.wisdomtower.academy.ui.guides.UniversityPickerField
 import com.wisdomtower.academy.ui.settings.MySubjectsEditor
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
@@ -99,10 +109,13 @@ import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomPrimaryBtnGradient
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -271,13 +284,14 @@ fun AccountScreen(
         )
     }
 
+    val metrics = LocalWisdomGridMetrics.current
     Box(modifier = modifier.fillMaxSize().wisdomScreenEntrance()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // ADMIN-entry: shown only for admins (database check); above the profile panel so Log Out stays last
             item(key = "admin_entry") {
@@ -299,13 +313,13 @@ fun AccountScreen(
 // Small helpers
 // ---------------------------------------------------------------------------
 
-/** iOS-like press feedback: a quick, slightly bouncy shrink while the finger is down. */
 @Composable
-private fun pressScale(interactionSource: MutableInteractionSource, pressed: Float = 0.96f): Float {
+private fun pressScale(interactionSource: MutableInteractionSource, pressed: Float = 0.97f): Float {
+    val reduceMotion = LocalReduceMotion.current
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) pressed else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isPressed && !reduceMotion) pressed else 1f,
+        animationSpec = if (reduceMotion) snap() else if (isPressed) WisdomMotion.PressSpring else WisdomMotion.SettleSpring,
         label = "press_scale"
     )
     return scale
@@ -321,6 +335,7 @@ private fun MyProfilePanel(
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
+    val hapticsView = LocalView.current
     val scope = rememberCoroutineScope()
     val authUser by AuthStateManager.currentUser.collectAsState()
     val userId = authUser?.id ?: profile.id
@@ -664,8 +679,14 @@ private fun MyProfilePanel(
                     }
                     saving = false
                     val text = when (val done = result) {
-                        is AccountCallResult.Success -> "Saved"
-                        is AccountCallResult.Failure -> done.message
+                        is AccountCallResult.Success -> {
+                            performWisdomHaptic(hapticsView, WisdomHaptic.Confirm)
+                            "Saved"
+                        }
+                        is AccountCallResult.Failure -> {
+                            performWisdomHaptic(hapticsView, WisdomHaptic.Reject)
+                            done.message
+                        }
                     }
                     Toast.makeText(context, text, Toast.LENGTH_LONG).show()
                 }
@@ -688,10 +709,11 @@ private fun MyProfilePanel(
  */
 @Composable
 private fun ProfileCompletionGauge(score: Int) {
+    val reduceMotion = LocalReduceMotion.current
     val complete = score >= 100
     val progress by animateFloatAsState(
         targetValue = score / 100f,
-        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        animationSpec = if (reduceMotion) snap() else tween(durationMillis = 650, easing = WisdomMotion.EnterEasing),
         label = "my_profile_gauge"
     )
     val shownScore = (progress * 100f).roundToInt()
@@ -767,6 +789,7 @@ private fun ProfileCompletionGauge(score: Int) {
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Black,
                     color = accent,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -897,13 +920,17 @@ private fun StudyWindowOption(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val view = LocalView.current
     Column(
         modifier = modifier.wisdomTouchFeel()
             .clip(shape)
             .background(if (selected) WisdomCyan.copy(alpha = 0.16f) else WisdomInk.copy(alpha = 0.04f))
             .border(BorderStroke(1.dp, if (selected) WisdomCyan else WisdomBorderWhite), shape)
             .semantics { this.selected = selected }
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .clickable(role = Role.RadioButton) {
+                performWisdomHaptic(view, WisdomHaptic.Tick)
+                onClick()
+            }
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -943,9 +970,11 @@ private fun StepAccordionCard(
     onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val reduceMotion = LocalReduceMotion.current
+    val view = LocalView.current
     val chevron by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = tween(250),
+        animationSpec = if (reduceMotion) snap() else WisdomMotion.SettleSpring,
         label = "step_chevron"
     )
 
@@ -961,7 +990,10 @@ private fun StepAccordionCard(
                     .semantics(mergeDescendants = true) {
                         stateDescription = if (isExpanded) "Expanded" else "Collapsed"
                     }
-                    .clickable(role = Role.Button, onClick = onToggle)
+                    .clickable(role = Role.Button) {
+                        performWisdomHaptic(view, WisdomHaptic.Tick)
+                        onToggle()
+                    }
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1027,8 +1059,9 @@ private fun StepAccordionCard(
 private fun SaveProfileButton(saving: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction, 0.97f)
+    val view = LocalView.current
     val shape = RoundedCornerShape(16.dp)
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -1037,19 +1070,48 @@ private fun SaveProfileButton(saving: Boolean, onClick: () -> Unit) {
             }
             .clip(shape)
             .background(if (AppThemeMode.isDark) Brush.horizontalGradient(listOf(WisdomCyan, Color(0xFF38BDF8))) else WisdomPrimaryBtnGradient)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(
+                enabled = !saving,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = {
+                    performWisdomHaptic(view, WisdomHaptic.Tick)
+                    onClick()
+                }
+            )
             .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
-        Icon(imageVector = Icons.Default.Save, contentDescription = null, tint = WisdomDarkOnCyan, modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = if (saving) "Saving..." else "Save Profile Changes",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = WisdomDarkOnCyan
-        )
+        AnimatedContent(
+            targetState = saving,
+            transitionSpec = {
+                fadeIn(tween(WisdomMotion.QuickMs)) togetherWith fadeOut(tween(WisdomMotion.QuickMs))
+            },
+            label = "saveProfileSpinner"
+        ) { isBusy ->
+            if (isBusy) {
+                CircularProgressIndicator(
+                    color = WisdomDarkOnCyan,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(imageVector = Icons.Default.Save, contentDescription = null, tint = WisdomDarkOnCyan, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Save Profile Changes",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WisdomDarkOnCyan
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1057,6 +1119,7 @@ private fun SaveProfileButton(saving: Boolean, onClick: () -> Unit) {
 private fun LogOutButton(onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val scale = pressScale(interaction, 0.97f)
+    val view = LocalView.current
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
@@ -1068,7 +1131,15 @@ private fun LogOutButton(onClick: () -> Unit) {
             .clip(shape)
             .background(WisdomAccentRose.copy(alpha = 0.12f))
             .border(BorderStroke(1.dp, WisdomAccentRose.copy(alpha = 0.45f)), shape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = {
+                    performWisdomHaptic(view, WisdomHaptic.Tick)
+                    onClick()
+                }
+            )
             .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center

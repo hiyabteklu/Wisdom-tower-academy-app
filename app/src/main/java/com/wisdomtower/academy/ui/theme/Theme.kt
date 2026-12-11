@@ -4,8 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,12 +20,17 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -77,50 +85,18 @@ private val LightColorScheme: androidx.compose.material3.ColorScheme
   )
 
 /**
- * Owner report 2026-10-12 (problem 5): many native texts are 10.5 to 12 sp and look tiny. One app-wide lift of
- * all `sp` text by 12 percent, on top of the phone's own font-size setting, but never above a total of 1.5
- * (a student who already chose a very large system font gets no extra growth). Layout sizes in `dp` are not
- * touched. If one screen clips its text because of this, fix that screen's fixed height, do not remove the lift.
- */
-private const val APP_FONT_LIFT = 1.12f
-private const val APP_FONT_SCALE_CAP = 1.5f
-
-/**
- * S8 (docs/PLAY_STORE_UI_PLAN.md): on a tablet or a phone in landscape the app content is at most 720 dp wide and
- * centered. On a normal portrait phone (narrower than 720 dp) nothing changes. Dialogs and menus are separate windows and are not capped.
- * L1: the box that holds the capped content now paints the page colour, so the side margins follow day / night too
- * (before, they showed the window colour from `res/values/themes.xml`, which is navy).
+ * S8: on a tablet or landscape phone, app content is capped at 720 physical dp and centered.
+ * Applied outside the UiScale density provider so Compact (0.75) and Mini (0.5) never clip portrait phones.
  */
 private val APP_CONTENT_MAX_WIDTH = 720.dp
 
 /**
- * SCREEN-FIT (2026-12-10, owner report: the app looks clean in the phone's mini-screen mode but small and cramped in
- * normal mode). Every size in the app is a fixed dp / sp, so on a screen that reports MORE dp of width than a typical
- * phone (about 420 to 720 dp) the same layout is stretched over more dp and everything looks tiny. The mini-screen mode
- * reports about 330 to 390 dp, which is what the layout was drawn for.
- *
- * Fix, in one place: when the window is wider than [APP_FIT_MIN_WIDTH_DP] and not wider than the 720 dp content cap, the
- * density is multiplied by width / [APP_REFERENCE_WIDTH_DP] (never above [APP_FIT_MAX_SCALE]). Both dp and sp then grow
- * together, so the app lays out as if the screen were about [APP_REFERENCE_WIDTH_DP] dp wide, exactly like mini mode.
- * Screens of 420 dp or less, tablets and landscape (wider than 720 dp) get a factor of 1, so nothing changes there.
- * To turn the whole feature off, set APP_FIT_ENABLED to false.
- */
-private const val APP_FIT_ENABLED = true
-private const val APP_REFERENCE_WIDTH_DP = 384f
-private const val APP_FIT_MIN_WIDTH_DP = 420
-private const val APP_FIT_MAX_SCALE = 1.8f
-
-private fun appFitScale(screenWidthDp: Int): Float {
-  if (!APP_FIT_ENABLED) return 1f
-  if (screenWidthDp <= APP_FIT_MIN_WIDTH_DP) return 1f
-  if (screenWidthDp > APP_CONTENT_MAX_WIDTH.value) return 1f
-  return (screenWidthDp / APP_REFERENCE_WIDTH_DP).coerceIn(1f, APP_FIT_MAX_SCALE)
-}
-
-/**
- * D1: day / night follows the saved background choice ([AppThemeMode], [AppBackground]): the sun icon in Settings >
- * Background selects Day, the moon selects Dark. It does not follow the phone's own dark setting. Night is the default.
- * `darkTheme` is read here while composing, so choosing a background re-themes the whole app at once.
+ * D1 + UI Polish Plan Phase D:
+ * - Day / Night / Transparent follows [AppBackground] & [AppThemeMode].
+ * - Display Size ([AppUiScale]) defaults to Compact (0.75) with Mini (0.5) and Classic (1.0) in Settings.
+ * - Preserves system `fontScale` so large-font users still get larger text.
+ * - Provides [LocalUiScale], [LocalReduceMotion], and [LocalWisdomGridMetrics] to the entire app tree.
+ * - Soft 280 ms veil smooths theme / display-size switches without tearing down WebView or tab state.
  */
 @Composable
 fun MyApplicationTheme(
@@ -129,10 +105,15 @@ fun MyApplicationTheme(
   dynamicColor: Boolean = false,
   content: @Composable () -> Unit,
 ) {
+  val context = LocalContext.current
+  remember(context) {
+    AppUiScale.init(context)
+    true
+  }
+
   val colorScheme =
     when {
       dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-        val context = LocalContext.current
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
       }
 
@@ -143,20 +124,61 @@ fun MyApplicationTheme(
   SyncSystemBars(darkTheme)
 
   val systemDensity = LocalDensity.current
-  val fit = appFitScale(LocalConfiguration.current.screenWidthDp)
-  val liftedDensity = Density(
-    density = systemDensity.density * fit,
-    fontScale = minOf(systemDensity.fontScale * APP_FONT_LIFT, maxOf(systemDensity.fontScale, APP_FONT_SCALE_CAP))
+  val uiScale = AppUiScale.selected
+  val reduceMotion = rememberReduceMotion()
+  val scaledDensity = Density(
+    density = systemDensity.density * uiScale.factor,
+    fontScale = systemDensity.fontScale
   )
 
-  CompositionLocalProvider(LocalDensity provides liftedDensity) {
-    MaterialTheme(colorScheme = colorScheme, typography = Typography) {
-      Box(
-        modifier = Modifier.fillMaxSize().appBackdrop(),
-        contentAlignment = Alignment.TopCenter
-      ) { // S8-width-cap
-        Box(modifier = Modifier.widthIn(max = APP_CONTENT_MAX_WIDTH).fillMaxWidth().fillMaxHeight()) {
-          content()
+  // Smooth non-destructive veil on theme or display-size switch (keeps WebView & tab state alive)
+  var hasInitializedVisual by remember { mutableStateOf(false) }
+  val transitionVeil = remember { Animatable(0f) }
+  val activeBg = AppBackground.selected
+  LaunchedEffect(activeBg, uiScale) {
+    if (!hasInitializedVisual) {
+      hasInitializedVisual = true
+    } else if (!reduceMotion) {
+      transitionVeil.snapTo(0.26f)
+      transitionVeil.animateTo(
+        targetValue = 0f,
+        animationSpec = tween(durationMillis = WisdomMotion.StandardMs, easing = WisdomMotion.MoveFadeEasing)
+      )
+    }
+  }
+
+  MaterialTheme(colorScheme = colorScheme, typography = Typography) {
+    Box(
+      modifier = Modifier.fillMaxSize().appBackdrop(),
+      contentAlignment = Alignment.TopCenter
+    ) { // S8-width-cap in physical dp
+      BoxWithConstraints(
+        modifier = Modifier
+          .widthIn(max = APP_CONTENT_MAX_WIDTH)
+          .fillMaxWidth()
+          .fillMaxHeight()
+      ) {
+        val scaledWidth = (maxWidth.value / uiScale.factor).dp
+        val gridMetrics = remember(scaledWidth, uiScale) {
+          WisdomGridMetrics.fromWidth(scaledWidth, uiScale.factor)
+        }
+        CompositionLocalProvider(
+          LocalDensity provides scaledDensity,
+          LocalUiScale provides uiScale,
+          LocalReduceMotion provides reduceMotion,
+          LocalWisdomGridMetrics provides gridMetrics
+        ) {
+          Box(modifier = Modifier.fillMaxSize()) {
+            content()
+            if (transitionVeil.value > 0.005f) {
+              Box(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .graphicsLayer { alpha = transitionVeil.value }
+                  .background(activeBg.base)
+              )
+            }
+          }
         }
       }
     }
@@ -164,17 +186,14 @@ fun MyApplicationTheme(
 }
 
 /**
- * L1 / D1: the status bar and the navigation bar follow day / night (their colour is navy in `themes.xml`, which would be a
- * dark strip above a light app). Night uses the same navy as before; day uses the solid ivory page colour with dark icons.
- * Setting the bar colours is deprecated from Android 15 on (the bars are then transparent anyway), so the warning is
- * silenced; the icon colours use the AndroidX controller, which is not deprecated.
+ * L1 / D1: the status bar and the navigation bar follow Day / Night / Transparent.
  */
 @Suppress("DEPRECATION")
 @Composable
 private fun SyncSystemBars(dark: Boolean) {
   val view = LocalView.current
   if (view.isInEditMode) return
-  val barColor = if (dark) WisdomDarkPalette.navy else WisdomLightPalette.navy
+  val barColor = AppBackground.selected.base
   SideEffect {
     val window = view.context.findHostActivity()?.window ?: return@SideEffect
     window.statusBarColor = barColor.toArgb()

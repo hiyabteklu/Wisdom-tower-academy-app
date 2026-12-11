@@ -58,13 +58,19 @@ import com.wisdomtower.academy.ui.packages.eceCourseCover
 import com.wisdomtower.academy.ui.packages.eceSemesterCover
 import com.wisdomtower.academy.ui.packages.eceYearCover
 import com.wisdomtower.academy.ui.packages.openGrid
+import androidx.compose.ui.platform.LocalView
 import com.wisdomtower.academy.ui.study.DownloadGauge
 import com.wisdomtower.academy.ui.study.DownloadState
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
+import com.wisdomtower.academy.ui.theme.WisdomCardSkeletonGrid
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomSkeletonBox
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.launch
 
 /**
@@ -202,10 +208,11 @@ private fun subjectImage(scopePath: String, name: String): String? =
 
 @Composable
 private fun CourseStep(packageList: List<NativePackage>, onPick: (NativePackage) -> Unit) {
+    val metrics = LocalWisdomGridMetrics.current
     StepColumn(kicker = "Games", title = "Choose a course") {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             openGrid("game_courses", packageList) { pkg ->
                 val year = eceYearOf(pkg)
@@ -223,10 +230,11 @@ private fun CourseStep(packageList: List<NativePackage>, onPick: (NativePackage)
 
 @Composable
 private fun SemesterStep(year: Int, semesters: List<GameSemester>, onPick: (GameSemester) -> Unit) {
+    val metrics = LocalWisdomGridMetrics.current
     StepColumn(kicker = "Games \u00B7 ECE Year $year", title = "Choose a semester") {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             openGrid("game_semesters_$year", semesters) { sem ->
                 OpenCard(sem.label, sem.image) { onPick(sem) }
@@ -239,6 +247,7 @@ private fun SemesterStep(year: Int, semesters: List<GameSemester>, onPick: (Game
 @Composable
 private fun SubjectStep(kicker: String, packageId: String, onPick: (GameHubSubject) -> Unit) {
     val context = LocalContext.current
+    val metrics = LocalWisdomGridMetrics.current
     var subjects by remember(packageId) { mutableStateOf<List<GameHubSubject>?>(null) }
     var failure by remember(packageId) { mutableStateOf<String?>(null) }
     LaunchedEffect(packageId) {
@@ -257,11 +266,11 @@ private fun SubjectStep(kicker: String, packageId: String, onPick: (GameHubSubje
     StepColumn(kicker = kicker, title = "Choose a subject") {
         when {
             error != null -> StatusText(error)
-            list == null -> StatusText("Loading\u2026")
+            list == null -> WisdomCardSkeletonGrid(rows = 2)
             list.isEmpty() -> StatusText("Coming soon")
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
             ) {
                 openGrid("game_subjects_$packageId", list) { subject ->
                     OpenCard(cleanSubjectTitle(subject.name), subjectImage(subject.scopePath, subject.name)) { onPick(subject) }
@@ -319,14 +328,22 @@ private fun ChapterStep(
         }
     }
 
+    val metrics = LocalWisdomGridMetrics.current
     StepColumn(kicker = "Games \u00B7 ${cleanSubjectTitle(subject.name)}", title = "Choose a chapter") {
         when {
             error != null -> StatusText(error)
-            list == null -> StatusText("Loading\u2026")
+            list == null -> Column(verticalArrangement = Arrangement.spacedBy(metrics.gridGap)) {
+                repeat(3) {
+                    WisdomSkeletonBox(
+                        modifier = Modifier.fillMaxWidth().height(92.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                }
+            }
             list.isEmpty() -> StatusText("Coming soon")
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
             ) {
                 items(list, key = { it.chapter }) { chapter ->
                     val gate = gates[chapter.chapter] ?: HubGate.Open
@@ -390,10 +407,11 @@ private fun ChapterStep(
 
 @Composable
 private fun StepColumn(kicker: String, title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 20.dp)) {
-        Text(kicker, color = WisdomCyan, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text(title, color = WisdomInk, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-        Spacer(Modifier.height(12.dp))
+    val metrics = LocalWisdomGridMetrics.current
+    Column(Modifier.fillMaxSize().padding(horizontal = metrics.sideMargin, vertical = 14.dp)) {
+        Text(kicker, color = WisdomCyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(title, color = WisdomInk, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        Spacer(Modifier.height(metrics.gridGap))
         content()
     }
 }
@@ -439,11 +457,15 @@ private fun GameLine(
     onClick: () -> Unit,
     onDownloadClick: () -> Unit
 ) {
+    val view = LocalView.current
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = available, onClick = onClick)
+            .clickable(enabled = available) {
+                performWisdomHaptic(view, WisdomHaptic.Tick)
+                onClick()
+            }
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

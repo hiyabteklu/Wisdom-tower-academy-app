@@ -4,6 +4,7 @@ import android.content.Context
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VolumeMute
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -62,12 +65,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -79,6 +84,8 @@ import com.wisdomtower.academy.data.auth.AccountCallResult
 import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.data.auth.SupabaseAccountClient
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
@@ -86,6 +93,9 @@ import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomExpandable
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
+import com.wisdomtower.academy.ui.theme.WisdomMotion
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomPress
 import com.wisdomtower.academy.ui.theme.wisdomSelectionPop
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
@@ -151,12 +161,15 @@ fun SettingsScreen(
     var passwordError by remember { mutableStateOf<String?>(null) }
     var passwordBusy by remember { mutableStateOf(false) }
 
+    val metrics = LocalWisdomGridMetrics.current
+    val hapticsView = LocalView.current
+
     Box(modifier = modifier.fillMaxSize().wisdomScreenEntrance()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+            contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // FIRST ITEM (owner order 2026-10-19): only the Dark | Transparent pill, always visible
@@ -382,6 +395,7 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = WisdomInk,
                                 fontFamily = FontFamily.Monospace,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                                 modifier = Modifier.padding(start = 8.dp)
                             )
                         }
@@ -395,18 +409,22 @@ fun SettingsScreen(
                                     val base = currentProfile
                                     if (isSyncing) return@clickable
                                     if (!isLoggedIn || base == null) {
+                                        performWisdomHaptic(hapticsView, WisdomHaptic.Reject)
                                         syncIsError = true
                                         syncMessage = "Sign in to sync your profile with the cloud."
                                     } else {
+                                        performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
                                         isSyncing = true
                                         syncMessage = null
                                         scope.launch {
                                             when (val result = AuthStateManager.saveProfile(base)) {
                                                 is AccountCallResult.Success -> {
+                                                    performWisdomHaptic(hapticsView, WisdomHaptic.Confirm)
                                                     syncIsError = false
                                                     syncMessage = "Synced: your profile is saved in the cloud."
                                                 }
                                                 is AccountCallResult.Failure -> {
+                                                    performWisdomHaptic(hapticsView, WisdomHaptic.Reject)
                                                     syncIsError = true
                                                     syncMessage = result.message
                                                 }
@@ -419,14 +437,22 @@ fun SettingsScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, tint = WisdomDarkOnCyan, modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isSyncing) "Syncing..." else "Sync to Cloud",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = WisdomDarkOnCyan
-                                )
+                                if (isSyncing) {
+                                    CircularProgressIndicator(
+                                        color = WisdomDarkOnCyan,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = WisdomDarkOnCyan, modifier = Modifier.size(15.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Sync to Cloud",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = WisdomDarkOnCyan
+                                    )
+                                }
                             }
                         }
                     }
@@ -537,12 +563,16 @@ fun SettingsScreen(
                                     passwordError = null
                                     val wanted = newPassword
                                     if (!isLoggedIn) {
+                                        performWisdomHaptic(hapticsView, WisdomHaptic.Reject)
                                         passwordError = "Sign in to change your password."
                                     } else if (wanted.length < 6) {
+                                        performWisdomHaptic(hapticsView, WisdomHaptic.Reject)
                                         passwordError = "Password must be at least 6 characters."
                                     } else if (wanted != confirmPassword) {
+                                        performWisdomHaptic(hapticsView, WisdomHaptic.Reject)
                                         passwordError = "Passwords do not match. Please re-enter."
                                     } else {
+                                        performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
                                         passwordBusy = true
                                         scope.launch {
                                             // Real server call, same as the website's supabase.auth.updateUser({ password }).
@@ -564,11 +594,15 @@ fun SettingsScreen(
                                             }
                                             when (val done = result) {
                                                 is AccountCallResult.Success -> {
+                                                    performWisdomHaptic(hapticsView, WisdomHaptic.Confirm)
                                                     passwordSuccess = true
                                                     newPassword = ""
                                                     confirmPassword = ""
                                                 }
-                                                is AccountCallResult.Failure -> passwordError = done.message
+                                                is AccountCallResult.Failure -> {
+                                                    performWisdomHaptic(hapticsView, WisdomHaptic.Reject)
+                                                    passwordError = done.message
+                                                }
                                             }
                                             passwordBusy = false
                                         }
@@ -577,12 +611,20 @@ fun SettingsScreen(
                                 .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = if (passwordBusy) "Updating Password..." else "Update Password",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = WisdomDarkOnCyan
-                            )
+                            if (passwordBusy) {
+                                CircularProgressIndicator(
+                                    color = WisdomDarkOnCyan,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = "Update Password",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = WisdomDarkOnCyan
+                                )
+                            }
                         }
 
                         // Google Play: in-app account deletion (shown only when signed in).
@@ -628,19 +670,22 @@ private fun SettingsAccordionCard(
     onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val reduceMotion = LocalReduceMotion.current
+    val metrics = LocalWisdomGridMetrics.current
+    val view = LocalView.current
     val edge by animateColorAsState(
         targetValue = if (isExpanded) WisdomCyan.copy(alpha = 0.4f) else WisdomBorderWhite,
-        animationSpec = tween(240),
+        animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.QuickMs),
         label = "accordionEdge"
     )
     val accordionChevronTint by animateColorAsState(
         targetValue = if (isExpanded) WisdomCyan else WisdomMuted,
-        animationSpec = tween(240),
+        animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.QuickMs),
         label = "accordionChevronTintAnim"
     )
     val chevronAngle by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
+        animationSpec = if (reduceMotion) snap() else WisdomMotion.SettleSpring,
         label = "accordionChevron"
     )
     val rowInteraction = remember { MutableInteractionSource() }
@@ -653,10 +698,19 @@ private fun SettingsAccordionCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = metrics.compactRowMinHeight)
                     .semantics { stateDescription = if (isExpanded) "Expanded" else "Collapsed" }
                     .wisdomPress(rowInteraction)
-                    .clickable(interactionSource = rowInteraction, indication = null, role = Role.Button, onClick = onToggle)
-                    .padding(16.dp),
+                    .clickable(
+                        interactionSource = rowInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = {
+                            performWisdomHaptic(view, WisdomHaptic.Tick)
+                            onToggle()
+                        }
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -725,9 +779,12 @@ private fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val toggleInteraction = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    val metrics = LocalWisdomGridMetrics.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = metrics.compactRowMinHeight)
             .clip(RoundedCornerShape(12.dp))
             .background(WisdomInk.copy(alpha = 0.03f))
             .border(BorderStroke(1.dp, WisdomBorderWhite), RoundedCornerShape(12.dp))
@@ -737,9 +794,12 @@ private fun ToggleRow(
                 interactionSource = toggleInteraction,
                 indication = null,
                 role = Role.Switch,
-                onValueChange = onCheckedChange
+                onValueChange = {
+                    performWisdomHaptic(view, WisdomHaptic.Tick)
+                    onCheckedChange(it)
+                }
             )
-            .padding(12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

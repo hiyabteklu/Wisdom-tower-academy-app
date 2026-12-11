@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,16 +43,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -63,16 +68,21 @@ import androidx.compose.ui.window.DialogProperties
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.ContentQuestionStyle
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomEmptyState
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.delay
 
 /**
@@ -103,6 +113,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val metrics = LocalWisdomGridMetrics.current
+    val reduceMotion = LocalReduceMotion.current
     LaunchedEffect(Unit) { NativeNotebookState.init(context) }
     val folders = NativeNotebookState.folders
 
@@ -112,6 +125,8 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var newFolderOpen by remember { mutableStateOf(false) }
     var newFolderName by remember { mutableStateOf("") }
     var deleteFolderId by remember { mutableStateOf<String?>(null) }
+    var savedPulseTick by remember { mutableIntStateOf(0) }
+    var recentlySaved by remember { mutableStateOf(false) }
 
     val currentFolder = folders.firstOrNull { it.id == selectedFolderId } ?: folders.firstOrNull()
     val currentSheet = currentFolder?.sheets?.firstOrNull { it.id == selectedSheetId } ?: currentFolder?.sheets?.firstOrNull()
@@ -123,11 +138,26 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
+    LaunchedEffect(savedPulseTick) {
+        if (savedPulseTick > 0) {
+            recentlySaved = true
+            delay(1800L)
+            recentlySaved = false
+        }
+    }
+
+    val savedAlpha by animateFloatAsState(
+        targetValue = if (recentlySaved) 1f else 0.62f,
+        animationSpec = tween(if (reduceMotion) 0 else 240),
+        label = "nbSavedAlpha"
+    )
+
     fun addFolder() {
         val name = newFolderName.trim()
         newFolderOpen = false
         newFolderName = ""
         if (name.isEmpty()) return
+        performWisdomHaptic(view, WisdomHaptic.Confirm)
         val sheet = NativeNoteSheet(NativeNotebookState.newId("s"), "New Sheet", "", NativeNotebookState.isoNow())
         val folder = NativeNoteFolder(NativeNotebookState.newId("f"), name, listOf(sheet))
         NativeNotebookState.save(folders + folder)
@@ -137,9 +167,11 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     fun deleteFolder(folderId: String) {
         if (folders.size <= 1) {
+            performWisdomHaptic(view, WisdomHaptic.Reject)
             Toast.makeText(context, "You must keep at least one notes folder.", Toast.LENGTH_SHORT).show()
             return
         }
+        performWisdomHaptic(view, WisdomHaptic.Tick)
         val next = folders.filter { it.id != folderId }
         NativeNotebookState.save(next)
         if (selectedFolderId == folderId || currentFolder?.id == folderId) {
@@ -150,6 +182,7 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
     fun addSheet() {
         val folder = currentFolder ?: return
+        performWisdomHaptic(view, WisdomHaptic.Tick)
         val sheet = NativeNoteSheet(NativeNotebookState.newId("s"), "Untitled Sheet", "", NativeNotebookState.isoNow())
         NativeNotebookState.save(folders.map { if (it.id == folder.id) it.copy(sheets = listOf(sheet) + it.sheets) else it })
         selectedFolderId = folder.id
@@ -159,9 +192,11 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     fun deleteSheet(sheetId: String) {
         val folder = currentFolder ?: return
         if (folder.sheets.size <= 1) {
+            performWisdomHaptic(view, WisdomHaptic.Reject)
             Toast.makeText(context, "A folder must keep at least one sheet.", Toast.LENGTH_SHORT).show()
             return
         }
+        performWisdomHaptic(view, WisdomHaptic.Tick)
         val remaining = folder.sheets.filter { it.id != sheetId }
         NativeNotebookState.save(folders.map { if (it.id == folder.id) it.copy(sheets = remaining) else it })
         if (selectedSheetId == sheetId || currentSheet?.id == sheetId) {
@@ -182,12 +217,14 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 if (f.id == folder.id) f.copy(sheets = f.sheets.map { s -> if (s.id == sheet.id) updated else s }) else f
             }
         )
+        savedPulseTick++
     }
 
     fun copySheet() {
         val sheet = currentSheet ?: return
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("Notes", "${sheet.title}\n\n${sheet.content}"))
+        performWisdomHaptic(view, WisdomHaptic.Confirm)
         copied = true
     }
 
@@ -224,7 +261,7 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = metrics.sideMargin, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Header action buttons
@@ -243,6 +280,7 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         NbButton("New Folder", Icons.Filled.Add, NbQuietFill, NbSlate200, NbCardBorder) {
+                            performWisdomHaptic(view, WisdomHaptic.Tick)
                             newFolderName = ""
                             newFolderOpen = true
                         }
@@ -251,17 +289,17 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }
 
                 if (folders.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(BorderStroke(1.dp, NbEmptyBorder), RoundedCornerShape(24.dp))
-                            .background(NbEmptyFill)
-                            .padding(28.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("No folders yet. Tap New Folder to begin.", fontSize = 14.sp, color = NbSlate400)
-                    }
+                    WisdomEmptyState(
+                        icon = Icons.Filled.Folder,
+                        title = "No folders yet",
+                        subtitle = "Tap New Folder to begin.",
+                        actionLabel = "New Folder",
+                        onAction = {
+                            performWisdomHaptic(view, WisdomHaptic.Tick)
+                            newFolderName = ""
+                            newFolderOpen = true
+                        }
+                    )
                 } else {
                     // Folder tabs
                     Row(
@@ -278,6 +316,7 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                         .background(if (active) NbTabOnFill else NbCardFill)
                                         .border(BorderStroke(1.dp, if (active) NbTabOnFill else NbCardBorder), RoundedCornerShape(50))
                                         .clickable {
+                                            performWisdomHaptic(view, WisdomHaptic.Tick)
                                             selectedFolderId = folder.id
                                             selectedSheetId = folder.sheets.firstOrNull()?.id ?: ""
                                         }
@@ -301,7 +340,8 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                         Text(
                                             "${folder.sheets.size}",
                                             fontSize = 12.sp,
-                                            color = if (active) NbTabOnBadgeInk else NbSlate400
+                                            color = if (active) NbTabOnBadgeInk else NbSlate400,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
                                         )
                                     }
                                 }
@@ -379,11 +419,15 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                             BorderStroke(1.dp, if (selected) NbRowOnBorder else NbRowBorder),
                                             RoundedCornerShape(16.dp)
                                         )
-                                        .clickable { selectedSheetId = sheet.id }
+                                        .clickable {
+                                            performWisdomHaptic(view, WisdomHaptic.Tick)
+                                            selectedSheetId = sheet.id
+                                        }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    val previewLine = sheet.content.trim().lineSequence().firstOrNull()?.trim().orEmpty()
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                         Text(
                                             if (sheet.title.isEmpty()) "Untitled Sheet" else sheet.title,
@@ -393,7 +437,16 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Text(NativeNotebookState.displayDate(sheet.updatedAt), fontSize = 12.sp, color = NbSlate400)
+                                        Text(NativeNotebookState.displayDate(sheet.updatedAt), fontSize = 11.sp, color = NbSlate400)
+                                        if (previewLine.isNotEmpty()) {
+                                            Text(
+                                                previewLine,
+                                                fontSize = 11.sp,
+                                                color = NbSlate500,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                     if ((currentFolder?.sheets?.size ?: 0) > 1) {
                                         Box(
@@ -494,11 +547,24 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.alpha(savedAlpha),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(NbGreen))
-                                    Text("Auto-saved locally", fontSize = 12.sp, color = NbSlate400)
+                                    Text(
+                                        if (recentlySaved) "Saved" else "Auto-saved locally",
+                                        fontSize = 12.sp,
+                                        color = if (recentlySaved) NbGreen else NbSlate400
+                                    )
                                 }
-                                Text("${currentSheet.content.length} characters", fontSize = 12.sp, color = NbSlate400)
+                                Text(
+                                    "${currentSheet.content.length} characters",
+                                    fontSize = 12.sp,
+                                    color = NbSlate400,
+                                    style = TextStyle(fontFeatureSettings = "tnum")
+                                )
                             }
                         } else {
                             Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {

@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.auth
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,9 +23,11 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,9 +37,13 @@ import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.auth.AcademicLevels
 import com.wisdomtower.academy.ui.account.UNIVERSITY_OPTIONS
 import com.wisdomtower.academy.ui.guides.UniversityPickerField
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
+import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 
 /**
  * The gender answers offered at sign-up, saved in `profiles.gender`. Owner decision 2026-11-28: ONLY Male and Female.
@@ -160,27 +168,46 @@ private fun ChoiceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val view = LocalView.current
+    val reduceMotion = LocalReduceMotion.current
+    val animSpec = tween<androidx.compose.ui.graphics.Color>(if (reduceMotion) 0 else 180)
+    val bg by animateColorAsState(
+        targetValue = if (selected) WisdomCyan.copy(alpha = 0.16f) else WisdomInk.copy(alpha = 0.05f),
+        animationSpec = animSpec,
+        label = "choiceBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) WisdomCyan.copy(alpha = 0.85f) else WisdomInk.copy(alpha = 0.12f),
+        animationSpec = animSpec,
+        label = "choiceBorder"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) WisdomCyan else WisdomInk,
+        animationSpec = animSpec,
+        label = "choiceText"
+    )
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
+            .wisdomTouchFeel()
             .heightIn(min = 48.dp)
             .clip(shape)
-            .background(if (selected) WisdomCyan.copy(alpha = 0.16f) else WisdomInk.copy(alpha = 0.05f))
+            .background(bg)
             .border(
-                BorderStroke(
-                    if (selected) 1.5.dp else 1.dp,
-                    if (selected) WisdomCyan.copy(alpha = 0.85f) else WisdomInk.copy(alpha = 0.12f)
-                ),
+                BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
                 shape
             )
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton) {
+                performWisdomHaptic(view, WisdomHaptic.Tick)
+                onClick()
+            }
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
-            color = if (selected) WisdomCyan else WisdomInk,
+            color = textColor,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center

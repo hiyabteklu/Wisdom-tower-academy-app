@@ -102,8 +102,8 @@ import kotlin.math.sin
 // real finger-following pager, animation starts only when a page is the settled current page.
 
 private const val V2_PAGES = 5
-private val V2_NIGHT = Color(0xFF060B14)
-private val V2_DAY = Color(0xFFF7F9FC)
+private val V2_NIGHT = Color(0xFF070C16)
+private val V2_DAY = Color(0xFFE9E5DC)
 
 // "45+" and the flagship logos come from the previous onboarding code.
 private val v2Unis = listOf(
@@ -121,7 +121,7 @@ private val v2Unis = listOf(
 )
 
 @Composable
-private fun v2Bg(): Color = if (AppThemeMode.isDark) V2_NIGHT else V2_DAY
+private fun v2Bg(): Color = com.wisdomtower.academy.ui.theme.AppBackground.selected.base
 
 /**
  * 0..1 entrance progress. Plays when the page becomes the settled page; snaps to 1 with reduce-motion.

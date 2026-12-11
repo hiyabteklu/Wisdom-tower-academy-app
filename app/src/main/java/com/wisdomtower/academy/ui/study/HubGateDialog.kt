@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -31,10 +33,13 @@ import com.wisdomtower.academy.data.content.ContentAccess
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomCardShadow
 import com.wisdomtower.academy.ui.theme.wisdomDialogEnter
+import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 
 /**
  * Small message pop-up used when a course hub is closed (plan step N9). Layout follows the website's
@@ -72,6 +77,7 @@ internal fun HubGateDialog(
         PaidPurchaseScreen(packageId = offer.packageId, price = offer.price, onClose = onClose)
         return
     }
+    val view = LocalView.current
     val cardShape = RoundedCornerShape(24.dp)
     Dialog(onDismissRequest = onClose) {
         Column(
@@ -134,13 +140,18 @@ internal fun HubGateDialog(
             Spacer(modifier = Modifier.height(22.dp))
             Box(
                 modifier = Modifier
+                    .wisdomTouchFeel()
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(WisdomCyan)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(color = Color.White.copy(alpha = 0.3f)),
-                        onClick = onClose
+                        onClick = {
+                            performWisdomHaptic(view, WisdomHaptic.Tick)
+                            onClose()
+                        }
                     )
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center

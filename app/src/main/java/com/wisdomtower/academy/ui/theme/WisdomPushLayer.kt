@@ -1,28 +1,29 @@
 package com.wisdomtower.academy.ui.theme
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.zIndex
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 
 /** Holds the last non-null item so the screen keeps its content while it slides out. Not Compose state on purpose. */
 private class LastItem<T>(var value: T?)
@@ -33,17 +34,9 @@ object WisdomGrowFlag {
 }
 
 /**
- * M5 (docs/UI_MOTION_PLAN.md): push / pop motion for a full-screen overlay (study workspace, guides, competitions).
- *
- * V2: the incoming screen makes a full-width spring push. A restrained black scrim adds depth to the screen underneath.
- * Closing reverses the same spring, keeping the LAST item composed until the transition finishes.
- *
- * - `graphicsLayer` only (alpha, translationX), read in the draw phase: no recomposition per frame.
- * - Touch works from the first frame (a layer at alpha 0 still receives taps).
- * - This file never changes the state that decides visibility; back handling stays where it is.
- *
- * V16: build fix. `ExperimentalActivityApi` does not exist in activity-compose 1.10.1 (PredictiveBackHandler is stable there),
- * so the opt-in import and annotation were removed.
+ * Phase 2 (P2-C): Shared-axis X push/pop for full-screen drill-down overlays (SPEC-FOUNDATION 6).
+ * - Incoming enters from 30 dp right + fade over 300 ms (EnterEasing); exits in 240 ms (ExitEasing).
+ * - Preserves PredictiveBackHandler, card-grow origin when present, and LocalReduceMotion.
  */
 @Composable
 fun <T : Any> WisdomPushLayer(
@@ -52,6 +45,7 @@ fun <T : Any> WisdomPushLayer(
     onBack: (() -> Unit)? = null,
     content: @Composable (T) -> Unit
 ) {
+    val reduceMotion = LocalReduceMotion.current
     val last = remember { LastItem<T>(item) }
     if (item != null) last.value = item
     val wanted = item != null
@@ -72,8 +66,6 @@ fun <T : Any> WisdomPushLayer(
         if (originHolder.value != null && (wanted || shown)) WisdomGrowFlag.active = true
     }
 
-    // Native predictive back: the overlay follows the system gesture finger.
-    // The same owner callback used by the screen's ordinary Back action is invoked only on commit.
     PredictiveBackHandler(enabled = wanted && onBack != null) { events ->
         try {
             events.collect { event ->
@@ -81,22 +73,32 @@ fun <T : Any> WisdomPushLayer(
             }
         } catch (cancelled: CancellationException) {
             withContext(NonCancellable) {
-                progress.animateTo(1f, spring(dampingRatio = 1f, stiffness = WisdomMotionV2.PopStiffness))
+                if (reduceMotion) progress.snapTo(1f)
+                else progress.animateTo(1f, tween(220, easing = WisdomMotion.EnterEasing))
             }
             throw cancelled
         }
         withContext(NonCancellable) {
-            progress.animateTo(0f, spring(dampingRatio = 1f, stiffness = WisdomMotionV2.PopStiffness))
+            if (reduceMotion) progress.snapTo(0f)
+            else progress.animateTo(0f, tween(220, easing = WisdomMotion.ExitEasing))
         }
         onBack?.invoke()
     }
 
-    LaunchedEffect(wanted) {
+    LaunchedEffect(wanted, reduceMotion) {
         if (wanted) {
             shown = true
-            progress.animateTo(1f, spring(dampingRatio = 1f, stiffness = WisdomMotionV2.PushStiffness))
+            if (reduceMotion) {
+                progress.snapTo(1f)
+            } else {
+                progress.animateTo(1f, tween(durationMillis = 300, easing = WisdomMotion.EnterEasing))
+            }
         } else {
-            progress.animateTo(0f, spring(dampingRatio = 1f, stiffness = WisdomMotionV2.PopStiffness))
+            if (reduceMotion) {
+                progress.snapTo(0f)
+            } else {
+                progress.animateTo(0f, tween(durationMillis = 240, easing = WisdomMotion.ExitEasing))
+            }
             shown = false
             last.value = null
             if (originHolder.value != null) {
@@ -118,18 +120,20 @@ fun <T : Any> WisdomPushLayer(
                     layerPos[1] = pos.y
                 }
                 .graphicsLayer {
+                    val p = progress.value
                     val box = originHolder.value
-                    if (box != null) {
-                        applyGrow(progress.value, box, layerPos[0], layerPos[1])
+                    if (box != null && !reduceMotion) {
+                        applyGrow(p, box, layerPos[0], layerPos[1])
                     } else {
-                        translationX = (1f - progress.value) * size.width
+                        alpha = p
+                        translationX = if (reduceMotion) 0f else (1f - p) * 30.dp.toPx()
                     }
                 }
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = (1f - progress.value) * 0.15f))
+                    .background(Color.Black.copy(alpha = (1f - progress.value) * 0.12f))
             )
             content(current)
         }
@@ -138,21 +142,30 @@ fun <T : Any> WisdomPushLayer(
 
 
 /**
- * Recedes the currently selected tab underneath a full-screen push: 30% left shift
- * and 15% dim, driven by one spring and drawn through graphicsLayer.
+ * Recedes the active tab underneath a full-screen push: 30 dp left shift and fade to 0.6
+ * (SPEC-FOUNDATION 6 shared-axis X), driven through graphicsLayer.
  */
 @Composable
 fun Modifier.wisdomPushRecede(active: Boolean): Modifier {
+    val reduceMotion = LocalReduceMotion.current
     val progress = remember { Animatable(if (active) 1f else 0f) }
-    LaunchedEffect(active) {
-        progress.animateTo(
-            if (active) 1f else 0f,
-            spring(dampingRatio = 1f, stiffness = WisdomMotionV2.PushStiffness)
-        )
+    LaunchedEffect(active, reduceMotion) {
+        val target = if (active) 1f else 0f
+        if (reduceMotion) {
+            progress.snapTo(target)
+        } else {
+            progress.animateTo(
+                targetValue = target,
+                animationSpec = tween(
+                    durationMillis = if (active) 300 else 240,
+                    easing = if (active) WisdomMotion.EnterEasing else WisdomMotion.ExitEasing
+                )
+            )
+        }
     }
     return graphicsLayer {
         val p = progress.value
-        translationX = -size.width * 0.30f * p * (if (WisdomGrowFlag.active) 0f else 1f) // V5c grow
-        alpha = 1f - 0.15f * p
+        translationX = if (reduceMotion || WisdomGrowFlag.active) 0f else -30.dp.toPx() * p
+        alpha = 1f - 0.40f * p
     }
 }

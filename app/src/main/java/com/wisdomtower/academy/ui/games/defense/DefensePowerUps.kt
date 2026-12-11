@@ -1,26 +1,43 @@
 package com.wisdomtower.academy.ui.games.defense
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.games.WisdomDefenseEngine
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
+import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 
 /**
  * Slice W5 (power-ups, owner yes 2026-10-22): the small strip above the cockpit.
@@ -53,14 +70,14 @@ internal fun DefensePowerUps(
         if (freezeReady || frozen || shieldReady || shieldActive) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (freezeReady) {
-                    PowerChip("\u2744 Freeze", ready = true, onClick = onFreeze)
+                    PowerChip(Icons.Filled.AcUnit, "Freeze", ready = true, onClick = onFreeze)
                 } else if (frozen) {
-                    PowerChip("\u2744 ${(freezeLeft + 0.5f).toInt()}s", ready = false, onClick = {})
+                    PowerChip(Icons.Filled.AcUnit, "${(freezeLeft + 0.5f).toInt()}s", ready = false, onClick = {})
                 }
                 if (shieldReady) {
-                    PowerChip("\uD83D\uDEE1 Shield", ready = true, onClick = onShield)
+                    PowerChip(Icons.Filled.Shield, "Shield", ready = true, onClick = onShield)
                 } else if (shieldActive) {
-                    PowerChip("\uD83D\uDEE1 On", ready = false, onClick = {})
+                    PowerChip(Icons.Filled.Shield, "On", ready = false, onClick = {})
                 }
             }
         }
@@ -70,6 +87,7 @@ internal fun DefensePowerUps(
                 color = WisdomMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
@@ -77,24 +95,52 @@ internal fun DefensePowerUps(
 }
 
 @Composable
-private fun PowerChip(label: String, ready: Boolean, onClick: () -> Unit) {
+private fun PowerChip(icon: ImageVector, label: String, ready: Boolean, onClick: () -> Unit) {
+    val view = LocalView.current
+    val reduceMotion = LocalReduceMotion.current
+    val popScale = remember { Animatable(if (ready && !reduceMotion) 0.84f else 1f) }
+    LaunchedEffect(ready, reduceMotion) {
+        if (ready && !reduceMotion) {
+            popScale.snapTo(0.84f)
+            popScale.animateTo(1f, WisdomMotion.IconPopSpring)
+        } else {
+            popScale.snapTo(1f)
+        }
+    }
     val shape = RoundedCornerShape(50)
     val edge = if (ready) WisdomCyan else WisdomCyan.copy(alpha = 0.45f)
-    val bg = if (ready) Color(0xCC14566B) else Color(0x880E1A2B)
-    Box(
+    val bg = if (ready) Color(0xCC14566B) else WisdomGlassFill
+    val tint = if (ready) Color.White else WisdomCyan
+    Row(
         modifier = Modifier
+            .graphicsLayer {
+                scaleX = popScale.value
+                scaleY = popScale.value
+            }
+            .then(if (ready) Modifier.wisdomTouchFeel() else Modifier)
             .clip(shape)
             .background(bg)
             .border(2.dp, edge, shape)
-            .clickable(enabled = ready, onClick = onClick)
+            .clickable(enabled = ready) {
+                performWisdomHaptic(view, WisdomHaptic.Tick)
+                onClick()
+            }
             .padding(horizontal = 14.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(15.dp)
+        )
         Text(
             text = label,
-            color = if (ready) Color.White else WisdomCyan,
+            color = tint,
             fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            style = TextStyle(fontFeatureSettings = "tnum")
         )
     }
 }

@@ -46,6 +46,7 @@ import com.wisdomtower.academy.ui.packages.NATIVE_LEARNING_HUBS
 import com.wisdomtower.academy.ui.packages.OpenCard
 import com.wisdomtower.academy.ui.packages.openGrid
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomGrowLayer
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlinx.coroutines.launch
@@ -433,6 +434,7 @@ fun StudyWorkspaceScreen(
         return
     }
 
+    val metrics = LocalWisdomGridMetrics.current
     Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         Column(Modifier.fillMaxSize().then(if (layerItem != null) Modifier.clearAndSetSemantics { } else Modifier)) { // V5d hub grow
@@ -440,14 +442,14 @@ fun StudyWorkspaceScreen(
                 text = title,
                 color = WisdomMuted,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                fontSize = metrics.semesterTitleSp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                modifier = Modifier.fillMaxWidth().padding(start = metrics.sideMargin, end = metrics.sideMargin, top = 8.dp)
             )
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = metrics.sideMargin, end = metrics.sideMargin, top = metrics.gridGap, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.gridGap),
                 modifier = Modifier.fillMaxSize()
             ) {
                 if (loggedIn && contentScope != null && !isComingSoonPackage) {

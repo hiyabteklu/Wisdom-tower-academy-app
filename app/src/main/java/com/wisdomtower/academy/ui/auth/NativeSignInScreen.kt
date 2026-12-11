@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -112,14 +113,17 @@ import com.wisdomtower.academy.data.auth.SignUpProfileWriter
 import com.wisdomtower.academy.data.auth.SupabaseAuthClient
 import com.wisdomtower.academy.data.auth.SupabaseAuthResult
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.wisdomSelectionPop
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.WisdomCardSurfaceGradient
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.launch
 
 /**
@@ -182,7 +186,8 @@ private val GlassRowBorder: Color get() = WisdomInk.copy(alpha = 0.10f)
 private class AuthNotice(
     val text: String,
     val actionLabel: String? = null,
-    val onAction: (() -> Unit)? = null
+    val onAction: (() -> Unit)? = null,
+    val isError: Boolean = true
 )
 
 private class LinkSpec(val label: String, val action: () -> Unit)
@@ -216,21 +221,31 @@ fun NativeSignInScreen(
     var showReset by remember { mutableStateOf(false) }
 
     // Soft entrance of the card, plays once when the screen opens.
-    var appeared by remember { mutableStateOf(false) }
+    val reduceMotion = LocalReduceMotion.current
+    val view = LocalView.current
+    var appeared by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) { appeared = true }
+    LaunchedEffect(notice) {
+        notice?.let { n ->
+            performWisdomHaptic(view, if (n.isError) WisdomHaptic.Reject else WisdomHaptic.Confirm)
+        }
+    }
     val enter by animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
-        animationSpec = tween(durationMillis = 560),
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 420),
         label = "authEnter"
     )
-    val reveal = expandVertically(animationSpec = tween(280)) + fadeIn(animationSpec = tween(280))
-    val conceal = shrinkVertically(animationSpec = tween(220)) + fadeOut(animationSpec = tween(160))
+    val reveal = expandVertically(animationSpec = tween(if (reduceMotion) 0 else 240)) +
+        fadeIn(animationSpec = tween(if (reduceMotion) 0 else 240))
+    val conceal = shrinkVertically(animationSpec = tween(if (reduceMotion) 0 else 180)) +
+        fadeOut(animationSpec = tween(if (reduceMotion) 0 else 140))
 
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val appContext = LocalContext.current.applicationContext
 
     fun switchMode(target: AuthMode) {
+        performWisdomHaptic(view, WisdomHaptic.Tick)
         mode = target
         notice = null
         signUpStep = 1
@@ -331,7 +346,7 @@ fun NativeSignInScreen(
                         AuthFailureKind.CONFIRM_EMAIL_SENT -> {
                             mode = AuthMode.SIGN_IN
                             signUpStep = 1
-                            notice = AuthNotice(result.message)
+                            notice = AuthNotice(result.message, isError = false)
                         }
                         else -> notice = AuthNotice(result.message)
                     }
@@ -350,7 +365,7 @@ fun NativeSignInScreen(
                 password = ""
                 mode = AuthMode.SIGN_IN
                 signUpStep = 1
-                notice = AuthNotice("Your password has been successfully changed.")
+                notice = AuthNotice("Your password has been successfully changed.", isError = false)
                 showReset = false
             },
             modifier = modifier,
@@ -818,9 +833,10 @@ private fun GlassModeTabs(
     onSelect: (AuthMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reduceMotion = LocalReduceMotion.current
     val bias by animateFloatAsState(
         targetValue = if (mode == AuthMode.SIGN_IN) -1f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.8f, stiffness = 380f),
         label = "authTabBias"
     )
     Box(
@@ -908,11 +924,13 @@ private fun GlassPrimaryButton(
     verticalPadding: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit
 ) {
+    val view = LocalView.current
+    val reduceMotion = LocalReduceMotion.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        targetValue = if (pressed && enabled && !reduceMotion) 0.97f else 1f,
+        animationSpec = if (reduceMotion) tween(0) else spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "authButtonScale"
     )
     val shape = RoundedCornerShape(16.dp)
@@ -941,7 +959,10 @@ private fun GlassPrimaryButton(
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onClick
+                onClick = {
+                    performWisdomHaptic(view, WisdomHaptic.Tick)
+                    onClick()
+                }
             )
             .heightIn(min = 48.dp)
             .padding(horizontal = 24.dp, vertical = verticalPadding),
@@ -1017,7 +1038,7 @@ internal fun AuthField(
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             placeholder = { Text(text = placeholder, fontSize = 14.sp) },
             leadingIcon = {
                 Icon(

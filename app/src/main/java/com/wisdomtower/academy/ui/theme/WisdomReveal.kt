@@ -1,7 +1,6 @@
 package com.wisdomtower.academy.ui.theme
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,57 +13,64 @@ import androidx.compose.ui.unit.dp
 private val revealSeen = HashSet<String>()
 
 /**
- * M4 (docs/UI_MOTION_PLAN.md section 4, "Entrance" + "Stagger"): a card rises in once.
- * fade 0 to 1, rise 24 dp to 0, scale 0.96 to 1, 320 ms ease-out; the first 8 items start 45 ms apart (max 315 ms of stagger).
- *
- * - Plays ONCE per [key] per app session: scrolling back, returning to a tab or recomposing never replays it.
- * - Only `graphicsLayer` (alpha, translationY, scale) read in the draw phase: no recomposition per frame.
- * - Never blocks touch: a layer at alpha 0 still receives taps, so content is usable from the first frame.
- * - [key] must be stable and unique for the item on its screen (e.g. "programs_row_3").
+ * UI Polish Plan — Phase 1 (P1-C): Calm once-per-session reveal.
+ * - Fade 0 -> 1, rise 12 dp -> 0, 280 ms EnterEasing; stagger 40 ms capped at 5 items (200 ms max).
+ * - Respects LocalReduceMotion (snaps straight to visible).
+ * - Draw-phase graphicsLayer only, zero pointerInput, never replays when scrolling back.
  */
 @Composable
 fun Modifier.wisdomReveal(key: String, index: Int = 0): Modifier {
+    val reduceMotion = LocalReduceMotion.current
     val alreadySeen = remember(key) { key in revealSeen }
-    val progress = remember(key) { Animatable(if (alreadySeen) 1f else 0f) }
-    LaunchedEffect(key) {
+    val progress = remember(key) { Animatable(if (alreadySeen || reduceMotion) 1f else 0f) }
+    LaunchedEffect(key, reduceMotion) {
         if (!alreadySeen) {
-            // marked at the start: if the item scrolls away mid-way and comes back it simply shows, it does not replay
             revealSeen.add(key)
-            val stagger = if (index in 0..7) index * 45 else 0
+            if (reduceMotion) {
+                progress.snapTo(1f)
+            } else {
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = WisdomMotion.StandardMs,
+                        delayMillis = WisdomMotion.staggerDelayMs(index),
+                        easing = WisdomMotion.EnterEasing
+                    )
+                )
+            }
+        }
+    }
+    return this.graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * 12.dp.toPx()
+    }
+}
+
+
+/**
+ * Light return-visit entrance for a whole screen. Respects LocalReduceMotion.
+ */
+@Composable
+fun Modifier.wisdomScreenEntrance(): Modifier {
+    val reduceMotion = LocalReduceMotion.current
+    val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            progress.snapTo(1f)
+        } else {
             progress.animateTo(
-                1f,
-                tween(durationMillis = 320, delayMillis = stagger, easing = FastOutSlowInEasing)
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = WisdomMotion.QuickMs,
+                    easing = WisdomMotion.EnterEasing
+                )
             )
         }
     }
     return this.graphicsLayer {
         val p = progress.value
         alpha = p
-        translationY = (1f - p) * 24.dp.toPx()
-        val s = 0.96f + 0.04f * p
-        scaleX = s
-        scaleY = s
-    }
-}
-
-
-/**
- * Light return-visit entrance for a whole screen. Unlike item-level wisdomReveal,
- * this is attached to a screen root, so it replays when the tab/overlay is opened
- * again without replaying as individual lazy-list rows are recycled while scrolling.
- */
-@Composable
-fun Modifier.wisdomScreenEntrance(): Modifier {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        progress.animateTo(
-            1f,
-            tween(durationMillis = WisdomMotionV2.ReturnEntranceMs, easing = FastOutSlowInEasing)
-        )
-    }
-    return this.graphicsLayer {
-        val p = progress.value
-        alpha = p
-        translationY = (1f - p) * 10.dp.toPx()
+        translationY = (1f - p) * 8.dp.toPx()
     }
 }

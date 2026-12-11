@@ -1,4 +1,43 @@
 # Handoff (current status only)
+
+## STATUS (2026-12-11): UI/UX POLISH PLAN (PHASES D, 0, 1, 2, 3, 4 + PHASE 5 CODE PASS) — DONE, NOT COMPILED, NOT TESTED ON A DEVICE.
+All native code changes from `docs/UI_POLISH_PLAN.md` (`_DENSITY`, `_FOUNDATION`, `_SCREENS`) are applied in one run. No new dependencies, no `.env*` changes, no payments/access/Supabase/Year 3/releases behaviour changes. Static import, signature, brace-balance, and XML checks passed; **not compiled (no JDK/Gradle in this environment) and not tested on a device**.
+
+### Done
+- **Phase 0 (Foundation)**: `WisdomDesign.kt` (new: `UiScale` Mini `0.5f` / Compact `0.75f` default / Classic `1.0f`, `AppUiScale`, `LocalUiScale`, `unscaled`, `atLeastPhysicalSp`, `WisdomGlassLevel`, `WisdomColors`, `WisdomSpacing`, `WisdomRadius`, `Modifier.wisdomGlass`), `WisdomMotion.kt` (tokens + `LocalReduceMotion` + `rememberReduceMotion`), `WisdomHaptics.kt` (new: `WisdomHaptic`, `performWisdomHaptic`, `Modifier.wisdomPressable`), `Type.kt` (`WisdomType`, `tabular()`, `ethiopicSafe()`).
+- **Phase 1 (Primitives & States)**: `WisdomPrimitives.kt` (new: `WisdomButton`, `WisdomSurfaceCard`, `WisdomChip`), `WisdomStates.kt` (new: `WisdomSkeletonBox`, `WisdomCardSkeletonGrid`, `WisdomEmptyState`, `WisdomErrorState`, `rememberCountUp`, `WisdomCheckDraw`, `WisdomGlassToast`), `WisdomReveal.kt` (12 dp rise + fade, 40 ms stagger capped at 5, reduce-motion instant).
+- **Phase D (Compact Density & Geometry)**: `WisdomCardGeometry.kt` (new: `WisdomGridMetrics`, `LocalWisdomGridMetrics`), `Theme.kt` (root `LocalDensity` scaled by `AppUiScale`, 720 dp cap outside scaled density, 280 ms theme transition veil), `OpenCard.kt` (near-square `1f/0.95f` grid cards, `heroMode` `1.31f` welcome card, single equal `metrics.gridGap`), `DisplaySection.kt` (`DISPLAY SIZE` Mini / Compact / Classic pill selector), `AppBackdrop.kt` (`applyUiScale`), `PdfReaderScreen.kt` (fixed physical `displayMetrics.widthPixels` so UiScale never blurs PDFs).
+- **Phase 2 (Navigation, Transitions & Launch)**: `WisdomTabLayer.kt`, `WisdomPushLayer.kt`, `WisdomToolSheet.kt`, `WisdomOverlayMotion.kt`, `LaunchScreen.kt`, `OnboardingV2.kt` (unified background to `AppBackground.selected.base` + reduce-motion), `MainActivity.kt` (`AppUiScale.init`, compact top bar with full title & tabular timer, themed WebView background + `textZoom` + 150 ms fade-in, modal tool overlay motion, compact Glass1 drawer, D4+P2-A `AliveBottomNav`).
+- **Phase 3 & 4 (Screens, Micro-details, Icon Audit, Adaptive Icon)**:
+  - `HomeScreen.kt` (D5 compact `heroMode` welcome card, single equal `metrics.gridGap`, removed `wisdomHeaderParallax` and `animateScrollToItem` settle loop, Explore arrow nudge, reduce-motion `WelcomeTitle`, haptics)
+  - `LearningScreen.kt` (D3 4x2 wide `1.67f` Study Tools tiles with 1-line auto-scaling labels, single equal gap, `WisdomEmptyState`, removed parallax, haptics)
+  - `PackagesScreen.kt`, `PackageDetailScreen.kt` (shared-axis X drill-down, grid metrics), `PaidPurchaseScreen.kt` (UI-only: single amber price highlight, tabular numbers, staggered check bullets, pinned bottom button with in-button spinner, 420 ms `WisdomCheckDraw`, haptics)
+  - `StudyWorkspaceScreen.kt`, `HubItemListScreen.kt` (4 glass skeleton rows, `WisdomEmptyState`/`WisdomErrorState`, tabular figures, haptics)
+  - `AccountScreen.kt`, `SettingsScreen.kt` (metrics, tabular figures, in-button spinners, reduce-motion, haptics)
+  - `GameHubScreen.kt`, `LevelPickerScreen.kt`, `MatchScreen.kt`, `MatchResult.kt`, `DefenseHud.kt`, `DefensePowerUps.kt`, `DefenseResult.kt`, `DefenseResultScreen.kt` (skeletons, Day/Night/Transparent glass, 320 ms flip & 6 dp wrong shake, `rememberCountUp` + tabular figures, Confirm/Reject/Tick haptics, replaced all heart/fire/snowflake/shield emojis with Material vector icons)
+  - `NativeCoverPageScreen.kt` (preview 200 ms `Crossfade`, animated 28 dp swatch ring/scale, in-button PDF saving spinner + `"Saved"` confirmation + haptics, kept no top header & scrollable actions)
+  - `NativeNotebookScreen.kt` (one-line note preview in sheet rows, subtle fading `"Saved"` caption, `WisdomEmptyState`, tabular counts, haptics, `imePadding`)
+  - `NativeSignInScreen.kt`, `SignUpAboutStep.kt` (12 dp field radius, Reject/Confirm/Tick haptics, animated choice cards, reduce-motion; auth logic untouched)
+  - `HubGateDialog.kt`, `ExitGuiltDialog.kt` (24 dp radius, haptics, touch targets)
+  - `res/mipmap-anydpi-v26/ic_launcher.xml` & `ic_launcher_round.xml` (added `<monochrome>` layer for Android 13+ themed icons)
+- **Phase 5 (Code Pass)**: Removed `wisdomHeaderParallax` from Home/Learning/Packages and the `animateScrollToItem` settle loop on Home, enforced `LocalReduceMotion` across animations, verified physical touch targets and tabular figures.
+
+### UNSURE:
+- `UNSURE:` **System splash in Day mode (`Theme.MyApplication.Splash`)**: Android XML splash cannot read in-app `AppBackground` SharedPreferences before process start, so Day mode still shows the dark system splash until `LaunchScreen.kt` takes over (which now matches `AppBackground.selected.base`).
+- `UNSURE:` **Study Tools placement (`P3-A`)**: `SPEC-SCREENS P3-A` mentions Study Tools on Home, while the existing app renders Study Tools on `LearningScreen.kt` (`HomeScreen` has no `onOpenTool` callback). Kept Study Tools on `LearningScreen.kt` to avoid behaviour changes.
+- `UNSURE:` **`.env.example` blanked on import**: `.env.example` already had blank values when the workspace was imported; left untouched per "Never touch `.env*`". Verify against `docs/ENV_EXAMPLE_BACKUP.md` before pushing to GitHub.
+- `UNSURE:` **Device-only checks**: Ethiopic (Amharic) rendering inside near-square cards, WebView theme-switch recomposition (`SPEC-SCREENS` section W web-layer handoff), Layout Inspector recomposition counts, and 2 GB RAM device frame-rate checks require a physical device.
+- `UNSURE:` **Predictive back**: Skipped to avoid dependency/manifest/navigation behaviour changes.
+
+### What to test on a phone first
+1. **Build first**: Run Gradle / GitHub Actions (`assembleDebug`) to confirm zero Kotlin or resource compilation errors.
+2. **Display Size & Density**: Launch fresh in default **Compact (0.75)**, then switch to **Mini (0.50)** and **Classic (1.00)** in Settings -> Display; verify top-bar title never truncates, bottom nav labels fit on 1 line, 4x2 Study Tools tiles fit cleanly, and card grids are near-square with one equal gap everywhere.
+3. **Three Themes**: Switch across **Day**, **Night**, and **Transparent** on Home, Learning, Packages, Games (Level Picker, Match, Defense, Results), Account, Settings, Cover Page, Notebook, Sign In, and Dialogs; verify the 280 ms theme cross-fade and crisp glass contrast.
+4. **Home Scroll & PDF Clarity**: Scroll Home rapidly up/down and horizontally on a mid/low-end phone to confirm zero scroll freeze; open a PDF at Compact (0.75) scale to confirm sharp full-resolution rendering.
+5. **Motion, Haptics & Accessibility**: Test tab switching, native push/pop, study tool sheets, Cover Page PDF save, PaidPurchaseScreen UI steps, system **Remove animations** (reduce-motion), **1.3x system font size**, and Android 13+ themed monochrome launcher icon.
+
+---
+
 CLOSED: repo-cleanup / APK-size task (owner decision 2026-11-27). Nothing pending from it.
 
 ## STATUS (2026-12-02, fourth session): 12 PACKAGES, SAME PURCHASE SCREEN, GAMES + EUEE + COC. ALL DONE, NOT COMPILED, NOT TESTED ON A DEVICE.

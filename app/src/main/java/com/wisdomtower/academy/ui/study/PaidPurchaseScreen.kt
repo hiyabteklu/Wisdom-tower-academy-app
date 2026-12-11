@@ -38,6 +38,13 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -59,6 +66,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,12 +80,19 @@ import com.wisdomtower.academy.data.content.PackagePrices
 import com.wisdomtower.academy.data.content.PaymentMethods
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomCheckDraw
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
+import com.wisdomtower.academy.ui.theme.wisdomReveal
 import kotlinx.coroutines.launch
 
 private enum class PurchaseStep { Offer, Pay, Pending }
@@ -166,7 +182,11 @@ internal fun PaidPurchaseScreen(packageId: String, price: Double, onClose: () ->
         if (uri != null) picked = uri
     }
 
+    val hapticsView = LocalView.current
+    val reduceMotion = LocalReduceMotion.current
+
     fun copy(methodIdToCopy: String, text: String) {
+        performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("account", text))
         copiedId = methodIdToCopy
@@ -180,8 +200,14 @@ internal fun PaidPurchaseScreen(packageId: String, price: Double, onClose: () ->
             val result = OrderRepository.submit(context, packageId, price, methodId, transactionRef.trim(), picked)
             busy = false
             when (result) {
-                is OrderResult.Success -> step = PurchaseStep.Pending
-                is OrderResult.Failure -> error = result.message
+                is OrderResult.Success -> {
+                    performWisdomHaptic(hapticsView, WisdomHaptic.Confirm)
+                    step = PurchaseStep.Pending
+                }
+                is OrderResult.Failure -> {
+                    performWisdomHaptic(hapticsView, WisdomHaptic.Reject)
+                    error = result.message
+                }
             }
         }
     }
@@ -234,262 +260,329 @@ internal fun PaidPurchaseScreen(packageId: String, price: Double, onClose: () ->
                     }
                 }
 
-                Column(
+                AnimatedContent(
+                    targetState = step,
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            fadeIn(snap()) togetherWith fadeOut(snap())
+                        } else {
+                            fadeIn(tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)) togetherWith
+                                fadeOut(tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing))
+                        }
+                    },
+                    label = "purchaseStepContent",
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    when (step) {
-                        PurchaseStep.Offer -> {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            GlowBadge { Icon(imageVector = Icons.Filled.Lock, contentDescription = null, tint = WisdomCyan, modifier = Modifier.size(32.dp)) }
-                            Text(
-                                text = "PACKAGE REQUIRED",
-                                fontSize = 12.sp,
-                                letterSpacing = 2.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = WisdomMuted,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = packageName,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = WisdomInk,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            // Price card
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(WisdomCyan.copy(alpha = 0.20f), WisdomCyan.copy(alpha = 0.04f))
-                                        )
-                                    )
-                                    .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.45f)), RoundedCornerShape(24.dp))
-                                    .padding(vertical = 20.dp, horizontal = 16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(text = "PRICE", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = WisdomMuted)
-                                Text(text = priceText, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = WisdomCyan)
+                ) { activeStep ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        when (activeStep) {
+                            PurchaseStep.Offer -> {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                GlowBadge { Icon(imageVector = Icons.Filled.Lock, contentDescription = null, tint = WisdomCyan, modifier = Modifier.size(32.dp)) }
                                 Text(
-                                    text = "The whole package, every chapter and item",
-                                    fontSize = 13.sp,
+                                    text = "PACKAGE REQUIRED",
+                                    fontSize = 12.sp,
+                                    letterSpacing = 2.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = WisdomMuted,
                                     textAlign = TextAlign.Center
                                 )
-                            }
-                            // What you get: the same clean bullets for every package
-                            val benefits = packageBenefits(packageId)
-                            GlassCard {
-                                Text(text = "What you get", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                                Text(text = benefits.subline, fontSize = 13.sp, color = WisdomMuted)
-                                for (item in benefits.items) {
-                                    BulletRow(item)
-                                }
-                            }
-                            // How it works (the three real steps of this flow)
-                            GlassCard {
-                                Text(text = "How it works", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                                HowRow(1, "Pay the exact amount to the account you choose")
-                                HowRow(2, "Upload the screenshot or enter the transaction ID")
-                                HowRow(3, "We approve your request in a few minutes")
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            PurchaseButton(text = "Pay", enabled = true) { step = PurchaseStep.Pay }
-                            PurchaseLink(text = "Close", onClick = onClose)
-                        }
-
-                        PurchaseStep.Pay -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = "PAY", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = WisdomMuted)
-                                    Text(text = packageName, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = WisdomInk)
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = priceText,
-                                    fontSize = 15.sp,
+                                    text = packageName,
+                                    fontSize = 26.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = WisdomCyan,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(WisdomCyan.copy(alpha = 0.12f))
-                                        .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.45f)), RoundedCornerShape(50))
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    color = WisdomInk,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                            }
-                            GlassCard {
-                                Row(verticalAlignment = Alignment.Top) {
-                                    NumberBadge(1)
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = "Pay the exact amount with the account you choose, then come back to upload the " +
-                                            "screenshot or enter the transaction ID.",
-                                        fontSize = 14.sp,
-                                        color = WisdomMuted
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "CHOOSE AN ACCOUNT",
-                                fontSize = 11.sp,
-                                letterSpacing = 2.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = WisdomMuted,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            for (method in PaymentMethods.all) {
-                                val selected = method.id == methodId
-                                val cardShape = RoundedCornerShape(20.dp)
-                                Row(
+                                // Price card: single amber highlight (P3-B) + tabular figures
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(cardShape)
+                                        .clip(RoundedCornerShape(24.dp))
                                         .background(
-                                            if (selected) {
-                                                Brush.horizontalGradient(
-                                                    listOf(WisdomCyan.copy(alpha = 0.16f), WisdomGlassFill)
-                                                )
-                                            } else {
-                                                Brush.horizontalGradient(listOf(WisdomGlassFill, WisdomGlassFill))
-                                            }
+                                            Brush.verticalGradient(
+                                                listOf(WisdomAccentAmber.copy(alpha = 0.18f), WisdomGlassFill)
+                                            )
                                         )
-                                        .border(
-                                            BorderStroke(
-                                                if (selected) 2.dp else 1.dp,
-                                                if (selected) WisdomCyan else WisdomBorderWhite
-                                            ),
-                                            cardShape
+                                        .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.45f)), RoundedCornerShape(24.dp))
+                                        .padding(vertical = 20.dp, horizontal = 16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(text = "PRICE", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = WisdomMuted)
+                                    Text(
+                                        text = priceText,
+                                        fontSize = 40.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = WisdomAccentAmber,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                    Text(
+                                        text = "The whole package, every chapter and item",
+                                        fontSize = 13.sp,
+                                        color = WisdomMuted,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                                // What you get: staggered check bullets (40 ms, capped at 6)
+                                val benefits = packageBenefits(packageId)
+                                GlassCard {
+                                    Text(text = "What you get", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+                                    Text(text = benefits.subline, fontSize = 13.sp, color = WisdomMuted)
+                                    benefits.items.forEachIndexed { idx, item ->
+                                        BulletRow(
+                                            text = item,
+                                            modifier = Modifier.wisdomReveal("purchase_benefit_${packageId}_$idx", idx.coerceAtMost(5))
                                         )
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(color = WisdomCyan.copy(alpha = 0.2f))
-                                        ) { methodId = method.id }
-                                        .padding(14.dp),
+                                    }
+                                }
+                                // How it works (the three real steps of this flow)
+                                GlassCard {
+                                    Text(text = "How it works", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+                                    HowRow(1, "Pay the exact amount to the account you choose")
+                                    HowRow(2, "Upload the screenshot or enter the transaction ID")
+                                    HowRow(3, "We approve your request in a few minutes")
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+
+                            PurchaseStep.Pay -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    BankLogo(asset = method.logoAsset, label = method.shortLabel)
-                                    Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(text = method.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                                        Text(text = method.accountValue, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = WisdomInk)
-                                        Text(text = method.accountName, fontSize = 12.sp, color = WisdomMuted)
+                                        Text(text = "PAY", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = WisdomMuted)
+                                        Text(text = packageName, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = WisdomInk)
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        if (selected) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(22.dp)
-                                                    .clip(CircleShape)
-                                                    .background(WisdomCyan),
-                                                contentAlignment = Alignment.Center
+                                    Text(
+                                        text = priceText,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = WisdomCyan,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(WisdomCyan.copy(alpha = 0.12f))
+                                            .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.45f)), RoundedCornerShape(50))
+                                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                                    )
+                                }
+                                GlassCard {
+                                    Row(verticalAlignment = Alignment.Top) {
+                                        NumberBadge(1)
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = "Pay the exact amount with the account you choose, then come back to upload the " +
+                                                "screenshot or enter the transaction ID.",
+                                            fontSize = 14.sp,
+                                            color = WisdomMuted
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "CHOOSE AN ACCOUNT",
+                                    fontSize = 11.sp,
+                                    letterSpacing = 2.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = WisdomMuted,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                for (method in PaymentMethods.all) {
+                                    val selected = method.id == methodId
+                                    val cardShape = RoundedCornerShape(20.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(cardShape)
+                                            .background(
+                                                if (selected) {
+                                                    Brush.horizontalGradient(
+                                                        listOf(WisdomCyan.copy(alpha = 0.16f), WisdomGlassFill)
+                                                    )
+                                                } else {
+                                                    Brush.horizontalGradient(listOf(WisdomGlassFill, WisdomGlassFill))
+                                                }
+                                            )
+                                            .border(
+                                                BorderStroke(
+                                                    if (selected) 2.dp else 1.dp,
+                                                    if (selected) WisdomCyan else WisdomBorderWhite
+                                                ),
+                                                cardShape
+                                            )
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = ripple(color = WisdomCyan.copy(alpha = 0.2f))
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Check,
-                                                    contentDescription = "Selected",
-                                                    tint = if (AppThemeMode.isDark) Color(0xFF020617) else Color.White,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
+                                                performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                                                methodId = method.id
                                             }
-                                            Spacer(modifier = Modifier.height(8.dp))
+                                            .padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        BankLogo(asset = method.logoAsset, label = method.shortLabel)
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(text = method.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+                                            Text(
+                                                text = method.accountValue,
+                                                fontSize = 17.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = WisdomInk,
+                                                style = TextStyle(fontFeatureSettings = "tnum")
+                                            )
+                                            Text(text = method.accountName, fontSize = 12.sp, color = WisdomMuted)
                                         }
-                                        SmallPill(text = if (copiedId == method.id) "Copied" else "Copy", copyIcon = copiedId != method.id) {
-                                            copy(method.id, method.accountValue)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            if (selected) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(WisdomCyan),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Check,
+                                                        contentDescription = "Selected",
+                                                        tint = if (AppThemeMode.isDark) Color(0xFF020617) else Color.White,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.height(8.dp))
+                                            }
+                                            SmallPill(text = if (copiedId == method.id) "Copied" else "Copy", copyIcon = copiedId != method.id) {
+                                                copy(method.id, method.accountValue)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            Text(text = PaymentMethods.INQUIRIES, fontSize = 13.sp, color = WisdomMuted, modifier = Modifier.fillMaxWidth())
+                                Text(text = PaymentMethods.INQUIRIES, fontSize = 13.sp, color = WisdomMuted, modifier = Modifier.fillMaxWidth())
 
-                            GlassCard {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    NumberBadge(2)
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = "Send your proof",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = WisdomInk
+                                GlassCard {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        NumberBadge(2)
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = "Send your proof",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = WisdomInk
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = transactionRef,
+                                        onValueChange = { transactionRef = it.take(60) },
+                                        label = { Text("Transaction ID") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = WisdomInk,
+                                            unfocusedTextColor = WisdomInk,
+                                            focusedBorderColor = WisdomCyan,
+                                            unfocusedBorderColor = WisdomBorderWhite,
+                                            cursorColor = WisdomCyan,
+                                            focusedLabelColor = WisdomCyan,
+                                            unfocusedLabelColor = WisdomMuted
+                                        )
+                                    )
+                                    SmallPill(
+                                        text = if (picked == null) "Attach screenshot" else "Screenshot attached (tap to change)",
+                                        wide = true,
+                                        attachIcon = true
+                                    ) {
+                                        performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                                        picker.launch("image/*")
+                                    }
+                                }
+
+                                val message = error
+                                if (message != null) {
+                                    Text(text = message, fontSize = 13.sp, color = WisdomAccentRose, modifier = Modifier.fillMaxWidth())
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+
+                            PurchaseStep.Pending -> {
+                                Spacer(modifier = Modifier.height(36.dp))
+                                GlowBadge {
+                                    WisdomCheckDraw(
+                                        color = WisdomCyan,
+                                        size = 48.dp,
+                                        strokeWidth = 3.5.dp
                                     )
                                 }
-                                OutlinedTextField(
-                                    value = transactionRef,
-                                    onValueChange = { transactionRef = it.take(60) },
-                                    label = { Text("Transaction ID") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = WisdomInk,
-                                        unfocusedTextColor = WisdomInk,
-                                        focusedBorderColor = WisdomCyan,
-                                        unfocusedBorderColor = WisdomBorderWhite,
-                                        cursorColor = WisdomCyan,
-                                        focusedLabelColor = WisdomCyan,
-                                        unfocusedLabelColor = WisdomMuted
-                                    )
+                                Text(
+                                    text = "Pending",
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = WisdomCyan,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                                SmallPill(
-                                    text = if (picked == null) "Attach screenshot" else "Screenshot attached (tap to change)",
-                                    wide = true,
-                                    attachIcon = true
-                                ) { picker.launch("image/*") }
+                                Text(
+                                    text = "We will approve your request in a few minutes.",
+                                    fontSize = 16.sp,
+                                    color = WisdomInk,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                GlassCard {
+                                    Text(text = packageName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+                                    Text(
+                                        text = priceText,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = WisdomCyan,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
                             }
+                        }
+                    }
+                }
 
-                            val message = error
-                            if (message != null) {
-                                Text(text = message, fontSize = 13.sp, color = WisdomAccentRose, modifier = Modifier.fillMaxWidth())
+                // Pinned bottom action bar (P3-B) with safe-area padding & in-button loading spinner
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    when (step) {
+                        PurchaseStep.Offer -> {
+                            PurchaseButton(text = "Pay", enabled = true) {
+                                performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                                step = PurchaseStep.Pay
                             }
-                            PurchaseButton(
-                                text = if (busy) "Submitting\u2026" else "Submit",
-                                enabled = !busy && (transactionRef.isNotBlank() || picked != null)
-                            ) { submit() }
                             PurchaseLink(text = "Close", onClick = onClose)
                         }
-
+                        PurchaseStep.Pay -> {
+                            PurchaseButton(
+                                text = "Submit",
+                                enabled = !busy && (transactionRef.isNotBlank() || picked != null),
+                                loading = busy
+                            ) {
+                                performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                                submit()
+                            }
+                            PurchaseLink(text = "Close", onClick = onClose)
+                        }
                         PurchaseStep.Pending -> {
-                            Spacer(modifier = Modifier.height(40.dp))
-                            GlowBadge {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = WisdomCyan,
-                                    modifier = Modifier.size(38.dp)
-                                )
-                            }
-                            Text(
-                                text = "Pending",
-                                fontSize = 30.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = WisdomCyan,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                text = "We will approve your request in a few minutes.",
-                                fontSize = 16.sp,
-                                color = WisdomInk,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            GlassCard {
-                                Text(text = packageName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                                Text(text = priceText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = WisdomCyan)
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
                             PurchaseButton(text = "Close", enabled = true, onClick = onClose)
                         }
                     }
@@ -583,18 +676,19 @@ private fun HowRow(number: Int, text: String) {
     }
 }
 
-/** One clean bullet of the "What you get" card: a small cyan dot and the line of text. */
+/** One clean bullet of the "What you get" card: a crisp cyan check icon and the line of text. */
 @Composable
-private fun BulletRow(text: String) {
-    Row(verticalAlignment = Alignment.Top) {
-        Box(
+private fun BulletRow(text: String, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.Top) {
+        Icon(
+            imageVector = Icons.Filled.Check,
+            contentDescription = null,
+            tint = WisdomCyan,
             modifier = Modifier
-                .padding(top = 7.dp)
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(WisdomCyan)
+                .padding(top = 2.dp)
+                .size(16.dp)
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Text(text = text, fontSize = 14.sp, color = WisdomInk, modifier = Modifier.weight(1f))
     }
 }
@@ -634,34 +728,56 @@ private fun BankLogo(asset: String, label: String) {
 }
 
 @Composable
-private fun PurchaseButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+private fun PurchaseButton(
+    text: String,
+    enabled: Boolean,
+    loading: Boolean = false,
+    onClick: () -> Unit
+) {
     val shape = RoundedCornerShape(18.dp)
+    val contentTint = if (AppThemeMode.isDark) Color(0xFF020617) else Color.White
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(
-                if (enabled) {
+                if (enabled || loading) {
                     Brush.horizontalGradient(listOf(WisdomCyan, WisdomCyan.copy(alpha = 0.78f)))
                 } else {
                     Brush.horizontalGradient(listOf(WisdomCyan.copy(alpha = 0.35f), WisdomCyan.copy(alpha = 0.35f)))
                 }
             )
             .clickable(
-                enabled = enabled,
+                enabled = enabled && !loading,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = Color.White.copy(alpha = 0.3f)),
                 onClick = onClick
             )
-            .padding(vertical = 17.dp),
+            .padding(vertical = 15.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = if (AppThemeMode.isDark) Color(0xFF020617) else Color.White
-        )
+        AnimatedContent(
+            targetState = loading,
+            transitionSpec = {
+                fadeIn(tween(WisdomMotion.QuickMs)) togetherWith fadeOut(tween(WisdomMotion.QuickMs))
+            },
+            label = "purchaseBtnLoading"
+        ) { isBusy ->
+            if (isBusy) {
+                CircularProgressIndicator(
+                    color = contentTint,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(20.dp)
+                )
+            } else {
+                Text(
+                    text = text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = contentTint
+                )
+            }
+        }
     }
 }
 

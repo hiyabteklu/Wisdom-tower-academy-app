@@ -67,10 +67,15 @@ import com.wisdomtower.academy.ui.games.common.GameFullScreenEffect
 import com.wisdomtower.academy.ui.games.common.GameHaptics
 import com.wisdomtower.academy.ui.games.common.GameSecondaryButton
 import com.wisdomtower.academy.ui.games.common.GameTheme
+import androidx.compose.ui.text.TextStyle
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -127,7 +132,7 @@ fun MatchScreen(
     var attempt by remember(set.id) { mutableIntStateOf(0) }
     val tuning = remember(level) { MatchTuning.forLevel(level) }
     val engine = remember(set.id, attempt, level) { MatchEngine(set.matchPairs, tuning = tuning) }
-    val reduceMotion = remember { GameTheme.reduceMotion(context) }
+    val reduceMotion = LocalReduceMotion.current || remember { GameTheme.reduceMotion(context) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { GameAudio.init(context) }
@@ -264,6 +269,7 @@ fun MatchScreen(
                         "${engine.matchedCount}/${engine.pairsTotal}",
                         color = WisdomMuted,
                         fontSize = 13.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 }
@@ -283,6 +289,7 @@ fun MatchScreen(
                         color = if (secs > parSeconds) Color(0xFFF43F5E) else WisdomMuted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -321,7 +328,7 @@ fun MatchScreen(
                                     when (engine.select(card.id)) {
                                         MatchSelectResult.Highlighted -> {
                                             GameAudio.play(GameAudio.Sfx.Tap)
-                                            GameHaptics.tap(view, true)
+                                            performWisdomHaptic(view, WisdomHaptic.Tick)
                                         }
                                         MatchSelectResult.Matched,
                                         MatchSelectResult.MatchedAndFinished -> {
@@ -333,7 +340,7 @@ fun MatchScreen(
                                             } else {
                                                 GameAudio.play(GameAudio.Sfx.Correct)
                                             }
-                                            GameHaptics.correct(view, true)
+                                            performWisdomHaptic(view, WisdomHaptic.Confirm)
                                             val oldIds = engine.lastMatchedCards.map { it.id }
                                             // Taken NOW: the engine has already refilled the two slots and a quick next match
                                             // would overwrite these fields before the delay below ends.
@@ -354,7 +361,7 @@ fun MatchScreen(
                                         }
                                         MatchSelectResult.Wrong -> {
                                             GameAudio.play(GameAudio.Sfx.Wrong)
-                                            GameHaptics.wrong(view, true)
+                                            performWisdomHaptic(view, WisdomHaptic.Reject)
                                             wrongIds = engine.lastWrongIds
                                             if (tuning.wrongPairHint) {
                                                 val firstId = engine.lastWrongIds.firstOrNull()
@@ -428,11 +435,10 @@ private fun MatchCardView(
         if (!reduceMotion) appear.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
     }
 
-    // MW part 3: new cards also flip over from the card back (180 degrees) to the face (0 degrees).
-    // The back shows while the card is turned more than 90 degrees; the text shows after that.
+    // 320 ms flip from card back (180 deg) to face (0 deg) with cameraDistance = 12 * density.
     val flip = remember { Animatable(if (reduceMotion) 0f else 180f) }
     LaunchedEffect(Unit) {
-        if (!reduceMotion) flip.animateTo(0f, tween(380, easing = FastOutSlowInEasing))
+        if (!reduceMotion) flip.animateTo(0f, tween(320, easing = WisdomMotion.EnterEasing))
     }
     val showBack by remember { derivedStateOf { flip.value > 90f } }
 
@@ -454,15 +460,15 @@ private fun MatchCardView(
         }
     }
 
-    // Wrong card: shake.
+    // Wrong card: crisp 6 dp x2 shake (180 ms total).
     val shake = remember { Animatable(0f) }
     LaunchedEffect(wrong) {
         if (wrong && !reduceMotion) {
-            repeat(3) {
-                shake.animateTo(8f, tween(50))
-                shake.animateTo(-8f, tween(50))
+            repeat(2) {
+                shake.animateTo(6f, tween(45))
+                shake.animateTo(-6f, tween(45))
             }
-            shake.animateTo(0f, tween(50))
+            shake.animateTo(0f, tween(30))
         } else {
             shake.snapTo(0f)
         }

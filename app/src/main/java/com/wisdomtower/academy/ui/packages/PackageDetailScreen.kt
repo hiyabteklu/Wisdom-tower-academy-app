@@ -1,6 +1,14 @@
 package com.wisdomtower.academy.ui.packages
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,12 +28,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.data.content.ContentAccess
 import com.wisdomtower.academy.ui.study.HubGateDialog
@@ -191,25 +203,55 @@ fun PackageDetailScreen(
         else -> pkg.name
     }
 
+    val metrics = LocalWisdomGridMetrics.current
+    val reduceMotion = LocalReduceMotion.current
+    val slidePx = with(LocalDensity.current) { 28.dp.roundToPx() }
+    val drillDepth = when {
+        isEce && eceStream != null -> 2
+        isEce && eceSemester != null -> 1
+        isEntrance && subject != null -> 2
+        isEntrance && stream != null -> 1
+        else -> 0
+    }
+    val drillStateKey = "${pkg.id}|${eceSemesterId.orEmpty()}|${eceStreamId.orEmpty()}|${streamId.orEmpty()}|${subjectId.orEmpty()}|$drillDepth"
+
     Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(key = "page_heading") {
-                Text(
-                    text = pageTitle,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = WisdomMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        AnimatedContent(
+            targetState = drillStateKey to drillDepth,
+            transitionSpec = {
+                if (reduceMotion) {
+                    fadeIn(snap()) togetherWith fadeOut(snap())
+                } else {
+                    val forward = targetState.second >= initialState.second
+                    val enterSpec = tween<androidx.compose.ui.unit.IntOffset>(300, easing = WisdomMotion.EnterEasing)
+                    val exitSpec = tween<androidx.compose.ui.unit.IntOffset>(240, easing = WisdomMotion.ExitEasing)
+                    (slideInHorizontally(enterSpec) { if (forward) slidePx else -slidePx } +
+                        fadeIn(tween(300, easing = WisdomMotion.EnterEasing))) togetherWith
+                        (slideOutHorizontally(exitSpec) { if (forward) -slidePx else slidePx } +
+                            fadeOut(tween(240, easing = WisdomMotion.ExitEasing)))
+                }
+            },
+            label = "packageDrillTransition",
+            modifier = Modifier.fillMaxSize()
+        ) { _ ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = metrics.sideMargin, end = metrics.sideMargin, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+            ) {
+                item(key = "page_heading") {
+                    Text(
+                        text = pageTitle,
+                        fontSize = metrics.semesterTitleSp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WisdomMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
             if (isFreshman) {
                 item(key = "gpa_calculator") {
@@ -371,8 +413,9 @@ fun PackageDetailScreen(
                 }
             }
 
-            item(key = "bottom_space") {
-                Spacer(modifier = Modifier.height(30.dp))
+                item(key = "bottom_space") {
+                    Spacer(modifier = Modifier.height(30.dp))
+                }
             }
         }
     }

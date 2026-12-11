@@ -3,7 +3,6 @@ package com.wisdomtower.academy.ui.packages
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,40 +31,29 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.wisdomtower.academy.ui.theme.AppThemeMode
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
+import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDark
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
+import com.wisdomtower.academy.ui.theme.WisdomGridMetrics
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
-import com.wisdomtower.academy.ui.theme.wisdomPressClickable
+import com.wisdomtower.academy.ui.theme.atLeastPhysicalSp
 import com.wisdomtower.academy.ui.theme.markOrigin
 import com.wisdomtower.academy.ui.theme.rememberWisdomCardSource
 import com.wisdomtower.academy.ui.theme.wisdomCardSource
+import com.wisdomtower.academy.ui.theme.wisdomPressable
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 
 /**
- * THE one card used for packages, subjects and courses everywhere in the app (owner rule 2026-10-11):
- * optional picture (16:9, no overlay, no tag, no gradient), the title, and one "Open" button.
- * Nothing else: no description, no price, no lock, no label. Always free.
- * Always used inside [openGrid] so every list is two cards per row.
- *
- * GLASS (2026-10-13, owner request, docs/GLASS_PLAN.md area 3): the card body is the see-through glass of the
- * Targets screen ([WisdomGlassCard]) instead of the almost solid navy. Picture, texts and the Open button are unchanged.
- *
- * S3 (TalkBack): the whole card is ONE button (Role.Button from [WisdomGlassCard]) named by its title; the picture is
- * decorative and the inner "Open" label is hidden from TalkBack so nothing is read twice. Looks are unchanged.
- *
- * L2 (day / night): the title is [WisdomInk] (white at night, deep navy by day); everything else already used tokens.
- *
- * DAY-IVORY2 (owner order 2026-10-19): by day the Open button was teal on a teal tint on a card and washed out. By day it is
- * now a SOLID deep teal with white text. At night it is exactly as before (cyan 12 percent fill, cyan edge, cyan text).
- *
- * 2026-10-22: the card layout now lives in [OpenCardLayout], which takes the title as a composable slot. The normal
- * OpenCard overloads pass the usual 13 sp bold title (looks unchanged). Home passes an animated "Welcome back, name"
- * title for the signed-in student.
- *
- * CODE COVERS (2026-11-27, docs/CODE_COVERS.md): when [image] is a `code-cover://<id>` address ([isCodeCover]) the
- * 16:9 picture slot is drawn by [CodeCover] instead of loading a file. Any other image is loaded exactly as before.
+ * Shared course / package / subject card (SPEC-DENSITY 4):
+ * - Near-square grid proportion (w : h = 1 : 0.95) with 7.5% card-width corner radius.
+ * - Top 59% = CodeCover (49% thumbnail + 10% brass WISDOM TOWER band) or cropped photo.
+ * - Middle 24% = title (1-2 lines, ellipsis) + optional subtitle.
+ * - Bottom 17% = glass cyan-outlined "Open" button (solid deep teal by day).
+ * - Preserves WisdomGlassCard translucent fill and signature brushed-metal covers.
  */
 @Composable
 fun OpenCard(
@@ -97,48 +86,71 @@ fun OpenCard(
         titleSlot = {
             Text(
                 text = title,
-                fontSize = 13.sp,
+                fontFamily = OutfitFontFamily,
+                fontSize = 13.5.sp.atLeastPhysicalSp(12f),
+                lineHeight = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = WisdomInk,
                 minLines = if (subtitle.isNullOrBlank()) 2 else 1,
-                maxLines = 2,
+                maxLines = if (subtitle.isNullOrBlank()) 2 else 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
     )
 }
 
-/** The shared card body: picture, [titleSlot], optional subtitle, and the "Open" button. */
+/**
+ * The shared card body: picture, [titleSlot], optional subtitle, and the "Open" button.
+ * When [heroMode] is true (Home welcome card, SPEC-DENSITY 5), renders the 1.31 hero proportion
+ * with a 74%-height top photo (1.77 aspect) and a compact glass footer that never clips at 1.3x font scale.
+ */
 @Composable
 fun OpenCardLayout(
     image: Any?,
     subtitle: String?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    heroMode: Boolean = false,
     titleSlot: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    val metrics = LocalWisdomGridMetrics.current
     val night = AppThemeMode.isDark
     val openFill = if (night) WisdomCyan.copy(alpha = 0.12f) else WisdomCyan
-    val openEdge = if (night) WisdomCyan.copy(alpha = 0.45f) else WisdomCyan
+    val openEdge = if (night) WisdomCyan.copy(alpha = 0.50f) else WisdomCyan
     val openText = if (night) WisdomCyan else WisdomDarkOnCyan
     val cardSource = rememberWisdomCardSource() // V5 grow
     val markedClick: () -> Unit = {
         cardSource.markOrigin()
         onClick()
     }
+    val cornerRadius = metrics.cardCornerRadius
+    val buttonRadius = (cornerRadius.value * 0.65f).coerceIn(8f, 12f).dp
+    val buttonShape = RoundedCornerShape(buttonRadius)
+
+    val cardModifier = if (!heroMode && image != null) {
+        modifier
+            .fillMaxWidth()
+            .aspectRatio(metrics.cardAspectRatio)
+            .wisdomCardSource(cardSource)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .wisdomCardSource(cardSource)
+    }
 
     WisdomGlassCard(
-        modifier = modifier.fillMaxWidth().wisdomCardSource(cardSource),
-        cornerRadius = 16.dp,
+        modifier = cardModifier,
+        cornerRadius = cornerRadius,
         onClick = markedClick
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (image != null) {
+        if (!heroMode && image != null) {
+            // Near-square grid card: 59% cover (49% thumbnail + 10% gold strip) / 24% title / 17% Open button
+            Column(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
+                        .weight(WisdomGridMetrics.CARD_THUMB_WEIGHT)
                         .background(WisdomDark)
                 ) {
                     if (isCodeCover(image)) {
@@ -152,55 +164,147 @@ fun OpenCardLayout(
                                 .data(image)
                                 .crossfade(true)
                                 .build(),
-                            contentDescription = null, // S3: the title below names the card; avoids reading it twice
+                            contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
-            }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 12.dp)
-            ) {
-                titleSlot()
-
-                if (!subtitle.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = WisdomCyan,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(WisdomGridMetrics.CARD_TITLE_WEIGHT)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    titleSlot()
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontSize = 11.sp.atLeastPhysicalSp(11f),
+                            fontWeight = FontWeight.SemiBold,
+                            color = WisdomCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(openFill)
-                        .border(
-                            BorderStroke(1.dp, openEdge),
-                            RoundedCornerShape(10.dp)
-                        )
-                        .wisdomPressClickable(onClick = markedClick)
-                        .padding(vertical = 8.dp, horizontal = 10.dp),
+                        .weight(WisdomGridMetrics.CARD_BUTTON_WEIGHT)
+                        .padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Open",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = openText,
-                        modifier = Modifier.clearAndSetSemantics { } // S3: the whole card is ONE button named by its title
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(buttonShape)
+                            .background(openFill)
+                            .border(BorderStroke(1.dp, openEdge), buttonShape)
+                            .wisdomPressable(
+                                shape = buttonShape,
+                                haptic = WisdomHaptic.Tick,
+                                role = Role.Button,
+                                minPhysicalHit = 0.dp,
+                                onClick = markedClick
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Open",
+                            fontSize = 12.sp.atLeastPhysicalSp(11f),
+                            fontWeight = FontWeight.SemiBold,
+                            color = openText,
+                            maxLines = 1,
+                            modifier = Modifier.clearAndSetSemantics { }
+                        )
+                    }
+                }
+            }
+        } else {
+            // Hero welcome card (1.31 proportion: 74% image height = 1.77 aspect, 26% glass footer)
+            // or text-only fallback card
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (image != null) {
+                    val photoAspect = if (heroMode) {
+                        WisdomGridMetrics.HERO_ASPECT_RATIO / WisdomGridMetrics.HERO_IMAGE_FRACTION
+                    } else {
+                        16f / 9f
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(photoAspect)
+                            .background(WisdomDark)
+                    ) {
+                        if (isCodeCover(image)) {
+                            CodeCover(
+                                label = codeCoverLabel(image as String),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(image)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    titleSlot()
+
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            fontSize = 11.sp.atLeastPhysicalSp(11f),
+                            fontWeight = FontWeight.SemiBold,
+                            color = WisdomCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(buttonShape)
+                            .background(openFill)
+                            .border(BorderStroke(1.dp, openEdge), buttonShape)
+                            .wisdomPressable(
+                                shape = buttonShape,
+                                haptic = WisdomHaptic.Tick,
+                                role = Role.Button,
+                                minPhysicalHit = 0.dp,
+                                onClick = markedClick
+                            )
+                            .padding(vertical = 8.dp, horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Open",
+                            fontSize = 12.sp.atLeastPhysicalSp(11f),
+                            fontWeight = FontWeight.SemiBold,
+                            color = openText,
+                            maxLines = 1,
+                            modifier = Modifier.clearAndSetSemantics { }
+                        )
+                    }
                 }
             }
         }
@@ -208,9 +312,9 @@ fun OpenCardLayout(
 }
 
 /**
- * Lays a list out as a two-column grid inside a LazyColumn (two cards per row, like the website
- * `grid-cols-2`). [prefix] must be unique inside one LazyColumn.
- * M4: each row rises in once per app session (`wisdomReveal`, docs/UI_MOTION_PLAN.md).
+ * Lays a list out as a two-column grid inside a LazyColumn using the single equal card gap
+ * from [LocalWisdomGridMetrics] (SPEC-DENSITY 3: 2.4% W horizontal & vertical).
+ * A lone last card sits in the left column with identical width.
  */
 fun <T> LazyListScope.openGrid(
     prefix: String,
@@ -223,12 +327,13 @@ fun <T> LazyListScope.openGrid(
     ) { rowIndex ->
         val first = list[rowIndex * 2]
         val second = list.getOrNull(rowIndex * 2 + 1)
+        val metrics = LocalWisdomGridMetrics.current
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .wisdomReveal("${prefix}_row_$rowIndex", rowIndex),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             Box(modifier = Modifier.weight(1f)) { card(first) }
             if (second != null) {

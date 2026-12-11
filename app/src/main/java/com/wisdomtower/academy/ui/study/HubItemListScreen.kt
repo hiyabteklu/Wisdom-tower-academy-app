@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
@@ -68,19 +69,27 @@ import com.wisdomtower.academy.data.content.LearningContentRepository
 import com.wisdomtower.academy.data.content.LearningResource
 import com.wisdomtower.academy.data.content.OfflineDownloadManager
 import com.wisdomtower.academy.data.content.SavedContent
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomEmptyState
+import com.wisdomtower.academy.ui.theme.WisdomErrorState
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomMessageCard
+import com.wisdomtower.academy.ui.theme.WisdomSkeletonBox
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import com.wisdomtower.academy.ui.theme.wisdomPress
 import kotlinx.coroutines.CancellationException
@@ -306,19 +315,21 @@ fun HubItemListScreen(
         }
     }
 
+    val metrics = LocalWisdomGridMetrics.current
+
     Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = metrics.sideMargin, end = metrics.sideMargin, top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             item(key = "hub_list_header") {
                 Text(
                     // P1a: a saved list is on screen and the refresh is slow: one small muted word, never blocking.
                     text = if (updating && result is ContentListResult.Success) "$hubName \u00B7 Updating\u2026" else hubName,
-                    fontSize = 13.sp,
+                    fontSize = metrics.semesterTitleSp,
                     fontWeight = FontWeight.SemiBold,
                     color = WisdomMuted,
                     maxLines = 1,
@@ -339,26 +350,34 @@ fun HubItemListScreen(
                 }
 
                 current == null -> item(key = "hub_list_loading") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 40.dp),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
                     ) {
-                        CircularProgressIndicator(color = WisdomCyan)
+                        repeat(4) {
+                            WisdomSkeletonBox(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(78.dp),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                        }
                     }
                 }
 
                 current is ContentListResult.Failure -> item(key = "hub_list_failure") {
-                    MessageCard(title = null, message = current.message, onRetry = { reload += 1 })
+                    WisdomErrorState(
+                        message = current.message,
+                        onRetry = { reload += 1 }
+                    )
                 }
 
                 current is ContentListResult.Success && current.items.isEmpty() && soonChapters.isEmpty() ->
                     item(key = "hub_list_empty") {
-                        MessageCard(
-                            title = null,
-                            message = "No published materials in this hub yet. Check back soon.",
-                            onRetry = null
+                        WisdomEmptyState(
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            title = "No materials yet",
+                            subtitle = "No published materials in this hub yet. Check back soon."
                         )
                     }
 
@@ -566,6 +585,7 @@ private fun ToolPill(
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
     val pillSource = remember { MutableInteractionSource() } // V7 controls pop
+    val view = LocalView.current
     Box(
         modifier = Modifier
             .wisdomPress(pillSource)
@@ -576,7 +596,10 @@ private fun ToolPill(
                 enabled = enabled,
                 interactionSource = pillSource,
                 indication = ripple(color = color.copy(alpha = 0.25f)),
-                onClick = onClick
+                onClick = {
+                    performWisdomHaptic(view, WisdomHaptic.Tick)
+                    onClick()
+                }
             )
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
@@ -586,7 +609,13 @@ private fun ToolPill(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             leadingIcon?.invoke()
-            Text(text = text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = color)
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+                style = TextStyle(fontFeatureSettings = "tnum")
+            )
         }
     }
 }
@@ -734,7 +763,13 @@ private fun ItemRow(
                 )
                 if (footer.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(7.dp))
-                    Text(text = footer, fontSize = 11.sp, color = WisdomMuted, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = footer,
+                        fontSize = 11.sp,
+                        color = WisdomMuted,
+                        fontWeight = FontWeight.Medium,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
                 }
                 if (progress != null) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -815,6 +850,7 @@ private fun DownloadButton(
         failed -> BorderStroke(1.dp, dayNight(Color(0xFFF87171), WisdomAccentRose).copy(alpha = 0.6f))
         else -> BorderStroke(1.dp, WisdomBorderWhite)
     }
+    val view = LocalView.current
     Box(
         modifier = Modifier
             .size(36.dp)
@@ -825,7 +861,10 @@ private fun DownloadButton(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = WisdomCyan.copy(alpha = 0.25f)),
-                onClick = onClick
+                onClick = {
+                    performWisdomHaptic(view, WisdomHaptic.Tick)
+                    onClick()
+                }
             ),
         contentAlignment = Alignment.Center
     ) {

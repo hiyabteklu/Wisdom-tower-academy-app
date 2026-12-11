@@ -184,3 +184,76 @@ val Typography = Typography(
         letterSpacing = 0.5.sp
     )
 )
+
+/**
+ * UI Polish Plan — Phase 0 (P0-D): five semantic UI text roles (SPEC-FOUNDATION 3).
+ * Getters read theme-aware ink/muted colors so Day, Night, and Transparent update live.
+ * Reading/content screens keep Tinos via Content*Style above.
+ */
+object WisdomType {
+    val display: TextStyle
+        get() = TextStyle(
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.Black,
+            fontSize = 32.sp,
+            lineHeight = 36.sp,
+            color = WisdomInk
+        )
+
+    val title: TextStyle
+        get() = TextStyle(
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 22.sp,
+            lineHeight = 28.sp,
+            color = WisdomInk
+        )
+
+    val section: TextStyle
+        get() = TextStyle(
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
+            lineHeight = 22.sp,
+            color = WisdomInk
+        )
+
+    val body: TextStyle
+        get() = TextStyle(
+            fontFamily = PlusJakartaSansFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+            color = WisdomInk
+        )
+
+    val caption: TextStyle
+        get() = TextStyle(
+            fontFamily = PlusJakartaSansFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = WisdomMuted
+        )
+}
+
+/** Tabular numerals for scores, prices, timers, and percentages so digits never jitter. */
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/**
+ * Ethiopic / Amharic safe typography: never forces tight letter-spacing and keeps at least
+ * 1.5x line height so tall fidel glyphs never clip vertically.
+ */
+fun TextStyle.ethiopicSafe(): TextStyle {
+    val safeLineHeight = if (fontSize.isSp) {
+        val target = fontSize.value * 1.5f
+        if (lineHeight.isSp && lineHeight.value >= target) lineHeight else target.sp
+    } else {
+        lineHeight
+    }
+    return copy(
+        letterSpacing = 0.sp,
+        lineHeight = safeLineHeight
+    )
+}
+

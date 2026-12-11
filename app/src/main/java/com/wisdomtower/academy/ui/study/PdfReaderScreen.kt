@@ -260,7 +260,7 @@ private fun PdfPages(file: File, resourceId: String?, modifier: Modifier) {
     val listState = rememberLazyListState()
     val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex + 1 } }
     val density = LocalDensity.current
-    val viewWidthPx = (LocalConfiguration.current.screenWidthDp * density.density).coerceAtLeast(240f)
+    val viewWidthPx = LocalContext.current.resources.displayMetrics.widthPixels.toFloat().coerceAtLeast(240f)
     // Pages are drawn 1.5x wider than the screen so that a zoomed page is still fairly sharp.
     val renderWidthPx = (viewWidthPx * 1.5f).toInt().coerceAtMost(1800)
 

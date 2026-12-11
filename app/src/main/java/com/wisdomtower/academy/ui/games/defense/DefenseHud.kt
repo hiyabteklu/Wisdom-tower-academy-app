@@ -5,10 +5,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,35 +37,57 @@ fun DefenseHud(
     onPowerUp: (DefensePowerUp) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tnum = TextStyle(fontFeatureSettings = "tnum")
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Wave $wave", color = WisdomTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text("Score $score", color = GameTheme.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text("❤ $citadelHealth", color = GameTheme.heart, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("Wave $wave", color = WisdomTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = tnum)
+            Text("Score $score", color = GameTheme.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp, style = tnum)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Favorite,
+                    contentDescription = "Health",
+                    tint = GameTheme.heart,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text("$citadelHealth", color = GameTheme.heart, fontWeight = FontWeight.Bold, fontSize = 14.sp, style = tnum)
+            }
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             if (streak >= 3) {
-                Text(
-                    "Combo x${when {
-                        streak >= 8 -> 4
-                        streak >= 5 -> 3
-                        else -> 2
-                    }} 🔥$streak",
-                    color = GameTheme.amber,
-                    fontSize = 13.sp
-                )
+                val multiplier = when {
+                    streak >= 8 -> 4
+                    streak >= 5 -> 3
+                    else -> 2
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text("Combo x$multiplier", color = GameTheme.amber, fontSize = 13.sp, style = tnum)
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = GameTheme.amber,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text("$streak", color = GameTheme.amber, fontSize = 13.sp, style = tnum)
+                }
             } else {
                 Text("", fontSize = 13.sp)
             }
             if (freezeLeft > 0f) {
-                Text("Frozen ${freezeLeft.toInt()}s", color = GameTheme.cyan, fontSize = 13.sp)
+                Text("Frozen ${freezeLeft.toInt()}s", color = GameTheme.cyan, fontSize = 13.sp, style = tnum)
             }
         }
         Row(

@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,8 +42,14 @@ import com.wisdomtower.academy.ui.games.common.GamePrimaryButton
 import com.wisdomtower.academy.ui.games.common.GameSaveLine
 import com.wisdomtower.academy.ui.games.common.GameSecondaryButton
 import com.wisdomtower.academy.ui.games.common.GameTheme
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
+import com.wisdomtower.academy.ui.theme.rememberCountUp
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.sin
@@ -89,8 +97,13 @@ internal fun MatchResult(
     saveOutcome: GameSaveOutcome? = null
 ) {
     val context = LocalContext.current
+    val hapticsView = LocalView.current
+    val effectiveReduce = reduceMotion || LocalReduceMotion.current
     val lowEnd = remember { GameTheme.isLowEnd(context) }
     val threeStars = pairsTotal > 0 && matchStars(pairsTotal, moves, tuning, elapsedSeconds) == 3
+    LaunchedEffect(pairsTotal) {
+        if (pairsTotal > 0) performWisdomHaptic(hapticsView, WisdomHaptic.Confirm)
+    }
     Box(modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
@@ -114,6 +127,8 @@ internal fun MatchResult(
         val underPar = parSeconds == null || elapsedSeconds <= parSeconds
         val stars = matchStars(pairsTotal, moves, tuning, elapsedSeconds)
         val accuracy = if (moves <= 0) 100 else (pairsTotal * 100 / moves).coerceIn(0, 100)
+        val shownMoves = if (effectiveReduce) moves else rememberCountUp(moves, 650, key = "match_moves_$moves")
+        val shownAccuracy = if (effectiveReduce) accuracy else rememberCountUp(accuracy, 650, key = "match_acc_$accuracy")
 
         Text(
             "Set complete!",
@@ -125,7 +140,7 @@ internal fun MatchResult(
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (i in 0..2) {
-                MatchResultStar(filled = i < stars, delayMs = 300 + i * 250, animate = !reduceMotion)
+                MatchResultStar(filled = i < stars, delayMs = 300 + i * 250, animate = !effectiveReduce)
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -133,9 +148,9 @@ internal fun MatchResult(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            MatchStatTile("Moves", "$moves", Modifier.weight(1f))
+            MatchStatTile("Moves", "$shownMoves", Modifier.weight(1f))
             MatchStatTile("Best streak", "x$bestStreak", Modifier.weight(1f))
-            MatchStatTile("Accuracy", "$accuracy%", Modifier.weight(1f))
+            MatchStatTile("Accuracy", "$shownAccuracy%", Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -161,7 +176,7 @@ internal fun MatchResult(
         GameSecondaryButton("Done", onClick = onDone, modifier = Modifier.fillMaxWidth())
     }
     // Confetti after the third star has popped in (300 + 2 x 250 ms delay + the pop itself).
-    if (threeStars && !reduceMotion) {
+    if (threeStars && !effectiveReduce) {
         MatchConfetti(Modifier.fillMaxSize(), startDelayMs = 1000L, pieces = if (lowEnd) 14 else 36)
     }
     }
@@ -179,12 +194,18 @@ private fun MatchStatTile(label: String, value: String, modifier: Modifier = Mod
     Column(
         modifier = modifier
             .clip(shape)
-            .background(Color(0x990E1A2B))
-            .border(1.dp, Color(0x33FFFFFF), shape)
+            .background(WisdomGlassFill)
+            .border(1.dp, WisdomBorderWhite, shape)
             .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, color = WisdomInk, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        Text(
+            value,
+            color = WisdomInk,
+            fontWeight = FontWeight.Bold,
+            fontSize = 20.sp,
+            style = TextStyle(fontFeatureSettings = "tnum")
+        )
         Spacer(Modifier.height(2.dp))
         Text(label, color = WisdomMuted, fontSize = 12.sp)
     }

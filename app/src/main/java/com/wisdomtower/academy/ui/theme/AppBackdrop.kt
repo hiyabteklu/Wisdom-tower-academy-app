@@ -81,6 +81,21 @@ object AppBackdrop {
         views.forEach { view -> view.post { runCatching { clearPageBackground(view) } } }
     }
 
+    /** Phase D1: sync WebView textZoom with the active Display Size preset (Mini 50 / Compact 75 / Classic 100). */
+    fun applyUiScale(view: WebView) {
+        val zoom = (AppUiScale.selected.factor * 100f).toInt().coerceIn(50, 150)
+        runCatching {
+            if (view.settings.textZoom != zoom) {
+                view.settings.textZoom = zoom
+            }
+        }
+    }
+
+    fun refreshRegisteredScale() {
+        val views = synchronized(registeredWebViews) { registeredWebViews.keys.toList() }
+        views.forEach { view -> view.post { applyUiScale(view) } }
+    }
+
     /** The plain page colour of the chosen option. Reading it in a composable follows the choice live. */
     val color: Color
         get() = AppBackground.selected.color
@@ -310,6 +325,7 @@ object AppBackdrop {
      */
     fun clearPageBackground(view: WebView) {
         synchronized(registeredWebViews) { registeredWebViews[view] = Unit }
+        applyUiScale(view)
         val css = "html{background:transparent !important}body{background:transparent !important}"
         view.evaluateJavascript(clearPageJs(css), null)
         val script = if (AppThemeMode.isDark) GLASS_JS else GLASS_JS_DAY

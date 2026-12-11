@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,9 +33,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomDialogEnter
 
 // D7c (docs/DAY_MODE_PLAN.md, 2026-10-19): these were fixed night literals read once at class load, so the dialog stayed a
@@ -63,6 +66,7 @@ fun ExitGuiltDialog(
     onStay: () -> Unit,
     onExit: () -> Unit,
 ) {
+    val view = LocalView.current
     Dialog(
         onDismissRequest = onStay,
         properties = DialogProperties(
@@ -72,7 +76,7 @@ fun ExitGuiltDialog(
         )
     ) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(24.dp),
             color = DialogBg,
             border = BorderStroke(1.dp, DialogBorder),
             shadowElevation = 20.dp,
@@ -108,7 +112,10 @@ fun ExitGuiltDialog(
                 ) {
                     // Secondary outline pill (matches "Edit Profile" pill language)
                     OutlinedButton(
-                        onClick = onStay,
+                        onClick = {
+                            performWisdomHaptic(view, WisdomHaptic.Tick)
+                            onStay()
+                        },
                         border = BorderStroke(1.dp, OutlineBorder),
                         shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -125,7 +132,10 @@ fun ExitGuiltDialog(
 
                     // Primary solid cyan pill (matches "Learning Hub" / "New Inquiry" button language)
                     Button(
-                        onClick = onExit,
+                        onClick = {
+                            performWisdomHaptic(view, WisdomHaptic.Tick)
+                            onExit()
+                        },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Accent,
                             contentColor = DarkOnCyan

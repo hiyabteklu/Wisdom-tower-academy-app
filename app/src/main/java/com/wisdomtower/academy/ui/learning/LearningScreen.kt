@@ -3,13 +3,18 @@ package com.wisdomtower.academy.ui.learning
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,15 +94,22 @@ import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDark
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
+import com.wisdomtower.academy.ui.theme.WisdomEmptyState
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomPress
 import com.wisdomtower.academy.ui.theme.wisdomPressClickable
+import com.wisdomtower.academy.ui.theme.wisdomPressable
 import com.wisdomtower.academy.ui.theme.wisdomReveal
-import com.wisdomtower.academy.ui.theme.wisdomHeaderParallax
+import androidx.compose.ui.platform.LocalView
 
 /**
  * Native Learning screen mirroring website reference:
@@ -304,7 +317,10 @@ fun LearningScreen(
         return
     }
 
-    val listState = rememberLazyListState() // V10 header
+    val listState = rememberLazyListState()
+    val metrics = LocalWisdomGridMetrics.current
+    val reduceMotion = LocalReduceMotion.current
+    val hapticsView = LocalView.current
     // Courses for the Curriculum section: the ONE shared level rule (A1b), the same call the Games tab makes.
     val enrolledCourses = remember(packageList, userProfile?.educationLevel) {
         AcademicLevels.resolvePackages(userProfile?.educationLevel, packageList)
@@ -316,8 +332,8 @@ fun LearningScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             // GUEST SCHOLAR BANNER (if signed out)
             if (!isLoggedIn) {
@@ -325,9 +341,8 @@ fun LearningScreen(
                     WisdomGlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .wisdomHeaderParallax(listState, "guest_banner")
-                            .wisdomReveal("learning_guest_banner", 1),
-                        cornerRadius = 18.dp
+                            .wisdomReveal("learning_guest_banner", 0),
+                        cornerRadius = metrics.cardCornerRadius
                     ) {
                         Column(
                             modifier = Modifier
@@ -355,7 +370,10 @@ fun LearningScreen(
 
                                 Box(
                                     modifier = Modifier
-                                        .wisdomPressClickable(role = Role.Button) { onNavigateToUrl("/signup") }
+                                        .wisdomPressClickable(role = Role.Button) {
+                                            performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                                            onNavigateToUrl("/signup")
+                                        }
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(50))
                                         .background(WisdomGlassFillStrong)
@@ -371,36 +389,35 @@ fun LearningScreen(
                 }
             }
 
-            // STUDY TOOLS DOCK (8 tiles matching website)
+            // STUDY TOOLS DOCK (D3: 4x2 wide landscape tiles, 1.2% W gap, full 1-line labels)
             item(key = "study_tools_dock") {
                 WisdomGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .wisdomHeaderParallax(listState, "study_tools_dock")
-                        .wisdomReveal("learning_tools_dock", 2),
-                    cornerRadius = 24.dp
+                        .wisdomReveal("learning_tools_dock", 1),
+                    cornerRadius = metrics.cardCornerRadius + 4.dp
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "STUDY TOOLS",
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = WisdomMuted,
-                            letterSpacing = 0.8.sp,
+                            letterSpacing = 1.0.sp,
                             modifier = Modifier.padding(start = 2.dp)
                         )
 
-                        // 4x2 Grid of phone-like toolbar tiles
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // 4x2 Grid of wide landscape toolbar tiles (w:h = 1.67, gap = 1.2% W)
+                        Column(verticalArrangement = Arrangement.spacedBy(metrics.toolGap)) {
                             // Row 1 (Timer, Planner, Targets, Notebook)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(metrics.toolGap)
                             ) {
                                 STUDY_TOOLS_TILES.take(4).forEach { tile ->
                                     Box(modifier = Modifier.weight(1f)) {
@@ -428,7 +445,7 @@ fun LearningScreen(
                             // Row 2 (Calculator, AI Tutor, Your status, Cover Page)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(metrics.toolGap)
                             ) {
                                 STUDY_TOOLS_TILES.drop(4).forEach { tile ->
                                     Box(modifier = Modifier.weight(1f)) {
@@ -463,11 +480,18 @@ fun LearningScreen(
 
             // CURRICULUM SECTION
             item(key = "curriculum_header") {
+                val allCoursesSource = remember { MutableInteractionSource() }
+                val allCoursesPressed by allCoursesSource.collectIsPressedAsState()
+                val arrowNudge by animateDpAsState(
+                    targetValue = if (allCoursesPressed && !reduceMotion) 4.dp else 0.dp,
+                    animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.InstantMs, easing = WisdomMotion.EnterEasing),
+                    label = "curriculumArrowNudge"
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .wisdomReveal("learning_curriculum_header", 3)
-                        .padding(top = 10.dp, bottom = 2.dp),
+                        .wisdomReveal("learning_curriculum_header", 2)
+                        .padding(top = 4.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -483,7 +507,7 @@ fun LearningScreen(
                         )
                         Text(
                             text = "Curriculum",
-                            fontSize = 16.sp,
+                            fontSize = metrics.sectionTitleSp,
                             fontWeight = FontWeight.Bold,
                             color = WisdomInk
                         )
@@ -491,12 +515,22 @@ fun LearningScreen(
 
                     Box(
                         modifier = Modifier
-                            .wisdomPressClickable(role = Role.Button) { onNavigateToUrl("/packages") }
+                            .wisdomPress(allCoursesSource)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(20.dp))
                             .background(WisdomGlassFill)
                             .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .clickable(
+                                interactionSource = allCoursesSource,
+                                indication = ripple(color = WisdomCyan.copy(alpha = 0.2f)),
+                                role = Role.Button,
+                                onClick = {
+                                    performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                                    onNavigateToUrl("/packages")
+                                }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -510,7 +544,9 @@ fun LearningScreen(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
                                 tint = WisdomCyan,
-                                modifier = Modifier.size(11.dp)
+                                modifier = Modifier
+                                    .offset(x = arrowNudge)
+                                    .size(11.dp)
                             )
                         }
                     }
@@ -520,50 +556,14 @@ fun LearningScreen(
             // Empty state (same texts as the website when no package is selected)
             if (enrolledCourses.isEmpty()) {
                 item(key = "curriculum_empty") {
-                    WisdomGlassCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .wisdomReveal("learning_curriculum_empty", 4),
-                        cornerRadius = 16.dp
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "No curriculum packages selected",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = WisdomInk,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = "You can browse all courses, choose packages in the course manager, or update your academic level in Settings.",
-                                fontSize = 11.sp,
-                                color = WisdomMuted,
-                                textAlign = TextAlign.Center,
-                                lineHeight = 15.sp
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .wisdomPressClickable(role = Role.Button) { onNavigateToUrl("/packages") }
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(WisdomInk.copy(alpha = 0.1f))
-                                    .padding(horizontal = 12.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = "Browse Courses",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = WisdomInk
-                                )
-                            }
-                        }
-                    }
+                    WisdomEmptyState(
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        title = "No curriculum packages selected",
+                        subtitle = "You can browse all courses, choose packages in the course manager, or update your academic level in Settings.",
+                        actionLabel = "Browse Courses",
+                        onAction = { onNavigateToUrl("/packages") },
+                        modifier = Modifier.wisdomReveal("learning_curriculum_empty", 3)
+                    )
                 }
             }
 
@@ -598,54 +598,67 @@ private fun ToolTileButton(
     highlight: Boolean,
     onClick: () -> Unit
 ) {
-    // The Cover Page tile (new, owner order 2026-10-16) has a cyan edge and a cyan-tinted icon plate so it stands out.
-    val edge = if (highlight) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder
+    // D3: Wide landscape 4x2 Study Tools tile (w:h = 1.67), rounded-square icon badge (~28% width),
+    // and auto-fitting 1-line label below so "Your status" and "Cover Page" never truncate.
+    val metrics = LocalWisdomGridMetrics.current
+    val edge = if (highlight) WisdomCyan.copy(alpha = 0.70f) else WisdomGlassBorder
     val plate = if (highlight) WisdomCyan.copy(alpha = 0.18f) else WisdomGlassFillStrong
-    // V7: one interaction source feeds both the press-in scale (outermost modifier, so the whole tile squeezes) and the click
-    val tileSource = remember { MutableInteractionSource() }
-    Box(
+    val tileShape = RoundedCornerShape(12.dp)
+    var labelSp by remember(tile.title, metrics.width) { mutableStateOf(11f) }
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .wisdomPress(tileSource)
-            .clip(RoundedCornerShape(16.dp))
-            .background(WisdomGlassFill)
-            .border(BorderStroke(1.dp, edge), RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = tileSource,
-                indication = ripple(color = WisdomCyan.copy(alpha = 0.2f)),
+            .aspectRatio(metrics.toolTileAspectRatio)
+            .wisdomPressable(
+                shape = tileShape,
+                haptic = WisdomHaptic.Tick,
                 role = Role.Button,
+                minPhysicalHit = 0.dp,
                 onClick = onClick
             )
-            .padding(vertical = 10.dp, horizontal = 4.dp),
+            .background(WisdomGlassFill)
+            .border(BorderStroke(1.dp, edge), tileShape)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
+        val badgeSize = (maxWidth * 0.28f).coerceIn(22.dp, 34.dp)
+        val iconSize = (badgeSize * 0.56f).coerceIn(13.dp, 19.dp)
+        val badgeShape = RoundedCornerShape((badgeSize.value * 0.30f).dp)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(badgeSize)
+                    .clip(badgeShape)
                     .background(plate)
-                    .border(BorderStroke(1.dp, edge), RoundedCornerShape(12.dp)),
+                    .border(BorderStroke(1.dp, edge), badgeShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = tile.icon,
                     contentDescription = null,
                     tint = WisdomCyan,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(iconSize)
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = tile.title,
-                fontSize = 11.sp,
+                fontSize = labelSp.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = WisdomInk,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                textAlign = TextAlign.Center,
+                onTextLayout = { result ->
+                    if (result.didOverflowWidth && labelSp > 8.5f) {
+                        labelSp = (labelSp - 0.6f).coerceAtLeast(8.5f)
+                    }
+                }
             )
         }
     }

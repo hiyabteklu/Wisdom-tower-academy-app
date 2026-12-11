@@ -21,8 +21,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomInk
-import com.wisdomtower.academy.ui.theme.wisdomHeaderParallax
 
 /**
  * Packages tab, mirrors website src/app/packages/page.tsx + components/PackagesCatalog.tsx:
@@ -43,7 +43,8 @@ fun PackagesScreen(
     val grades = remember(packageList) { packageList.filter { it.group == "grades" } }
     val branches = remember(packageList) { packageList.filter { it.group == "branch" } }
     val specials = remember(packageList) { packageList.filter { it.group == "special" } }
-    val listState = rememberLazyListState() // V10 header
+    val listState = rememberLazyListState()
+    val metrics = LocalWisdomGridMetrics.current
 
     Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
@@ -51,20 +52,19 @@ fun PackagesScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
         ) {
             item(key = "packages_title_header") {
                 Column(
                     modifier = Modifier
-                        .wisdomHeaderParallax(listState, "packages_title_header")
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = "Academy packages",
-                        fontSize = 28.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = WisdomInk,
                         textAlign = TextAlign.Center
@@ -76,10 +76,10 @@ fun PackagesScreen(
                 item(key = "section_grades_heading") {
                     Text(
                         text = "Grades 9–12",
-                        fontSize = 20.sp,
+                        fontSize = metrics.sectionTitleSp,
                         fontWeight = FontWeight.Bold,
                         color = WisdomInk,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
                     )
                 }
                 openGrid("grades", grades) { p ->
@@ -91,10 +91,10 @@ fun PackagesScreen(
                 item(key = "section_branches_heading") {
                     Text(
                         text = "Other branches",
-                        fontSize = 20.sp,
+                        fontSize = metrics.sectionTitleSp,
                         fontWeight = FontWeight.Bold,
                         color = WisdomInk,
-                        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp)
+                        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)
                     )
                 }
                 openGrid("branches", branches) { p ->
@@ -106,10 +106,10 @@ fun PackagesScreen(
                 item(key = "section_specials_heading") {
                     Text(
                         text = "Special packages",
-                        fontSize = 20.sp,
+                        fontSize = metrics.sectionTitleSp,
                         fontWeight = FontWeight.Bold,
                         color = WisdomInk,
-                        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp)
+                        modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)
                     )
                 }
                 openGrid("specials", specials) { p ->

@@ -10,6 +10,10 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,7 +42,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -59,8 +66,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -69,13 +78,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -202,7 +216,19 @@ fun NativeCoverPageScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
+    val metrics = LocalWisdomGridMetrics.current
+    var savingPdf by remember { mutableStateOf(false) }
+    var savedRecently by remember { mutableStateOf(false) }
+
+    LaunchedEffect(savedRecently) {
+        if (savedRecently) {
+            delay(1500L)
+            savedRecently = false
+        }
+    }
 
     val accent = COVER_ACCENTS[CoverForm.accentIndex].color
     val template = CoverForm.templateIndex
@@ -251,6 +277,7 @@ fun NativeCoverPageScreen(
 
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         if (uri != null) {
+            savingPdf = true
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
                     try {
@@ -261,6 +288,13 @@ fun NativeCoverPageScreen(
                     } catch (e: Exception) {
                         false
                     }
+                }
+                savingPdf = false
+                if (ok) {
+                    performWisdomHaptic(view, WisdomHaptic.Confirm)
+                    savedRecently = true
+                } else {
+                    performWisdomHaptic(view, WisdomHaptic.Reject)
                 }
                 Toast.makeText(
                     context,
@@ -281,7 +315,7 @@ fun NativeCoverPageScreen(
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = metrics.sideMargin, end = metrics.sideMargin, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. Compact style card: template, colour and page border
@@ -305,7 +339,10 @@ fun NativeCoverPageScreen(
                                     premium = t.premium,
                                     bmp = thumbs.getOrNull(index),
                                     selected = index == template,
-                                    onClick = { CoverForm.templateIndex = index }
+                                    onClick = {
+                                        performWisdomHaptic(view, WisdomHaptic.Tick)
+                                        CoverForm.templateIndex = index
+                                    }
                                 )
                             }
                         }
@@ -319,16 +356,34 @@ fun NativeCoverPageScreen(
                             Text(text = "Colour", fontSize = 11.sp, color = WisdomMuted)
                             COVER_ACCENTS.forEachIndexed { index, a ->
                                 val selected = index == CoverForm.accentIndex
+                                val swatchScale by animateFloatAsState(
+                                    targetValue = if (selected) 1.1f else 1f,
+                                    animationSpec = if (reduceMotion) tween(0) else WisdomMotion.IconPopSpring,
+                                    label = "swatchScale_$index"
+                                )
+                                val ringWidth by animateDpAsState(
+                                    targetValue = if (selected) 2.5.dp else 1.dp,
+                                    animationSpec = tween(if (reduceMotion) 0 else 180),
+                                    label = "swatchRing_$index"
+                                )
                                 Box(
-                                    modifier = Modifier.wisdomTouchFeel()
+                                    modifier = Modifier
+                                        .graphicsLayer {
+                                            scaleX = swatchScale
+                                            scaleY = swatchScale
+                                        }
+                                        .wisdomTouchFeel()
                                         .size(28.dp)
                                         .clip(CircleShape)
                                         .background(Color(a.color))
                                         .border(
-                                            BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) CvRing else WisdomGlassBorder),
+                                            BorderStroke(ringWidth, if (selected) CvRing else WisdomGlassBorder),
                                             CircleShape
                                         )
-                                        .clickable { CoverForm.accentIndex = index }
+                                        .clickable {
+                                            performWisdomHaptic(view, WisdomHaptic.Tick)
+                                            CoverForm.accentIndex = index
+                                        }
                                 )
                             }
                         }
@@ -346,7 +401,10 @@ fun NativeCoverPageScreen(
                                     filled = index == CoverForm.borderIndex,
                                     modifier = Modifier.width(84.dp),
                                     height = 34.dp,
-                                    onClick = { CoverForm.borderIndex = index }
+                                    onClick = {
+                                        performWisdomHaptic(view, WisdomHaptic.Tick)
+                                        CoverForm.borderIndex = index
+                                    }
                                 )
                             }
                         }
@@ -368,14 +426,19 @@ fun NativeCoverPageScreen(
                             .clip(RoundedCornerShape(4.dp))
                             .background(Color.White)
                     ) {
-                        val pb = preview
-                        if (pb != null) {
-                            Image(
-                                bitmap = pb.asImageBitmap(),
-                                contentDescription = "Cover page preview",
-                                contentScale = ContentScale.FillBounds,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                        Crossfade(
+                            targetState = preview,
+                            animationSpec = tween(if (reduceMotion) 0 else 200),
+                            label = "coverPreviewCrossfade"
+                        ) { pb ->
+                            if (pb != null) {
+                                Image(
+                                    bitmap = pb.asImageBitmap(),
+                                    contentDescription = "Cover page preview",
+                                    contentScale = ContentScale.FillBounds,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
                     }
                 }
@@ -558,14 +621,28 @@ fun NativeCoverPageScreen(
                         filled = false,
                         modifier = Modifier.weight(0.45f),
                         height = 48.dp,
-                        onClick = { CoverForm.clear() }
+                        onClick = {
+                            performWisdomHaptic(view, WisdomHaptic.Tick)
+                            CoverForm.clear()
+                        }
                     )
                     CoverPill(
-                        text = "Download PDF",
+                        text = when {
+                            savingPdf -> "Saving..."
+                            savedRecently -> "Saved"
+                            else -> "Download PDF"
+                        },
                         filled = true,
                         modifier = Modifier.weight(1f),
                         height = 48.dp,
-                        onClick = { saveLauncher.launch(pdfFileName(CoverForm.title, CoverForm.department)) }
+                        loading = savingPdf,
+                        confirmed = savedRecently,
+                        onClick = {
+                            if (!savingPdf) {
+                                performWisdomHaptic(view, WisdomHaptic.Tick)
+                                saveLauncher.launch(pdfFileName(CoverForm.title, CoverForm.department))
+                            }
+                        }
                     )
                 }
             }
@@ -628,13 +705,27 @@ private fun TemplateThumb(name: String, premium: Boolean, bmp: Bitmap?, selected
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = if (premium) "\u2605 $name" else name,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            color = if (selected) WisdomCyan else if (premium) CvPremiumInk else WisdomInk
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            val labelColor = if (selected) WisdomCyan else if (premium) CvPremiumInk else WisdomInk
+            if (premium) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = labelColor,
+                    modifier = Modifier.size(11.dp)
+                )
+            }
+            Text(
+                text = name,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                color = labelColor
+            )
+        }
     }
 }
 
@@ -644,23 +735,41 @@ private fun CoverPill(
     filled: Boolean,
     modifier: Modifier,
     height: Dp = 42.dp,
+    loading: Boolean = false,
+    confirmed: Boolean = false,
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(50)
-    Box(
+    val contentColor = if (filled) CvPillOnInk else WisdomInk
+    Row(
         modifier = modifier.wisdomTouchFeel()
             .height(height)
             .clip(shape)
             .background(if (filled) WisdomCyan else WisdomGlassFill)
             .border(BorderStroke(1.dp, if (filled) WisdomCyan else WisdomGlassBorder), shape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+            .clickable(enabled = !loading, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
     ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(15.dp),
+                strokeWidth = 2.dp,
+                color = contentColor
+            )
+        } else if (confirmed) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(15.dp)
+            )
+        }
         Text(
             text = text,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = if (filled) CvPillOnInk else WisdomInk,
+            color = contentColor,
             maxLines = 1
         )
     }
@@ -680,7 +789,7 @@ private fun CoverField(
         onValueChange = onValueChange,
         label = { Text(text = label, fontSize = 12.sp, maxLines = 1) },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         textStyle = TextStyle(fontSize = 14.sp, color = WisdomInk),
         keyboardOptions = KeyboardOptions(
             capitalization = if (capitalize) KeyboardCapitalization.Words else KeyboardCapitalization.None

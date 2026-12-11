@@ -1,5 +1,9 @@
 package com.wisdomtower.academy.ui.games
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import androidx.compose.foundation.border
@@ -11,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -34,9 +40,17 @@ import com.wisdomtower.academy.data.games.GameLocalBest
 import com.wisdomtower.academy.data.games.MatchTuning
 import com.wisdomtower.academy.data.games.WisdomDefenseTuning
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
+import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
 
 /**
@@ -64,19 +78,25 @@ fun LevelPickerScreen(
     bestFor: (GameLevel) -> GameLocalBest? = { null }
 ) {
     var selected by remember { mutableStateOf(initial) }
+    val metrics = LocalWisdomGridMetrics.current
+    val hapticsView = LocalView.current
 
     Box(modifier = modifier.wisdomScreenEntrance().fillMaxSize()) { // V6 lists entrance
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = metrics.sideMargin, vertical = 12.dp)
         ) {
             Text(
                 "Back",
                 color = WisdomCyan,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.wisdomTouchFeel().clickable(onClick = onBack).padding(8.dp)
+                modifier = Modifier.wisdomTouchFeel().clickable {
+                    performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                    onBack()
+                }.padding(8.dp)
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -109,7 +129,10 @@ fun LevelPickerScreen(
                         text = describe(level),
                         best = best,
                         selected = level == selected,
-                        onClick = { selected = level }
+                        onClick = {
+                            performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                            selected = level
+                        }
                     )
                 }
             }
@@ -121,10 +144,13 @@ fun LevelPickerScreen(
             Box(
                 Modifier.wisdomTouchFeel()
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(54.dp)
                     .clip(playShape)
                     .background(levelColor(selected))
-                    .clickable { onPick(selected) },
+                    .clickable {
+                        performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                        onPick(selected)
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -134,7 +160,7 @@ fun LevelPickerScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -176,14 +202,30 @@ private fun LevelCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val reduceMotion = LocalReduceMotion.current
     val color = levelColor(level)
     val shape = RoundedCornerShape(20.dp)
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) color.copy(alpha = 0.16f) else WisdomGlassFill,
+        animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.QuickMs),
+        label = "levelCardBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) color else WisdomBorderWhite,
+        animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.QuickMs),
+        label = "levelCardBorder"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.QuickMs),
+        label = "levelCardBorderW"
+    )
     Column(
         Modifier.wisdomTouchFeel()
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) color.copy(alpha = 0.18f) else Color(0x990E1A2B))
-            .border(if (selected) 3.dp else 1.dp, if (selected) color else color.copy(alpha = 0.4f), shape)
+            .background(bgColor)
+            .border(borderWidth, borderColor, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 16.dp)
     ) {
