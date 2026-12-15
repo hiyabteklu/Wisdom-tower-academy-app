@@ -23,7 +23,7 @@ object PaymentMethods {
 
     val all: List<Method> = listOf(
         Method("telebirr", "Telebirr", "Telebirr", "Telebirr number", "0900763030", ACCOUNT_NAME, "images/banks/telebirr.png"),
-        Method("cbe", "Commercial Bank of Ethiopia (CBE)", "CBE", "CBE account", "1000665070654", ACCOUNT_NAME, "images/banks/cbe.png"),
+        Method("cbe", "Commercial Bank of Ethiopia (CBE)", "CBE", "CBE account", "1000664070654", ACCOUNT_NAME, "images/banks/cbe.png"),
         Method("abyssinia", "Bank of Abyssinia", "Abyssinia", "Abyssinia account", "211958545", ACCOUNT_NAME, "images/banks/abyssinia.png")
     )
 

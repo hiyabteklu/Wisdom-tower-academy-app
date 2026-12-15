@@ -32,7 +32,8 @@ import com.wisdomtower.academy.data.competition.CompetitionRepository
 import com.wisdomtower.academy.data.competition.CompetitionResult
 import kotlinx.coroutines.delay
 
-private const val TROPHY_DOT_REFRESH_MS = 120_000L
+private const val TROPHY_REFRESH_IDLE_MS = 15L * 60L * 1000L
+private const val TROPHY_REFRESH_LIVE_MS = 5L * 60L * 1000L
 private val TROPHY_DOT_RED = Color(0xFFEF4444)
 
 /**
@@ -48,7 +49,8 @@ private val TROPHY_DOT_RED = Color(0xFFEF4444)
  * Not live, signed out or a failed call with no earlier answer: no glow. The dot logic is unchanged.
  *
  * When it asks the server: when the student signs in, every time [refreshKey] changes (MainActivity passes
- * `showCompetitions`, so the check runs again when the hub opens and when it closes) and every 2 minutes.
+ * `showCompetitions`, so the check runs again when the hub opens and when it closes), every 5 minutes while a
+ * contest is LIVE, and every 15 minutes otherwise to preserve Supabase free-tier egress.
  * A failed call keeps the last known state and never shows an error. Signed out: no dot, no call.
  * Nothing is invented: no dot unless the server said `unseen` is true for a contest.
  *
@@ -77,7 +79,7 @@ fun CompetitionTrophyIcon(
                 hasNew = result.value.items.any { it.unseen }
                 hasLive = result.value.items.any { it.phase == CompetitionPhase.LIVE }
             }
-            delay(TROPHY_DOT_REFRESH_MS)
+            delay(if (hasLive) TROPHY_REFRESH_LIVE_MS else TROPHY_REFRESH_IDLE_MS)
         }
     }
 

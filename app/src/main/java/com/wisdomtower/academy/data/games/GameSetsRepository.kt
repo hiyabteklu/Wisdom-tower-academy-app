@@ -88,6 +88,7 @@ object GameSetsRepository {
     private const val TAG = "GameSets"
     private const val NO_INTERNET = "Check your internet connection and try again."
     private const val LOAD_FAILED = "Unable to load games right now. Please try again."
+    private const val CHAPTERS_FRESH_MS = 15L * 60L * 1000L
 
     private val ECE_SCOPE = Regex("^ece/(sem-[12])/([^/]+)$")
 
@@ -108,9 +109,23 @@ object GameSetsRepository {
         .build()
 
     /** Chapters (with the games each one has) of one subject, from published `game_sets` rows. No `items` are loaded. */
-    suspend fun chapters(context: Context, scopePath: String): GameSetsResult<List<GameSetChapter>> =
+    suspend fun chapters(
+        context: Context,
+        scopePath: String,
+        forceRefresh: Boolean = false
+    ): GameSetsResult<List<GameSetChapter>> =
         withContext(Dispatchers.IO) {
             val cacheFile = cacheFile(context, "chapters_$scopePath")
+            if (!forceRefresh && cacheFile.isFile) {
+                val ageMs = System.currentTimeMillis() - cacheFile.lastModified()
+                if (ageMs in 0L until CHAPTERS_FRESH_MS) {
+                    val fresh = readCache(cacheFile)
+                        ?.let { runCatching { parseChapters(JSONArray(it)) }.getOrNull() }
+                    if (!fresh.isNullOrEmpty()) {
+                        return@withContext GameSetsResult.Success(fresh, true)
+                    }
+                }
+            }
             try {
                 val client = if (cacheFile.exists()) fastHttp else http
                 val text = rpc("game_set_chapters", chaptersBody(scopePath), client, withLogin = false)

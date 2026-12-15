@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.wisdomtower.academy.data.content.HomeBannerRepository
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
@@ -158,6 +159,11 @@ fun OpenCardLayout(
                             label = codeCoverLabel(image as String),
                             modifier = Modifier.fillMaxSize()
                         )
+                    } else if (HomeBannerRepository.isVideo(image)) {
+                        BannerVideoPlayer(
+                            videoSource = image,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     } else {
                         AsyncImage(
                             model = ImageRequest.Builder(context)
@@ -243,6 +249,11 @@ fun OpenCardLayout(
                         if (isCodeCover(image)) {
                             CodeCover(
                                 label = codeCoverLabel(image as String),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else if (HomeBannerRepository.isVideo(image)) {
+                            BannerVideoPlayer(
+                                videoSource = image,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {

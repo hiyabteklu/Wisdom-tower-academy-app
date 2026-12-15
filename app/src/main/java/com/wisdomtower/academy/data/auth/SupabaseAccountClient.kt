@@ -142,7 +142,12 @@ object SupabaseAccountClient {
             if (!UUID_REGEX.matches(userId) || accessToken.isBlank()) return@withContext ProfileFetchResult.Failed
             try {
                 val request = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/profiles?id=eq.$userId&select=*")
+                    .url(
+                        "$supabaseUrl/rest/v1/profiles?id=eq.$userId&select=" +
+                            "email,full_name,first_name,last_name,phone,education_level,school_name," +
+                            "town_region,stream,bio,target_exam,target_score,daily_study_goal_minutes," +
+                            "preferred_study_time,avatar_preset,avatar_url,student_id_number,created_at"
+                    )
                     .addHeader("apikey", anonKey)
                     .addHeader("Authorization", "Bearer $accessToken")
                     .addHeader("Accept", "application/json")

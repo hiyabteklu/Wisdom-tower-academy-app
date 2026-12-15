@@ -39,6 +39,7 @@ object GameHubIndex {
     private const val NO_INTERNET = "Check your internet connection and try again."
     private const val LOAD_FAILED = "Unable to load games right now. Please try again."
     private const val ENTRANCE_PACKAGE_ID = "entrance-questions"
+    private const val CACHE_FRESH_MS = 15L * 60L * 1000L
 
     private val supabaseUrl: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_URL.trim().trimEnd('/')
     private val anonKey: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY.trim()
@@ -72,9 +73,22 @@ object GameHubIndex {
     }
 
     /** Subjects of [packageId] that have at least one published game set (for packages outside the admin tree). */
-    suspend fun packageSubjects(context: Context, packageId: String): GameSetsResult<List<GameHubSubject>> =
+    suspend fun packageSubjects(
+        context: Context,
+        packageId: String,
+        forceRefresh: Boolean = false
+    ): GameSetsResult<List<GameHubSubject>> =
         withContext(Dispatchers.IO) {
             val cacheFile = cacheFile(context, "subjects_$packageId")
+            if (!forceRefresh && cacheFile.isFile) {
+                val ageMs = System.currentTimeMillis() - cacheFile.lastModified()
+                if (ageMs in 0L until CACHE_FRESH_MS) {
+                    val fresh = runCatching { parseSubjects(JSONArray(cacheFile.readText())) }.getOrNull()
+                    if (!fresh.isNullOrEmpty()) {
+                        return@withContext GameSetsResult.Success(fresh, true)
+                    }
+                }
+            }
             try {
                 val client = if (cacheFile.exists()) fastHttp else http
                 val text = post("game_set_subjects", JSONObject().put("p_package_id", packageId), client)

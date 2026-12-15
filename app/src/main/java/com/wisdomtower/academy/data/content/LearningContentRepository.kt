@@ -165,6 +165,10 @@ object LearningContentRepository {
     private const val LIGHT_COLUMNS =
         "id,package_id,scope_path,hub,title,chapter,sort_order,content_type,storage_path,published,item_count,size_bytes,description"
 
+    /** Freshness windows for public non-gated list/count caches to avoid repeated Supabase reads while navigating. */
+    private const val LIST_FRESH_MS = 10L * 60L * 1000L
+    private const val COUNTS_FRESH_MS = 15L * 60L * 1000L
+
     /** What the checked door answered for one material. */
     private sealed class Door {
         class Row(val row: JSONObject) : Door()
@@ -187,9 +191,20 @@ object LearningContentRepository {
         context: Context,
         scopePath: String,
         hub: String,
-        @Suppress("UNUSED_PARAMETER") full: Boolean = false
+        @Suppress("UNUSED_PARAMETER") full: Boolean = false,
+        forceRefresh: Boolean = false
     ): ContentListResult = withContext(Dispatchers.IO) {
         val cacheFile = cacheFile(context, "list_${scopePath}_${hub}_light")
+        if (!forceRefresh && cacheFile.isFile) {
+            val ageMs = System.currentTimeMillis() - cacheFile.lastModified()
+            if (ageMs in 0L until LIST_FRESH_MS) {
+                val freshRows = readCache(cacheFile)
+                    ?.let { runCatching { JSONArray(it).objects().map(::rowToResource) }.getOrNull() }
+                if (!freshRows.isNullOrEmpty()) {
+                    return@withContext ContentListResult.Success(freshRows, true)
+                }
+            }
+        }
         try {
             val client = if (cacheFile.exists()) fastHttp else http
             val rows = fetchRows(scopePath, hub, client)
@@ -515,7 +530,11 @@ object LearningContentRepository {
      * Only queries `select=hub` (very lightweight). Result is cached locally so subsequent visits
      * and offline mode show real counts instantly.
      */
-    suspend fun getHubCounts(context: Context, scopePath: String): Map<String, Int> =
+    suspend fun getHubCounts(
+        context: Context,
+        scopePath: String,
+        forceRefresh: Boolean = false
+    ): Map<String, Int> =
         withContext(Dispatchers.IO) {
             val cacheFile = cacheFile(context, "counts_$scopePath")
             val cachedMap = readCache(cacheFile)?.let { raw ->
@@ -529,6 +548,12 @@ object LearningContentRepository {
                     }
                     map
                 }.getOrNull()
+            }
+            if (!forceRefresh && !cachedMap.isNullOrEmpty() && cacheFile.isFile) {
+                val ageMs = System.currentTimeMillis() - cacheFile.lastModified()
+                if (ageMs in 0L until COUNTS_FRESH_MS) {
+                    return@withContext cachedMap
+                }
             }
 
             try {

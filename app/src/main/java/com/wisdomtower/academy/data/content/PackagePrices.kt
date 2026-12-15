@@ -37,7 +37,8 @@ object PackagePrices {
     private const val TAG = "PackagePrices"
     private const val PREFS_NAME = "wt_package_prices"
     private const val KEY_JSON = "prices_json"
-    private const val REFRESH_MS = 60_000L
+    private const val KEY_REFRESH_MS = "last_refresh_ms"
+    private const val REFRESH_MS = 6L * 60L * 60L * 1000L
 
     private val supabaseUrl: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_URL.trim().trimEnd('/')
     private val anonKey: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY.trim()
@@ -60,7 +61,11 @@ object PackagePrices {
 
     init {
         if (BuildConfig.PAID_UI) {
-            _prices.value = loadSaved()
+            val saved = loadSaved()
+            _prices.value = saved
+            if (saved.isNotEmpty()) {
+                lastRefreshMs = diskPrefs()?.getLong(KEY_REFRESH_MS, 0L) ?: 0L
+            }
         }
     }
 
@@ -85,25 +90,28 @@ object PackagePrices {
         }
     }
 
-    private fun save(map: Map<String, Double>) {
+    private fun save(map: Map<String, Double>, refreshedAtMs: Long) {
         val o = JSONObject()
         for ((k, v) in map) o.put(k, v)
-        diskPrefs()?.edit()?.putString(KEY_JSON, o.toString())?.apply()
+        diskPrefs()?.edit()
+            ?.putString(KEY_JSON, o.toString())
+            ?.putLong(KEY_REFRESH_MS, refreshedAtMs)
+            ?.apply()
     }
 
     /**
-     * Reads the dashboard prices now (at most once a minute unless [force]). On any failure (offline, server error)
-     * the saved copy stays on screen and nothing is changed.
+     * Reads the dashboard prices now (at most once every 6 hours unless [force] or no saved copy exists yet).
+     * On any failure (offline, server error) the saved copy stays on screen and nothing is changed.
      */
     suspend fun refresh(force: Boolean = false) {
         if (!BuildConfig.PAID_UI) return
         lock.withLock {
             val now = System.currentTimeMillis()
-            if (!force && now - lastRefreshMs < REFRESH_MS) return
+            if (!force && _prices.value.isNotEmpty() && now - lastRefreshMs < REFRESH_MS) return
             val fetched = withContext(Dispatchers.IO) { fetch() } ?: return
             lastRefreshMs = now
             _prices.value = fetched
-            save(fetched)
+            save(fetched, now)
         }
     }
 

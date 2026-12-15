@@ -31,7 +31,7 @@ data class ScopeIndex(val map: Map<String, String>, val fetchedAtMs: Long)
 object ResourceScopeIndex {
     private const val TAG = "ResourceScopeIndex"
     private const val FILE_NAME = "my_subjects_scope_index.json"
-    private const val MAX_AGE_MS = 24L * 60L * 60L * 1000L
+    private const val MAX_AGE_MS = 48L * 60L * 60L * 1000L
     private const val PAGE = 1000
 
     private val http = OkHttpClient.Builder()
@@ -65,6 +65,21 @@ object ResourceScopeIndex {
         val now = System.currentTimeMillis()
         if (cached != null && !forceRefresh && now - cached.fetchedAtMs < MAX_AGE_MS) {
             return@withContext cached
+        }
+        if (!forceRefresh) {
+            val catalog = ResourceCatalogIndex.getSaved(context)
+            if (catalog != null && catalog.items.isNotEmpty() && now - catalog.fetchedAtMs < MAX_AGE_MS) {
+                val derived = HashMap<String, String>(catalog.items.size)
+                for (item in catalog.items) {
+                    val key = item.subjectKey ?: subjectKey(item.packageId, item.scopePath)
+                    if (item.id.isNotBlank() && key != null) derived[item.id] = key
+                }
+                if (derived.isNotEmpty()) {
+                    val index = ScopeIndex(derived, catalog.fetchedAtMs)
+                    writeCache(context, index)
+                    return@withContext index
+                }
+            }
         }
         val fetched = fetchAll()
         if (fetched != null) {

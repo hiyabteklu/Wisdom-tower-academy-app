@@ -1,22 +1,9 @@
 package com.wisdomtower.academy.ui.home
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,19 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Block
@@ -46,7 +26,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.School
@@ -54,7 +33,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Work
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -63,17 +41,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,7 +63,6 @@ import com.wisdomtower.academy.ui.guides.GuidesRepository
 import com.wisdomtower.academy.ui.guides.ScholarshipOpportunity
 import com.wisdomtower.academy.ui.guides.SuccessStory
 import com.wisdomtower.academy.ui.guides.UniversityDetail
-import com.wisdomtower.academy.ui.guides.UniversityLogoTile
 import com.wisdomtower.academy.ui.packages.ENTRANCE_BASE_PATH
 import com.wisdomtower.academy.ui.packages.OpenCard
 import com.wisdomtower.academy.ui.packages.OpenCardLayout
@@ -97,8 +70,9 @@ import com.wisdomtower.academy.ui.packages.codeCoverUri
 import com.wisdomtower.academy.ui.packages.eceYearCover
 import com.wisdomtower.academy.ui.study.HubGateDialog
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
-import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentFuchsia
@@ -108,20 +82,11 @@ import com.wisdomtower.academy.ui.theme.WisdomAccentPurple
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
 import com.wisdomtower.academy.ui.theme.WisdomAccentViolet
-import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
-import com.wisdomtower.academy.ui.theme.WisdomGlassFill
-import com.wisdomtower.academy.ui.theme.LocalReduceMotion
-import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
-import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
-import com.wisdomtower.academy.ui.theme.markOrigin
-import com.wisdomtower.academy.ui.theme.performWisdomHaptic
-import com.wisdomtower.academy.ui.theme.rememberWisdomCardSource
-import com.wisdomtower.academy.ui.theme.wisdomCardSource
 import com.wisdomtower.academy.ui.theme.wisdomPressClickable
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
@@ -143,21 +108,6 @@ data class ResourceGuide(
     val path: String,
     val icon: ImageVector,
     val accentColor: Color
-)
-
-/** One horizontal card inside one of the six Other Resources rows on Home. */
-private data class ResourceSectionCardData(
-    val id: String,
-    val badge: String,
-    val title: String,
-    val subtitle: String,
-    val meta: String,
-    val icon: ImageVector,
-    val accentColor: Color,
-    val targetPath: String,
-    val universityId: String? = null,
-    val universityAbbr: String? = null,
-    val isFeaturedUniversity: Boolean = false
 )
 
 // Cards in the order of the website home / academy page (LandingPathways.tsx, 2026-10-11). Package covers are drawn
@@ -298,8 +248,6 @@ val OTHER_RESOURCES: List<ResourceGuide>
         ResourceGuide("Departments Guide", "/academy/departments", Icons.AutoMirrored.Filled.MenuBook, WisdomCyan),
         ResourceGuide("Scholarships Guide", "/academy/scholarships", Icons.Default.School, WisdomCyan)
     )
-
-private val RESOURCE_CARD_HEIGHT = 156.dp
 
 /**
  * Two cards per row, same look and same entrance as `openGrid` (ui/packages/OpenCard.kt), padded with
@@ -888,473 +836,7 @@ private fun buildSuccessStoriesSectionCards(
     )
 }
 
-/* ============================== Vertical Section + Auto-Nudge Horizontal Row ============================== */
-
-/**
- * One vertical section under "Other resources":
- * - Big section heading + "Explore" action, all in the single brand accent (padded 16 dp from the screen edge).
- * - Horizontally scrolling row of two-card columns beneath it. The row is the full screen width and pads its own
- *   content by 16 dp, so cards slide to the real screen edge. FREEZE FIX (2026-12-02, second pass): the old negative
- *   offset layout hack (bleedPastScreenPadding) and the snap fling behaviour were removed. They were the two remaining
- *   suspects for the page scroll freezing after a horizontal swipe. A plain scroll plus a small "settle" effect now
- *   brings the nearest column to the start when the row stops.
- * - Scrolls itself by one column once, when the row first appears, as a hint. It is ONE animation (no loop of small
- *   scrolls) and it stops the moment the row is touched or dragged.
- */
-@Composable
-private fun ResourceHorizontalSection(
-    guide: ResourceGuide,
-    sectionIndex: Int,
-    cards: List<ResourceSectionCardData>,
-    onOpenSection: () -> Unit,
-    onOpenCard: (ResourceSectionCardData) -> Unit
-) {
-    val rowState = rememberLazyListState()
-    val metrics = LocalWisdomGridMetrics.current
-    val reduceMotion = LocalReduceMotion.current
-    val hapticsView = LocalView.current
-    val pairs = remember(cards) { cards.chunked(2) }
-    val density = LocalDensity.current
-    var hasAutoScrolled by rememberSaveable(guide.path) { mutableStateOf(false) }
-    val isDragged by rowState.interactionSource.collectIsDraggedAsState()
-
-    LaunchedEffect(isDragged) {
-        if (isDragged) hasAutoScrolled = true
-    }
-
-    // One-time gentle 280 ms hint (never runs under reduce-motion; no post-scroll settle loop).
-    LaunchedEffect(guide.path, pairs.size, reduceMotion) {
-        if (!reduceMotion && !hasAutoScrolled && pairs.size > 1) {
-            delay(480L + (sectionIndex % 3) * 110L)
-            if (!hasAutoScrolled && !rowState.isScrollInProgress) {
-                hasAutoScrolled = true
-                val firstItem = rowState.layoutInfo.visibleItemsInfo.firstOrNull()
-                val targetPx = with(density) {
-                    ((firstItem?.size ?: 0) + metrics.gridGap.roundToPx()).toFloat()
-                }
-                if (targetPx > 0f) {
-                    rowState.animateScrollBy(targetPx, tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing))
-                }
-            }
-        }
-    }
-
-    val headerCardSource = rememberWisdomCardSource()
-    val headerInteraction = remember { MutableInteractionSource() }
-    val headerPressed by headerInteraction.collectIsPressedAsState()
-    val arrowNudge by animateDpAsState(
-        targetValue = if (headerPressed && !reduceMotion) 4.dp else 0.dp,
-        animationSpec = if (reduceMotion) snap() else tween(WisdomMotion.InstantMs, easing = WisdomMotion.EnterEasing),
-        label = "homeExploreArrowNudge"
-    )
-    val accent = WisdomCyan
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .wisdomReveal("resource_sec_${guide.path}", sectionIndex)
-    ) {
-        val columnWidth = (maxWidth - metrics.sideMargin - metrics.gridGap - 28.dp).coerceIn(240.dp, 460.dp)
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = metrics.sideMargin)
-                    .wisdomCardSource(headerCardSource)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(
-                        interactionSource = headerInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = {
-                            performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
-                            headerCardSource.markOrigin()
-                            onOpenSection()
-                        }
-                    )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.12f))
-                            .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = guide.icon,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Text(
-                        text = guide.name,
-                        fontFamily = OutfitFontFamily,
-                        fontSize = metrics.sectionTitleSp,
-                        lineHeight = (metrics.sectionTitleSp.value + 4f).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = WisdomInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.10f))
-                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.28f)), CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "Explore",
-                        fontFamily = PlusJakartaSansFontFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accent
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier
-                            .offset(x = arrowNudge)
-                            .size(14.dp)
-                    )
-                }
-            }
-
-            LazyRow(
-                state = rowState,
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(metrics.gridGap),
-                contentPadding = PaddingValues(horizontal = metrics.sideMargin)
-            ) {
-                itemsIndexed(
-                    items = pairs,
-                    key = { _, pair -> pair.first().id }
-                ) { _, pair ->
-                    Column(
-                        modifier = Modifier.width(columnWidth),
-                        verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
-                    ) {
-                        pair.forEach { card ->
-                            if (card.universityId != null) {
-                                UniversityHorizontalCard(
-                                    card = card,
-                                    onClick = { onOpenCard(card) }
-                                )
-                            } else {
-                                ResourceSectionCard(
-                                    card = card,
-                                    onClick = { onOpenCard(card) }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * University card in the horizontal Universities Directory row: logo tile, abbreviation badge, full name, location.
- * Neutral card surface, one cyan accent.
- */
-@Composable
-private fun UniversityHorizontalCard(
-    card: ResourceSectionCardData,
-    onClick: () -> Unit
-) {
-    val cardSource = rememberWisdomCardSource()
-    val reduceMotion = LocalReduceMotion.current
-    val hapticsView = LocalView.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
-        animationSpec = if (reduceMotion) snap() else if (pressed) WisdomMotion.PressSpring else WisdomMotion.SettleSpring,
-        label = "uniHorizontalCardPress"
-    )
-    val accent = WisdomCyan
-    val shape = RoundedCornerShape(LocalWisdomGridMetrics.current.cardCornerRadius + 4.dp)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(RESOURCE_CARD_HEIGHT)
-            .wisdomCardSource(cardSource)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .clip(shape)
-            .background(WisdomGlassFill)
-            .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
-                    cardSource.markOrigin()
-                    onClick()
-                }
-            )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                UniversityLogoTile(
-                    id = card.universityId.orEmpty(),
-                    abbr = card.universityAbbr ?: card.badge,
-                    size = 54.dp,
-                    ring = accent
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(accent.copy(alpha = 0.12f))
-                                .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = card.badge,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
-                                color = accent,
-                                maxLines = 1
-                            )
-                        }
-                        if (card.isFeaturedUniversity) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        text = card.title,
-                        fontFamily = OutfitFontFamily,
-                        fontSize = 16.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = WisdomInk,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.LocationOn,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = card.meta,
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = WisdomMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(WisdomInk.copy(alpha = 0.07f))
-                    .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = WisdomInk,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
-    }
-}
-
-/**
- * Horizontal card for Campus Life, Study Techniques, Departments Guide, Scholarships Guide, and Success Stories.
- * Neutral card surface, one cyan accent.
- */
-@Composable
-private fun ResourceSectionCard(
-    card: ResourceSectionCardData,
-    onClick: () -> Unit
-) {
-    val cardSource = rememberWisdomCardSource()
-    val reduceMotion = LocalReduceMotion.current
-    val hapticsView = LocalView.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed && !reduceMotion) 0.97f else 1f,
-        animationSpec = if (reduceMotion) snap() else if (pressed) WisdomMotion.PressSpring else WisdomMotion.SettleSpring,
-        label = "resourceHorizontalCardPress"
-    )
-    val accent = WisdomCyan
-    val shape = RoundedCornerShape(LocalWisdomGridMetrics.current.cardCornerRadius + 4.dp)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(RESOURCE_CARD_HEIGHT)
-            .wisdomCardSource(cardSource)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .clip(shape)
-            .background(WisdomGlassFill)
-            .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
-                    cardSource.markOrigin()
-                    onClick()
-                }
-            )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.12f))
-                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = card.badge,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp,
-                        color = accent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.12f))
-                        .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = card.icon,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Text(
-                text = card.title,
-                fontFamily = OutfitFontFamily,
-                fontSize = 17.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = WisdomInk,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = card.meta,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = WisdomMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(WisdomInk.copy(alpha = 0.07f))
-                    .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = WisdomInk,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
-    }
-}
+/* Other Resources square-card sections and scroll motion live in OtherResourcesSection.kt. */
 
 /**
  * Animated title of the welcome card (signed in): "Welcome back," rises and fades in, then the student's name

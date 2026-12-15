@@ -55,7 +55,7 @@ data class CatalogIndex(val items: List<CatalogItem>, val fetchedAtMs: Long)
 object ResourceCatalogIndex {
     private const val TAG = "ResourceCatalogIndex"
     private const val FILE_NAME = "status_catalog_index.json"
-    private const val MAX_AGE_MS = 24L * 60L * 60L * 1000L
+    private const val MAX_AGE_MS = 48L * 60L * 60L * 1000L
     private const val PAGE = 1000
 
     private val http = OkHttpClient.Builder()

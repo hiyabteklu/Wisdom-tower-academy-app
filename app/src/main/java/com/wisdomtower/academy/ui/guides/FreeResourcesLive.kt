@@ -80,6 +80,10 @@ object FreeResourcesLive {
     private const val TAG = "FreeResources"
     private const val CACHE_FILE = "free_resources_cache.json"
     private const val ORDER = "&order=sort_order.asc,created_at.desc"
+    private const val REFRESH_COOLDOWN_MS = 30L * 60L * 1000L
+    private const val STORY_SELECT = "id,title,meta,body_md,image_path"
+    private const val SCHOLARSHIP_SELECT = "id,title,meta,deadline,external_url,body_md"
+    private const val PAGE_SELECT = "slug,subtitle,body_md"
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -90,17 +94,19 @@ object FreeResourcesLive {
     private val lock = Any()
     private var job: Job? = null
     private var cacheLoaded = false
+    @Volatile
+    private var lastFetchedAtMs = 0L
 
-    /** Starts one background load (cache first, then the server). Does nothing if one is running. */
-    fun refresh(context: Context) {
+    /** Starts one background load (cache first, then server if stale or [force]). Does nothing if one is running. */
+    fun refresh(context: Context, force: Boolean = false) {
         val app = context.applicationContext
         synchronized(lock) {
             if (job?.isActive == true) return
-            job = scope.launch { load(app) }
+            job = scope.launch { load(app, force) }
         }
     }
 
-    private fun load(app: Context) {
+    private fun load(app: Context, force: Boolean) {
         val cacheFile = File(app.filesDir, CACHE_FILE)
         if (!cacheLoaded) {
             cacheLoaded = true
@@ -108,36 +114,63 @@ object FreeResourcesLive {
             if (cached != null) {
                 publishStories(parseStories(cached.optJSONArray("stories")))
                 publishScholarships(parseScholarships(cached.optJSONArray("scholarships")))
+                storiesSubtitle = cached.optString("stories_subtitle", "")
+                scholarshipsSubtitle = cached.optString("scholarships_subtitle", "")
+                scholarshipsIntro = cached.optString("scholarships_intro", "")
+                lastFetchedAtMs = cached.optLong("fetched_at_ms", 0L)
             }
         }
 
+        val now = System.currentTimeMillis()
+        if (!force && lastFetchedAtMs > 0L && now - lastFetchedAtMs < REFRESH_COOLDOWN_MS) {
+            loaded = true
+            return
+        }
+
         val storyRows = get(
-            "free_resource_items?select=*&page_slug=eq.success-stories&kind=eq.success_story&published=eq.true$ORDER"
+            "free_resource_items?select=$STORY_SELECT&page_slug=eq.success-stories&kind=eq.success_story&published=eq.true$ORDER"
         )
         val scholarshipRows = get(
-            "free_resource_items?select=*&page_slug=eq.scholarships&kind=eq.scholarship&published=eq.true$ORDER"
+            "free_resource_items?select=$SCHOLARSHIP_SELECT&page_slug=eq.scholarships&kind=eq.scholarship&published=eq.true$ORDER"
         )
         if (storyRows != null) publishStories(parseStories(storyRows))
         if (scholarshipRows != null) publishScholarships(parseScholarships(scholarshipRows))
         storiesFailed = storyRows == null
         scholarshipsFailed = scholarshipRows == null
 
-        val storyPage = get("free_resource_pages?select=*&slug=eq.success-stories&published=eq.true")
-        if (storyPage != null) {
-            storiesSubtitle = storyPage.optJSONObject(0).pick("subtitle")
-        }
-        val scholarshipPage = get("free_resource_pages?select=*&slug=eq.scholarships&published=eq.true")
-        if (scholarshipPage != null) {
-            val row = scholarshipPage.optJSONObject(0)
-            scholarshipsSubtitle = row.pick("subtitle")
-            scholarshipsIntro = row.pick("body_md")
+        val pages = get("free_resource_pages?select=$PAGE_SELECT&slug=in.(success-stories,scholarships)&published=eq.true")
+        if (pages != null) {
+            var nextStoriesSub = ""
+            var nextScholarshipsSub = ""
+            var nextScholarshipsIntro = ""
+            for (i in 0 until pages.length()) {
+                val row = pages.optJSONObject(i) ?: continue
+                when (row.pick("slug")) {
+                    "success-stories" -> nextStoriesSub = row.pick("subtitle")
+                    "scholarships" -> {
+                        nextScholarshipsSub = row.pick("subtitle")
+                        nextScholarshipsIntro = row.pick("body_md")
+                    }
+                }
+            }
+            storiesSubtitle = nextStoriesSub
+            scholarshipsSubtitle = nextScholarshipsSub
+            scholarshipsIntro = nextScholarshipsIntro
         }
 
-        if (storyRows != null || scholarshipRows != null) {
+        if (storyRows != null || scholarshipRows != null || pages != null) {
+            val fetchedAt = if (storyRows != null && scholarshipRows != null) System.currentTimeMillis() else lastFetchedAtMs
+            if (fetchedAt > 0L) lastFetchedAtMs = fetchedAt
             try {
                 val cache = readCache(cacheFile) ?: JSONObject()
                 if (storyRows != null) cache.put("stories", storyRows)
                 if (scholarshipRows != null) cache.put("scholarships", scholarshipRows)
+                if (pages != null) {
+                    cache.put("stories_subtitle", storiesSubtitle)
+                    cache.put("scholarships_subtitle", scholarshipsSubtitle)
+                    cache.put("scholarships_intro", scholarshipsIntro)
+                }
+                if (fetchedAt > 0L) cache.put("fetched_at_ms", fetchedAt)
                 cacheFile.writeText(cache.toString())
             } catch (e: CancellationException) {
                 throw e
