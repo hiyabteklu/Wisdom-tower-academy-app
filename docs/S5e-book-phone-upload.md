@@ -1,3 +1,5 @@
+> **SUPERSEDED 2026-12-19:** the public Books bucket was deleted and `x-target: books` no longer exists. Books now upload into the same private bucket as Life Savers. Follow `docs/PLAN_2026-12-19_BOOKS_SINGLE_BUCKET_APP.md` and `docs/PLAN_2026-12-19_BOOKS_SINGLE_BUCKET_SUPABASE.md`. The text below is kept only as history.
+
 # S5e: choose a BOOK PDF on the phone (2026-11-27)
 
 > Repo is PUBLIC: no secrets.
