@@ -54,6 +54,14 @@ import kotlinx.coroutines.launch
 private const val SITE_ORIGIN = "https://www.wisdom-tower-academy.live"
 
 private val NATIVE_HUB_IDS = setOf("books", "life-savers", "short-notes", "flashcards", "question-banks", "exams")
+internal val COC_HUB_IDS = setOf("question-banks", "life-savers")
+
+internal fun isCocScope(contentScope: String?): Boolean =
+    contentScope == "coc" || contentScope == "coc/natural" || contentScope == "coc/social"
+
+internal fun hubsForScope(contentScope: String?) =
+    if (isCocScope(contentScope)) NATIVE_LEARNING_HUBS.filter { it.id in COC_HUB_IDS }
+    else NATIVE_LEARNING_HUBS
 
 private sealed interface WorkspaceView {
     data class HubList(val hubId: String) : WorkspaceView
@@ -73,6 +81,7 @@ private val SCOPE_GRADE = Regex("^/academy/grades/([^/]+)/([^/]+)$")
 // ECE-FIX-A1 (2026-11-23): Year 1, 2, 4, 5 paths are .../y1-sem-1/<slug>. The old pattern only knew sem-1 / sem-2 (Year 3), so
 // the new courses had no content scope and every hub fell through to a website page that does not exist (404).
 private val SCOPE_ECE = Regex("^/academy/special-packages/[^/]+/((?:y[1-5]-)?sem-[12])/([^/]+)$")
+private val SCOPE_COC_STREAM = Regex("^/academy/coc/(natural|social)$")
 // 2026-11-05 (docs/PLAN_2026-11-05_PACKAGES_WIRING.md): exit-exam added, so it reads its content natively like gat and coc.
 private val SCOPE_SPECIAL = Regex("^/academy/(coc|uat|gat|exit-exam)$")
 private val SCOPE_UAT_HUB = Regex("^/academy/uat/(tips|revision-notes|previous-exams|resources)$")
@@ -107,6 +116,7 @@ internal fun contentScopePath(basePath: String): String? {
     SCOPE_REMEDIAL.matchEntire(base)?.let { return "remedial/${it.groupValues[1]}" }
     SCOPE_GRADE.matchEntire(base)?.let { return "grade/${it.groupValues[1]}/${it.groupValues[2]}" }
     SCOPE_ECE.matchEntire(base)?.let { return "ece/${it.groupValues[1]}/${it.groupValues[2]}" }
+    SCOPE_COC_STREAM.matchEntire(base)?.let { return "coc/${it.groupValues[1]}" }
     SCOPE_SPECIAL.matchEntire(base)?.let { return it.groupValues[1] }
     SCOPE_ENTRANCE.matchEntire(base)?.let {
         return "entrance/${it.groupValues[1]}/${it.groupValues[2]}/${it.groupValues[3]}"
@@ -132,6 +142,7 @@ internal fun trackerScopeIdFor(basePath: String, hubId: String): String? {
             else -> "uat-life-savers"
         }
     }
+    SCOPE_COC_STREAM.matchEntire(base)?.let { return "coc-${it.groupValues[1]}-$hubId" }
     SCOPE_SPECIAL.matchEntire(base)?.let { return "${it.groupValues[1]}-$hubId" }
     SCOPE_ENTRANCE.matchEntire(base)?.let {
         return "entrance-${it.groupValues[1]}-${it.groupValues[2]}-${it.groupValues[3]}-exams"
@@ -281,8 +292,9 @@ fun StudyWorkspaceScreen(
                 else -> null
             }
         }
+        val allowedIds = if (isCocScope(contentScope)) COC_HUB_IDS else NATIVE_HUB_IDS
         uatHub ?: clean.substringAfterLast('/').takeIf {
-            it in NATIVE_HUB_IDS && contentScope != null && entranceUrl == null
+            it in allowedIds && contentScope != null && entranceUrl == null
         }
     }
     var initialHubHandled by remember(basePath) { mutableStateOf(false) }
@@ -457,7 +469,7 @@ fun StudyWorkspaceScreen(
                         StatusSubjectBoard(scopePath = contentScope, title = title) // MYSTATUS-B3
                     }
                 }
-                val hubs = NATIVE_LEARNING_HUBS
+                val hubs = hubsForScope(contentScope)
                 openGrid("hubs", hubs) { hub ->
                     val count = hubCounts[hub.id]
                     val subtitle = when {

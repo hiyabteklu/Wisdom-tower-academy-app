@@ -628,6 +628,11 @@ object ContentAccess {
             if (pkg == null) pkg = "uat"
             scope = if (uatHub.groupValues[1] == "tips") "uat/tips" else "uat"
         }
+        val cocStream = Regex("^/academy/coc/(natural|social)$").matchEntire(base)
+        if (cocStream != null) {
+            if (pkg == null) pkg = "coc"
+            scope = "coc/${cocStream.groupValues[1]}"
+        }
         for (root in listOf("coc", "uat", "gat", "exit-exam")) {
             if (base.endsWith("/academy/$root")) {
                 if (pkg == null) pkg = root

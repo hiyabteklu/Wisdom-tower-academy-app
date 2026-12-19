@@ -1,30 +1,13 @@
 package com.wisdomtower.academy.ui.guides
 
-// Guides audited against website-reference/ (2026-10-11, session F). Every label and text below is
-// copied from the website pages: components/academy/*, app/academy/{universities,departments,
-// scholarships,success-stories}/page.tsx and data/universities.ts.
-//
-// 2026-10-14 (docs/SESSION_2026-10-14_resources_ios.md): iOS-style redesign. ONLY look, sizes, icons and motion changed.
-// Motion language is copied from NativeSignInScreen (expand 280 ms + fade, press-in spring 0.6 / 500, sliding pills).
-//
-// 2026-10-17: (1) Universities + Scholarships notices are now an always-open "Tip" landing section (sectioned,
-// icon cards) instead of a long accordion title. (2) University and department cards expand DOWNWARD from the
-// button you pressed (the button no longer sits under the growing content). (3) The universities and departments
-// JSON is parsed OFF the main thread, the brand loader covers the wait, and long lists are drawn in small batches,
-// so opening those tabs no longer freezes.
-
+import android.content.Context
 import android.content.Intent
-import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -33,22 +16,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +42,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,30 +51,23 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Work
@@ -113,26 +80,27 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -144,72 +112,66 @@ import com.wisdomtower.academy.ui.theme.ContentFontFamily
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
-import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
-import com.wisdomtower.academy.ui.theme.WisdomAccentOrange
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
-import com.wisdomtower.academy.ui.theme.WisdomAccentSky
-import com.wisdomtower.academy.ui.theme.WisdomAccentViolet
-import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
-import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomModernCard
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
-import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
-import com.wisdomtower.academy.ui.theme.WisdomModernCard
+import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/* ============================== look and motion tokens ============================== */
+/* ============================== Shared Tokens ============================== */
 
-/** Side inset of loose items (tabs, search, chips). Reading cards run edge to edge instead. */
 private val GuideSide = 14.dp
+private val CardCorner = 18.dp
 
 private val GuideBodyColor: Color get() = if (AppThemeMode.isDark) Color(0xFFE2E8F0) else WisdomTextPrimary
 private val GuideSoftColor: Color get() = if (AppThemeMode.isDark) Color(0xFFCBD5E1) else WisdomMuted
 private val GuideQuoteColor: Color get() = if (AppThemeMode.isDark) Color(0xFFFDE68A) else WisdomAccentAmber
 
-/** Reading text of every guide page: light slate (high contrast on the dark glass). */
-private val GuideBodyStyle: TextStyle get() = TextStyle(
-    fontFamily = PlusJakartaSansFontFamily, // S11-guides-type
-    fontWeight = FontWeight.Normal,
-    fontSize = 14.sp,
-    lineHeight = 22.sp,
-    color = GuideBodyColor
-)
+private val GuideBodyStyle: TextStyle
+    get() = TextStyle(
+        fontFamily = PlusJakartaSansFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 22.sp,
+        color = GuideBodyColor
+    )
 
-/** Slightly larger reading text for the Tip landing cards. */
-private val TipBodyStyle: TextStyle get() = GuideBodyStyle.copy(fontSize = 15.sp, lineHeight = 24.sp)
+private val TipBodyStyle: TextStyle get() = GuideBodyStyle.copy(fontSize = 14.5.sp, lineHeight = 23.sp)
 
-/** Quotes (success stories, universities closing line): the app's content serif in italic, a little larger. */
-private val GuideQuoteStyle: TextStyle get() = TextStyle(
-    fontFamily = ContentFontFamily,
-    fontStyle = FontStyle.Italic,
-    fontWeight = FontWeight.Medium,
-    fontSize = 16.sp,
-    lineHeight = 24.sp,
-    color = GuideQuoteColor
-)
+private val GuideQuoteStyle: TextStyle
+    get() = TextStyle(
+        fontFamily = ContentFontFamily,
+        fontStyle = FontStyle.Italic,
+        fontWeight = FontWeight.Medium,
+        fontSize = 15.5.sp,
+        lineHeight = 23.sp,
+        color = GuideQuoteColor
+    )
 
-// Same family of motion as the login page: soft expand + fade, quicker retract.
 private val RevealIn = expandVertically(
     expandFrom = Alignment.Top,
     animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f)
-) + fadeIn(animationSpec = tween(300))
+) + fadeIn(animationSpec = tween(260))
+
 private val RevealOut = shrinkVertically(
     shrinkTowards = Alignment.Top,
-    animationSpec = tween(240)
-) + fadeOut(animationSpec = tween(160))
+    animationSpec = tween(200)
+) + fadeOut(animationSpec = tween(140))
 
-/** Press-in like the login button (scale 0.96 with a springy return). Must be the FIRST modifier of the element. */
 @Composable
 private fun Modifier.softClickable(onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        targetValue = if (pressed) 0.965f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 480f),
         label = "guidePressScale"
     )
     return this
@@ -220,17 +182,16 @@ private fun Modifier.softClickable(onClick: () -> Unit): Modifier {
         .clickable(interactionSource = source, indication = null, onClick = onClick)
 }
 
-/** Soft entrance of a block: fades in and rises a little, with a small stagger by [index]. */
 @Composable
 private fun Reveal(index: Int, content: @Composable () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(minOf(index, 6) * 70L)
+        delay(minOf(index, 5) * 45L)
         shown = true
     }
     val progress by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = 460),
+        animationSpec = tween(durationMillis = 360),
         label = "guideReveal"
     )
     Box(
@@ -238,46 +199,45 @@ private fun Reveal(index: Int, content: @Composable () -> Unit) {
             .fillMaxWidth()
             .graphicsLayer {
                 alpha = progress
-                translationY = (1f - progress) * 40f
+                translationY = (1f - progress) * 24f
             }
     ) {
         content()
     }
 }
 
-/** Same icons as the Home tiles, so a tile and its page match. */
 private fun guideIcon(slug: String): ImageVector = when (slug) {
     "success-stories" -> Icons.Filled.EmojiEvents
     "campus-life" -> Icons.Filled.Park
     "universities" -> Icons.Filled.Apartment
     "departments" -> Icons.AutoMirrored.Filled.MenuBook
     "scholarships" -> Icons.Filled.School
-    else -> Icons.Filled.Lightbulb
+    "study-techniques" -> Icons.Filled.Lightbulb
+    else -> Icons.Filled.Description
 }
 
-/** Loaded off the main thread (see [GuidesScreen]). */
-private class UniData(val intro: List<String>, val closing: String, val list: List<UniversityDetail>)
-private class DeptData(val categories: List<DepartmentCategoryDetail>, val list: List<DepartmentDetail>)
+private fun defaultTabTitle(slug: String): String = when (slug) {
+    "study-techniques" -> "Study Techniques"
+    "success-stories" -> "Success Stories"
+    "campus-life" -> "Campus Life"
+    "universities" -> "Universities"
+    "departments" -> "Departments"
+    "scholarships" -> "Scholarships"
+    else -> slug.replace('-', ' ').replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+}
 
-/* ============================== loading cover ============================== */
-
-/** The app's own splash loader (neon rings + logo), shown while a big tab is being prepared. */
 @Composable
 private fun GuideLoading() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(340.dp),
+            .height(260.dp),
         contentAlignment = Alignment.Center
     ) {
-        BrandSplashLoader(size = 96.dp)
+        BrandSplashLoader(size = 84.dp)
     }
 }
 
-/**
- * False for the first two frames, then true. The loader is drawn first, so a press on a heavy tab answers at once
- * instead of freezing while the whole list is built in the same frame.
- */
 @Composable
 private fun rememberAfterFirstFrames(): Boolean {
     var ready by remember { mutableStateOf(false) }
@@ -289,7 +249,7 @@ private fun rememberAfterFirstFrames(): Boolean {
     return ready
 }
 
-/* ============================== screen ============================== */
+/* ============================== Main Screen ============================== */
 
 @Composable
 fun GuidesScreen(
@@ -298,26 +258,39 @@ fun GuidesScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var activeSlug by remember { mutableStateOf(initialSlug) }
+    var activeSlug by remember(initialSlug) { mutableStateOf(initialSlug) }
     val listState = rememberLazyListState()
     val tabScroll = rememberScrollState()
 
-    // The two big JSON files are read and parsed in the background, never on the main thread.
-    val uniData by produceState<UniData?>(initialValue = null, context) {
-        value = withContext(Dispatchers.Default) {
-            val (intro, list) = GuidesRepository.loadUniversities(context)
-            UniData(intro, GuidesRepository.loadUniversitiesClosing(context), list)
-        }
+    LaunchedEffect(context) {
+        FreeResourcesLive.refresh(context)
     }
-    val deptData by produceState<DeptData?>(initialValue = null, context) {
-        value = withContext(Dispatchers.Default) {
-            val (categories, list) = GuidesRepository.loadDepartments(context)
-            DeptData(categories, list)
-        }
-    }
-    val (storiesList, scholarshipsList) = remember { GuidesRepository.loadFreeResources(context) }
 
-    // Keep the chosen tab in view, and bring the page back up to the tabs when a new guide opens.
+    val universityStructure by produceState<List<UniversityDetail>>(initialValue = emptyList(), context) {
+        value = withContext(Dispatchers.Default) {
+            GuidesRepository.loadUniversityStructure(context)
+        }
+    }
+
+    val liveStories = FreeResourcesLive.stories.toList()
+    val liveScholarships = FreeResourcesLive.scholarships.toList()
+    val liveStudy = FreeResourcesLive.studyTechniques.toList()
+    val liveCampus = FreeResourcesLive.campusLife.toList()
+    val liveUnis = FreeResourcesLive.universities.toList()
+    val liveDeptCats = FreeResourcesLive.departmentCategories.toList()
+    val liveDepts = FreeResourcesLive.departments.toList()
+    val extraPages = FreeResourcesLive.extraPages
+
+    val mergedUniversities = remember(universityStructure, liveUnis) {
+        GuidesRepository.mergeUniversities(universityStructure, liveUnis)
+    }
+
+    val tabItems = remember(extraPages) {
+        val core = GUIDE_TABS.map { it.slug to it.title }
+        val custom = extraPages.map { it.slug to it.title.ifBlank { defaultTabTitle(it.slug) } }
+        core + custom
+    }
+
     LaunchedEffect(activeSlug) {
         if (listState.firstVisibleItemIndex > 1) listState.animateScrollToItem(1)
     }
@@ -329,21 +302,22 @@ fun GuidesScreen(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item(key = "top_nav") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = GuideSide),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = GuideSide),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     GuideBackPill(onBack = onBack)
-                    Spacer(modifier = Modifier.width(14.dp))
-                    // Website heading of the guides list on /academy.
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "Other resources",
                         fontFamily = OutfitFontFamily,
-                        fontSize = 22.sp,
-                        lineHeight = 27.sp,
+                        fontSize = 21.sp,
+                        lineHeight = 26.sp,
                         fontWeight = FontWeight.Bold,
                         color = WisdomInk
                     )
@@ -351,7 +325,12 @@ fun GuidesScreen(
             }
 
             item(key = "switcher_row") {
-                GuideTabRow(activeSlug = activeSlug, scroll = tabScroll, onSelect = { activeSlug = it })
+                GuideTabRow(
+                    tabs = tabItems,
+                    activeSlug = activeSlug,
+                    scroll = tabScroll,
+                    onSelect = { activeSlug = it }
+                )
             }
 
             item(key = "guide_content") {
@@ -359,19 +338,51 @@ fun GuidesScreen(
                     modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f)),
                     targetState = activeSlug,
                     transitionSpec = {
-                        (fadeIn(animationSpec = tween(340, delayMillis = 90)) +
-                            slideInVertically(animationSpec = tween(340, delayMillis = 90)) { it / 14 }) togetherWith
-                            fadeOut(animationSpec = tween(120))
+                        (fadeIn(animationSpec = tween(260, delayMillis = 60)) +
+                            slideInVertically(animationSpec = tween(260, delayMillis = 60)) { it / 18 }) togetherWith
+                            fadeOut(animationSpec = tween(100))
                     },
                     label = "guideTabContent"
                 ) { slug ->
                     when (slug) {
-                        "success-stories" -> SuccessStoriesFullSection(stories = storiesList)
-                        "campus-life" -> CampusLifeFullSection()
-                        "universities" -> UniversitiesFullSection(data = uniData)
-                        "departments" -> DepartmentsFullSection(data = deptData)
-                        "scholarships" -> ScholarshipsFullSection(scholarships = scholarshipsList)
-                        else -> StudyTechniquesFullSection()
+                        "success-stories" -> SuccessStoriesFullSection(
+                            meta = FreeResourcesLive.pageMeta(slug),
+                            stories = liveStories
+                        )
+                        "campus-life" -> ModularArticleSection(
+                            slug = slug,
+                            meta = FreeResourcesLive.pageMeta(slug),
+                            items = liveCampus,
+                            emptyTitle = "No campus life guides yet",
+                            emptyBody = "Published campus life guides from Supabase will appear here."
+                        )
+                        "universities" -> UniversitiesFullSection(
+                            meta = FreeResourcesLive.pageMeta(slug),
+                            universities = mergedUniversities
+                        )
+                        "departments" -> DepartmentsFullSection(
+                            meta = FreeResourcesLive.pageMeta(slug),
+                            categories = liveDeptCats,
+                            departments = liveDepts
+                        )
+                        "scholarships" -> ScholarshipsFullSection(
+                            meta = FreeResourcesLive.pageMeta(slug),
+                            scholarships = liveScholarships
+                        )
+                        "study-techniques" -> ModularArticleSection(
+                            slug = slug,
+                            meta = FreeResourcesLive.pageMeta(slug),
+                            items = liveStudy,
+                            emptyTitle = "No study guides yet",
+                            emptyBody = "Published study technique guides from Supabase will appear here."
+                        )
+                        else -> ModularArticleSection(
+                            slug = slug,
+                            meta = FreeResourcesLive.pageMeta(slug),
+                            items = FreeResourcesLive.customItems[slug].orEmpty(),
+                            emptyTitle = "No items yet",
+                            emptyBody = "Published items for this section will appear here."
+                        )
                     }
                 }
             }
@@ -383,247 +394,162 @@ fun GuidesScreen(
     }
 }
 
-/* ============================== shared pieces ============================== */
+/* ============================== Shared Neutral-Glass Pieces ============================== */
 
 @Composable
 private fun GuideBackPill(onBack: () -> Unit) {
     Box(
         modifier = Modifier
             .softClickable(onClick = onBack)
-            .size(48.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .background(WisdomGlassFillStrong)
-            .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape),
+            .border(BorderStroke(1.dp, WisdomGlassBorder), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = "Back",
             tint = WisdomInk,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(21.dp)
         )
     }
 }
 
-/**
- * Tab row with ONE glass pill that slides (spring) from tab to tab and changes colour, like the Sign In / Create
- * Account switch. The row scrolls sideways when the tabs are wider than the screen; the chosen tab is brought into view.
- */
 @Composable
-private fun GuideTabRow(activeSlug: String, scroll: ScrollState, onSelect: (String) -> Unit) {
-    val density = LocalDensity.current
-    val xs = remember { mutableStateMapOf<String, Float>() }
-    val ws = remember { mutableStateMapOf<String, Float>() }
-    val hs = remember { mutableStateMapOf<String, Float>() }
-    val targetX = xs[activeSlug]
-    val targetW = ws[activeSlug]
-    val targetH = hs[activeSlug]
-    val slide = spring<Float>(dampingRatio = 0.72f, stiffness = 380f)
-    val indX by animateFloatAsState(targetValue = targetX ?: 0f, animationSpec = slide, label = "guideTabX")
-    val indW by animateFloatAsState(targetValue = targetW ?: 0f, animationSpec = slide, label = "guideTabW")
-    val accent = GUIDE_TABS.firstOrNull { it.slug == activeSlug }?.accentColor ?: WisdomCyan
-    val indColor by animateColorAsState(targetValue = accent, animationSpec = tween(260), label = "guideTabAccent")
-
-    LaunchedEffect(activeSlug, targetX) {
-        if (targetX != null) {
-            scroll.animateScrollTo((targetX - with(density) { 28.dp.toPx() }).toInt().coerceAtLeast(0))
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = GuideSide)) {
-        if (targetW != null && targetH != null) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(indX.roundToInt(), 0) }
-                    .width(with(density) { indW.toDp() })
-                    .height(with(density) { targetH.toDp() })
-                    .clip(CircleShape)
-                    .background(indColor.copy(alpha = 0.22f))
-                    .border(BorderStroke(1.5.dp, indColor), CircleShape)
+private fun GuideTabRow(
+    tabs: List<Pair<String, String>>,
+    activeSlug: String,
+    scroll: ScrollState,
+    onSelect: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(scroll)
+            .padding(horizontal = GuideSide),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        tabs.forEach { (slug, label) ->
+            val selected = slug == activeSlug
+            val fill by animateColorAsState(
+                targetValue = if (selected) WisdomInk.copy(alpha = 0.14f) else WisdomGlassFill,
+                animationSpec = tween(200),
+                label = "guideTabFill"
             )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GUIDE_TABS.forEach { tab ->
-                val selected = activeSlug == tab.slug
-                val fill by animateColorAsState(
-                    targetValue = if (selected) Color.Transparent else WisdomGlassFillStrong,
-                    animationSpec = tween(240),
-                    label = "guideTabFill"
+            val edge by animateColorAsState(
+                targetValue = if (selected) WisdomInk.copy(alpha = 0.36f) else WisdomGlassBorder,
+                animationSpec = tween(200),
+                label = "guideTabEdge"
+            )
+            val fg by animateColorAsState(
+                targetValue = if (selected) WisdomInk else GuideSoftColor,
+                animationSpec = tween(200),
+                label = "guideTabFg"
+            )
+            Row(
+                modifier = Modifier
+                    .softClickable { onSelect(slug) }
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(fill)
+                    .border(BorderStroke(1.dp, edge), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Icon(
+                    imageVector = guideIcon(slug),
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(17.dp)
                 )
-                val edge by animateColorAsState(
-                    targetValue = if (selected) Color.Transparent else WisdomBorderWhite,
-                    animationSpec = tween(240),
-                    label = "guideTabEdge2"
+                Text(
+                    text = label,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = fg,
+                    maxLines = 1
                 )
-                val foreground by animateColorAsState(
-                    targetValue = if (selected) tab.accentColor else GuideSoftColor,
-                    animationSpec = tween(240),
-                    label = "guideTabFg2"
-                )
-                Box(
-                    modifier = Modifier.onGloballyPositioned { c ->
-                        val x = c.positionInParent().x
-                        val w = c.size.width.toFloat()
-                        val h = c.size.height.toFloat()
-                        if (xs[tab.slug] != x) xs[tab.slug] = x
-                        if (ws[tab.slug] != w) ws[tab.slug] = w
-                        if (hs[tab.slug] != h) hs[tab.slug] = h
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .softClickable { onSelect(tab.slug) }
-                            .clip(CircleShape)
-                            .background(fill)
-                            .border(BorderStroke(1.5.dp, edge), CircleShape)
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = guideIcon(tab.slug),
-                            contentDescription = null,
-                            tint = foreground,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = tab.title,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = foreground,
-                            maxLines = 1
-                        )
-                    }
-                }
             }
         }
     }
 }
 
-/** Tab as an iOS style pill: icon + label, colours glide between selected and not selected. */
 @Composable
-private fun GuideTabPill(tab: GuideTab, selected: Boolean, onClick: () -> Unit) {
-    val accent = tab.accentColor
-    val background by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.22f) else WisdomGlassFillStrong,
-        animationSpec = tween(240),
-        label = "guideTabBg"
-    )
-    val edge by animateColorAsState(
-        targetValue = if (selected) accent else WisdomBorderWhite,
-        animationSpec = tween(240),
-        label = "guideTabEdge"
-    )
-    val foreground by animateColorAsState(
-        targetValue = if (selected) accent else GuideSoftColor,
-        animationSpec = tween(240),
-        label = "guideTabFg"
-    )
-    Row(
-        modifier = Modifier
-            .softClickable(onClick = onClick)
-            .clip(CircleShape)
-            .background(background)
-            .border(BorderStroke(1.5.dp, edge), CircleShape)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            imageVector = guideIcon(tab.slug),
-            contentDescription = null,
-            tint = foreground,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = tab.title,
-            fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-            color = foreground,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun IconTile(icon: ImageVector, accent: Color, tile: Dp = 44.dp, glyph: Dp = 24.dp) {
+private fun IconTile(
+    icon: ImageVector,
+    tint: Color = WisdomInk.copy(alpha = 0.85f),
+    tile: Dp = 40.dp,
+    glyph: Dp = 20.dp
+) {
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = Modifier
             .size(tile)
-            .clip(CircleShape)
-            .background(accent.copy(alpha = 0.18f))
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.45f)), CircleShape),
+            .clip(shape)
+            .background(WisdomInk.copy(alpha = 0.06f))
+            .border(BorderStroke(1.dp, WisdomGlassBorder), shape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = accent,
+            tint = tint,
             modifier = Modifier.size(glyph)
         )
     }
 }
 
-/** Glass card with big rounded corners; an optional accent colours its edge. */
 @Composable
-private fun GuideCard(accent: Color?, content: @Composable ColumnScope.() -> Unit) {
-    val line = (accent ?: WisdomInk).copy(alpha = 0.18f)
+private fun GuideSurfaceCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(CardCorner)
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .background(accent?.copy(alpha = 0.06f) ?: WisdomGlassFill)
-    ) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(line))
-        Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content
-        )
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(line))
-    }
+            .padding(horizontal = GuideSide)
+            .clip(shape)
+            .background(WisdomGlassFill)
+            .border(BorderStroke(1.dp, WisdomGlassBorder), shape)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content
+    )
 }
 
-/** Page hero: accent glow, big icon, heavy title, body split into readable paragraphs. */
 @Composable
-private fun GuideHeaderCard(tag: String, accent: Color, icon: ImageVector, title: String, body: String?) {
-    val shape = RoundedCornerShape(0.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.24f), accent.copy(alpha = 0.05f))))
-            .border(
-                BorderStroke(
-                    1.dp,
-                    Brush.verticalGradient(listOf(accent.copy(alpha = 0.55f), WisdomInk.copy(alpha = 0.06f)))
-                ),
-                shape
+private fun GuideHeaderCard(
+    slug: String,
+    title: String,
+    body: String?
+) {
+    GuideSurfaceCard {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            IconTile(icon = guideIcon(slug), tile = 44.dp, glyph = 22.dp)
+            Text(
+                text = title,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 21.sp,
+                lineHeight = 26.sp,
+                color = WisdomInk,
+                modifier = Modifier.weight(1f)
             )
-            .padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconTile(icon = icon, accent = accent, tile = 52.dp, glyph = 28.dp)
-            PillTag(label = tag.uppercase(), color = accent)
         }
-        Text(
-            text = title,
-            fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
-            color = WisdomInk
-        )
         if (!body.isNullOrBlank()) {
             Paragraphs(text = body)
         }
     }
 }
 
-/** Splits a text at blank lines and shows each paragraph with comfortable spacing. The words are not changed. */
 @Composable
 private fun Paragraphs(text: String, style: TextStyle = GuideBodyStyle) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         text.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }.forEach { paragraph ->
             Text(text = paragraph, style = style)
         }
@@ -631,35 +557,19 @@ private fun Paragraphs(text: String, style: TextStyle = GuideBodyStyle) {
 }
 
 @Composable
-private fun SectionTitleRow(icon: ImageVector, accent: Color, title: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        IconTile(icon = icon, accent = accent)
-        Text(
-            text = title,
-            fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-            lineHeight = 23.sp,
-            color = WisdomInk,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun PillTag(label: String, color: Color) {
+private fun PillTag(label: String, color: Color = WisdomInk) {
     Box(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(color.copy(alpha = 0.16f))
-            .border(BorderStroke(1.dp, color.copy(alpha = 0.4f)), CircleShape)
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(color.copy(alpha = 0.08f))
+            .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp,
+            letterSpacing = 0.6.sp,
             color = color
         )
     }
@@ -669,12 +579,12 @@ private fun PillTag(label: String, color: Color) {
 private fun FactBadge(label: String) {
     Box(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(WisdomInk.copy(alpha = 0.07f))
-            .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
-            .padding(horizontal = 14.dp, vertical = 7.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(WisdomInk.copy(alpha = 0.06f))
+            .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
-        Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = GuideSoftColor)
+        Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = GuideSoftColor)
     }
 }
 
@@ -686,28 +596,35 @@ private fun BadgeRow(labels: List<String>) {
     }
 }
 
-/** Titled box inside an expanded card: round icon, heavy title in the accent colour, then the content. */
 @Composable
-private fun InfoBox(title: String, icon: ImageVector, accent: Color, content: @Composable ColumnScope.() -> Unit) {
+private fun InfoBox(
+    title: String,
+    icon: ImageVector,
+    tint: Color = WisdomInk,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.55f), Color.Transparent)))
+                .background(WisdomGlassBorder)
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IconTile(icon = icon, accent = accent, tile = 36.dp, glyph = 20.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = tint.copy(alpha = 0.85f), modifier = Modifier.size(17.dp))
             Text(
                 text = title,
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                color = accent,
+                fontSize = 14.5.sp,
+                lineHeight = 19.sp,
+                color = tint,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -715,56 +632,45 @@ private fun InfoBox(title: String, icon: ImageVector, accent: Color, content: @C
     }
 }
 
-/** Bullet with a native icon in a round accent tile instead of a text dot. */
 @Composable
-private fun IconBullet(text: String, icon: ImageVector, color: Color, style: TextStyle = GuideBodyStyle) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Box(
+private fun IconBullet(
+    text: String,
+    icon: ImageVector,
+    color: Color = WisdomInk.copy(alpha = 0.78f),
+    style: TextStyle = GuideBodyStyle
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = color,
             modifier = Modifier
-                .padding(top = 1.dp)
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(color.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(16.dp)
-            )
-        }
+                .padding(top = 3.dp)
+                .size(16.dp)
+        )
         Text(text = text, style = style, modifier = Modifier.weight(1f))
     }
 }
 
-/** Tap row that opens and closes smoothly (spring expand + fade, chevron turns), like the sign-up fields. */
 @Composable
 private fun AccordionCard(
     title: String,
-    icon: ImageVector,
-    accent: Color,
     initiallyExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     var open by remember { mutableStateOf(initiallyExpanded) }
     val chevron by animateFloatAsState(
         targetValue = if (open) 180f else 0f,
-        animationSpec = tween(260),
+        animationSpec = tween(220),
         label = "guideChevron"
     )
-    val edge by animateColorAsState(
-        targetValue = if (open) accent.copy(alpha = 0.55f) else WisdomInk.copy(alpha = 0.10f),
-        animationSpec = tween(240),
-        label = "guideAccordionEdge"
-    )
-    val fill by animateColorAsState(
-        targetValue = if (open) accent.copy(alpha = 0.07f) else WisdomGlassFill,
-        animationSpec = tween(240),
-        label = "guideAccordionFill"
-    )
     Column(modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(edge))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(WisdomGlassBorder)
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -772,16 +678,15 @@ private fun AccordionCard(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
                 ) { open = !open }
-                .padding(vertical = 14.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            IconTile(icon = icon, accent = accent, tile = 40.dp, glyph = 22.dp)
             Text(
                 text = title,
                 fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                fontSize = 14.5.sp,
                 lineHeight = 20.sp,
                 color = WisdomInk,
                 modifier = Modifier.weight(1f)
@@ -789,16 +694,16 @@ private fun AccordionCard(
             Icon(
                 imageVector = Icons.Filled.KeyboardArrowDown,
                 contentDescription = null,
-                tint = accent,
+                tint = WisdomMuted,
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(22.dp)
                     .rotate(chevron)
             )
         }
         AnimatedVisibility(visible = open, enter = RevealIn, exit = RevealOut) {
             Column(
-                modifier = Modifier.padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 content()
             }
@@ -806,65 +711,68 @@ private fun AccordionCard(
     }
 }
 
-/** Full width (or compact) pill that expands/collapses a card; the chevron turns, the pill presses in. */
 @Composable
-private fun ExpandPill(label: String, expanded: Boolean, accent: Color, fullWidth: Boolean, onToggle: () -> Unit) {
+private fun ExpandPill(
+    label: String,
+    expanded: Boolean,
+    fullWidth: Boolean,
+    onToggle: () -> Unit
+) {
     val chevron by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(260),
+        animationSpec = tween(220),
         label = "guidePillChevron"
-    )
-    val fill by animateColorAsState(
-        targetValue = accent.copy(alpha = if (expanded) 0.10f else 0.22f),
-        animationSpec = tween(240),
-        label = "guidePillFill"
     )
     Row(
         modifier = (if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .softClickable(onClick = onToggle)
-            .clip(CircleShape)
-            .background(fill)
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.45f)), CircleShape)
-            .padding(horizontal = 22.dp, vertical = 13.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .background(WisdomInk.copy(alpha = if (expanded) 0.06f else 0.10f))
+            .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = accent)
-        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = WisdomInk)
+        Spacer(modifier = Modifier.width(6.dp))
         Icon(
             imageVector = Icons.Filled.KeyboardArrowDown,
             contentDescription = null,
-            tint = accent,
+            tint = WisdomInk,
             modifier = Modifier
-                .size(22.dp)
+                .size(18.dp)
                 .rotate(chevron)
         )
     }
 }
 
-/** Pill that opens a page outside the app (website, apply). */
 @Composable
-private fun LinkPill(label: String, accent: Color, filled: Boolean, onClick: () -> Unit) {
-    val foreground = if (filled) Color.White else accent
+private fun LinkPill(label: String, filled: Boolean, onClick: () -> Unit) {
+    val bg = if (filled) WisdomInk else WisdomInk.copy(alpha = 0.08f)
+    val fg = if (filled) {
+        if (AppThemeMode.isDark) Color(0xFF0F172A) else Color.White
+    } else {
+        WisdomInk
+    }
     Row(
         modifier = Modifier
             .softClickable(onClick = onClick)
-            .clip(CircleShape)
-            .background(if (filled) accent else accent.copy(alpha = 0.14f))
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
             .border(
-                BorderStroke(1.dp, if (filled) Color.Transparent else accent.copy(alpha = 0.45f)),
-                CircleShape
+                BorderStroke(1.dp, if (filled) Color.Transparent else WisdomGlassBorder),
+                RoundedCornerShape(12.dp)
             )
-            .padding(horizontal = 22.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(text = label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = foreground)
+        Text(text = label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = fg)
         Icon(
             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
             contentDescription = null,
-            tint = foreground,
-            modifier = Modifier.size(18.dp)
+            tint = fg,
+            modifier = Modifier.size(16.dp)
         )
     }
 }
@@ -882,7 +790,7 @@ private fun GuideSearchField(value: String, onChange: (String) -> Unit, placehol
         ),
         placeholder = { Text(placeholder, fontSize = 13.sp, fontWeight = FontWeight.Normal, color = GuideSoftColor) },
         leadingIcon = {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = WisdomCyan, modifier = Modifier.size(22.dp))
+            Icon(Icons.Filled.Search, contentDescription = null, tint = WisdomMuted, modifier = Modifier.size(20.dp))
         },
         trailingIcon = if (value.isNotEmpty()) {
             {
@@ -890,59 +798,62 @@ private fun GuideSearchField(value: String, onChange: (String) -> Unit, placehol
                     imageVector = Icons.Filled.Close,
                     contentDescription = "Clear",
                     tint = GuideSoftColor,
-                    modifier = Modifier.wisdomTouchFeel()
-                        .size(40.dp)
+                    modifier = Modifier
+                        .wisdomTouchFeel()
+                        .size(38.dp)
                         .clip(CircleShape)
                         .clickable { onChange("") }
-                        .padding(9.dp)
+                        .padding(8.dp)
                 )
             }
         } else null,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = GuideSide),
-        shape = RoundedCornerShape(30.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GuideSide),
+        shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = WisdomCyan,
-            unfocusedBorderColor = WisdomBorderWhite,
+            focusedBorderColor = WisdomInk.copy(alpha = 0.40f),
+            unfocusedBorderColor = WisdomGlassBorder,
             focusedTextColor = WisdomInk,
             unfocusedTextColor = WisdomInk,
-            cursorColor = WisdomCyan,
-            focusedContainerColor = WisdomInk.copy(alpha = 0.06f),
-            unfocusedContainerColor = WisdomInk.copy(alpha = 0.06f)
+            cursorColor = WisdomInk,
+            focusedContainerColor = WisdomGlassFill,
+            unfocusedContainerColor = WisdomGlassFill
         ),
         singleLine = true
     )
 }
 
 @Composable
-private fun FilterChip(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
+private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val fill by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.22f) else WisdomInk.copy(alpha = 0.06f),
-        animationSpec = tween(240),
+        targetValue = if (selected) WisdomInk.copy(alpha = 0.14f) else WisdomGlassFill,
+        animationSpec = tween(200),
         label = "guideChipFill"
     )
     val edge by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.7f) else WisdomBorderWhite,
-        animationSpec = tween(240),
+        targetValue = if (selected) WisdomInk.copy(alpha = 0.36f) else WisdomGlassBorder,
+        animationSpec = tween(200),
         label = "guideChipEdge"
     )
-    val foreground by animateColorAsState(
-        targetValue = if (selected) accent else GuideSoftColor,
-        animationSpec = tween(240),
+    val fg by animateColorAsState(
+        targetValue = if (selected) WisdomInk else GuideSoftColor,
+        animationSpec = tween(200),
         label = "guideChipFg"
     )
     Box(
         modifier = Modifier
             .softClickable(onClick = onClick)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(10.dp))
             .background(fill)
-            .border(BorderStroke(1.dp, edge), CircleShape)
-            .padding(horizontal = 18.dp, vertical = 10.dp)
+            .border(BorderStroke(1.dp, edge), RoundedCornerShape(10.dp))
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = foreground,
+            color = fg,
             maxLines = 1
         )
     }
@@ -950,14 +861,14 @@ private fun FilterChip(label: String, selected: Boolean, accent: Color, onClick:
 
 @Composable
 private fun EmptyNoteCard(title: String?, text: String) {
-    GuideCard(accent = null) {
-        if (title != null) {
+    GuideSurfaceCard {
+        if (!title.isNullOrBlank()) {
             Text(
                 text = title,
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-                lineHeight = 22.sp,
+                fontSize = 16.sp,
+                lineHeight = 21.sp,
                 color = WisdomInk
             )
         }
@@ -965,344 +876,58 @@ private fun EmptyNoteCard(title: String?, text: String) {
     }
 }
 
-private fun openLink(context: android.content.Context, url: String) {
+private fun openLink(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (_: Exception) {
     }
 }
 
-/* ============================== TIP LANDING (Universities + Scholarships) ============================== */
+/* ============================== Modular Article Sections (Study Techniques, Campus Life, Custom) ============================== */
 
-/** One section of a Tip: a small label, a paragraph and/or a checklist. */
-private class TipBlock(val label: String, val text: String, val bullets: List<String>)
-
-private fun cleanMd(s: String): String = s.replace("**", "").trimStart('#', ' ').trim()
-
-/**
- * Splits an intro at blank lines. A paragraph whose lines start with a bullet becomes a checklist, its first plain
- * line being the label. Other paragraphs take their label from [labels] by position ("Good to know" when missing).
- * The wording of the text is never changed.
- */
-private fun parseTipBlocks(raw: String, labels: List<String>): List<TipBlock> {
-    val out = mutableListOf<TipBlock>()
-    raw.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }.forEachIndexed { i, para ->
-        val lines = para.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        fun isBullet(l: String) = l.startsWith("•") || l.startsWith("- ") || l.startsWith("* ")
-        val bullets = lines.filter { isBullet(it) }.map { cleanMd(it.trimStart('•', '-', '*', ' ')) }
-        val plain = lines.filterNot { isBullet(it) }.map { cleanMd(it) }
-        if (bullets.isNotEmpty()) {
-            val heading = plain.firstOrNull().orEmpty()
-            out.add(
-                TipBlock(
-                    label = heading.ifBlank { labels.getOrNull(i)?.ifBlank { null } ?: "Checklist" },
-                    text = plain.drop(1).joinToString(" "),
-                    bullets = bullets
-                )
-            )
-        } else {
-            out.add(
-                TipBlock(
-                    label = labels.getOrNull(i)?.ifBlank { null } ?: "Good to know",
-                    text = plain.joinToString(" "),
-                    bullets = emptyList()
-                )
-            )
-        }
-    }
-    return out
-}
-
-/** "Tip" title row: a softly pulsing glow behind the bulb and a fading line. */
 @Composable
-private fun TipHeader(accent: Color) {
-    val transition = rememberInfiniteTransition(label = "tipGlow")
-    val glow by transition.animateFloat(
-        initialValue = 0.20f,
-        targetValue = 0.55f,
-        animationSpec = infiniteRepeatable(animation = tween(1700), repeatMode = RepeatMode.Reverse),
-        label = "tipGlowAlpha"
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                modifier = Modifier
-                    .size(70.dp)
-                    .background(
-                        Brush.radialGradient(listOf(accent.copy(alpha = glow), Color.Transparent)),
-                        CircleShape
-                    )
-            )
-            IconTile(icon = Icons.Filled.Lightbulb, accent = accent, tile = 48.dp, glyph = 26.dp)
-        }
-        Text(
-            text = "Tip",
-            fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 28.sp,
-            lineHeight = 34.sp,
-            color = WisdomInk
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(2.dp)
-                .clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.65f), Color.Transparent)))
-        )
-    }
-}
-
-/** One sectioned card: gradient glass, big faded number, round icon, label, then the text / checklist. */
-@Composable
-private fun TipSectionCard(
-    number: String,
-    icon: ImageVector,
-    accent: Color,
-    block: TipBlock,
-    bulletIcon: ImageVector
+private fun ModularArticleSection(
+    slug: String,
+    meta: GuidePageMeta?,
+    items: List<GuideArticleItem>,
+    emptyTitle: String,
+    emptyBody: String
 ) {
-    val shape = RoundedCornerShape(0.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.04f))))
-            .border(
-                BorderStroke(
-                    1.dp,
-                    Brush.linearGradient(listOf(accent.copy(alpha = 0.6f), WisdomInk.copy(alpha = 0.06f)))
-                ),
-                shape
-            )
-    ) {
-        Text(
-            text = number,
-            fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 56.sp,
-            color = accent.copy(alpha = 0.10f),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 4.dp, end = 18.dp)
-        )
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconTile(icon = icon, accent = accent, tile = 44.dp, glyph = 24.dp)
-                Text(
-                    text = block.label.uppercase(),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = accent,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 40.dp)
-                )
-            }
-            if (block.text.isNotBlank()) {
-                Text(text = block.text, style = TipBodyStyle)
-            }
-            block.bullets.forEach { b ->
-                IconBullet(text = b, icon = bulletIcon, color = accent, style = TipBodyStyle)
-            }
-        }
-    }
-}
+    val context = LocalContext.current
+    val heading = meta?.title?.ifBlank { defaultTabTitle(slug) } ?: defaultTabTitle(slug)
+    val introBody = meta?.bodyMd?.ifBlank { meta.subtitle }.orEmpty().ifBlank { null }
 
-/**
- * The open landing section under the page hero: "Tip" title, then the intro in short icon cards (staggered rise-in).
- * Icons and colours repeat in order when there are more blocks than entries.
- */
-@Composable
-private fun TipLanding(
-    accent: Color,
-    blocks: List<TipBlock>,
-    icons: List<ImageVector>,
-    accents: List<Color>,
-    bulletIcon: ImageVector,
-    closing: String? = null
-) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Reveal(0) { Box(modifier = Modifier.padding(horizontal = GuideSide)) { TipHeader(accent = accent) } }
-        blocks.forEachIndexed { i, block ->
-            Reveal(i + 1) {
-                TipSectionCard(
-                    number = (i + 1).toString().padStart(2, '0'),
-                    icon = icons[i % icons.size],
-                    accent = accents[i % accents.size],
-                    block = block,
-                    bulletIcon = bulletIcon
-                )
-            }
-        }
-        if (!closing.isNullOrBlank()) {
-            Reveal(blocks.size + 1) {
-                val quoteShape = RoundedCornerShape(24.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = GuideSide)
-                        .clip(quoteShape)
-                        .background(WisdomAccentAmber.copy(alpha = 0.08f))
-                        .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.3f)), quoteShape)
-                        .padding(18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    IconTile(icon = Icons.Filled.Star, accent = WisdomAccentAmber, tile = 36.dp, glyph = 20.dp)
-                    Text(text = closing, style = GuideQuoteStyle, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-/* ============================== 1. STUDY TECHNIQUES ============================== */
-/* Source: components/academy/StudyTechniquesPage.tsx and StudyTechniquesSections.tsx (checked word for word). */
-
-@Composable
-private fun StudyTechniquesFullSection() {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Reveal(0) {
             GuideHeaderCard(
-                tag = "Other resources",
-                accent = WisdomAccentAmber,
-                icon = Icons.Filled.Lightbulb,
-                title = "Evidence-Based Study Techniques",
-                body = "Covering pages and highlighting lines can feel like work. Often it is only exposure. What tends to stick is what you can produce from memory without looking: a definition in your own words, a method you can choose under time pressure, a problem you solve from a blank page.\n\nThis guide walks through methods that match how memory actually forms. None of them require an innate gift. They require structured retrieval, honest feedback, and deliberate practice."
+                slug = slug,
+                title = heading,
+                body = introBody
             )
         }
 
-        Reveal(1) {
-            GuideCard(accent = WisdomAccentAmber) {
-                SectionTitleRow(icon = Icons.Filled.Book, accent = WisdomAccentAmber, title = "Why the usual routine disappoints")
-                Paragraphs(
-                    text = "Rereading a chapter until it feels familiar is calming. Watching a clear video is pleasant. Neither one forces your mind to generate the answer. On exam day the question is closed book, timed, and mixed with other topics. If your only practice was open book and smooth, the gap shows up late.\n\nA better measure of a study session is simple: what can you produce from memory afterward? If the answer is thin, the session taught less than the hours suggest."
-                )
+        if (items.isEmpty()) {
+            if (!FreeResourcesLive.loaded) {
+                FreeResourcesStateCard(null, "Loading guides…")
+            } else if (FreeResourcesLive.fetchFailed) {
+                FreeResourcesStateCard(null, "Could not load guides right now. Check your connection and try again.")
+            } else {
+                FreeResourcesStateCard(emptyTitle, emptyBody)
             }
-        }
-
-        Reveal(2) {
-            StudyTechniqueStepCard(
-                stepNumber = "01",
-                category = "Core Principle",
-                title = "Active Recall",
-                highlight = "Learning is not only what goes in. It is what you can pull back out without the page in front of you.",
-                body = "Recognition is easy. You open the notes, see a formula, and think you know this. Closing the book and writing that formula from scratch is harder. That mental effort is useful: each time you retrieve something successfully, the synaptic path strengthens.",
-                routineItems = listOf(
-                    "After a section, close everything and write what you remember.",
-                    "Explain a lecture out loud without looking at notes.",
-                    "Attempt a problem before you watch or read the solution."
-                ),
-                commonTrap = "Rereading until the text feels familiar, then stopping. Familiarity is passive recognition, not the ability to produce the answer on exam day.",
-                accentColor = WisdomAccentAmber
-            )
-        }
-
-        Reveal(3) {
-            StudyTechniqueStepCard(
-                stepNumber = "02",
-                category = "Retention Rhythm",
-                title = "Spacing Your Review",
-                highlight = "Memory naturally fades. Returning after deliberate intervals is how you convert short-term exposure into permanent recall.",
-                body = "Cramming an entire chapter in one evening can make you fluent for a few hours. A few days later, much of that fluency disappears. Spreading the same total study hours across several spaced intervals leaves substantially higher retention behind.",
-                routineItems = listOf(
-                    "Revisit important ideas days and weeks later, not only the night before.",
-                    "Spend ten minutes on last week's material before starting new work.",
-                    "Space formulas and definitions; let minor details wait until required."
-                ),
-                commonTrap = "Treating a single long night as done for a whole chapter. Short-term fluency during the study session is not the same as durable memory that survives until finals.",
-                accentColor = WisdomAccentOrange
-            )
-        }
-
-        Reveal(4) {
-            StudyTechniqueStepCard(
-                stepNumber = "03",
-                category = "Low-Stakes Testing",
-                title = "Practice Testing",
-                highlight = "Tests are not merely for grading. When used early, self-quizzing is the fastest training mechanism.",
-                body = "Waiting until you feel ready wastes the learning value of early mistakes. A low-stakes quiz or past paper reveals gaps while there is still time to correct them. After each attempt, rebuild the correct derivation in writing.",
-                routineItems = listOf(
-                    "Attempt practice questions before complete confidence arrives.",
-                    "Keep a brief error log: what you tried, what went wrong, what is correct.",
-                    "Time a test section occasionally so you adjust to actual exam pressure."
-                ),
-                commonTrap = "Checking the answer key immediately, feeling relieved, and moving on without independently re-solving the problem from scratch.",
-                accentColor = WisdomAccentRose
-            )
-        }
-
-        Reveal(5) {
-            StudyTechniqueStepCard(
-                stepNumber = "04",
-                category = "Discrimination Skill",
-                title = "Mixing Related Topics",
-                highlight = "Doing twenty identical problems feels comfortable. Real university exams shuffle types. Practice should reflect that reality.",
-                body = "Master a method in a focused block first. Once you understand the core mechanics, weave problems with neighboring chapters so selecting the appropriate tool under ambiguity becomes automatic.",
-                routineItems = listOf(
-                    "After initial competence, mix problem types in a single drill session.",
-                    "Revise related chapters in alternating short bursts.",
-                    "Block practice initially; interleave once the formulas are recognizable."
-                ),
-                commonTrap = "Finishing a long run of identical exercises and never practicing selection among competing formulas, leaving you disoriented on exam day.",
-                accentColor = WisdomAccentViolet
-            )
-        }
-
-        Reveal(6) {
-            GuideCard(accent = null) {
-                SectionTitleRow(icon = Icons.Filled.Star, accent = WisdomCyan, title = "Everyday Habits That Support the Core Four")
-                Text(
-                    text = "These habits lower cognitive friction and keep your recall and testing schedule consistent.",
-                    style = GuideBodyStyle
-                )
-
-                val habits = listOf(
-                    Triple("Blurting & Retrieval", "Set a 10-minute timer. Write everything you recall about a topic on a blank page. Compare with your notes, fill the gaps, and retry tomorrow.", Icons.Filled.Timer),
-                    Triple("Plain Language Teaching", "If you cannot explain an idea in plain words without looking, your mental model is incomplete. Stalling highlights what requires another pass.", Icons.Filled.School),
-                    Triple("Turn Notes into Cues", "Full lecture notes are for initial orientation. For exam revision, shrink them into prompt questions and small diagrams you expand from memory.", Icons.Filled.Create),
-                    Triple("Protected Focus Blocks", "Late nights that sacrifice sleep cost more than they yield. A 90-minute protected focus block beats four hours of distracted multitasking.", Icons.Filled.Lock)
-                )
-
-                habits.forEachIndexed { index, (hTitle, hDesc, hIcon) ->
-                    AccordionCard(
-                        title = hTitle,
-                        icon = hIcon,
-                        accent = WisdomCyan,
-                        initiallyExpanded = index == 0
-                    ) {
-                        Text(text = hDesc, style = GuideBodyStyle)
+        } else {
+            items.forEachIndexed { index, item ->
+                key(item.id.ifBlank { "${slug}_$index" }) {
+                    Reveal(index + 1) {
+                        ModularGuideItemCard(item = item, onOpenUrl = { url -> openLink(context, url) })
                     }
                 }
             }
         }
 
-        Reveal(7) {
-            GuideCard(accent = WisdomAccentRose) {
-                SectionTitleRow(icon = Icons.Filled.Block, accent = WisdomAccentRose, title = "What to Drop Immediately")
-                Text(
-                    text = "These common study habits feel reassuring but offer almost zero long-term retention:",
-                    style = GuideBodyStyle.copy(color = WisdomAccentRose)
-                )
-
-                val traps = listOf(
-                    "Rereading highlighted pages repeatedly until they look familiar",
-                    "Watching video explanations without pausing to derive the solution yourself",
-                    "Copying notes from classmates without reconstructing the argument independently",
-                    "Cramming exclusively the night before and calling it an exam strategy",
-                    "Avoiding timed mock questions because they feel uncomfortable"
-                )
-                traps.forEach { trap ->
-                    IconBullet(text = trap, icon = Icons.Filled.Block, color = WisdomAccentRose)
+        if (!meta?.closing.isNullOrBlank()) {
+            Reveal(items.size + 1) {
+                GuideSurfaceCard {
+                    Text(text = meta?.closing.orEmpty(), style = GuideQuoteStyle)
                 }
             }
         }
@@ -1310,95 +935,124 @@ private fun StudyTechniquesFullSection() {
 }
 
 @Composable
-private fun StudyTechniqueStepCard(
-    stepNumber: String,
-    category: String,
-    title: String,
-    highlight: String,
-    body: String,
-    routineItems: List<String>,
-    commonTrap: String,
-    accentColor: Color
+private fun ModularGuideItemCard(
+    item: GuideArticleItem,
+    onOpenUrl: (String) -> Unit
 ) {
-    GuideCard(accent = accentColor) {
-        StepHeader(stepNumber, category, title, accentColor)
+    val isAvoid = item.sectionType.equals("avoid", ignoreCase = true)
+    val headingAccent = if (isAvoid) WisdomAccentRose else WisdomInk
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            IconTile(icon = Icons.Filled.Lightbulb, accent = accentColor, tile = 34.dp, glyph = 19.dp)
+    GuideSurfaceCard {
+        if (item.step.isNotBlank() || item.category.isNotBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (item.step.isNotBlank()) {
+                    PillTag(label = item.step, color = WisdomInk)
+                }
+                if (item.category.isNotBlank()) {
+                    Text(
+                        text = item.category.uppercase(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.7.sp,
+                        color = if (isAvoid) WisdomAccentRose else WisdomMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        if (item.title.isNotBlank()) {
             Text(
-                text = highlight,
+                text = item.title,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                lineHeight = 23.sp,
+                color = headingAccent
+            )
+        }
+
+        if (item.highlight.isNotBlank()) {
+            Text(
+                text = item.highlight,
                 fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp,
-                lineHeight = 23.sp,
-                color = WisdomInk,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Text(text = body, style = GuideBodyStyle)
-
-        InfoBox(title = "Try this routine", icon = Icons.Filled.CheckCircle, accent = accentColor) {
-            routineItems.forEach { item -> IconBullet(text = item, icon = Icons.Filled.CheckCircle, color = accentColor) }
-        }
-
-        InfoBox(title = "Common Trap", icon = Icons.Filled.Warning, accent = WisdomAccentRose) {
-            Text(text = commonTrap, style = GuideBodyStyle)
-        }
-    }
-}
-
-@Composable
-private fun StepHeader(step: String, category: String, title: String, accentColor: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
-                .background(accentColor.copy(alpha = 0.18f))
-                .border(BorderStroke(1.5.dp, accentColor.copy(alpha = 0.55f)), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = step,
-                fontFamily = OutfitFontFamily,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = accentColor
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = category.uppercase(),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
-                color = accentColor
-            )
-            Text(
-                text = title,
-                fontFamily = OutfitFontFamily,
-                fontSize = 20.sp,
-                lineHeight = 25.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 14.5.sp,
+                lineHeight = 22.sp,
                 color = WisdomInk
             )
+        } else if (item.subtitle.isNotBlank() && item.step.isNotBlank()) {
+            Text(
+                text = item.subtitle,
+                fontFamily = PlusJakartaSansFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.5.sp,
+                lineHeight = 20.sp,
+                color = GuideSoftColor
+            )
+        }
+
+        if (item.body.isNotBlank()) {
+            Paragraphs(text = item.body)
+        }
+
+        if (item.routine.isNotEmpty()) {
+            InfoBox(title = "Try this routine", icon = Icons.Filled.CheckCircle) {
+                item.routine.forEach { step ->
+                    IconBullet(text = step, icon = Icons.Filled.CheckCircle)
+                }
+            }
+        }
+
+        if (item.bullets.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val bulletIcon = if (isAvoid) Icons.Filled.Block else Icons.Filled.CheckCircle
+                val bulletTint = if (isAvoid) WisdomAccentRose else WisdomInk.copy(alpha = 0.78f)
+                item.bullets.forEach { bullet ->
+                    IconBullet(text = bullet, icon = bulletIcon, color = bulletTint)
+                }
+            }
+        }
+
+        if (item.cards.isNotEmpty()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                item.cards.forEachIndexed { idx, sub ->
+                    AccordionCard(title = sub.title, initiallyExpanded = idx == 0) {
+                        Text(text = sub.body, style = GuideBodyStyle)
+                    }
+                }
+            }
+        }
+
+        if (item.trap.isNotBlank()) {
+            InfoBox(title = "Common trap", icon = Icons.Filled.Warning, tint = WisdomAccentRose) {
+                Text(text = item.trap, style = GuideBodyStyle)
+            }
+        }
+
+        if (item.externalUrl.isNotBlank()) {
+            LinkPill(label = "Learn more", filled = false) { onOpenUrl(item.externalUrl) }
         }
     }
 }
 
-/* ============================== 2. SUCCESS STORIES ============================== */
-/* Source: app/academy/success-stories/page.tsx. Items come from the website's Supabase table. */
+/* ============================== Success Stories ============================== */
 
 @Composable
-private fun SuccessStoriesFullSection(stories: List<SuccessStory>) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+private fun SuccessStoriesFullSection(meta: GuidePageMeta?, stories: List<SuccessStory>) {
+    val heading = meta?.title?.ifBlank { "Success Stories" } ?: "Success Stories"
+    val intro = meta?.subtitle?.ifBlank { meta.bodyMd }.orEmpty().ifBlank { null }
+
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Reveal(0) {
             GuideHeaderCard(
-                tag = "Free resource",
-                accent = WisdomAccentAmber,
-                icon = Icons.Filled.EmojiEvents,
-                title = "Success Stories",
-                body = FreeResourcesLive.storiesSubtitle.ifBlank { null }
+                slug = "success-stories",
+                title = heading,
+                body = intro
             )
         }
 
@@ -1410,11 +1064,11 @@ private fun SuccessStoriesFullSection(stories: List<SuccessStory>) {
 
         if (stories.isEmpty()) {
             if (!FreeResourcesLive.loaded) {
-                FreeResourcesStateCard(null, "Loading…")
+                FreeResourcesStateCard(null, "Loading stories…")
             } else if (FreeResourcesLive.storiesFailed) {
-                FreeResourcesStateCard(null, "Could not load stories.")
+                FreeResourcesStateCard(null, "Could not load stories right now.")
             } else {
-                FreeResourcesStateCard("No stories yet", "Published stories will appear here as large photo cards.")
+                FreeResourcesStateCard("No stories yet", "Published stories from Supabase will appear here.")
             }
         }
         stories.forEachIndexed { index, story ->
@@ -1425,26 +1079,21 @@ private fun SuccessStoriesFullSection(stories: List<SuccessStory>) {
     }
 }
 
-/**
- * Cover photo of a success story (website: 16:10 photo at the top of the card, amber trophy when there is no
- * photo). The trophy stays behind the photo, so it is also what the student sees while the photo loads or if
- * it cannot be loaded.
- */
 @Composable
 private fun StoryCover(imageUrl: String, description: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1.6f)
-            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(Color(0x4D0B1426)),
+            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+            .background(WisdomInk.copy(alpha = 0.06f)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.Filled.EmojiEvents,
             contentDescription = null,
-            tint = WisdomAccentAmber.copy(alpha = 0.3f),
-            modifier = Modifier.size(64.dp)
+            tint = WisdomMuted.copy(alpha = 0.35f),
+            modifier = Modifier.size(56.dp)
         )
         if (imageUrl.isNotBlank()) {
             AsyncImage(
@@ -1461,16 +1110,13 @@ private fun StoryCover(imageUrl: String, description: String) {
 private fun SuccessStoryCardItem(story: SuccessStory) {
     var expanded by remember { mutableStateOf(false) }
     val longBody = story.body.trim().length > 220
-    val edge by animateColorAsState(
-        targetValue = if (expanded) WisdomAccentAmber.copy(alpha = 0.55f) else WisdomBorderWhite,
-        animationSpec = tween(240),
-        label = "storyEdge"
-    )
 
     WisdomModernCard(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = GuideSide),
-        cornerRadius = 28.dp,
-        borderColor = edge
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GuideSide),
+        cornerRadius = 20.dp,
+        borderColor = WisdomGlassBorder
     ) {
         Column {
             StoryCover(
@@ -1481,53 +1127,47 @@ private fun SuccessStoryCardItem(story: SuccessStory) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = "ACHIEVEMENT",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.7.sp,
+                        color = WisdomMuted
+                    )
+                    Text(
+                        text = story.achievement,
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 19.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = WisdomInk
+                    )
+                    val byline = listOf(story.name, story.program, story.year)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · ")
+                    if (byline.isNotEmpty()) {
                         Text(
-                            text = "ACHIEVEMENT",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = WisdomAccentAmber
+                            text = byline,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = GuideSoftColor
                         )
-                        Text(
-                            text = story.achievement,
-                            fontFamily = OutfitFontFamily,
-                            fontSize = 19.sp,
-                            lineHeight = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WisdomInk
-                        )
-                        val byline = listOf(story.name, story.program, story.year).filter { it.isNotBlank() }.joinToString(" · ")
-                        if (byline.isNotEmpty()) {
-                            Text(
-                                text = byline,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = GuideSoftColor
-                            )
-                        }
                     }
-                    IconTile(icon = Icons.Filled.EmojiEvents, accent = WisdomAccentAmber, tile = 46.dp, glyph = 26.dp)
                 }
 
                 if (story.quote.isNotBlank()) {
-                    val quoteShape = RoundedCornerShape(22.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(quoteShape)
-                            .background(WisdomAccentAmber.copy(alpha = 0.08f))
-                            .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.3f)), quoteShape)
-                            .padding(16.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(WisdomInk.copy(alpha = 0.05f))
+                            .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(12.dp))
+                            .padding(14.dp)
                     ) {
                         Text(text = "“${story.quote}”", style = GuideQuoteStyle)
                     }
@@ -1546,7 +1186,6 @@ private fun SuccessStoryCardItem(story: SuccessStory) {
                     ExpandPill(
                         label = if (expanded) "Show less" else "Read full story",
                         expanded = expanded,
-                        accent = WisdomAccentAmber,
                         fullWidth = false,
                         onToggle = { expanded = !expanded }
                     )
@@ -1556,255 +1195,29 @@ private fun SuccessStoryCardItem(story: SuccessStory) {
     }
 }
 
-/* ============================== 3. CAMPUS LIFE ============================== */
-/* Source: components/academy/CampusLifePage.tsx and CampusLifeSections.tsx. */
+/* ============================== Universities ============================== */
 
-private data class CampusCard(val title: String, val body: String, val icon: ImageVector)
-
-@Composable
-private fun CampusLifeFullSection() {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Reveal(0) {
-            GuideHeaderCard(
-                tag = "Other resources",
-                accent = WisdomAccentSky,
-                icon = Icons.Filled.Park,
-                title = "Campus Life Field Guide",
-                body = "Most of what decides your grades does not happen only at a desk with a highlighter. It happens in the hours between classes: who you sit with, how late you stay online, whether you recover after a hard week, and whether a weak lecture still leaves you with something you can revise.\n\nThis page is a practical guide to that side of university: friendships, pressure, classrooms, and the buildings and people around you. Nothing here is a personality test. It is ordinary advice that works when you apply it imperfectly but consistently."
-            )
-        }
-
-        Reveal(1) {
-            CampusSectionCard(
-                step = "01",
-                category = "Social Dynamics",
-                title = "Friends & Social Life",
-                subtitle = "Keeping friends without losing the semester",
-                paragraphs = listOf(
-                    "University is where many people meet the friends they keep for years. That matters. What also matters is that endless availability-answering every message the moment it arrives, accepting every invitation because saying no feels rude-leaves almost no quiet stretch for real study.",
-                    "You do not need to become cold. You need a simple pattern: some hours are for work, and during those hours you are allowed to be slow to reply. When you are free, be actually free. People respect clarity more than vague half-attention all day long."
-                ),
-                bullets = listOf(
-                    "Block a few study hours where your phone is not the priority.",
-                    "Put social plans after those blocks when you can, not in the middle of them.",
-                    "A short, honest 'I am finishing this, talk later' is enough; you do not owe a speech."
-                ),
-                cards = listOf(
-                    CampusCard(
-                        "What “everyone is doing” really means",
-                        "Peer pressure on campus rarely looks like orders. More often it is the quiet assumption that skipping class is normal, or that starting assignments the night before is standard. Decide your minimum standards in advance and study near peers who work diligently.",
-                        Icons.Filled.Groups
-                    ),
-                    CampusCard(
-                        "Loneliness is not discipline",
-                        "Cutting everyone off is not a healthy strategy. Most students thrive with one or two steady, reliable relationships rather than large superficial circles. Schedule meaningful connections like a weekly study walk or a short call home.",
-                        Icons.Filled.Favorite
-                    )
-                ),
-                accentColor = WisdomAccentRose
-            )
-        }
-
-        Reveal(2) {
-            CampusSectionCard(
-                step = "02",
-                category = "Mental Stamina",
-                title = "Energy & Pressure Management",
-                subtitle = null,
-                paragraphs = emptyList(),
-                bullets = emptyList(),
-                cards = listOf(
-                    CampusCard(
-                        "When motivation comes and goes",
-                        "Some weeks you feel sharp; other weeks opening the textbook feels heavy. On low-energy days, shrink the scope: do a 15-minute recall review or one section of problems. Continuity beats boom-and-bust cramming.",
-                        Icons.Filled.Bolt
-                    ),
-                    CampusCard(
-                        "Noticing burnout early",
-                        "Burnout builds quietly: you sleep but wake up exhausted, tasks feel numb, or irritability spikes. Cut study volume, simplify your commitments, and talk to someone early instead of pushing until complete collapse.",
-                        Icons.Filled.Warning
-                    ),
-                    CampusCard(
-                        "Showing up routinely",
-                        "Do not wait for inspirational moods. Anchor to simple physical triggers: the same desk, a consistent starting hour, and an easy first step. Reliable small steps get you across four or five undergraduate years.",
-                        Icons.Filled.DateRange
-                    ),
-                    CampusCard(
-                        "Rest that actually restores",
-                        "Infinite phone scrolling leaves you depleted. Authentic restoration means uninterrupted sleep, sunlight, walking outdoors, screen-free meals, and genuine human conversations.",
-                        Icons.Filled.Bedtime
-                    )
-                ),
-                accentColor = WisdomAccentViolet
-            )
-        }
-
-        Reveal(3) {
-            CampusSectionCard(
-                step = "03",
-                category = "Classroom Strategy",
-                title = "Lectures & Classroom Time",
-                subtitle = null,
-                paragraphs = emptyList(),
-                bullets = emptyList(),
-                cards = listOf(
-                    CampusCard(
-                        "Where you sit and how you listen",
-                        "Sitting in front where you clearly view the board reduces the cognitive strain of staying locked into complex derivations. The back rows invite distractions and lost hours.",
-                        Icons.Filled.LocationOn
-                    ),
-                    CampusCard(
-                        "Attendance without perfectionism",
-                        "You will occasionally miss class. What matters is never leaving a missed core concept unrepaired. Treat the day you missed as the deadline to copy notes and derive the examples.",
-                        Icons.Filled.CheckCircle
-                    ),
-                    CampusCard(
-                        "Phone silence and attention resets",
-                        "Attention drifts for everyone. Silence notifications and mark the moment your focus strayed. Focus is a muscle you re-engage throughout the hour, not an all-or-nothing test.",
-                        Icons.Filled.Notifications
-                    ),
-                    CampusCard(
-                        "When the instruction feels dense",
-                        "Not every professor explains concepts accessibly. Treat the lecture as an outline of what the university values, then verify concepts in textbooks or with classmates immediately after.",
-                        Icons.Filled.Info
-                    ),
-                    CampusCard(
-                        "The 15-Minute Same-Day Payoff",
-                        "Immediately after a demanding lecture, write three core takeaways on a blank page from memory before checking your notes. This simple habit preserves weeks of preparation effort.",
-                        Icons.Filled.Timer
-                    )
-                ),
-                accentColor = WisdomAccentSky
-            )
-        }
-
-        Reveal(4) {
-            CampusSectionCard(
-                step = "04",
-                category = "Campus Facilities",
-                title = "Places, Study Groups & Faculty",
-                subtitle = null,
-                paragraphs = emptyList(),
-                bullets = emptyList(),
-                cards = listOf(
-                    CampusCard(
-                        "Use buildings on purpose",
-                        "The university library is for deep concentration; dorms and cafeterias are for unwinding. Separating physical spaces prevents mental clutter.",
-                        Icons.Filled.Apartment
-                    ),
-                    CampusCard(
-                        "Group work discipline",
-                        "Agree on milestones, dates, and ownership early. Never leave collective assignments for a frantic overnight rush the evening before submission.",
-                        Icons.Filled.Groups
-                    ),
-                    CampusCard(
-                        "Approaching instructors",
-                        "Bring precise problem statements to office hours early in the term. Instructors respect proactive curiosity much more than vague last-minute exam panicking.",
-                        Icons.Filled.Person
-                    )
-                ),
-                accentColor = WisdomAccentEmerald
-            )
-        }
-
-        Reveal(5) {
-            GuideCard(accent = null) {
-                SectionTitleRow(icon = Icons.Filled.CheckCircle, accent = WisdomAccentSky, title = "A Simple Weekly Reflection Check")
-                Text(
-                    text = "You do not need to tick every box every week. Use this diagnostic when the term begins feeling noisy, unfocused, or overwhelming:",
-                    style = GuideBodyStyle
-                )
-                val checks = listOf(
-                    "At least one stretch of real focus away from group chats and open invitations",
-                    "One genuine conversation or check-in, not only reacting to notifications",
-                    "Same-day review after the hardest lecture you attended",
-                    "Studying at least once in a place chosen for the work, not only by habit",
-                    "An honest look at sleep, mood, and avoidance, reducing load when running empty",
-                    "For any group task, roles and dates written down before deadlines approach"
-                )
-                checks.forEach { c ->
-                    IconBullet(text = c, icon = Icons.Filled.CheckCircle, color = WisdomAccentSky)
-                }
-            }
-        }
-    }
-}
+private const val ALL_REGIONS = "All Regions"
 
 @Composable
-private fun CampusSectionCard(
-    step: String,
-    category: String,
-    title: String,
-    subtitle: String?,
-    paragraphs: List<String>,
-    bullets: List<String>,
-    cards: List<CampusCard>,
-    accentColor: Color
-) {
-    GuideCard(accent = accentColor) {
-        StepHeader(step, category, title, accentColor)
-
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                lineHeight = 23.sp,
-                color = WisdomInk
-            )
-        }
-        paragraphs.forEach { p ->
-            Text(text = p, style = GuideBodyStyle)
-        }
-        bullets.forEach { b -> IconBullet(text = b, icon = Icons.Filled.CheckCircle, color = accentColor) }
-
-        cards.forEachIndexed { index, c ->
-            AccordionCard(
-                title = c.title,
-                icon = c.icon,
-                accent = accentColor,
-                initiallyExpanded = index == 0
-            ) {
-                Text(text = c.body, style = GuideBodyStyle)
-            }
-        }
-    }
-}
-
-/* ============================== 4. UNIVERSITIES ============================== */
-/* Source: app/academy/universities/page.tsx and data/universities.ts. */
-
-private val UNI_TIP_LABELS = listOf("The usual mistake", "A better way to see it", "What rankings miss", "How this is written")
-private val UNI_TIP_ICONS = listOf(Icons.Filled.Warning, Icons.Filled.Lightbulb, Icons.Filled.Search, Icons.Filled.Info)
-private val UNI_TIP_ACCENTS = listOf(WisdomAccentAmber, WisdomAccentSky, WisdomAccentViolet, WisdomAccentEmerald)
-
-/** Waits for the background load and for the loader's first frames; shows the brand loader until then. */
-@Composable
-private fun UniversitiesFullSection(data: UniData?) {
-    val ready = rememberAfterFirstFrames()
-    if (data == null || !ready) {
-        GuideLoading()
-    } else {
-        UniversitiesContent(introParagraphs = data.intro, closing = data.closing, universities = data.list)
-    }
-}
-
-@Composable
-private fun UniversitiesContent(
-    introParagraphs: List<String>,
-    closing: String,
+private fun UniversitiesFullSection(
+    meta: GuidePageMeta?,
     universities: List<UniversityDetail>
 ) {
+    val ready = rememberAfterFirstFrames()
+    if (!ready) {
+        GuideLoading()
+        return
+    }
+
     var searchQuery by remember { mutableStateOf("") }
     var selectedRegion by remember { mutableStateOf(ALL_REGIONS) }
     var featuredOnly by remember { mutableStateOf(false) }
     var detailedOnly by remember { mutableStateOf(false) }
 
-    val regions = listOf(
-        ALL_REGIONS, "Addis Ababa", "Amhara", "Oromia", "Tigray", "SNNPR",
-        "Somali", "Afar", "Benishangul Gumuz", "Gambela", "Dire Dawa"
-    )
+    val regions = remember(universities) {
+        listOf(ALL_REGIONS) + universities.map { it.region.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+    }
 
     val filteredList = remember(searchQuery, selectedRegion, featuredOnly, detailedOnly, universities) {
         val q = searchQuery.trim().lowercase()
@@ -1822,7 +1235,6 @@ private fun UniversitiesContent(
         }
     }
 
-    // Draw the cards in small batches so the page never builds all of them in one frame.
     var visibleCount by remember(filteredList) { mutableStateOf(6) }
     LaunchedEffect(filteredList) {
         while (visibleCount < filteredList.size) {
@@ -1831,70 +1243,73 @@ private fun UniversitiesContent(
         }
     }
 
-    val tipBlocks = remember(introParagraphs) { parseTipBlocks(introParagraphs.joinToString("\n\n"), UNI_TIP_LABELS) }
+    val heading = meta?.title?.ifBlank { "Ethiopian Universities" } ?: "Ethiopian Universities"
+    val subtitle = meta?.subtitle?.ifBlank { null }
+    val introBody = meta?.bodyMd?.ifBlank { null }
+    val detailedCount = remember(universities) { universities.count { it.detailed } }
 
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Reveal(0) {
             GuideHeaderCard(
-                tag = "Other resources",
-                accent = WisdomAccentViolet,
-                icon = Icons.Filled.Apartment,
-                title = "Ethiopian Universities Directory",
-                body = "$UNIVERSITIES_SUBTITLE. Honest guides on student fit, climate, and campus life before you pick."
+                slug = "universities",
+                title = heading,
+                body = subtitle
             )
         }
 
-        TipLanding(
-            accent = WisdomAccentSky,
-            blocks = tipBlocks,
-            icons = UNI_TIP_ICONS,
-            accents = UNI_TIP_ACCENTS,
-            bulletIcon = Icons.Filled.CheckCircle,
-            closing = closing
-        )
+        if (!introBody.isNullOrBlank()) {
+            val sections = remember(introBody) { parseSchArticle(introBody) }
+            SchArticleView(sections = sections)
+        }
 
-        val detailedCount = remember(universities) { universities.count { it.detailed } }
+        if (!meta?.closing.isNullOrBlank()) {
+            GuideSurfaceCard {
+                Text(text = meta?.closing.orEmpty(), style = GuideQuoteStyle)
+            }
+        }
+
         Box(modifier = Modifier.padding(horizontal = GuideSide)) {
             BadgeRow(
-                labels = listOf(
-                    "${universities.size} Institutions",
-                    "$detailedCount In-Depth Guides",
-                    "All Ethiopian Regions"
-                )
+                labels = buildList {
+                    add("${universities.size} Institutions")
+                    if (detailedCount > 0) add("$detailedCount Guides")
+                    if (regions.size > 1) add("${regions.size - 1} Regions")
+                }
             )
         }
 
-        UniversityLogoMarquee(universities = universities) { abbr ->
-            searchQuery = abbr
-            selectedRegion = ALL_REGIONS
+        Box(modifier = Modifier.padding(horizontal = GuideSide)) {
+            UniversityLogoMarquee(universities = universities) { abbr ->
+                searchQuery = abbr
+                selectedRegion = ALL_REGIONS
+            }
         }
 
         GuideSearchField(
             value = searchQuery,
             onChange = { searchQuery = it },
-            placeholder = "Search by university name, abbr (AAU, ASTU...), or city..."
+            placeholder = "Search by name, abbr (AAU, ASTU...) or city"
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = GuideSide)) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = GuideSide)
+        ) {
             item(key = "featured_chip") {
-                FilterChip(label = "Featured", selected = featuredOnly, accent = WisdomAccentAmber) {
-                    featuredOnly = !featuredOnly
-                }
+                FilterChip(label = "Featured", selected = featuredOnly) { featuredOnly = !featuredOnly }
             }
-            item(key = "detailed_chip") {
-                FilterChip(label = "Detailed Guides", selected = detailedOnly, accent = WisdomAccentViolet) {
-                    detailedOnly = !detailedOnly
+            if (detailedCount > 0) {
+                item(key = "detailed_chip") {
+                    FilterChip(label = "Detailed Guides", selected = detailedOnly) { detailedOnly = !detailedOnly }
                 }
             }
             items(regions) { reg ->
-                FilterChip(label = reg, selected = selectedRegion == reg, accent = WisdomAccentViolet) {
-                    selectedRegion = reg
-                }
+                FilterChip(label = reg, selected = selectedRegion == reg) { selectedRegion = reg }
             }
         }
 
         if (filteredList.isEmpty()) {
-            EmptyNoteCard("No universities found", "Try adjusting your search terms or clearing the region filter.")
+            EmptyNoteCard("No universities found", "Try adjusting your search or clearing the region filter.")
         }
         filteredList.take(visibleCount).forEachIndexed { index, uni ->
             key(uni.id) {
@@ -1904,40 +1319,24 @@ private fun UniversitiesContent(
     }
 }
 
-private const val ALL_REGIONS = "All Regions"
-
-/**
- * Layout rule of this card (and of the department card): header, always-visible preview, then the More button, then
- * the details BELOW the button. So the button stays under the finger and the card grows downward; a second
- * "Show less" button at the end of the details closes it without scrolling back up.
- */
 @Composable
 private fun UniversityDetailCard(uni: UniversityDetail) {
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val previewTags = (if (uni.knownFor.isNotEmpty()) uni.knownFor else uni.strengths).take(3)
-    val edge by animateColorAsState(
-        targetValue = if (expanded) WisdomAccentSky.copy(alpha = 0.5f) else WisdomBorderWhite,
-        animationSpec = tween(240),
-        label = "uniEdge"
-    )
+    val hasDetails = uni.campuses.isNotBlank() || uni.climate.isNotBlank() ||
+        uni.distanceNote.isNotBlank() || uni.knownFor.isNotEmpty() ||
+        uni.strengths.isNotEmpty() || uni.studentFit.isNotBlank() ||
+        uni.whatToExpect.isNotEmpty() || uni.tips.isNotEmpty()
 
-    val side by animateDpAsState(
-        targetValue = if (expanded) 0.dp else GuideSide,
-        animationSpec = tween(320),
-        label = "uniSide"
-    )
-    val radius by animateDpAsState(
-        targetValue = if (expanded) 0.dp else 28.dp,
-        animationSpec = tween(320),
-        label = "uniRadius"
-    )
     WisdomModernCard(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = side),
-        cornerRadius = radius,
-        borderColor = edge
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GuideSide),
+        cornerRadius = CardCorner,
+        borderColor = WisdomGlassBorder
     ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             UniversityCardHeader(uni = uni)
 
             val facts = buildList {
@@ -1950,99 +1349,82 @@ private fun UniversityDetailCard(uni: UniversityDetail) {
             }
             BadgeRow(labels = facts)
 
-            // Preview: always visible, so nothing above the button moves when the card opens.
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                previewTags.forEach { tag ->
-                    IconBullet(text = tag, icon = Icons.Filled.Star, color = WisdomAccentSky)
-                }
-                if (uni.studentFit.isNotBlank()) {
-                    Text(
-                        text = uni.studentFit,
-                        style = GuideBodyStyle,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
+            if (previewTags.isNotEmpty() || uni.studentFit.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    previewTags.forEach { tag ->
+                        IconBullet(text = tag, icon = Icons.Filled.Star)
+                    }
+                    if (uni.studentFit.isNotBlank()) {
+                        Text(
+                            text = uni.studentFit,
+                            style = GuideBodyStyle,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
-            ExpandPill(
-                label = if (expanded) "Less" else "More",
-                expanded = expanded,
-                accent = WisdomAccentSky,
-                fullWidth = true,
-                onToggle = { expanded = !expanded }
-            )
+            if (hasDetails) {
+                ExpandPill(
+                    label = if (expanded) "Less" else "More",
+                    expanded = expanded,
+                    fullWidth = true,
+                    onToggle = { expanded = !expanded }
+                )
 
-            // Details grow DOWNWARD from the button.
-            AnimatedVisibility(visible = expanded, enter = RevealIn, exit = RevealOut) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    var n = 0
-                    if (uni.campuses.isNotBlank()) {
-                        Reveal(n++) {
-                            InfoBox("Campus Geography & Setup", Icons.Filled.LocationOn, WisdomAccentSky) {
+                AnimatedVisibility(visible = expanded, enter = RevealIn, exit = RevealOut) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (uni.campuses.isNotBlank()) {
+                            InfoBox("Campus setup", Icons.Filled.LocationOn) {
                                 Text(text = uni.campuses, style = GuideBodyStyle)
                             }
                         }
-                    }
-                    if (uni.climate.isNotBlank()) {
-                        Reveal(n++) {
-                            InfoBox("Weather & Climate", Icons.Filled.WbSunny, WisdomAccentAmber) {
+                        if (uni.climate.isNotBlank()) {
+                            InfoBox("Weather and climate", Icons.Filled.WbSunny) {
                                 Text(text = uni.climate, style = GuideBodyStyle)
                             }
                         }
-                    }
-                    if (uni.distanceNote.isNotBlank()) {
-                        Reveal(n++) {
-                            Text(text = "Travel Context: ${uni.distanceNote}", style = GuideBodyStyle)
+                        if (uni.distanceNote.isNotBlank()) {
+                            Text(text = "Travel context: ${uni.distanceNote}", style = GuideBodyStyle)
                         }
-                    }
-                    if (uni.knownFor.isNotEmpty()) {
-                        Reveal(n++) {
-                            InfoBox("Prominent Disciplines", Icons.Filled.School, WisdomAccentViolet) {
-                                uni.knownFor.forEach { IconBullet(text = it, icon = Icons.Filled.Star, color = WisdomAccentViolet) }
+                        if (uni.knownFor.isNotEmpty()) {
+                            InfoBox("Prominent disciplines", Icons.Filled.School) {
+                                uni.knownFor.forEach { IconBullet(text = it, icon = Icons.Filled.Star) }
                             }
                         }
-                    }
-                    if (uni.strengths.isNotEmpty()) {
-                        Reveal(n++) {
-                            InfoBox("Academic Strengths", Icons.Filled.EmojiEvents, WisdomAccentSky) {
-                                uni.strengths.forEach { IconBullet(text = it, icon = Icons.Filled.CheckCircle, color = WisdomAccentSky) }
+                        if (uni.strengths.isNotEmpty()) {
+                            InfoBox("Academic strengths", Icons.Filled.EmojiEvents) {
+                                uni.strengths.forEach { IconBullet(text = it, icon = Icons.Filled.CheckCircle) }
                             }
                         }
-                    }
-                    if (uni.studentFit.isNotBlank()) {
-                        Reveal(n++) {
-                            InfoBox("Student Fit", Icons.Filled.Person, WisdomAccentEmerald) {
+                        if (uni.studentFit.isNotBlank()) {
+                            InfoBox("Student fit", Icons.Filled.Person) {
                                 Text(text = uni.studentFit, style = GuideBodyStyle)
                             }
                         }
-                    }
-                    if (uni.whatToExpect.isNotEmpty()) {
-                        Reveal(n++) {
-                            InfoBox("Campus Life Reality", Icons.Filled.Groups, WisdomCyan) {
+                        if (uni.whatToExpect.isNotEmpty()) {
+                            InfoBox("Campus life reality", Icons.Filled.Groups) {
                                 uni.whatToExpect.forEach { Text(text = it, style = GuideBodyStyle) }
                             }
                         }
-                    }
-                    if (uni.tips.isNotEmpty()) {
-                        Reveal(n++) {
-                            InfoBox("Insider Tips for Students", Icons.Filled.Lightbulb, WisdomAccentAmber) {
-                                uni.tips.forEach { IconBullet(text = it, icon = Icons.Filled.Lightbulb, color = WisdomAccentAmber) }
+                        if (uni.tips.isNotEmpty()) {
+                            InfoBox("Student tips", Icons.Filled.Lightbulb) {
+                                uni.tips.forEach { IconBullet(text = it, icon = Icons.Filled.Lightbulb) }
                             }
                         }
+                        ExpandPill(
+                            label = "Show less",
+                            expanded = true,
+                            fullWidth = true,
+                            onToggle = { expanded = false }
+                        )
                     }
-                    ExpandPill(
-                        label = "Show less",
-                        expanded = true,
-                        accent = WisdomAccentSky,
-                        fullWidth = true,
-                        onToggle = { expanded = false }
-                    )
                 }
             }
 
             if (uni.website.isNotBlank() && uni.website != "#") {
-                LinkPill(label = "Website", accent = WisdomAccentSky, filled = false) {
+                LinkPill(label = "Website", filled = false) {
                     openLink(context, uni.website)
                 }
             }
@@ -2050,35 +1432,30 @@ private fun UniversityDetailCard(uni: UniversityDetail) {
     }
 }
 
-/* ============================== 5. DEPARTMENTS ============================== */
-/* Source: app/academy/departments/page.tsx. */
+/* ============================== Departments ============================== */
 
 private const val ALL_FIELDS = "All Fields"
 
 @Composable
-private fun DepartmentsFullSection(data: DeptData?) {
-    val ready = rememberAfterFirstFrames()
-    if (data == null || !ready) {
-        GuideLoading()
-    } else {
-        DepartmentsContent(categories = data.categories, departments = data.list)
-    }
-}
-
-@Composable
-private fun DepartmentsContent(
+private fun DepartmentsFullSection(
+    meta: GuidePageMeta?,
     categories: List<DepartmentCategoryDetail>,
     departments: List<DepartmentDetail>
 ) {
+    val ready = rememberAfterFirstFrames()
+    if (!ready) {
+        GuideLoading()
+        return
+    }
+
     var searchQuery by remember { mutableStateOf("") }
     var selectedCat by remember { mutableStateOf(ALL_FIELDS) }
-
-    val filterOptions = listOf(ALL_FIELDS) + categories.map { it.label }
+    val filterOptions = remember(categories) { listOf(ALL_FIELDS) + categories.map { it.label } }
 
     val filteredList = remember(searchQuery, selectedCat, departments, categories) {
         val q = searchQuery.trim().lowercase()
         departments.filter { d ->
-            val catLabel = categories.find { it.id == d.categoryId }?.label ?: ""
+            val catLabel = categories.find { it.id == d.categoryId }?.label.orEmpty()
             if (selectedCat != ALL_FIELDS && catLabel != selectedCat) return@filter false
             if (q.isEmpty()) return@filter true
             "${d.name} ${d.shortName} ${d.about} ${d.careers.joinToString(" ")}".lowercase().contains(q)
@@ -2093,42 +1470,56 @@ private fun DepartmentsContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val heading = meta?.title?.ifBlank { "Department Guides" } ?: "Department Guides"
+    val intro = meta?.bodyMd?.ifBlank { meta.subtitle }.orEmpty().ifBlank { null }
+
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Reveal(0) {
             GuideHeaderCard(
-                tag = "Other resources",
-                accent = WisdomAccentOrange,
-                icon = Icons.AutoMirrored.Filled.MenuBook,
-                title = "Department Field Guides",
-                body = "What competitive undergraduate fields actually demand: real coursework, career roles, market demand in Ethiopia, and the trade-offs nobody puts on the official brochure."
+                slug = "departments",
+                title = heading,
+                body = intro
             )
         }
 
-        Box(modifier = Modifier.padding(horizontal = GuideSide)) {
-            BadgeRow(labels = listOf("${departments.size} Academic Fields & Engineering Streams"))
-        }
+        if (departments.isEmpty()) {
+            if (!FreeResourcesLive.loaded) {
+                FreeResourcesStateCard(null, "Loading departments…")
+            } else if (FreeResourcesLive.fetchFailed) {
+                FreeResourcesStateCard(null, "Could not load departments right now.")
+            } else {
+                FreeResourcesStateCard("No departments yet", "Published department guides from Supabase will appear here.")
+            }
+        } else {
+            Box(modifier = Modifier.padding(horizontal = GuideSide)) {
+                BadgeRow(labels = listOf("${departments.size} Fields"))
+            }
 
-        GuideSearchField(
-            value = searchQuery,
-            onChange = { searchQuery = it },
-            placeholder = "Search departments, careers, skills..."
-        )
+            GuideSearchField(
+                value = searchQuery,
+                onChange = { searchQuery = it },
+                placeholder = "Search departments, careers, skills"
+            )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = GuideSide)) {
-            items(filterOptions) { cat ->
-                FilterChip(label = cat, selected = selectedCat == cat, accent = WisdomAccentOrange) {
-                    selectedCat = cat
+            if (filterOptions.size > 1) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = GuideSide)
+                ) {
+                    items(filterOptions) { cat ->
+                        FilterChip(label = cat, selected = selectedCat == cat) { selectedCat = cat }
+                    }
                 }
             }
-        }
 
-        if (filteredList.isEmpty()) {
-            EmptyNoteCard("No fields match your search", "Try another keyword or select All categories.")
-        }
-        filteredList.take(visibleCount).forEachIndexed { index, dept ->
-            val catLabel = categories.find { it.id == dept.categoryId }?.label ?: "Academic Field"
-            key(dept.id) {
-                Reveal(index % 6) { DepartmentDetailCard(dept = dept, categoryLabel = catLabel) }
+            if (filteredList.isEmpty()) {
+                EmptyNoteCard("No fields match your search", "Try another keyword or select All Fields.")
+            }
+            filteredList.take(visibleCount).forEachIndexed { index, dept ->
+                val catLabel = categories.find { it.id == dept.categoryId }?.label ?: "Academic Field"
+                key(dept.id) {
+                    Reveal(index % 6) { DepartmentDetailCard(dept = dept, categoryLabel = catLabel) }
+                }
             }
         }
     }
@@ -2137,110 +1528,90 @@ private fun DepartmentsContent(
 @Composable
 private fun DepartmentDetailCard(dept: DepartmentDetail, categoryLabel: String) {
     var expanded by remember { mutableStateOf(false) }
-    val edge by animateColorAsState(
-        targetValue = if (expanded) WisdomCyan.copy(alpha = 0.5f) else WisdomBorderWhite,
-        animationSpec = tween(240),
-        label = "deptEdge"
-    )
 
-    val side by animateDpAsState(
-        targetValue = if (expanded) 0.dp else GuideSide,
-        animationSpec = tween(320),
-        label = "deptSide"
-    )
-    val radius by animateDpAsState(
-        targetValue = if (expanded) 0.dp else 28.dp,
-        animationSpec = tween(320),
-        label = "deptRadius"
-    )
     WisdomModernCard(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = side),
-        cornerRadius = radius,
-        borderColor = edge
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GuideSide),
+        cornerRadius = CardCorner,
+        borderColor = WisdomGlassBorder
     ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PillTag(label = categoryLabel.uppercase(), color = WisdomAccentOrange)
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PillTag(label = categoryLabel.uppercase())
+                if (dept.durationYears.isNotBlank()) FactBadge(label = dept.durationYears)
             }
-            if (dept.durationYears.isNotBlank()) BadgeRow(labels = listOf(dept.durationYears))
 
             Text(
                 text = dept.name,
                 fontFamily = OutfitFontFamily,
-                fontSize = 19.sp,
-                lineHeight = 24.sp,
+                fontSize = 18.sp,
+                lineHeight = 23.sp,
                 fontWeight = FontWeight.Bold,
                 color = WisdomInk
             )
 
-            // Preview: always visible, so the button does not move when the card opens.
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (dept.about.isNotBlank()) {
                 Text(
                     text = dept.about,
                     style = GuideBodyStyle,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
-                dept.careers.take(3).forEach { career ->
-                    IconBullet(text = career, icon = Icons.Filled.Work, color = WisdomAccentOrange)
+            }
+            if (dept.careers.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    dept.careers.take(3).forEach { career ->
+                        IconBullet(text = career, icon = Icons.Filled.Work)
+                    }
                 }
             }
 
             ExpandPill(
                 label = if (expanded) "Less" else "More",
                 expanded = expanded,
-                accent = WisdomCyan,
                 fullWidth = true,
                 onToggle = { expanded = !expanded }
             )
 
             AnimatedVisibility(visible = expanded, enter = RevealIn, exit = RevealOut) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    var n = 0
-                    Reveal(n++) {
-                        InfoBox("What This Field Demands", Icons.Filled.Info, WisdomAccentSky) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (dept.about.isNotBlank()) {
+                        InfoBox("Overview", Icons.Filled.Info) {
                             Text(text = dept.about, style = GuideBodyStyle)
                         }
                     }
                     if (dept.courses.isNotEmpty()) {
-                        Reveal(n++) {
-                            InfoBox("Core Coursework & Modules", Icons.Filled.Book, WisdomAccentAmber) {
-                                dept.courses.forEach { IconBullet(text = it, icon = Icons.Filled.Book, color = WisdomAccentAmber) }
-                            }
+                        InfoBox("Core coursework", Icons.Filled.Book) {
+                            dept.courses.forEach { IconBullet(text = it, icon = Icons.Filled.Book) }
                         }
                     }
                     if (dept.careers.isNotEmpty()) {
-                        Reveal(n++) {
-                            InfoBox("Career Paths & Roles", Icons.Filled.Work, WisdomAccentEmerald) {
-                                dept.careers.forEach { IconBullet(text = it, icon = Icons.Filled.CheckCircle, color = WisdomAccentEmerald) }
-                            }
+                        InfoBox("Career paths", Icons.Filled.Work) {
+                            dept.careers.forEach { IconBullet(text = it, icon = Icons.Filled.CheckCircle) }
                         }
                     }
                     if (dept.market.isNotBlank()) {
-                        Reveal(n++) {
-                            InfoBox("Ethiopian Market Reality & Outlook", Icons.AutoMirrored.Filled.TrendingUp, WisdomAccentViolet) {
-                                Text(text = dept.market, style = GuideBodyStyle)
-                            }
+                        InfoBox("Market outlook", Icons.AutoMirrored.Filled.TrendingUp) {
+                            Text(text = dept.market, style = GuideBodyStyle)
                         }
                     }
                     if (dept.pros.isNotEmpty()) {
-                        Reveal(n++) {
-                            InfoBox("Key Upsides", Icons.Filled.ThumbUp, WisdomAccentEmerald) {
-                                dept.pros.forEach { IconBullet(text = it, icon = Icons.Filled.ThumbUp, color = WisdomAccentEmerald) }
-                            }
+                        InfoBox("Upsides", Icons.Filled.ThumbUp) {
+                            dept.pros.forEach { IconBullet(text = it, icon = Icons.Filled.ThumbUp) }
                         }
                     }
                     if (dept.cons.isNotEmpty()) {
-                        Reveal(n++) {
-                            InfoBox("Trade-offs", Icons.Filled.Warning, WisdomAccentRose) {
-                                dept.cons.forEach { IconBullet(text = it, icon = Icons.Filled.Warning, color = WisdomAccentRose) }
-                            }
+                        InfoBox("Trade-offs", Icons.Filled.Warning, tint = WisdomAccentRose) {
+                            dept.cons.forEach { IconBullet(text = it, icon = Icons.Filled.Warning, color = WisdomAccentRose) }
                         }
                     }
                     ExpandPill(
                         label = "Show less",
                         expanded = true,
-                        accent = WisdomCyan,
                         fullWidth = true,
                         onToggle = { expanded = false }
                     )
@@ -2250,19 +1621,7 @@ private fun DepartmentDetailCard(dept: DepartmentDetail, categoryLabel: String) 
     }
 }
 
-/* ============================== 5b. SCHOLARSHIP ARTICLE (U4) ============================== */
-/*
- * U4 (docs/PLAN_2026-11-06_URGENT_FIVE_FIXES.md): the scholarship guide text (free_resource_pages.body_md, slug
- * "scholarships") is a written article: "## " headings, "### " sub-headings, "> " tips, "- " lists, **bold**, *italic*.
- * The old Tip landing cut it at EVERY blank line, so each paragraph became its own card and everything after the
- * fourth was labelled "Good to know". Here: ONE card per "## " heading (title + number), the "### " lines are
- * sub-headings inside the card, "- " lines are an icon checklist, "> " lines are one unlabelled tip box.
- * The WORDING IS NEVER CHANGED (only the markdown marks are turned into bold / italic). If the text has no "## "
- * heading (for example the built-in default intro), the old Tip landing is used as before.
- *
- * This block is inserted by scripts/apply_u4_scholarship_article.py into GuidesScreen.kt (it uses that file's
- * private helpers). STATUS: written, NOT compiled; the first branch build is the real test.
- */
+/* ============================== Markdown Article Renderer (Scholarships & Intros) ============================== */
 
 private sealed class SchArtItem {
     class Para(val text: String) : SchArtItem()
@@ -2273,19 +1632,6 @@ private sealed class SchArtItem {
 
 private class SchArtSection(val title: String, val items: List<SchArtItem>)
 
-private val SCH_ARTICLE_ICONS = listOf(
-    Icons.Filled.Warning, Icons.Filled.School, Icons.Filled.Create,
-    Icons.Filled.DateRange, Icons.Filled.Search, Icons.Filled.CheckCircle
-)
-private val SCH_ARTICLE_ACCENTS = listOf(
-    WisdomAccentRose, WisdomAccentAmber, WisdomAccentSky,
-    WisdomAccentViolet, WisdomAccentOrange, WisdomAccentEmerald
-)
-
-/**
- * Reads the markdown line by line. Blank line = end of a paragraph / list / tip. A "## " (or "# ") line starts a new
- * card. Text before the first heading becomes an untitled card.
- */
 private fun parseSchArticle(raw: String): List<SchArtSection> {
     val sections = mutableListOf<SchArtSection>()
     var title = ""
@@ -2353,7 +1699,6 @@ private fun parseSchArticle(raw: String): List<SchArtSection> {
     return sections
 }
 
-/** **bold** and *italic* marks become real bold / italic text. The words are not changed. */
 private fun schInline(text: String): AnnotatedString {
     val segs = mutableListOf<Triple<String, Boolean, Boolean>>()
     val sb = StringBuilder()
@@ -2395,168 +1740,81 @@ private fun schInline(text: String): AnnotatedString {
     }
 }
 
-/** The whole article: one card per heading, soft rise-in like the other guide pages. */
 @Composable
 private fun SchArticleView(sections: List<SchArtSection>) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         sections.forEachIndexed { i, section ->
             Reveal(i) {
-                SchArticleCard(
-                    number = (i + 1).toString().padStart(2, '0'),
-                    icon = SCH_ARTICLE_ICONS[i % SCH_ARTICLE_ICONS.size],
-                    accent = SCH_ARTICLE_ACCENTS[i % SCH_ARTICLE_ACCENTS.size],
-                    section = section
-                )
-            }
-        }
-    }
-}
-
-/** One card: gradient glass, big faded number, round icon + heading, then paragraphs / sub-headings / lists / tips. */
-@Composable
-private fun SchArticleCard(number: String, icon: ImageVector, accent: Color, section: SchArtSection) {
-    val shape = RoundedCornerShape(0.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0.04f))))
-            .border(
-                BorderStroke(
-                    1.dp,
-                    Brush.linearGradient(listOf(accent.copy(alpha = 0.6f), WisdomInk.copy(alpha = 0.06f)))
-                ),
-                shape
-            )
-    ) {
-        Text(
-            text = number,
-            fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 56.sp,
-            color = accent.copy(alpha = 0.10f),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 4.dp, end = 18.dp)
-        )
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            if (section.title.isNotBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconTile(icon = icon, accent = accent, tile = 44.dp, glyph = 24.dp)
-                    Text(
-                        text = section.title,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        lineHeight = 24.sp,
-                        color = WisdomInk,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 40.dp)
-                    )
-                }
-            }
-            section.items.forEach { item ->
-                when (item) {
-                    is SchArtItem.Para -> Text(text = schInline(item.text), style = TipBodyStyle)
-                    is SchArtItem.Sub -> Text(
-                        text = item.title,
-                        fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        lineHeight = 22.sp,
-                        color = accent,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                    is SchArtItem.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        item.items.forEach { b -> SchArticleBullet(text = schInline(b), accent = accent) }
+                GuideSurfaceCard {
+                    if (section.title.isNotBlank()) {
+                        Text(
+                            text = section.title,
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp,
+                            color = WisdomInk
+                        )
                     }
-                    is SchArtItem.Callout -> SchArticleCallout(text = schInline(item.text))
+                    section.items.forEach { item ->
+                        when (item) {
+                            is SchArtItem.Para -> Text(text = schInline(item.text), style = TipBodyStyle)
+                            is SchArtItem.Sub -> Text(
+                                text = item.title,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                                color = WisdomInk
+                            )
+                            is SchArtItem.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item.items.forEach { b ->
+                                    IconBullet(text = schInline(b).text, icon = Icons.Filled.CheckCircle)
+                                }
+                            }
+                            is SchArtItem.Callout -> Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(WisdomInk.copy(alpha = 0.05f))
+                                    .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(12.dp))
+                                    .padding(14.dp)
+                            ) {
+                                Text(text = schInline(item.text), style = GuideQuoteStyle)
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** Checklist line: round accent tile with a tick, then the text (bold / italic marks applied). */
+/* ============================== Scholarships ============================== */
+
 @Composable
-private fun SchArticleBullet(text: AnnotatedString, accent: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Box(
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(accent.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.CheckCircle,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-        Text(text = text, style = TipBodyStyle, modifier = Modifier.weight(1f))
+private fun ScholarshipsFullSection(
+    meta: GuidePageMeta?,
+    scholarships: List<ScholarshipOpportunity>
+) {
+    val heading = meta?.title?.ifBlank { "Scholarships" } ?: "Scholarships"
+    val subtitle = meta?.subtitle?.ifBlank { null }
+    val introText = meta?.bodyMd.orEmpty()
+    val articleSections = remember(introText) {
+        if (introText.isBlank()) emptyList() else parseSchArticle(introText)
     }
-}
 
-/** A "> " tip of the article: amber box, bulb, text in the guide quote style. No label. */
-@Composable
-private fun SchArticleCallout(text: AnnotatedString) {
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(WisdomAccentAmber.copy(alpha = 0.08f))
-            .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.3f)), shape)
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        IconTile(icon = Icons.Filled.Lightbulb, accent = WisdomAccentAmber, tile = 36.dp, glyph = 20.dp)
-        Text(text = text, style = GuideQuoteStyle, modifier = Modifier.weight(1f))
-    }
-}
-
-/* ============================== 6. SCHOLARSHIPS ============================== */
-/* Source: app/academy/scholarships/page.tsx. Items come from the website's Supabase table. */
-
-private val SCH_TIP_LABELS = listOf("Why it matters", "What you will find", "", "Good to know")
-private val SCH_TIP_ICONS = listOf(Icons.Filled.School, Icons.Filled.Search, Icons.Filled.CheckCircle, Icons.Filled.Notifications)
-private val SCH_TIP_ACCENTS = listOf(WisdomAccentRose, WisdomAccentAmber, WisdomAccentEmerald, WisdomAccentSky)
-
-@Composable
-private fun ScholarshipsFullSection(scholarships: List<ScholarshipOpportunity>) {
-    val introText = FreeResourcesLive.scholarshipsIntro.ifBlank { SCHOLARSHIP_DEFAULT_INTRO }
-    val tipBlocks = remember(introText) { parseTipBlocks(introText, SCH_TIP_LABELS) }
-    val articleSections = remember(introText) { parseSchArticle(introText) }
-
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Reveal(0) {
             GuideHeaderCard(
-                tag = "Free resource",
-                accent = WisdomAccentRose,
-                icon = Icons.Filled.School,
-                title = "Scholarship Info",
-                body = FreeResourcesLive.scholarshipsSubtitle.ifBlank { "Funding options and how to prepare strong applications." }
+                slug = "scholarships",
+                title = heading,
+                body = subtitle
             )
         }
 
-        if (articleSections.any { it.title.isNotBlank() }) {
+        if (articleSections.isNotEmpty()) {
             SchArticleView(sections = articleSections)
-        } else {
-            TipLanding(
-                accent = WisdomAccentRose,
-                blocks = tipBlocks,
-                icons = SCH_TIP_ICONS,
-                accents = SCH_TIP_ACCENTS,
-                bulletIcon = Icons.Filled.CheckCircle
-            )
         }
 
         if (scholarships.isNotEmpty()) {
@@ -2569,25 +1827,16 @@ private fun ScholarshipsFullSection(scholarships: List<ScholarshipOpportunity>) 
             if (!FreeResourcesLive.loaded) {
                 FreeResourcesStateCard(null, "Loading scholarships…")
             } else if (FreeResourcesLive.scholarshipsFailed) {
-                FreeResourcesStateCard(null, "Unable to load scholarship opportunities right now.")
-            } else {
-                FreeResourcesStateCard(
-                    null,
-                    "Individual scholarship cards will appear here as we publish them. Use the guide above while preparing applications."
-                )
-            }
-        }
-        scholarships.forEachIndexed { index, sch ->
-            key(sch.id) {
-                Reveal(index + 2) { ScholarshipCardItem(sch = sch) }
+                FreeResourcesStateCard(null, "Unable to load scholarships right now.")
+            } else if (articleSections.isEmpty()) {
+                FreeResourcesStateCard("No scholarships yet", "Published scholarship guides and listings from Supabase will appear here.")
             }
         }
 
-        if (scholarships.isNotEmpty()) {
-            EmptyNoteCard(
-                null,
-                "Always verify deadlines and requirements on the official page. Requirements change. Treat this as a curated guide."
-            )
+        scholarships.forEachIndexed { index, sch ->
+            key(sch.id) {
+                Reveal(index + 1) { ScholarshipCardItem(sch = sch) }
+            }
         }
     }
 }
@@ -2598,13 +1847,19 @@ private fun ScholarshipCardItem(sch: ScholarshipOpportunity) {
     val context = LocalContext.current
     val longBody = sch.body.trim().length > 240
 
-    WisdomModernCard(modifier = Modifier.fillMaxWidth().padding(horizontal = GuideSide), cornerRadius = 28.dp) {
+    WisdomModernCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GuideSide),
+        cornerRadius = CardCorner,
+        borderColor = WisdomGlassBorder
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val facts = buildList {
                 if (sch.deadline.isNotBlank()) add("Deadline: ${sch.deadline}")
@@ -2616,8 +1871,8 @@ private fun ScholarshipCardItem(sch: ScholarshipOpportunity) {
             Text(
                 text = sch.title,
                 fontFamily = OutfitFontFamily,
-                fontSize = 19.sp,
-                lineHeight = 24.sp,
+                fontSize = 18.sp,
+                lineHeight = 23.sp,
                 fontWeight = FontWeight.Bold,
                 color = WisdomInk
             )
@@ -2625,15 +1880,15 @@ private fun ScholarshipCardItem(sch: ScholarshipOpportunity) {
             if (providerLine.isNotEmpty()) {
                 Text(
                     text = providerLine,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = WisdomAccentRose
+                    color = GuideSoftColor
                 )
             }
 
             if (sch.eligibility.isNotBlank()) {
-                InfoBox("Eligibility", Icons.Filled.CheckCircle, WisdomAccentRose) {
+                InfoBox("Eligibility", Icons.Filled.CheckCircle) {
                     Text(text = sch.eligibility, style = GuideBodyStyle)
                 }
             }
@@ -2651,14 +1906,13 @@ private fun ScholarshipCardItem(sch: ScholarshipOpportunity) {
                 ExpandPill(
                     label = if (expanded) "Show less" else "Read full details",
                     expanded = expanded,
-                    accent = WisdomAccentRose,
                     fullWidth = false,
                     onToggle = { expanded = !expanded }
                 )
             }
 
             if (sch.externalUrl.isNotBlank()) {
-                LinkPill(label = "Apply / Official Page", accent = WisdomAccentRose, filled = true) {
+                LinkPill(label = "Apply / Official page", filled = true) {
                     openLink(context, sch.externalUrl)
                 }
             }

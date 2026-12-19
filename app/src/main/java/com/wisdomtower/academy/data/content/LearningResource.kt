@@ -10,7 +10,7 @@ package com.wisdomtower.academy.data.content
  * [bodyMd]: the note text for `markdown` rows; null in light lists.
  * [metaJson]: the `meta` JSON text. For flashcards `{"cards":[{"front","back"}]}`, for quiz/exam
  * `{"questions":[{"prompt","choices","correct","solution"}], "durationMin"?}`. "{}" in light lists.
- * [storagePath]: for books `appwrite:<FILE_ID>`; use [LearningContentRepository.appwriteViewUrl].
+ * [storagePath]: for PDFs (books and life savers) `appwrite-paid:<FILE_ID>`; use [LearningContentRepository.appwriteViewUrl].
  * [itemCount]: number of flashcards / questions, read from the database column `item_count` (security slice S2,
  * `docs/SECURITY_PLAN_CONTENT_ACCESS.md`): lists show counts without downloading the heavy `meta` of every row.
  * Null when the row has none or an old saved list has no such column.

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -25,65 +26,64 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Shown when the admin has not written an intro. 2026-10-17: lightly polished for a more human tone (same ideas,
- * same bullets). The Tip card on the Scholarships tab splits it at blank lines; a paragraph whose lines start with
- * a bullet becomes a checklist.
- */
-const val SCHOLARSHIP_DEFAULT_INTRO =
-    "A scholarship can change what is possible for you: lower fees, covered materials, or a door open to a program abroad.\n\nThis page collects opportunities for Ethiopian students and the wider region: local awards, national schemes, and international programs that accept applicants from Africa. Every card tells you who it is for, what it covers, the deadline when we have it, and where to apply.\n\nHow to use this page\n• Read the eligibility notes carefully: many awards are limited by grade, field, gender, or need.\n• Start early. Strong applications need transcripts, recommendations, and a clear personal statement.\n• Keep a simple tracker of deadlines, required documents, and status.\n• Stick to official sites and verified partners.\n\nWe keep adding and updating listings. If you know a good scholarship that is missing, use Contact us and send the official link."
-
-/**
- * REAL Success Stories and Scholarships, read from the SAME Supabase tables as the website
- * (`public.free_resource_items` and `public.free_resource_pages`, only `published = true`, same
- * filters and order as `listFreeResourceItems` in website-reference/src/lib/free-resources.ts).
- * Public URL + anon key from BuildConfig only, no secrets. The anon role may read published rows
- * (see website-reference/docs/free-resources-setup.sql).
+ * Modular, Supabase-backed loader for ALL "Other resources" pages and items
+ * (`public.free_resource_pages` and `public.free_resource_items`, `published = true`).
  *
- * There is NO bundled sample content: the earlier bundled stories and scholarships were invented
- * and were removed (owner confirmed 2026-10-11). Until the first successful load the lists are
- * empty. The last successful server answer for the items is kept in a small file on the phone so
- * the lists also work offline; that file only ever holds rows that came from the server.
- *
- * The lists and the flags are Compose state: a screen that reads them recomposes when they change.
- *
- * Field mapping copied from the website pages (success-stories/page.tsx, scholarships/page.tsx):
- *  - story: meta.studentName, meta.program, meta.result (or title), meta.year, meta.quote, body_md,
- *    image_path (cover photo, bucket `free-resources`, see [publicImageUrl])
- *  - scholarship: title, meta.provider|organization, meta.amount|award, meta.eligibility,
- *    meta.level|degree, meta.country|location, deadline, external_url, body_md
- *  - page shells: subtitle (both pages) and body_md (scholarships intro)
- *
- * STATUS: NOT compiled, NOT tested on a phone.
+ * - Zero hardcoded editorial text: study tips, campus life guides, department guides,
+ *   university details, scholarship intros/cards, and success stories all come from Supabase.
+ * - Full verbatim historical source text is preserved in `docs/GUIDES_CONTENT_MIGRATION.md`
+ *   and `docs/migration_sources/` for database migration.
+ * - New departments, tips, universities, stories, scholarships, and even custom pages added
+ *   via Supabase/admin appear automatically without an app update.
+ * - Last real server answer is cached on the phone (`free_resources_cache.json`) for offline reading.
  */
 object FreeResourcesLive {
+    val coreSlugs = setOf(
+        "success-stories",
+        "scholarships",
+        "universities",
+        "departments",
+        "campus-life",
+        "study-techniques"
+    )
+
+    val pages = mutableStateMapOf<String, GuidePageMeta>()
     val stories = mutableStateListOf<SuccessStory>()
     val scholarships = mutableStateListOf<ScholarshipOpportunity>()
+    val studyTechniques = mutableStateListOf<GuideArticleItem>()
+    val campusLife = mutableStateListOf<GuideArticleItem>()
+    val universities = mutableStateListOf<UniversityDetail>()
+    val departmentCategories = mutableStateListOf<DepartmentCategoryDetail>()
+    val departments = mutableStateListOf<DepartmentDetail>()
+    val customItems = mutableStateMapOf<String, List<GuideArticleItem>>()
 
-    /** True once the first load attempt (server or not) has finished. */
+    /** True once the first load attempt (server or cache) has finished. */
     var loaded by mutableStateOf(false)
         private set
 
-    /** True when the last server call for that tab failed (nothing is known about the server). */
-    var storiesFailed by mutableStateOf(false)
-        private set
-    var scholarshipsFailed by mutableStateOf(false)
+    /** True when the last server call failed (offline or server error). */
+    var fetchFailed by mutableStateOf(false)
         private set
 
-    /** Page shell texts written by the owner in the admin panel ("" = none). */
-    var storiesSubtitle by mutableStateOf("")
-        private set
-    var scholarshipsSubtitle by mutableStateOf("")
-        private set
-    var scholarshipsIntro by mutableStateOf("")
-        private set
+    val storiesFailed: Boolean get() = fetchFailed && stories.isEmpty()
+    val scholarshipsFailed: Boolean get() = fetchFailed && scholarships.isEmpty()
+
+    val storiesSubtitle: String get() = pages["success-stories"]?.subtitle.orEmpty()
+    val scholarshipsSubtitle: String get() = pages["scholarships"]?.subtitle.orEmpty()
+    val scholarshipsIntro: String get() = pages["scholarships"]?.bodyMd.orEmpty()
+
+    /** Any published custom page slugs created in Supabase beyond the six core tabs. */
+    val extraPages: List<GuidePageMeta>
+        get() = pages.values
+            .filter { it.slug !in coreSlugs }
+            .sortedWith(compareBy({ it.sortOrder }, { it.title.lowercase(Locale.US) }))
 
     private const val TAG = "FreeResources"
-    private const val CACHE_FILE = "free_resources_cache.json"
+    private const val CACHE_FILE = "free_resources_cache_v2.json"
     private const val ORDER = "&order=sort_order.asc,created_at.desc"
-    private const val REFRESH_COOLDOWN_MS = 30L * 60L * 1000L
-    private const val STORY_SELECT = "id,title,meta,body_md,image_path"
-    private const val SCHOLARSHIP_SELECT = "id,title,meta,deadline,external_url,body_md"
-    private const val PAGE_SELECT = "slug,subtitle,body_md"
+    private const val REFRESH_COOLDOWN_MS = 15L * 60L * 1000L
+    private const val PAGE_SELECT = "slug,title,subtitle,body_md,meta,sort_order"
+    private const val ITEM_SELECT = "id,page_slug,kind,title,subtitle,body_md,image_path,external_url,deadline,meta,featured,sort_order"
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -97,7 +97,7 @@ object FreeResourcesLive {
     @Volatile
     private var lastFetchedAtMs = 0L
 
-    /** Starts one background load (cache first, then server if stale or [force]). Does nothing if one is running. */
+    /** Starts one background load (cache first, then server if stale or [force]). */
     fun refresh(context: Context, force: Boolean = false) {
         val app = context.applicationContext
         synchronized(lock) {
@@ -106,17 +106,16 @@ object FreeResourcesLive {
         }
     }
 
+    fun pageMeta(slug: String): GuidePageMeta? = pages[slug]
+
     private fun load(app: Context, force: Boolean) {
         val cacheFile = File(app.filesDir, CACHE_FILE)
         if (!cacheLoaded) {
             cacheLoaded = true
             val cached = readCache(cacheFile)
             if (cached != null) {
-                publishStories(parseStories(cached.optJSONArray("stories")))
-                publishScholarships(parseScholarships(cached.optJSONArray("scholarships")))
-                storiesSubtitle = cached.optString("stories_subtitle", "")
-                scholarshipsSubtitle = cached.optString("scholarships_subtitle", "")
-                scholarshipsIntro = cached.optString("scholarships_intro", "")
+                applyPages(parsePages(cached.optJSONArray("pages")))
+                applyItems(cached.optJSONArray("items"))
                 lastFetchedAtMs = cached.optLong("fetched_at_ms", 0L)
             }
         }
@@ -127,55 +126,27 @@ object FreeResourcesLive {
             return
         }
 
-        val storyRows = get(
-            "free_resource_items?select=$STORY_SELECT&page_slug=eq.success-stories&kind=eq.success_story&published=eq.true$ORDER"
-        )
-        val scholarshipRows = get(
-            "free_resource_items?select=$SCHOLARSHIP_SELECT&page_slug=eq.scholarships&kind=eq.scholarship&published=eq.true$ORDER"
-        )
-        if (storyRows != null) publishStories(parseStories(storyRows))
-        if (scholarshipRows != null) publishScholarships(parseScholarships(scholarshipRows))
-        storiesFailed = storyRows == null
-        scholarshipsFailed = scholarshipRows == null
+        val pageRows = get("free_resource_pages?select=$PAGE_SELECT&published=eq.true&order=sort_order.asc,slug.asc")
+        val itemRows = get("free_resource_items?select=$ITEM_SELECT&published=eq.true$ORDER")
 
-        val pages = get("free_resource_pages?select=$PAGE_SELECT&slug=in.(success-stories,scholarships)&published=eq.true")
-        if (pages != null) {
-            var nextStoriesSub = ""
-            var nextScholarshipsSub = ""
-            var nextScholarshipsIntro = ""
-            for (i in 0 until pages.length()) {
-                val row = pages.optJSONObject(i) ?: continue
-                when (row.pick("slug")) {
-                    "success-stories" -> nextStoriesSub = row.pick("subtitle")
-                    "scholarships" -> {
-                        nextScholarshipsSub = row.pick("subtitle")
-                        nextScholarshipsIntro = row.pick("body_md")
-                    }
-                }
-            }
-            storiesSubtitle = nextStoriesSub
-            scholarshipsSubtitle = nextScholarshipsSub
-            scholarshipsIntro = nextScholarshipsIntro
-        }
+        if (pageRows != null) applyPages(parsePages(pageRows))
+        if (itemRows != null) applyItems(itemRows)
 
-        if (storyRows != null || scholarshipRows != null || pages != null) {
-            val fetchedAt = if (storyRows != null && scholarshipRows != null) System.currentTimeMillis() else lastFetchedAtMs
+        fetchFailed = (pageRows == null && itemRows == null)
+
+        if (pageRows != null || itemRows != null) {
+            val fetchedAt = if (pageRows != null && itemRows != null) System.currentTimeMillis() else lastFetchedAtMs
             if (fetchedAt > 0L) lastFetchedAtMs = fetchedAt
             try {
                 val cache = readCache(cacheFile) ?: JSONObject()
-                if (storyRows != null) cache.put("stories", storyRows)
-                if (scholarshipRows != null) cache.put("scholarships", scholarshipRows)
-                if (pages != null) {
-                    cache.put("stories_subtitle", storiesSubtitle)
-                    cache.put("scholarships_subtitle", scholarshipsSubtitle)
-                    cache.put("scholarships_intro", scholarshipsIntro)
-                }
+                if (pageRows != null) cache.put("pages", pageRows)
+                if (itemRows != null) cache.put("items", itemRows)
                 if (fetchedAt > 0L) cache.put("fetched_at_ms", fetchedAt)
                 cacheFile.writeText(cache.toString())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // offline copy is optional
+                // on-device offline cache is best-effort
             }
         }
         loaded = true
@@ -215,18 +186,213 @@ object FreeResourcesLive {
         }
     }
 
-    private fun publishStories(list: List<SuccessStory>) {
+    private fun applyPages(list: List<GuidePageMeta>) {
         Snapshot.withMutableSnapshot {
-            stories.clear()
-            stories.addAll(list)
+            pages.clear()
+            list.forEach { pages[it.slug] = it }
         }
     }
 
-    private fun publishScholarships(list: List<ScholarshipOpportunity>) {
-        Snapshot.withMutableSnapshot {
-            scholarships.clear()
-            scholarships.addAll(list)
+    private fun applyItems(rows: JSONArray?) {
+        if (rows == null) return
+        val nextStories = mutableListOf<SuccessStory>()
+        val nextScholarships = mutableListOf<ScholarshipOpportunity>()
+        val nextStudy = mutableListOf<GuideArticleItem>()
+        val nextCampus = mutableListOf<GuideArticleItem>()
+        val nextUnis = mutableListOf<UniversityDetail>()
+        val nextDepts = mutableListOf<DepartmentDetail>()
+        val catMap = LinkedHashMap<String, DepartmentCategoryDetail>()
+        val nextCustom = LinkedHashMap<String, MutableList<GuideArticleItem>>()
+
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val slug = row.pick("page_slug")
+            val kind = row.pick("kind")
+            when {
+                slug == "success-stories" || kind == "success_story" -> {
+                    parseStory(row)?.let { nextStories.add(it) }
+                }
+                slug == "scholarships" || kind == "scholarship" -> {
+                    parseScholarship(row)?.let { nextScholarships.add(it) }
+                }
+                slug == "study-techniques" || kind == "tip" -> {
+                    nextStudy.add(parseArticleItem(row, slug, kind))
+                }
+                slug == "campus-life" -> {
+                    nextCampus.add(parseArticleItem(row, slug, kind))
+                }
+                slug == "universities" || kind == "university" -> {
+                    parseUniversity(row)?.let { nextUnis.add(it) }
+                }
+                slug == "departments" || kind == "department" -> {
+                    parseDepartment(row, catMap)?.let { nextDepts.add(it) }
+                }
+                slug.isNotBlank() -> {
+                    val list = nextCustom.getOrPut(slug) { mutableListOf() }
+                    list.add(parseArticleItem(row, slug, kind))
+                }
+            }
         }
+
+        Snapshot.withMutableSnapshot {
+            stories.clear(); stories.addAll(nextStories)
+            scholarships.clear(); scholarships.addAll(nextScholarships)
+            studyTechniques.clear(); studyTechniques.addAll(nextStudy)
+            campusLife.clear(); campusLife.addAll(nextCampus)
+            universities.clear(); universities.addAll(nextUnis)
+            departmentCategories.clear(); departmentCategories.addAll(catMap.values)
+            departments.clear(); departments.addAll(nextDepts)
+            customItems.clear()
+            nextCustom.forEach { (k, v) -> customItems[k] = v }
+        }
+    }
+
+    private fun parsePages(rows: JSONArray?): List<GuidePageMeta> {
+        val out = mutableListOf<GuidePageMeta>()
+        if (rows == null) return out
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val slug = row.pick("slug")
+            if (slug.isEmpty()) continue
+            val meta = row.metaObj()
+            out.add(
+                GuidePageMeta(
+                    slug = slug,
+                    title = row.pick("title"),
+                    subtitle = row.pick("subtitle"),
+                    bodyMd = row.pick("body_md"),
+                    closing = meta.pick("closing"),
+                    sortOrder = row.optInt("sort_order", 100)
+                )
+            )
+        }
+        return out
+    }
+
+    private fun parseStory(row: JSONObject): SuccessStory? {
+        val id = row.pick("id")
+        if (id.isEmpty()) return null
+        val meta = row.metaObj()
+        return SuccessStory(
+            id = id,
+            name = meta.pick("studentName"),
+            achievement = meta.pick("result").ifEmpty { row.pick("title") },
+            program = meta.pick("program"),
+            year = meta.pick("year"),
+            quote = meta.pick("quote"),
+            body = row.pick("body_md"),
+            imageUrl = publicImageUrl(row.pick("image_path"))
+        )
+    }
+
+    private fun parseScholarship(row: JSONObject): ScholarshipOpportunity? {
+        val id = row.pick("id")
+        if (id.isEmpty()) return null
+        val meta = row.metaObj()
+        return ScholarshipOpportunity(
+            id = id,
+            title = row.pick("title"),
+            provider = meta.pick("provider", "organization"),
+            amount = meta.pick("amount", "award"),
+            level = meta.pick("level", "degree"),
+            country = meta.pick("country", "location"),
+            eligibility = meta.pick("eligibility"),
+            deadline = formatDeadline(row.pick("deadline")),
+            externalUrl = row.pick("external_url"),
+            body = row.pick("body_md")
+        )
+    }
+
+    private fun parseArticleItem(row: JSONObject, slug: String, kind: String): GuideArticleItem {
+        val meta = row.metaObj()
+        return GuideArticleItem(
+            id = row.pick("id"),
+            pageSlug = slug,
+            kind = kind,
+            sectionType = meta.pick("sectionType").ifEmpty { "note" },
+            step = meta.pick("step"),
+            category = meta.pick("category"),
+            title = row.pick("title"),
+            subtitle = row.pick("subtitle"),
+            highlight = meta.pick("highlight"),
+            body = row.pick("body_md"),
+            routine = meta.stringList("routine"),
+            bullets = meta.stringList("bullets"),
+            trap = meta.pick("trap"),
+            cards = meta.cardList("cards"),
+            imageUrl = publicImageUrl(row.pick("image_path")),
+            externalUrl = row.pick("external_url"),
+            featured = row.optBoolean("featured", false)
+        )
+    }
+
+    private fun parseUniversity(row: JSONObject): UniversityDetail? {
+        val meta = row.metaObj()
+        val id = meta.pick("universityId", "id").ifEmpty { row.pick("id") }
+        if (id.isEmpty()) return null
+        val strengths = meta.stringList("strengths")
+        val knownFor = meta.stringList("knownFor")
+        val whatToExpect = meta.stringList("whatToExpect")
+        val tips = meta.stringList("tips")
+        val campuses = meta.pick("campuses")
+        val climate = meta.pick("climate")
+        val fit = meta.pick("studentFit").ifEmpty { row.pick("body_md") }
+        val hasRichDetail = campuses.isNotBlank() || climate.isNotBlank() ||
+            whatToExpect.isNotEmpty() || tips.isNotEmpty() || fit.isNotBlank()
+        return UniversityDetail(
+            id = id,
+            name = meta.pick("name").ifEmpty { row.pick("title") },
+            abbr = meta.pick("abbr"),
+            region = meta.pick("region"),
+            location = meta.pick("location").ifEmpty { row.pick("subtitle") },
+            website = meta.pick("website").ifEmpty { row.pick("external_url") },
+            founded = meta.pick("founded"),
+            campuses = campuses,
+            climate = climate,
+            elevationM = meta.intOrNull("elevationM"),
+            distanceFromAddisKm = meta.intOrNull("distanceFromAddisKm"),
+            distanceNote = meta.pick("distanceNote"),
+            strengths = strengths,
+            whatToExpect = whatToExpect,
+            tips = tips,
+            studentFit = fit,
+            featured = row.optBoolean("featured", false) || meta.optBoolean("featured", false),
+            knownFor = knownFor,
+            detailed = meta.optBoolean("detailed", hasRichDetail)
+        )
+    }
+
+    private fun parseDepartment(
+        row: JSONObject,
+        catMap: LinkedHashMap<String, DepartmentCategoryDetail>
+    ): DepartmentDetail? {
+        val id = row.metaObj().pick("departmentId").ifEmpty { row.pick("id") }
+        if (id.isEmpty()) return null
+        val meta = row.metaObj()
+        val catId = meta.pick("category").ifEmpty { "general" }
+        val catLabel = meta.pick("categoryLabel").ifEmpty {
+            catId.replace('-', ' ').replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString() }
+        }
+        if (catId !in catMap) {
+            catMap[catId] = DepartmentCategoryDetail(
+                id = catId,
+                label = catLabel,
+                blurb = meta.pick("categoryBlurb")
+            )
+        }
+        return DepartmentDetail(
+            id = id,
+            name = row.pick("title").ifEmpty { meta.pick("name") },
+            shortName = meta.pick("shortName").ifEmpty { catLabel },
+            categoryId = catId,
+            durationYears = meta.pick("durationYears").ifEmpty { row.pick("subtitle") },
+            about = row.pick("body_md").ifEmpty { meta.pick("about") },
+            courses = meta.stringList("courses"),
+            careers = meta.stringList("careers"),
+            market = meta.pick("market"),
+            pros = meta.stringList("pros"),
+            cons = meta.stringList("cons")
+        )
     }
 
     /** First non-blank string among [keys], or "". */
@@ -241,10 +407,52 @@ object FreeResourcesLive {
         return ""
     }
 
-    /**
-     * Same as the website's `freeResourcePublicUrl`: a full http(s) link is used as it is, anything else is a path
-     * inside the PUBLIC storage bucket `free-resources`. Returns "" when there is no image.
-     */
+    private fun JSONObject.metaObj(): JSONObject {
+        val raw = opt("meta")
+        if (raw is JSONObject) return raw
+        if (raw is String && raw.isNotBlank()) {
+            return try {
+                JSONObject(raw)
+            } catch (_: Exception) {
+                JSONObject()
+            }
+        }
+        return JSONObject()
+    }
+
+    private fun JSONObject.intOrNull(key: String): Int? {
+        if (!has(key) || isNull(key)) return null
+        val v = opt(key)
+        return when (v) {
+            is Number -> v.toInt()
+            is String -> v.trim().toIntOrNull()
+            else -> null
+        }
+    }
+
+    private fun JSONObject.stringList(key: String): List<String> {
+        val arr = optJSONArray(key) ?: return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            val s = arr.optString(i).trim()
+            if (s.isNotEmpty() && s != "null") out.add(s)
+        }
+        return out
+    }
+
+    private fun JSONObject.cardList(key: String): List<GuideNestedCard> {
+        val arr = optJSONArray(key) ?: return emptyList()
+        val out = mutableListOf<GuideNestedCard>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val t = obj.pick("title")
+            val b = obj.pick("body")
+            if (t.isNotEmpty() || b.isNotEmpty()) out.add(GuideNestedCard(t, b))
+        }
+        return out
+    }
+
+    /** Same as the website's `freeResourcePublicUrl`: full URL or public `free-resources` bucket path. */
     private fun publicImageUrl(path: String): String {
         if (path.isEmpty()) return ""
         if (path.startsWith("http://") || path.startsWith("https://")) return path
@@ -254,53 +462,7 @@ object FreeResourcesLive {
         return "$base/storage/v1/object/public/free-resources/$encoded"
     }
 
-    private fun parseStories(rows: JSONArray?): List<SuccessStory> {
-        val out = mutableListOf<SuccessStory>()
-        if (rows == null) return out
-        for (i in 0 until rows.length()) {
-            val row = rows.optJSONObject(i) ?: continue
-            val meta = row.optJSONObject("meta")
-            out.add(
-                SuccessStory(
-                    id = row.pick("id"),
-                    name = meta.pick("studentName"),
-                    achievement = meta.pick("result").ifEmpty { row.pick("title") },
-                    program = meta.pick("program"),
-                    year = meta.pick("year"),
-                    quote = meta.pick("quote"),
-                    body = row.pick("body_md"),
-                    imageUrl = publicImageUrl(row.pick("image_path"))
-                )
-            )
-        }
-        return out
-    }
-
-    private fun parseScholarships(rows: JSONArray?): List<ScholarshipOpportunity> {
-        val out = mutableListOf<ScholarshipOpportunity>()
-        if (rows == null) return out
-        for (i in 0 until rows.length()) {
-            val row = rows.optJSONObject(i) ?: continue
-            val meta = row.optJSONObject("meta")
-            out.add(
-                ScholarshipOpportunity(
-                    id = row.pick("id"),
-                    title = row.pick("title"),
-                    provider = meta.pick("provider", "organization"),
-                    amount = meta.pick("amount", "award"),
-                    level = meta.pick("level", "degree"),
-                    country = meta.pick("country", "location"),
-                    eligibility = meta.pick("eligibility"),
-                    deadline = formatDeadline(row.pick("deadline")),
-                    externalUrl = row.pick("external_url"),
-                    body = row.pick("body_md")
-                )
-            )
-        }
-        return out
-    }
-
-    /** Like the website: a valid date is shown as "Nov 30, 2026", anything else as it is. */
+    /** Valid ISO date is shown as "Nov 30, 2026"; anything else is returned verbatim. */
     private fun formatDeadline(raw: String): String {
         if (raw.isEmpty()) return ""
         return try {

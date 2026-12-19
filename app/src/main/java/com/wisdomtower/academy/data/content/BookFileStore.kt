@@ -62,13 +62,16 @@ object BookFileStore {
         }
     }
 
-    /** Returns the byte size of the downloaded local PDF file, or null if not downloaded. */
-    fun getSavedFileSize(context: Context, key: String): Long? {
+    /** Returns the saved local PDF file if it exists and is non-empty, or null. Never makes a network call. */
+    fun getSavedFile(context: Context, key: String): File? {
         val dir = File(context.filesDir, "books")
         val safe = safeName(key)
         val file = File(dir, "$safe.pdf")
-        return if (file.exists() && file.length() > 0L) file.length() else null
+        return if (file.exists() && file.length() > 0L) file else null
     }
+
+    /** Returns the byte size of the downloaded local PDF file, or null if not downloaded. */
+    fun getSavedFileSize(context: Context, key: String): Long? = getSavedFile(context, key)?.length()
 
     /** Returns cached file size if known (from memory, disk, or prefs), or null. Never makes a network call. */
     fun getCachedFileSize(context: Context, key: String): Long? {
@@ -184,7 +187,12 @@ object BookFileStore {
                     }
                     is LearningContentRepository.PaidBookAccessCheck.Denied -> {
                         delete(context, key)
-                        throw BookLockedException(access.message)
+                        throw BookLockedException(
+                            access.message,
+                            status = access.status,
+                            gate = access.gate,
+                            minVersionCode = access.minVersionCode
+                        )
                     }
                 }
             }
@@ -192,7 +200,8 @@ object BookFileStore {
             return@withContext target
         }
 
-        val realUrl = if (url.startsWith(LearningContentRepository.PAID_URL_PREFIX)) {
+        val isPaid = url.startsWith(LearningContentRepository.PAID_URL_PREFIX)
+        var realUrl = if (isPaid) {
             LearningContentRepository.paidBookUrl(key)
         } else {
             url
@@ -200,52 +209,64 @@ object BookFileStore {
 
         val part = File(dir, "$safe.part")
         var attempt = 0
+        var tokenRefreshed = false
         while (true) {
             attempt++
             try {
                 val existingBytes = part.takeIf { it.exists() }?.length() ?: 0L
                 val requestBuilder = Request.Builder().url(realUrl).get()
                 if (existingBytes > 0L) requestBuilder.header("Range", "bytes=$existingBytes-")
+                var retryWithFreshToken = false
                 http.newCall(requestBuilder.build()).execute().use { resp ->
-                    if (resp.code in 500..599 || resp.code == 408 || resp.code == 429) {
-                        throw java.io.IOException("Temporary server response: HTTP ${resp.code}")
-                    }
-                    val append = existingBytes > 0L && resp.code == 206
-                    if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-                    if (append && !resp.header("Content-Range").orEmpty().startsWith("bytes $existingBytes-"))
-                        throw java.io.IOException("Invalid resume range")
-                    if (!append && existingBytes > 0L) part.delete()
-                    val body = resp.body ?: throw IllegalStateException("Empty answer")
-                    val rangeTotal = resp.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: 0L
-                    val bodyLen = body.contentLength()
-                    val total = when {
-                        rangeTotal > 0L -> rangeTotal
-                        bodyLen > 0L && append -> existingBytes + bodyLen
-                        bodyLen > 0L -> bodyLen
-                        else -> getCachedFileSize(context, key) ?: -1L
-                    }
-                    var done = if (append) existingBytes else 0L
-                    onProgress(if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else -1f)
-                    body.byteStream().use { input ->
-                        java.io.FileOutputStream(part, append).use { out ->
-                            val buffer = ByteArray(64 * 1024)
-                            var lastReportedPct = -1
-                            while (true) {
-                                ensureActive()
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                out.write(buffer, 0, read)
-                                done += read
-                                if (total > 0L) {
-                                    val pct = (done * 100 / total).toInt().coerceIn(0, 100)
-                                    if (pct != lastReportedPct) {
-                                        lastReportedPct = pct
-                                        onProgress(pct / 100f)
+                    if (isPaid && !tokenRefreshed && (resp.code == 401 || resp.code == 403)) {
+                        retryWithFreshToken = true
+                    } else {
+                        if (resp.code in 500..599 || resp.code == 408 || resp.code == 429) {
+                            throw java.io.IOException("Temporary server response: HTTP ${resp.code}")
+                        }
+                        val append = existingBytes > 0L && resp.code == 206
+                        if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                        if (append && !resp.header("Content-Range").orEmpty().startsWith("bytes $existingBytes-"))
+                            throw java.io.IOException("Invalid resume range")
+                        if (!append && existingBytes > 0L) part.delete()
+                        val body = resp.body ?: throw IllegalStateException("Empty answer")
+                        val rangeTotal = resp.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: 0L
+                        val bodyLen = body.contentLength()
+                        val total = when {
+                            rangeTotal > 0L -> rangeTotal
+                            bodyLen > 0L && append -> existingBytes + bodyLen
+                            bodyLen > 0L -> bodyLen
+                            else -> getCachedFileSize(context, key) ?: -1L
+                        }
+                        var done = if (append) existingBytes else 0L
+                        onProgress(if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else -1f)
+                        body.byteStream().use { input ->
+                            java.io.FileOutputStream(part, append).use { out ->
+                                val buffer = ByteArray(64 * 1024)
+                                var lastReportedPct = -1
+                                while (true) {
+                                    ensureActive()
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    out.write(buffer, 0, read)
+                                    done += read
+                                    if (total > 0L) {
+                                        val pct = (done * 100 / total).toInt().coerceIn(0, 100)
+                                        if (pct != lastReportedPct) {
+                                            lastReportedPct = pct
+                                            onProgress(pct / 100f)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                }
+                if (retryWithFreshToken) {
+                    tokenRefreshed = true
+                    realUrl = LearningContentRepository.paidBookUrl(key)
+                    attempt--
+                    continue
                 }
                 break
             } catch (e: CancellationException) {

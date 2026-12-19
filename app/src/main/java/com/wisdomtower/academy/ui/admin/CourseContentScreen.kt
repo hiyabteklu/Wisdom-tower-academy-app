@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,7 +57,6 @@ import com.wisdomtower.academy.data.admin.AdminContentItem
 import com.wisdomtower.academy.data.admin.AdminContentRepository
 import com.wisdomtower.academy.data.admin.AdminContentResult
 import com.wisdomtower.academy.data.admin.AdminNavNode
-import com.wisdomtower.academy.data.admin.PaidPdfUploader
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
@@ -72,8 +72,8 @@ import kotlinx.coroutines.launch
 // the chosen hub with Add item, Edit and Delete, and the editor with the website's fields (title, chapter, notes or
 // video link, Content JSON for flashcards, question banks and exams, Appwrite File ID, Published).
 // The tree is the hand copy in data/admin/AdminContentTree.kt (also used by Content Locks).
-// Choosing a file on the phone: for the hubs life-savers (S5d, private bucket) and books (S5e, free Books bucket),
-// both through PaidPdfPicker.kt and the Edge Function paid-pdf-upload. The editor
+// Choosing a file on the phone: for the hubs life-savers and books (both private bucket `paid-pdfs`, 50 MB max),
+// through PaidPdfPicker.kt and the Edge Function paid-pdf-upload. The editor
 // replaces the list inside this screen (no pop-up window); Back and the arrow go up one step. Large text boxes
 // (notes and JSON) use plain remember, not rememberSaveable, so a big exam never overflows the saved-state limit.
 // Note: do not write a slash followed by a star inside any comment, Kotlin nests comments.
@@ -138,15 +138,6 @@ internal fun CourseContentScreen(modifier: Modifier = Modifier) {
             result = null
             result = AdminContentRepository.list(hubScope, hubId)
             loading = false
-        }
-    }
-    LaunchedEffect(hubId) {
-        if (hubId == "books") {
-            val updated = AdminContentRepository.backfillBookSizes(context)
-            if (updated > 0) {
-                toast = "Recorded sizes for $updated books"
-                reloadKey += 1
-            }
         }
     }
 
@@ -275,9 +266,7 @@ internal fun CourseContentScreen(modifier: Modifier = Modifier) {
                     }
                 } else {
                     item(key = "hubInfo") {
-                        // S5d: Life Savers can be chosen on the phone, so the old "not in the app yet" sentence goes.
                         val hint = AdminContentRepository.hubHint(hubId)
-                            .replace(" Choosing a file on the phone is not in the app yet.", "")
                         Text(
                             text = "Scope $hubScope \u00B7 hub $hubId \u00B7 " + hint,
                             color = WisdomMuted,
@@ -420,10 +409,18 @@ private fun FolderCard(node: AdminNavNode, onClick: () -> Unit, modifier: Modifi
 private fun ContentItemCard(item: AdminContentItem, busy: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val status = buildString {
+        append(item.hub)
+        append(" \u00B7 ")
         append(item.contentType)
         if (item.chapter != null) append(" \u00B7 ch ").append(item.chapter)
         append(if (item.published) " \u00B7 published" else " \u00B7 draft")
-        if (AdminContentRepository.isAppwritePath(item.storagePath)) append(" \u00B7 Appwrite")
+        val path = item.storagePath
+        if (path != null) {
+            when {
+                path.startsWith("appwrite-paid:") -> append(" \u00B7 private PDF")
+                path.startsWith("appwrite:") -> append(" \u00B7 needs re-upload")
+            }
+        }
     }
     Column(
         modifier = Modifier
@@ -491,6 +488,9 @@ private fun ContentEditor(
     var fileId by rememberSaveable(initial.id) {
         mutableStateOf(AdminContentRepository.appwriteIdOf(initial.storagePath))
     }
+    var fileSizeBytes by rememberSaveable(initial.id) {
+        mutableLongStateOf(initial.sizeBytes ?: -1L)
+    }
     var published by rememberSaveable(initial.id) { mutableStateOf(initial.published) }
     // Large text: plain remember on purpose (see the note at the top of this file).
     var bodyMd by remember(initial.id) { mutableStateOf(initial.bodyMd.orEmpty()) }
@@ -554,37 +554,43 @@ private fun ContentEditor(
             item(key = "fileLabel") {
                 EditorLabel(
                     "Appwrite File ID " +
-                        if (hub == "life-savers") "(for Life Saver PDFs)" else "(for large textbooks)"
+                        when (hub) {
+                            "life-savers" -> "(for Life Saver PDFs)"
+                            "books" -> "(for Book PDFs)"
+                            else -> "(optional file)"
+                        }
                 )
             }
             item(key = "file") {
                 AdminTextField(
                     value = fileId,
-                    onValueChange = { fileId = it },
+                    onValueChange = { next ->
+                        if (next.trim() != fileId.trim()) fileSizeBytes = -1L
+                        fileId = next
+                    },
                     placeholder = "Paste file ID from Appwrite Console"
                 )
             }
             if (hub == "life-savers" || hub == "books") {
-                // S5d / S5e: pick a PDF on the phone; it goes through the admin-only server function into the
-                // private bucket (Life Savers) or the free Books bucket (books).
+                // Single Bucket (2026-12-19): both hubs upload into the private bucket `paid-pdfs` (50 MB max).
                 item(key = "pdfPick") {
                     PaidPdfPicker(
-                        onUploaded = { id -> fileId = id },
-                        target = if (hub == "books") PaidPdfUploader.TARGET_BOOKS else PaidPdfUploader.TARGET_PAID
+                        onUploaded = { id, size ->
+                            fileId = id
+                            fileSizeBytes = size ?: -1L
+                        }
                     )
                 }
             }
             item(key = "fileHelp") {
                 Text(
                     text = when (hub) {
-                        "life-savers" ->
-                            "Tap Choose PDF from phone (private bucket, up to 50 MB), or paste a File ID from " +
-                                "Appwrite \u2192 Storage \u2192 paid-pdfs."
-                        "books" ->
-                            "Tap Choose PDF from phone (up to 200 MB), wait for 100%, then Save. " +
-                                "Or paste a File ID from Appwrite \u2192 Storage \u2192 your books bucket."
+                        "life-savers", "books" ->
+                            "Choose the PDF from your phone (private bucket, up to 50 MB). " +
+                                "Wait for 100%, then tap Save. It is paid until you unlock it. " +
+                                "Or paste a File ID from Appwrite \u2192 Storage \u2192 paid-pdfs."
                         else ->
-                            "Upload the file in Appwrite \u2192 Storage \u2192 your bucket \u2192 Create file, then copy the " +
+                            "Upload the file in Appwrite \u2192 Storage \u2192 paid-pdfs \u2192 Create file, then copy the " +
                                 "File ID here."
                     },
                     color = WisdomMuted,
@@ -683,7 +689,8 @@ private fun ContentEditor(
                                 storagePath = if (pasted.isNotEmpty()) AdminContentRepository.appwritePath(pasted) else initial.storagePath,
                                 bodyMd = bodyMd,
                                 metaText = metaText,
-                                published = published
+                                published = published,
+                                sizeBytes = fileSizeBytes.takeIf { it > 0L }
                             )
                         )
                     },

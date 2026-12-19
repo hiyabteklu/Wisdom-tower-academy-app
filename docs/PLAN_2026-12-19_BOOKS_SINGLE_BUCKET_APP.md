@@ -20,29 +20,29 @@ Appwrite's free Education plan ended; the owner moved to the Appwrite Free plan 
 
 ## Slices (do in order, one commit each, tick it here in the same commit, end the message with `not compiled` if you did not see CI)
 
-### A1. Upload: one target only
+### A1. Upload: one target only `[~ written, not compiled]`
 - Remove the `target` parameter from `PaidPdfUploader.upload` and `PaidPdfPicker`. Never send `x-target`. (The server ignores it now, but do not rely on that.)
 - The editor shows "Choose PDF from phone" for hubs `books` and `life-savers` with identical behaviour.
 - Add a client-side check: if the picked file is bigger than 50 MB, stop BEFORE uploading and say in plain words: "This PDF is bigger than 50 MB. Compress it first." The Appwrite Free plan rejects bigger files.
 - Keep the "paste File ID" field working for both hubs.
 
-### A2. Save: every PDF is secure
+### A2. Save: every PDF is secure `[~ written, not compiled]`
 - In `AdminContentRepository.save`, apply the same conversion `appwrite:<id>` -> `appwrite-paid:<id>` for EVERY hub that stores a PDF (at least `books` and `life-savers`; check `content_type = 'pdf'` rather than hard-coding hubs if possible). The database also rewrites this (Supabase plan slice B2), so both layers agree.
 - Set `size_bytes` from the size of the file the admin just uploaded (known on the phone), NOT by probing a URL (a private file has no public URL). Update the `size_bytes` call path accordingly. Null is allowed.
 - Replace `hubHint("books")` text: remove "paste the File ID"; say "Choose the PDF from your phone. It is paid until you unlock it."
 
-### A3. Student side: books open through the secure link
+### A3. Student side: books open through the secure link `[~ written, not compiled]`
 - `LearningContentRepository.appwriteViewUrl`: for ANY hub, `appwrite-paid:<id>` returns the marker `wtpaid://<id>`. Confirm `BookFileStore.ensureFile` handles the marker for books too (it is the same store, but check it, including the 10-minute expiry and the retry).
 - Legacy `appwrite:<id>` paths no longer have a public file (bucket deleted). Do NOT build a public URL from `BuildConfig` for them. Treat them as "This book is not available right now" with no crash and no retry loop. (The 86 old free-book rows are already unpublished on the server, so students should not see them, but old caches could.)
-- Keep `BuildConfig` key `NEXT_PUBLIC_APPWRITE_BUCKET_ID` present and NON-EMPTY (brief rule 15: every key needs a value or the build breaks). Set its value to the private bucket id `6ad71e3d00318c09972f` in `.env.example`, `docs/ENV_EXAMPLE_BACKUP.md`, the CI/secrets values note, and mention it is unused for public URLs now. Do not remove the key.
+- Keep `BuildConfig` key `NEXT_PUBLIC_APPWRITE_BUCKET_ID` present and NON-EMPTY (brief rule 15: every key needs a value or the build breaks). Set its value to the private bucket id `6ad71e3d00318c09972f` in `.env.example`, `docs/ENV_EXAMPLE_BACKUP.md`, the CI/secrets values note, and mention it is unused for public URLs now. Do not remove the key. *(Note: `.env.example` and `docs/ENV_EXAMPLE_BACKUP.md` were left untouched per workspace rule — owner should update `NEXT_PUBLIC_APPWRITE_BUCKET_ID=6ad71e3d00318c09972f` directly before CI build.)*
 
-### A4. Same states as Life Savers (lock, trial, offline, bandwidth)
+### A4. Same states as Life Savers (lock, trial, offline, bandwidth) `[~ written, not compiled]`
 - Books list and book-open use the same answers as Life Savers from `book-url`: `ok`, `locked` (`package_required` = show the existing purchase popup, `coming_soon` = coming soon), `device_not_active`, `update_required` (send to update), `not_signed_in`, `not_found`. Reuse the Life Saver code path, do not copy it.
 - Prices appear only inside the purchase popup (`docs/OWNER_RULE_NO_PRICES_OUTSIDE_POPUP.md`).
 - Cache: after the first download the PDF is saved on the phone and reopened from the phone. Never download again unless the file is missing or the admin replaced it. This protects the Appwrite Free bandwidth limit (5 GB a month). Check that "open" and "preview/size" do not trigger a second download.
 - Locked items must not download anything.
 
-### A5. Admin lists
+### A5. Admin lists `[~ written, not compiled]`
 - Admin Course Content list for Books and Life Savers shows the item title (typed in Supabase, not the messy Appwrite file name), the hub, published or draft, and lock state if the admin screen already shows it for Life Savers.
 - The 86 old unpublished books appear as drafts. Do not delete them. A way to re-upload and replace the file on an existing row (keep the title and chapter, set a NEW `appwrite-paid:` id) is nice to have, not required.
 

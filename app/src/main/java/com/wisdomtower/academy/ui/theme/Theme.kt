@@ -93,10 +93,10 @@ private val APP_CONTENT_MAX_WIDTH = 720.dp
 /**
  * D1 + UI Polish Plan Phase D:
  * - Day / Night / Transparent follows [AppBackground] & [AppThemeMode].
- * - Display Size ([AppUiScale]) defaults to Compact (0.75) with Mini (0.5) and Classic (1.0) in Settings.
+ * - Display Size ([AppUiScale]) is fixed at Medium (0.875) across the app and WebViews.
  * - Preserves system `fontScale` so large-font users still get larger text.
  * - Provides [LocalUiScale], [LocalReduceMotion], and [LocalWisdomGridMetrics] to the entire app tree.
- * - Soft 280 ms veil smooths theme / display-size switches without tearing down WebView or tab state.
+ * - Soft 280 ms veil smooths theme switches without tearing down WebView or tab state.
  */
 @Composable
 fun MyApplicationTheme(

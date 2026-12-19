@@ -30,18 +30,16 @@ import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import kotlinx.coroutines.launch
 
-// SECURITY S5d (2026-10-20): "Choose PDF from phone" for the Life Savers editor. The upload itself is PaidPdfUploader
-// (data/admin), which talks to the Edge Function paid-pdf-upload (admin only, no key in the app).
-// S5e (2026-11-27): [target] = PaidPdfUploader.TARGET_BOOKS puts the file in the free Books bucket (Books editor).
-// On success [onUploaded] gets the Appwrite File ID, which the editor puts into its File ID field. Nothing is saved to
-// the database here: the admin still taps Save.
+// SECURITY S5d (2026-10-20) + Single Bucket (2026-12-19): "Choose PDF from phone" for both Books and Life Savers.
+// The upload itself is PaidPdfUploader (data/admin), which talks to the Edge Function paid-pdf-upload (admin only,
+// single private bucket `paid-pdfs`, 50 MB max, no key in the app). On success [onUploaded] gets the Appwrite File ID
+// and the picked file size, which the editor stores when the admin taps Save. Nothing is saved to the database here.
 // STATUS: `[~]` written, NOT compiled, NOT tested on a device.
 
 @Composable
 internal fun PaidPdfPicker(
-    onUploaded: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    target: String = PaidPdfUploader.TARGET_PAID
+    onUploaded: (fileId: String, sizeBytes: Long?) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -57,11 +55,11 @@ internal fun PaidPdfPicker(
                 percent = 0
                 message = ""
                 isError = false
-                val outcome = PaidPdfUploader.upload(context.contentResolver, uri, target) { p -> percent = p }
+                val outcome = PaidPdfUploader.upload(context.contentResolver, uri) { p -> percent = p }
                 busy = false
                 if (outcome.ok) {
                     message = "Uploaded. The File ID is filled in above. Tap Save to finish."
-                    onUploaded(outcome.fileId)
+                    onUploaded(outcome.fileId, outcome.sizeBytes)
                 } else {
                     isError = true
                     message = outcome.message

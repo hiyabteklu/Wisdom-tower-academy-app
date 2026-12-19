@@ -62,12 +62,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wisdomtower.academy.data.content.BookFileStore
+import com.wisdomtower.academy.data.content.BookLockedException
+import com.wisdomtower.academy.data.content.ContentAccess
+import com.wisdomtower.academy.data.content.LearningContentRepository
 import com.wisdomtower.academy.data.content.OfflineDownloadManager
 import com.wisdomtower.academy.data.content.LearningProgressRepository
+import com.wisdomtower.academy.data.update.AppRelease
+import com.wisdomtower.academy.data.update.UpdateCheckResult
+import com.wisdomtower.academy.data.update.UpdateRepository
+import com.wisdomtower.academy.ui.auth.SignInNavigator
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMessageCard
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.update.UpdatePrompt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -133,25 +143,71 @@ fun PdfReaderScreen(
     var progress by remember { mutableStateOf<Float?>(null) }
     var file by remember { mutableStateOf<File?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var allowRetry by remember { mutableStateOf(false) }
+    var lockedGate by remember { mutableStateOf<String?>(null) }
+    var showSignIn by remember { mutableStateOf(false) }
+    var updateRelease by remember { mutableStateOf<AppRelease?>(null) }
     var attempt by remember { mutableStateOf(0) }
 
     LaunchedEffect(url, cacheKey, attempt) {
         error = null
+        allowRetry = false
+        lockedGate = null
+        showSignIn = false
+        updateRelease = null
         file = null
         progress = null
         if (url == null) {
-            error = "Could not load this PDF."
+            val savedOffline = withContext(Dispatchers.IO) { BookFileStore.getSavedFile(context, cacheKey) }
+            if (savedOffline != null) {
+                file = savedOffline
+            } else {
+                error = LearningContentRepository.BOOK_UNAVAILABLE_MESSAGE
+            }
             return@LaunchedEffect
         }
         try {
             file = OfflineDownloadManager.ensureBookFile(context, cacheKey, url, knownSizeBytes = sizeBytes) { progress = it }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: BookLockedException) {
+            when (e.status) {
+                "locked" -> lockedGate = e.gate ?: "package_required"
+                "not_signed_in" -> showSignIn = true
+                "update_required" -> {
+                    val check = UpdateRepository.checkLatest(context)
+                    if (check is UpdateCheckResult.Published) {
+                        updateRelease = check.release
+                    } else {
+                        error = e.message ?: LearningContentRepository.UPDATE_REQUIRED_MESSAGE
+                    }
+                }
+                "not_found", "not_paid_file" -> error = LearningContentRepository.BOOK_UNAVAILABLE_MESSAGE
+                "device_not_active" -> error = e.message ?: "This account is registered on another device."
+                else -> {
+                    error = e.message ?: "Could not load this PDF."
+                    allowRetry = true
+                }
+            }
         } catch (e: IOException) {
             error = "Check your internet connection and try again."
+            allowRetry = true
         } catch (e: Exception) {
             error = "Could not load this PDF."
+            allowRetry = true
         }
+    }
+
+    val pendingRelease = updateRelease
+    if (pendingRelease != null) {
+        UpdatePrompt(
+            release = pendingRelease,
+            onCheckAgain = {
+                updateRelease = null
+                attempt += 1
+            }
+        )
+        return
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -160,8 +216,50 @@ fun PdfReaderScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             val readyFile = file
             val failure = error
+            val gate = lockedGate
             when {
                 readyFile != null -> PdfPages(readyFile, resourceId, Modifier.fillMaxSize())
+
+                gate != null -> {
+                    if (gate == "coming_soon") {
+                        HubGateDialog(
+                            badge = ContentAccess.COMING_SOON_TITLE,
+                            title = ContentAccess.COMING_SOON_TITLE,
+                            hubName = title,
+                            message = ContentAccess.COMING_SOON_BODY,
+                            buttonText = ContentAccess.COMING_SOON_BUTTON,
+                            onClose = onBack
+                        )
+                    } else {
+                        HubGateDialog(
+                            badge = null,
+                            title = ContentAccess.PURCHASE_TITLE,
+                            hubName = title,
+                            message = ContentAccess.PURCHASE_BODY,
+                            buttonText = ContentAccess.PURCHASE_BUTTON,
+                            onClose = onBack
+                        )
+                    }
+                }
+
+                showSignIn -> Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    WisdomMessageCard(
+                        title = "Sign in to open",
+                        message = "Sign in or create a free account to open this material.",
+                        showSignIn = true,
+                        signInLabel = "Sign in",
+                        onSignIn = {
+                            onBack()
+                            SignInNavigator.open?.invoke()
+                        }
+                    )
+                }
 
                 failure != null -> Column(
                     modifier = Modifier
@@ -171,7 +269,7 @@ fun PdfReaderScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(text = failure, fontSize = 13.sp, color = WisdomMuted)
-                    if (url != null) {
+                    if (allowRetry && url != null) {
                         Spacer(modifier = Modifier.size(14.dp))
                         Box(
                             modifier = Modifier.wisdomTouchFeel()

@@ -87,15 +87,15 @@ object FreeResourcesRepository {
         "study-techniques"
     )
 
-    /** Pages whose public body stays in the website code; admin only adds notes (NOTE_ONLY_SLUGS). */
-    private val NOTE_ONLY: Set<String> = setOf("universities", "departments", "campus-life", "study-techniques")
+    /** All six tabs now support live Supabase page settings and modular items. */
+    private val NOTE_ONLY: Set<String> = emptySet()
 
     fun labelFor(slug: String): String = when (slug) {
         "success-stories" -> "Success Stories"
-        "study-techniques" -> "Study Techniques notes"
-        "campus-life" -> "Campus Life notes"
-        "universities" -> "University notes"
-        "departments" -> "Department notes"
+        "study-techniques" -> "Study Techniques"
+        "campus-life" -> "Campus Life"
+        "universities" -> "Universities"
+        "departments" -> "Departments"
         "scholarships" -> "Scholarships"
         else -> slug
     }

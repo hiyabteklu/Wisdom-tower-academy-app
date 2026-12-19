@@ -42,12 +42,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wisdomtower.academy.ui.theme.AppBackdrop
 import com.wisdomtower.academy.ui.theme.AppBackground
-import com.wisdomtower.academy.ui.theme.AppUiScale
 import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
-import com.wisdomtower.academy.ui.theme.UiScale
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
@@ -60,10 +57,9 @@ import com.wisdomtower.academy.ui.theme.wisdomAnimatedColor
 import kotlin.math.roundToInt
 
 /**
- * Settings > Appearance & Display Size (Phase D1 + Phase 3 P3-D):
- * 1. Theme pill: Night / Day / Transparent (preserves signature sliding glass pill).
- * 2. Display size pill: Mini (0.5) / Compact (0.75 default) / Classic (1.0).
- * Switching either applies immediately across the app and WebViews without losing state.
+ * Settings > Appearance:
+ * Theme pill: Night / Day / Transparent (preserves signature sliding glass pill).
+ * Display size is fixed at Medium across the app and WebViews (no selector).
  */
 @Composable
 fun DisplayThemeSection() {
@@ -72,56 +68,28 @@ fun DisplayThemeSection() {
     val chosenBg = AppBackground.selected
     val bgIndex = options.indexOf(chosenBg).coerceAtLeast(0)
 
-    val scaleOptions = remember { UiScale.values().toList() }
-    val chosenScale = AppUiScale.selected
-    val scaleIndex = scaleOptions.indexOf(chosenScale).coerceAtLeast(0)
-
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = "APPEARANCE",
-                color = WisdomMuted,
-                fontSize = 11.sp.atLeastPhysicalSp(11f),
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-            SlidingGlassPill(
-                labels = options.map { it.label },
-                selectedIndex = bgIndex,
-                onSelect = { idx ->
-                    val target = options.getOrNull(idx) ?: return@SlidingGlassPill
-                    if (target != chosenBg) {
-                        AppBackground.select(context, target)
-                    }
+        Text(
+            text = "APPEARANCE",
+            color = WisdomMuted,
+            fontSize = 11.sp.atLeastPhysicalSp(11f),
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        SlidingGlassPill(
+            labels = options.map { it.label },
+            selectedIndex = bgIndex,
+            onSelect = { idx ->
+                val target = options.getOrNull(idx) ?: return@SlidingGlassPill
+                if (target != chosenBg) {
+                    AppBackground.select(context, target)
                 }
-            )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = "DISPLAY SIZE",
-                color = WisdomMuted,
-                fontSize = 11.sp.atLeastPhysicalSp(11f),
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-            SlidingGlassPill(
-                labels = scaleOptions.map { it.label },
-                selectedIndex = scaleIndex,
-                onSelect = { idx ->
-                    val target = scaleOptions.getOrNull(idx) ?: return@SlidingGlassPill
-                    if (target != chosenScale) {
-                        AppUiScale.select(context, target)
-                        AppBackdrop.refreshRegisteredScale()
-                    }
-                }
-            )
-        }
+            }
+        )
     }
 }
 

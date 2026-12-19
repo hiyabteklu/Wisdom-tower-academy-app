@@ -16,22 +16,24 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-/** Outcome of one phone upload. On success [fileId] is the Appwrite File ID inside the chosen bucket. */
-class PaidUploadResult(val ok: Boolean, val fileId: String, val message: String)
+/** Outcome of one phone upload. On success [fileId] is the Appwrite File ID inside the private bucket `paid-pdfs`. */
+class PaidUploadResult(
+    val ok: Boolean,
+    val fileId: String,
+    val message: String,
+    val sizeBytes: Long? = null
+)
 
 /**
- * SECURITY S5d (2026-10-20): uploads a PDF chosen on the phone into the PRIVATE Appwrite bucket `paid-pdfs`, through
- * the Supabase Edge Function `paid-pdf-upload` (docs/S5d-phone-upload.md). The app holds NO Appwrite key: the function
- * checks that the caller is an admin (public.am_i_admin with the caller's own token) and forwards each chunk.
- *
- * S5e (2026-11-27): [target] `books` sends the header `x-target: books`, so the function stores the file in the free
- * Books bucket instead (up to [MAX_BYTES_BOOKS]). Default [TARGET_PAID] = private bucket, up to [MAX_BYTES], as before.
+ * SECURITY S5d (2026-10-20) + Single Bucket (2026-12-19): uploads a PDF chosen on the phone into the single PRIVATE
+ * Appwrite bucket `paid-pdfs`, through the Supabase Edge Function `paid-pdf-upload` (admin only, no Appwrite key in
+ * the app). Both Books and Life Savers use this same private bucket and the same 50 MB Appwrite Free plan limit.
  *
  * The file is sent in chunks of at most [CHUNK_BYTES] (the function refuses more). The first chunk has no upload id;
  * the function answers with `file_id`, which every following chunk sends back as `x-upload-id`.
  *
- * Nothing here touches the database. The caller puts the returned File ID into the editor field; the editor's save()
- * stores it as `appwrite-paid:<id>` for the hub `life-savers` (S5c) and as `appwrite:<id>` for books.
+ * Nothing here touches the database. The caller puts the returned File ID and file size into the editor; the editor's
+ * save() stores the path as `appwrite-paid:<id>` for every PDF hub (`books` and `life-savers`).
  *
  * STATUS: `[~]` written, NOT compiled, NOT tested on a device.
  */
@@ -39,9 +41,7 @@ object PaidPdfUploader {
     private const val TAG = "PaidPdfUploader"
     const val CHUNK_BYTES = 5 * 1024 * 1024
     const val MAX_BYTES = 50L * 1024L * 1024L
-    const val MAX_BYTES_BOOKS = 200L * 1024L * 1024L
-    const val TARGET_PAID = "paid"
-    const val TARGET_BOOKS = "books"
+    private const val TOO_BIG_MESSAGE = "This PDF is bigger than 50 MB. Compress it first."
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -80,7 +80,6 @@ object PaidPdfUploader {
         total: Long,
         start: Long,
         uploadId: String,
-        target: String,
         bytes: ByteArray,
         length: Int
     ): Pair<Int, String> {
@@ -93,7 +92,6 @@ object PaidPdfUploader {
             .addHeader("x-chunk-start", start.toString())
             .post(bytes.toRequestBody(OCTET, 0, length))
         if (uploadId.isNotEmpty()) builder.addHeader("x-upload-id", uploadId)
-        if (target == TARGET_BOOKS) builder.addHeader("x-target", TARGET_BOOKS)
         http.newCall(builder.build()).execute().use { resp ->
             return Pair(resp.code, resp.body?.string().orEmpty())
         }
@@ -112,22 +110,20 @@ object PaidPdfUploader {
 
     /**
      * Upload the file behind [uri]. [onProgress] gets 0..100 (called from a background thread, so only write it into
-     * Compose state or post it to the main thread). Returns the File ID on success.
+     * Compose state or post it to the main thread). Returns the File ID and file size on success.
      */
     suspend fun upload(
         resolver: ContentResolver,
         uri: Uri,
-        target: String = TARGET_PAID,
         onProgress: (Int) -> Unit
     ): PaidUploadResult =
         withContext(Dispatchers.IO) {
             try {
-                val maxBytes = if (target == TARGET_BOOKS) MAX_BYTES_BOOKS else MAX_BYTES
                 val info = describe(resolver, uri) ?: return@withContext fail("Could not read the file size")
                 val name = info.first
                 val total = info.second
-                if (total > maxBytes) {
-                    return@withContext fail("The PDF is larger than ${maxBytes / (1024L * 1024L)} MB")
+                if (total > MAX_BYTES) {
+                    return@withContext fail(TOO_BIG_MESSAGE)
                 }
 
                 AuthStateManager.refreshIfNeeded()
@@ -150,12 +146,12 @@ object PaidPdfUploader {
                         }
                         if (read != want) return@withContext fail("The file ended early. Pick it again.")
 
-                        var reply = sendChunk(token!!, name, total, sent, uploadId, target, buffer, read)
+                        var reply = sendChunk(token!!, name, total, sent, uploadId, buffer, read)
                         if (reply.first == 401 && AuthStateManager.refreshIfNeeded(force = true)) {
                             val fresh = AuthStateManager.currentUser.value?.accessToken
                             if (!fresh.isNullOrBlank()) {
                                 token = fresh
-                                reply = sendChunk(token, name, total, sent, uploadId, target, buffer, read)
+                                reply = sendChunk(token, name, total, sent, uploadId, buffer, read)
                             }
                         }
                         if (reply.first !in 200..299) return@withContext fail(messageFor(reply.first, reply.second))
@@ -174,7 +170,7 @@ object PaidPdfUploader {
                         sent += read
                         onProgress((sent * 100L / total).toInt())
                     }
-                    return@withContext PaidUploadResult(true, uploadId, "Uploaded")
+                    return@withContext PaidUploadResult(true, uploadId, "Uploaded", total)
                 }
             } catch (e: CancellationException) {
                 throw e

@@ -24,6 +24,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,7 +131,12 @@ fun OpenCardLayout(
     val buttonRadius = (cornerRadius.value * 0.65f).coerceIn(8f, 12f).dp
     val buttonShape = RoundedCornerShape(buttonRadius)
 
-    val cardModifier = if (!heroMode && image != null) {
+    val hasLabeledCover = !heroMode && isCodeCover(image)
+    val cardModifier = if (hasLabeledCover) {
+        modifier
+            .fillMaxWidth()
+            .wisdomCardSource(cardSource)
+    } else if (!heroMode && image != null) {
         modifier
             .fillMaxWidth()
             .aspectRatio(metrics.cardAspectRatio)
@@ -145,8 +152,77 @@ fun OpenCardLayout(
         cornerRadius = cornerRadius,
         onClick = markedClick
     ) {
-        if (!heroMode && image != null) {
-            // Near-square grid card: 59% cover (49% thumbnail + 10% gold strip) / 24% title / 17% Open button
+        if (hasLabeledCover) {
+            // Clean labeled cover card: exact 16:9 CodeCover (no repeated caption below it) + generous Open button.
+            // Any non-duplicate subtitle (e.g. "3 books" on hubs) sits cleanly beside "Open" so row heights stay identical.
+            val accessibleLabel = if (!subtitle.isNullOrBlank()) "Open, $subtitle" else "Open"
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .background(WisdomDark)
+                ) {
+                    CodeCover(
+                        label = codeCoverLabel(image as String),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(buttonShape)
+                            .background(openFill)
+                            .border(BorderStroke(1.dp, openEdge), buttonShape)
+                            .semantics { contentDescription = accessibleLabel }
+                            .wisdomPressable(
+                                shape = buttonShape,
+                                haptic = WisdomHaptic.Tick,
+                                role = Role.Button,
+                                minPhysicalHit = 0.dp,
+                                onClick = markedClick
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp)
+                                .clearAndSetSemantics { }
+                        ) {
+                            Text(
+                                text = "Open",
+                                fontFamily = OutfitFontFamily,
+                                fontSize = 13.5.sp.atLeastPhysicalSp(12f),
+                                fontWeight = FontWeight.SemiBold,
+                                color = openText,
+                                maxLines = 1
+                            )
+                            if (!subtitle.isNullOrBlank()) {
+                                Text(
+                                    text = "· $subtitle",
+                                    fontSize = 12.sp.atLeastPhysicalSp(11f),
+                                    fontWeight = FontWeight.Medium,
+                                    color = openText.copy(alpha = 0.80f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (!heroMode && image != null) {
+            // Near-square grid card for unlabeled photo covers: 59% cover / 24% title / 17% Open button
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier

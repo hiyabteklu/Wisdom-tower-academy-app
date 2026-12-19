@@ -261,8 +261,7 @@ internal fun FreeResourcesScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Stories and scholarships are full cards. University, department, campus life, and study " +
-                                    "technique notes only append at the end of the hard-coded guides.",
+                                text = "All six guide sections load dynamically from Supabase. Publish items here to update Home and the Guides screens.",
                                 color = WisdomMuted,
                                 fontSize = 12.sp
                             )

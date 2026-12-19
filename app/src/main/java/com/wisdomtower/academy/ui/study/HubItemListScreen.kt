@@ -285,11 +285,10 @@ fun HubItemListScreen(
         }
     }
 
-    // T4: If this is the books hub, load cached file sizes instantly and probe missing ones quietly
+    // T4 + Single Bucket: read book sizes from Supabase size_bytes or local cache only (never probe private URLs)
     LaunchedEffect(result, hubId) {
         val current = result
         if (hubId == "books" && current is ContentListResult.Success) {
-            // 1) Quick read of local cache / saved files (no network)
             val quickSizes = mutableMapOf<String, Long>()
             for (item in current.items) {
                 val storedSize = item.sizeBytes?.takeIf { it > 0L }
@@ -298,19 +297,6 @@ fun HubItemListScreen(
             }
             if (quickSizes.isNotEmpty()) {
                 fileSizeMap = fileSizeMap + quickSizes
-            }
-
-            // 2) Probe remaining un-downloaded books with lightweight HEAD / Range request
-            for (item in current.items) {
-                if (item.id !in fileSizeMap && item.id !in quickSizes) {
-                    val url = LearningContentRepository.appwriteViewUrl(item.storagePath)
-                    if (url != null) {
-                        val probed = BookFileStore.probeFileSize(context, item.id, url)
-                        if (probed != null && probed > 0L) {
-                            fileSizeMap = fileSizeMap + (item.id to probed)
-                        }
-                    }
-                }
             }
         }
     }

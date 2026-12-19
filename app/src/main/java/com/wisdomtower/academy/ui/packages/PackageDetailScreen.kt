@@ -39,8 +39,6 @@ import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
-import com.wisdomtower.academy.data.content.ContentAccess
-import com.wisdomtower.academy.ui.study.HubGateDialog
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -156,7 +154,6 @@ fun PackageDetailScreen(
     // ECE drill-down state (semester cards -> stream chooser -> courses), keyed by pkg.id and yearKey so state never leaks
     var eceSemesterId by rememberSaveable(pkg.id, yearKey) { mutableStateOf<String?>(null) }
     var eceStreamId by rememberSaveable(pkg.id, yearKey) { mutableStateOf<String?>(null) }
-    var cocStreamLabel by rememberSaveable(pkg.id) { mutableStateOf<String?>(null) }
     val eceYearLabel = if (isEce) eceYearLabelFor(pkg.id) else ECE_YEAR_LABEL
     val eceSemesters = if (isEce) eceSemesterEntriesFor(pkg.id) else emptyList()
     val eceSemester = if (isEce) eceSemesters.firstOrNull { it.id == eceSemesterId } else null
@@ -164,7 +161,6 @@ fun PackageDetailScreen(
 
     val goBack: () -> Unit = {
         when {
-            cocStreamLabel != null -> cocStreamLabel = null
             subject != null -> subjectId = null
             stream != null -> {
                 subjectId = null
@@ -180,8 +176,7 @@ fun PackageDetailScreen(
     }
     BackHandler(
         enabled = backEnabled && (
-            cocStreamLabel != null ||
-                subject != null ||
+            subject != null ||
                 stream != null ||
                 eceStream != null ||
                 eceSemester != null
@@ -396,11 +391,17 @@ fun PackageDetailScreen(
                 }
             }
 
-            // COC currently offers Natural and Social stream cards, both explicitly under development.
+            // COC offers Natural and Social streams, each opening straight into its two native hubs (Question Banks, Life Savers).
             if (isCoc) {
                 item(key = "coc_stream_label") { SubjectsLabel("Choose your stream") }
-                openGrid("coc_streams", ENTRANCE_STREAMS) { stream ->
-                    OpenCard(stream.label, stream.image) { cocStreamLabel = stream.label }
+                val cocStreams = listOf(
+                    Triple("Natural Science", codeCoverUri("coc/natural"), "/academy/coc/natural"),
+                    Triple("Social Science", codeCoverUri("coc/social"), "/academy/coc/social")
+                )
+                openGrid("coc_streams", cocStreams) { stream ->
+                    OpenCard(stream.first, stream.second) {
+                        onOpenSubjectWorkspace(stream.first, "Certificate of Competency", stream.third)
+                    }
                 }
             }
 
@@ -418,17 +419,6 @@ fun PackageDetailScreen(
                 }
             }
         }
-    }
-
-    if (cocStreamLabel != null) {
-        HubGateDialog(
-            badge = ContentAccess.COMING_SOON_TITLE,
-            title = ContentAccess.COMING_SOON_TITLE,
-            hubName = cocStreamLabel,
-            message = "We are building the COC material for this stream. It will appear here when it is ready.",
-            buttonText = ContentAccess.COMING_SOON_BUTTON,
-            onClose = { cocStreamLabel = null }
-        )
     }
 }
 

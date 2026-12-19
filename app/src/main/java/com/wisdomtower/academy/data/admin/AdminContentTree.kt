@@ -186,7 +186,28 @@ private fun uatNode(): AdminNavNode = AdminNavNode(
     )
 )
 
-/** COC, GAT and Exit Exam: ONE set of the six hubs at package level, scope = package id (app route /academy/<id>). */
+private val COC_HUB_IDS: Set<String> = setOf("question-banks", "life-savers")
+
+/** COC: Natural Science and Social Science streams, each with only two hubs (Question Banks and Life Savers). */
+private fun cocNode(): AdminNavNode = AdminNavNode(
+    id = "coc",
+    label = "COC",
+    packageId = "coc",
+    scopePath = null,
+    children = listOf("natural" to "Natural Science", "social" to "Social Science").map { (streamId, streamLabel) ->
+        val scope = "coc/$streamId"
+        AdminNavNode(
+            id = "coc-$streamId",
+            label = streamLabel,
+            packageId = "coc",
+            scopePath = scope,
+            children = HUBS.filter { it.first in COC_HUB_IDS }
+                .map { AdminNavNode(it.first, it.second, "coc", scope, emptyList()) }
+        )
+    }
+)
+
+/** GAT and Exit Exam: ONE set of the six hubs at package level, scope = package id (app route /academy/<id>). */
 private fun packageHubsNode(packageId: String, label: String): AdminNavNode =
     subjectNode(packageId, packageId, packageId, label)
 
@@ -320,7 +341,7 @@ val ADMIN_CONTENT_TREE: List<AdminNavNode> = listOf(
     AdminNavNode("grades", "Grades 9–12", null, null, gradeNodes()),
     entranceNode(),
     uatNode(),
-    packageHubsNode("coc", "COC"),
+    cocNode(),
     packageHubsNode("gat", "GAT"),
     packageHubsNode("exit-exam", "Exit Exam"),
     freshmanNode(),

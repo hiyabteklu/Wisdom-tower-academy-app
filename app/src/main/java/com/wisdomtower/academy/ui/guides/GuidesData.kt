@@ -3,7 +3,6 @@ package com.wisdomtower.academy.ui.guides
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
-import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentOrange
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
@@ -24,6 +23,46 @@ val GUIDE_TABS: List<GuideTab> get() = listOf(
     GuideTab("universities", "Universities", WisdomAccentViolet),
     GuideTab("departments", "Departments", WisdomAccentOrange),
     GuideTab("scholarships", "Scholarships", WisdomAccentRose)
+)
+
+/** Page-level metadata loaded from Supabase `public.free_resource_pages`. */
+data class GuidePageMeta(
+    val slug: String,
+    val title: String,
+    val subtitle: String,
+    val bodyMd: String,
+    val closing: String = "",
+    val sortOrder: Int = 0
+)
+
+/** Small titled card nested inside a Study Techniques or Campus Life item (`meta.cards[]`). */
+data class GuideNestedCard(
+    val title: String,
+    val body: String
+)
+
+/**
+ * Modular guide row loaded from Supabase `public.free_resource_items`.
+ * Supports Study Techniques (`tip`), Campus Life (`general`), and any custom page notes.
+ */
+data class GuideArticleItem(
+    val id: String,
+    val pageSlug: String,
+    val kind: String,
+    val sectionType: String,
+    val step: String,
+    val category: String,
+    val title: String,
+    val subtitle: String,
+    val highlight: String,
+    val body: String,
+    val routine: List<String>,
+    val bullets: List<String>,
+    val trap: String,
+    val cards: List<GuideNestedCard>,
+    val imageUrl: String = "",
+    val externalUrl: String = "",
+    val featured: Boolean = false
 )
 
 /** [imageUrl] is the full public link of the cover photo (website column `image_path`), "" when the story has none. */
@@ -93,166 +132,116 @@ data class DepartmentDetail(
     val cons: List<String>
 )
 
-/** Website `universitiesIntro.subtitle` (src/data/universities.ts). */
-const val UNIVERSITIES_SUBTITLE = "What it actually feels like to study at each one"
-
 object GuidesRepository {
 
-    /** Website `universitiesIntro.closing`, read from the packed JSON (empty if missing). */
-    fun loadUniversitiesClosing(context: Context): String {
-        return try {
-            val jsonStr = context.assets.open("data/universities.json").bufferedReader().use { it.readText() }
-            JSONObject(jsonStr).optJSONObject("intro")?.optString("closing").orEmpty()
-        } catch (_: Exception) {
-            ""
-        }
-    }
-
-    fun loadUniversities(context: Context): Pair<List<String>, List<UniversityDetail>> {
-        val introParagraphs = mutableListOf<String>()
+    /**
+     * Loads ONLY structural university identity (id, name, abbreviation, region, location, website, featured flag)
+     * so bundled university names and logos remain available while editorial text comes from Supabase.
+     * Full source text is preserved in `docs/GUIDES_CONTENT_MIGRATION.md` and `docs/migration_sources/universities.json`.
+     */
+    fun loadUniversityStructure(context: Context): List<UniversityDetail> {
         val list = mutableListOf<UniversityDetail>()
         try {
             val jsonStr = context.assets.open("data/universities.json").bufferedReader().use { it.readText() }
             val root = JSONObject(jsonStr)
-            val introObj = root.optJSONObject("intro")
-            if (introObj != null) {
-                val pArr = introObj.optJSONArray("paragraphs")
-                if (pArr != null) {
-                    for (i in 0 until pArr.length()) {
-                        introParagraphs.add(pArr.getString(i))
-                    }
-                }
-            }
-
-            val uArr = root.optJSONArray("universities")
-            if (uArr != null) {
-                for (i in 0 until uArr.length()) {
-                    val u = uArr.getJSONObject(i)
-                    val strengths = mutableListOf<String>()
-                    val sArr = u.optJSONArray("strengths")
-                    if (sArr != null) {
-                        for (s in 0 until sArr.length()) strengths.add(sArr.getString(s))
-                    }
-                    val what = mutableListOf<String>()
-                    val wArr = u.optJSONArray("whatToExpect")
-                    if (wArr != null) {
-                        for (w in 0 until wArr.length()) what.add(wArr.getString(w))
-                    }
-                    val tips = mutableListOf<String>()
-                    val tArr = u.optJSONArray("tips")
-                    if (tArr != null) {
-                        for (t in 0 until tArr.length()) tips.add(tArr.getString(t))
-                    }
-                    val known = mutableListOf<String>()
-                    val kArr = u.optJSONArray("knownFor")
-                    if (kArr != null) {
-                        for (k in 0 until kArr.length()) known.add(kArr.getString(k))
-                    }
-
-                    list.add(
-                        UniversityDetail(
-                            id = u.optString("id"),
-                            name = u.optString("name"),
-                            abbr = u.optString("abbr"),
-                            region = u.optString("region"),
-                            location = u.optString("location"),
-                            website = u.optString("website"),
-                            founded = u.optString("founded"),
-                            campuses = u.optString("campuses"),
-                            climate = u.optString("climate"),
-                            elevationM = if (u.has("elevationM") && !u.isNull("elevationM")) u.optInt("elevationM") else null,
-                            distanceFromAddisKm = if (u.has("distanceFromAddisKm") && !u.isNull("distanceFromAddisKm")) u.optInt("distanceFromAddisKm") else null,
-                            distanceNote = u.optString("distanceNote"),
-                            strengths = strengths,
-                            whatToExpect = what,
-                            tips = tips,
-                            studentFit = u.optString("studentFit"),
-                            featured = u.optBoolean("featured", false),
-                            knownFor = known,
-                            detailed = u.optBoolean("detailed", false)
-                        )
+            val uArr = root.optJSONArray("universities") ?: return list
+            for (i in 0 until uArr.length()) {
+                val u = uArr.optJSONObject(i) ?: continue
+                val id = u.optString("id").trim()
+                if (id.isEmpty()) continue
+                list.add(
+                    UniversityDetail(
+                        id = id,
+                        name = u.optString("name"),
+                        abbr = u.optString("abbr"),
+                        region = u.optString("region"),
+                        location = u.optString("location"),
+                        website = u.optString("website"),
+                        founded = "",
+                        campuses = "",
+                        climate = "",
+                        elevationM = null,
+                        distanceFromAddisKm = null,
+                        distanceNote = "",
+                        strengths = emptyList(),
+                        whatToExpect = emptyList(),
+                        tips = emptyList(),
+                        studentFit = "",
+                        featured = u.optBoolean("featured", false),
+                        knownFor = emptyList(),
+                        detailed = false
                     )
-                }
+                )
             }
-        } catch (_: Exception) {}
-        return Pair(introParagraphs, list)
-    }
-
-    fun loadDepartments(context: Context): Pair<List<DepartmentCategoryDetail>, List<DepartmentDetail>> {
-        val categories = mutableListOf<DepartmentCategoryDetail>()
-        val depts = mutableListOf<DepartmentDetail>()
-        try {
-            val jsonStr = context.assets.open("data/departments.json").bufferedReader().use { it.readText() }
-            val root = JSONObject(jsonStr)
-
-            val cArr = root.optJSONArray("categories")
-            if (cArr != null) {
-                for (i in 0 until cArr.length()) {
-                    val c = cArr.getJSONObject(i)
-                    categories.add(
-                        DepartmentCategoryDetail(
-                            id = c.optString("id"),
-                            label = c.optString("label"),
-                            blurb = c.optString("blurb")
-                        )
-                    )
-                }
-            }
-
-            val dArr = root.optJSONArray("departments")
-            if (dArr != null) {
-                for (i in 0 until dArr.length()) {
-                    val d = dArr.getJSONObject(i)
-                    val courses = mutableListOf<String>()
-                    val crsArr = d.optJSONArray("courses")
-                    if (crsArr != null) {
-                        for (c in 0 until crsArr.length()) courses.add(crsArr.getString(c))
-                    }
-
-                    val careers = mutableListOf<String>()
-                    val carArr = d.optJSONArray("careers")
-                    if (carArr != null) {
-                        for (c in 0 until carArr.length()) careers.add(carArr.getString(c))
-                    }
-
-                    val pros = mutableListOf<String>()
-                    val pArr = d.optJSONArray("pros")
-                    if (pArr != null) {
-                        for (p in 0 until pArr.length()) pros.add(pArr.getString(p))
-                    }
-
-                    val cons = mutableListOf<String>()
-                    val conArr = d.optJSONArray("cons")
-                    if (conArr != null) {
-                        for (c in 0 until conArr.length()) cons.add(conArr.getString(c))
-                    }
-
-                    depts.add(
-                        DepartmentDetail(
-                            id = d.optString("id"),
-                            name = d.optString("name"),
-                            shortName = d.optString("shortName"),
-                            categoryId = d.optString("category"),
-                            durationYears = d.optString("durationYears"),
-                            about = d.optString("about"),
-                            courses = courses,
-                            careers = careers,
-                            market = d.optString("market"),
-                            pros = pros,
-                            cons = cons
-                        )
-                    )
-                }
-            }
-        } catch (_: Exception) {}
-        return Pair(categories, depts)
+        } catch (_: Exception) {
+        }
+        return list
     }
 
     /**
-     * Success stories and scholarships: REAL items from the website's Supabase table, loaded in the
-     * background by [FreeResourcesLive]. The returned lists are Compose state lists (empty until the
-     * first successful load, then filled; the last real answer is also kept offline). The invented
-     * bundled sample content was removed.
+     * Kept for admin university picker compatibility (reads id, name, abbr, region, location only).
+     * Returns an empty intro list because intro text now comes from Supabase (`free_resource_pages`).
+     */
+    fun loadUniversities(context: Context): Pair<List<String>, List<UniversityDetail>> =
+        Pair(emptyList(), loadUniversityStructure(context))
+
+    /**
+     * Merges structural university entries (bundled names & logo IDs) with live Supabase university records.
+     * - Existing IDs get their rich editorial text overlaid from Supabase (while keeping logo mapping intact).
+     * - Brand-new universities created in Supabase/admin appear automatically with their abbreviation monogram.
+     */
+    fun mergeUniversities(
+        structure: List<UniversityDetail>,
+        remote: List<UniversityDetail>
+    ): List<UniversityDetail> {
+        if (remote.isEmpty()) return structure
+        val remoteById = remote.associateBy { it.id }
+        val merged = mutableListOf<UniversityDetail>()
+        val seen = HashSet<String>()
+        for (base in structure) {
+            val live = remoteById[base.id]
+            seen.add(base.id)
+            if (live == null) {
+                merged.add(base)
+            } else {
+                merged.add(
+                    UniversityDetail(
+                        id = base.id,
+                        name = live.name.ifBlank { base.name },
+                        abbr = live.abbr.ifBlank { base.abbr },
+                        region = live.region.ifBlank { base.region },
+                        location = live.location.ifBlank { base.location },
+                        website = live.website.ifBlank { base.website },
+                        founded = live.founded,
+                        campuses = live.campuses,
+                        climate = live.climate,
+                        elevationM = live.elevationM,
+                        distanceFromAddisKm = live.distanceFromAddisKm,
+                        distanceNote = live.distanceNote,
+                        strengths = live.strengths,
+                        whatToExpect = live.whatToExpect,
+                        tips = live.tips,
+                        studentFit = live.studentFit,
+                        featured = live.featured || base.featured,
+                        knownFor = live.knownFor,
+                        detailed = live.detailed
+                    )
+                )
+            }
+        }
+        // Any brand-new university created in Supabase that is not in the bundled structure list.
+        for (live in remote) {
+            if (live.id.isNotBlank() && live.id !in seen) {
+                seen.add(live.id)
+                merged.add(live)
+            }
+        }
+        return merged
+    }
+
+    /**
+     * Triggers a background refresh of all Supabase-backed free resources & guides.
+     * Returned lists are Compose state lists backed by the live server response and its on-device offline cache.
      */
     fun loadFreeResources(context: Context): Pair<List<SuccessStory>, List<ScholarshipOpportunity>> {
         FreeResourcesLive.refresh(context)

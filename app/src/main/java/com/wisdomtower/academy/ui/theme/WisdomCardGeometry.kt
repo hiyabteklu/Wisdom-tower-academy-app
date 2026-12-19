@@ -44,7 +44,7 @@ data class WisdomGridMetrics(
     val semesterTitleSp: TextUnit
 ) {
     companion object {
-        const val CARD_ASPECT_RATIO = 1f / 0.95f
+        const val CARD_ASPECT_RATIO = 1f / 0.88f
         const val HERO_ASPECT_RATIO = 1.31f
         const val HERO_IMAGE_FRACTION = 0.74f
         const val TOOL_TILE_ASPECT_RATIO = 1.67f
@@ -52,7 +52,7 @@ data class WisdomGridMetrics(
         const val CARD_TITLE_WEIGHT = 0.24f
         const val CARD_BUTTON_WEIGHT = 0.17f  // visual Open pill sits at ~13.5% with breathing room
 
-        fun fromWidth(width: Dp, scaleFactor: Float = UiScale.Compact.factor): WisdomGridMetrics {
+        fun fromWidth(width: Dp, scaleFactor: Float = UiScale.Fixed.factor): WisdomGridMetrics {
             val w = width.value.coerceAtLeast(320f)
             val margin = w * 0.024f
             val gap = w * 0.024f
@@ -92,7 +92,7 @@ data class WisdomGridMetrics(
 }
 
 val LocalWisdomGridMetrics = compositionLocalOf {
-    WisdomGridMetrics.fromWidth(520.dp, UiScale.Compact.factor)
+    WisdomGridMetrics.fromWidth(520.dp, UiScale.Fixed.factor)
 }
 
 @Composable

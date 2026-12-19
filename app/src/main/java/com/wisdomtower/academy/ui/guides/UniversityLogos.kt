@@ -3,11 +3,6 @@ package com.wisdomtower.academy.ui.guides
 // University logos (assets/university_logos/*.jpg) for the Universities tab: logo tile, new card header, logo strip.
 // Loaded with Coil from the APK assets, no new dependency. UNTESTED until the first branch build.
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
@@ -42,9 +36,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -55,9 +47,9 @@ import coil.compose.AsyncImage
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
-import com.wisdomtower.academy.ui.theme.WisdomAccentSky
-import com.wisdomtower.academy.ui.theme.WisdomAccentViolet
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlinx.coroutines.delay
@@ -159,71 +151,52 @@ fun UniversityLogoTile(
     }
 }
 
-/** Top of a university card: big logo with a soft pulsing glow, abbreviation, FEATURED, name, location. */
+/** Top of a university card: crisp logo tile, abbreviation, optional FEATURED mark, name, location. */
 @Composable
 fun UniversityCardHeader(uni: UniversityDetail) {
-    val accent = WisdomAccentSky
-    val transition = rememberInfiniteTransition(label = "uniLogoGlow")
-    val glow by transition.animateFloat(
-        initialValue = 0.30f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(animation = tween(1800), repeatMode = RepeatMode.Reverse),
-        label = "uniLogoGlowAlpha"
-    )
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.24f), WisdomAccentViolet.copy(alpha = 0.10f))))
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.45f)), shape)
+            .background(WisdomGlassFill)
+            .border(BorderStroke(1.dp, WisdomGlassBorder), shape)
             .padding(14.dp)
     ) {
         Text(
             text = uni.abbr,
             fontFamily = OutfitFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 56.sp,
-            color = WisdomInk.copy(alpha = 0.07f),
+            fontSize = 48.sp,
+            color = WisdomInk.copy(alpha = 0.05f),
             modifier = Modifier.align(Alignment.TopEnd)
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(78.dp)
-                        .graphicsLayer {
-                            scaleX = 1.35f
-                            scaleY = 1.35f
-                        }
-                        .background(Brush.radialGradient(listOf(accent.copy(alpha = glow), Color.Transparent)), CircleShape)
-                )
-                UniversityLogoTile(id = uni.id, abbr = uni.abbr, size = 78.dp, ring = accent)
-            }
+            UniversityLogoTile(id = uni.id, abbr = uni.abbr, size = 68.dp, ring = WisdomGlassBorder)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(accent.copy(alpha = 0.16f))
-                            .border(BorderStroke(1.dp, accent.copy(alpha = 0.45f)), CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(WisdomInk.copy(alpha = 0.07f))
+                            .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = uni.abbr,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = accent
+                            letterSpacing = 0.6.sp,
+                            color = WisdomInk
                         )
                     }
                     if (uni.featured) {
-                        Icon(Icons.Filled.Star, contentDescription = null, tint = WisdomAccentAmber, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Star, contentDescription = null, tint = WisdomAccentAmber, modifier = Modifier.size(15.dp))
                         Text(
                             text = "FEATURED",
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
+                            letterSpacing = 0.6.sp,
                             color = WisdomAccentAmber
                         )
                     }
@@ -231,20 +204,22 @@ fun UniversityCardHeader(uni: UniversityDetail) {
                 Text(
                     text = uni.name,
                     fontFamily = OutfitFontFamily,
-                    fontSize = 19.sp,
-                    lineHeight = 24.sp,
+                    fontSize = 18.sp,
+                    lineHeight = 23.sp,
                     fontWeight = FontWeight.Bold,
                     color = WisdomInk
                 )
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Filled.LocationOn, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = uni.location,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = UniSoftText
-                    )
+                if (uni.location.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Filled.LocationOn, contentDescription = null, tint = WisdomMuted, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = uni.location,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = UniSoftText
+                        )
+                    }
                 }
             }
         }
@@ -304,7 +279,7 @@ fun UniversityLogoMarquee(universities: List<UniversityDetail>, onPick: (String)
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    UniversityLogoTile(id = u.id, abbr = u.abbr, size = 58.dp, ring = WisdomAccentSky.copy(alpha = 0.6f), corner = 29.dp)
+                    UniversityLogoTile(id = u.id, abbr = u.abbr, size = 56.dp, ring = WisdomGlassBorder, corner = 28.dp)
                     Text(text = u.abbr, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = UniSoftText, maxLines = 1)
                 }
             }

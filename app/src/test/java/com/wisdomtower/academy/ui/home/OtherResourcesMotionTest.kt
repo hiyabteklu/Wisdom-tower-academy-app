@@ -1,70 +1,34 @@
 package com.wisdomtower.academy.ui.home
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class OtherResourcesMotionTest {
 
     @Test
-    fun cardInsideFocalBandIsNeutralAndUpright() {
-        val motion = computeSquareCardMotion(
-            itemOffsetPx = 200f,
-            itemSizePx = 200f,
-            viewportStartPx = 0f,
-            viewportEndPx = 1000f
-        )
-        assertEquals(1f, motion.scale, 0.0001f)
-        assertEquals(1f, motion.alpha, 0.0001f)
-        assertEquals(0f, motion.rotationYDeg, 0.0001f)
-        assertEquals(0f, motion.translationYFraction, 0.0001f)
-        assertEquals(0f, motion.parallaxFraction, 0.0001f)
+    fun formatResourceCountHandlesZeroSingularAndPlural() {
+        assertEquals("Guides", formatResourceCount(0, "guide", "guides", "Guides"))
+        assertEquals("1 story", formatResourceCount(1, "story", "stories", "Student stories"))
+        assertEquals("45 campuses", formatResourceCount(45, "campus", "campuses", "Directory"))
     }
 
     @Test
-    fun cardEnteringFromRightScalesDownAndTiltsNegatively() {
-        val motion = computeSquareCardMotion(
-            itemOffsetPx = 920f,
-            itemSizePx = 200f,
-            viewportStartPx = 0f,
-            viewportEndPx = 1000f
-        )
-        assertTrue(motion.scale in 0.90f..0.99f)
-        assertTrue(motion.alpha in 0.72f..0.99f)
-        assertTrue(motion.rotationYDeg < 0f)
-        assertTrue(motion.translationYFraction > 0f)
-        assertTrue(motion.parallaxFraction > 0f)
+    fun pairResourceTilesProducesEvenRowsAndMarksTrailingItem() {
+        val even = pairResourceTiles(listOf("a", "b", "c", "d"))
+        assertEquals(2, even.size)
+        assertEquals("a" to "b", even[0])
+        assertEquals("c" to "d", even[1])
+
+        val odd = pairResourceTiles(listOf("a", "b", "c"))
+        assertEquals(2, odd.size)
+        assertEquals("a" to "b", odd[0])
+        assertEquals("c", odd[1].first)
+        assertNull(odd[1].second)
     }
 
     @Test
-    fun cardExitingLeftMirrorsRightEntry() {
-        val right = computeSquareCardMotion(
-            itemOffsetPx = 900f,
-            itemSizePx = 200f,
-            viewportStartPx = 0f,
-            viewportEndPx = 1000f
-        )
-        val left = computeSquareCardMotion(
-            itemOffsetPx = -100f,
-            itemSizePx = 200f,
-            viewportStartPx = 0f,
-            viewportEndPx = 1000f
-        )
-        assertEquals(right.scale, left.scale, 0.001f)
-        assertEquals(right.alpha, left.alpha, 0.001f)
-        assertEquals(-right.rotationYDeg, left.rotationYDeg, 0.001f)
-        assertEquals(right.translationYFraction, left.translationYFraction, 0.001f)
-        assertEquals(-right.parallaxFraction, left.parallaxFraction, 0.001f)
-    }
-
-    @Test
-    fun degenerateViewportReturnsNeutral() {
-        val motion = computeSquareCardMotion(
-            itemOffsetPx = 0f,
-            itemSizePx = 0f,
-            viewportStartPx = 0f,
-            viewportEndPx = 0f
-        )
-        assertEquals(SquareCardMotion.Neutral, motion)
+    fun pairResourceTilesHandlesEmptyList() {
+        assertEquals(emptyList<Pair<String, String?>>(), pairResourceTiles(emptyList<String>()))
     }
 }

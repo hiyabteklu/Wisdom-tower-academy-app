@@ -162,7 +162,7 @@ fun codeCoverText(model: Any?): String? {
                 group == "special-packages" -> specialPackageLabel(parts, stem)
                 group == "course" -> COURSE_LABELS[stem] ?: words(stem)
                 group == "hubs" -> words(stem) + HUB_MARK + stem
-                group.startsWith("grade-") || group in setOf("remedial", "uat-hubs", "entrance", "entrance-subject", "entrance-year") ->
+                group.startsWith("grade-") || group in setOf("remedial", "uat-hubs", "entrance", "entrance-subject", "entrance-year", "coc") ->
                     webLabel(group, stem)
                 else -> words(stem)
             }
@@ -200,6 +200,11 @@ private fun webLabel(group: String, stem: String): String? = when {
         words(stem.replace(Regex("^g[0-9]+-"), "")) + "\nGRADE " + group.removePrefix("grade-")
     group == "remedial" -> words(stem) + "\nREMEDIAL"
     group == "uat-hubs" -> words(stem) + "\nUAT"
+    group == "coc" -> when (stem) {
+        "natural" -> "NATURAL SCIENCE\nCOC"
+        "social" -> "SOCIAL SCIENCE\nCOC"
+        else -> words(stem) + "\nCOC"
+    }
     group == "entrance" -> when (stem) {
         "natural" -> "NATURAL SCIENCE\nENTRANCE"
         "social" -> "SOCIAL SCIENCE\nENTRANCE"

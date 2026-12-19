@@ -2,8 +2,6 @@ package com.wisdomtower.academy.data.admin
 
 import android.content.Context
 import android.net.Uri
-import com.wisdomtower.academy.OfflineVault
-import com.wisdomtower.academy.data.content.LearningContentRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -46,7 +44,8 @@ class AdminContentInput(
     val storagePath: String?,
     val bodyMd: String?,
     val metaText: String,
-    val published: Boolean
+    val published: Boolean,
+    val sizeBytes: Long? = null
 )
 
 sealed class AdminContentResult {
@@ -113,12 +112,10 @@ object AdminContentRepository {
     /** The website's own hint for the hub, except where it talks about choosing a file (the app has no file chooser yet). */
     fun hubHint(hub: String): String = when (hub) {
         "books" ->
-            "Paste the Appwrite File ID of the PDF (upload it in Appwrite Console > Storage). " +
-                "Choosing a file on the phone is not in the app yet."
+            "Choose the PDF from your phone. It is paid until you unlock it."
         "life-savers" ->
-            "Life Savers are PAID. Upload the PDF into the PRIVATE bucket paid-pdfs (Appwrite Console > Storage > paid-pdfs), " +
-                "never into the public books bucket, then paste its File ID. The app saves it as appwrite-paid automatically. " +
-                "Choosing a file on the phone is not in the app yet."
+            "Choose the PDF from your phone. It is paid until you unlock it. " +
+                "Saved in the private bucket paid-pdfs as appwrite-paid automatically."
         "short-notes" ->
             "Markdown notes in the text box (Amharic OK). Images: paste image URLs in markdown. No file upload required."
         "videos" ->
@@ -191,12 +188,11 @@ object AdminContentRepository {
         storagePath != null && (storagePath.startsWith(APPWRITE_PREFIX) || storagePath.startsWith(APPWRITE_PAID_PREFIX))
 
     /**
-     * Security slice S5c: the hub `life-savers` holds PAID PDFs, which live in the private bucket. A free-style path
-     * `appwrite:<id>` coming from the editor becomes `appwrite-paid:<id>` there; every other hub and every other kind of
-     * path is left exactly as it is.
+     * Single Bucket (2026-12-19): every PDF lives in the private bucket `paid-pdfs`. Any `appwrite:<id>` path saved
+     * for a PDF row (`contentType == "pdf"`, or hubs `books` / `life-savers`) is rewritten to `appwrite-paid:<id>`.
      */
-    private fun paidIfNeeded(hub: String, storage: String): String =
-        if (hub == "life-savers" && storage.startsWith(APPWRITE_PREFIX)) {
+    private fun paidIfNeeded(contentType: String, hub: String, storage: String): String =
+        if ((contentType == "pdf" || hub == "books" || hub == "life-savers") && storage.startsWith(APPWRITE_PREFIX)) {
             APPWRITE_PAID_PREFIX + storage.substring(APPWRITE_PREFIX.length)
         } else {
             storage
@@ -304,15 +300,11 @@ object AdminContentRepository {
     suspend fun save(itemId: String, input: AdminContentInput, context: Context): GrantOutcome {
         val meta: JSONObject = parseMeta(input.metaText) ?: return GrantOutcome(false, "Meta JSON is invalid")
 
-        // Security S5c: a Life Savers file id is stored as appwrite-paid:<id> (private bucket), see paidIfNeeded.
-        val storage = paidIfNeeded(input.hub, input.storagePath?.trim().orEmpty())
+        // Single Bucket (2026-12-19): every PDF path is stored as appwrite-paid:<id> (private bucket).
+        val storage = paidIfNeeded(input.contentType, input.hub, input.storagePath?.trim().orEmpty())
         val bodyMd = input.bodyMd.orEmpty()
-        val sizeBytes = if (input.hub == "books" && storage.startsWith(APPWRITE_PREFIX)) {
-            withContext(Dispatchers.IO) {
-                val url = LearningContentRepository.appwriteViewUrl(storage)
-                if (url == null) 0L else OfflineVault.probeSizeOnline(context.applicationContext, url)
-            }.takeIf { it > 0L }
-        } else null
+        // Private files have no public URL to probe; store the file size reported on the phone (null is allowed).
+        val sizeBytes = input.sizeBytes?.takeIf { it > 0L }
         val body = JSONObject()
         body.put("package_id", input.packageId)
         body.put("scope_path", input.scopePath)
@@ -346,34 +338,6 @@ object AdminContentRepository {
         if (changed == 0) return GrantOutcome(false, "Not saved: item not found or no permission")
         return GrantOutcome(true, "Saved")
     }
-
-    /**
-     * Backfill old free book rows with a HEAD-only size check. Called when an admin opens the Books hub.
-     * It never downloads a PDF body.
-     */
-    suspend fun backfillBookSizes(context: Context): Int = withContext(Dispatchers.IO) {
-        val reply = AdminSupabase.get(
-            "learning_resources_admin?select=id,storage_path,size_bytes&hub=eq.books&size_bytes=is.null&order=sort_order.asc"
-        )
-        if (!reply.ok) return@withContext 0
-        val rows = try { JSONArray(reply.body) } catch (e: Exception) { return@withContext 0 }
-        var updated = 0
-        for (i in 0 until rows.length()) {
-            val row = rows.optJSONObject(i) ?: continue
-            val id = row.optString("id").takeIf { it.isNotBlank() } ?: continue
-            val path = row.optString("storage_path").takeIf { it.startsWith(APPWRITE_PREFIX) } ?: continue
-            val url = LearningContentRepository.appwriteViewUrl(path) ?: continue
-            val size = OfflineVault.probeSizeOnline(context.applicationContext, url)
-            if (size <= 0L) continue
-            val patch = AdminSupabase.patch(
-                "learning_resources?id=eq." + Uri.encode(id) + "&select=id",
-                JSONObject().put("size_bytes", size).toString()
-            )
-            if (patch.ok && runCatching { JSONArray(patch.body).length() }.getOrDefault(0) > 0) updated++
-        }
-        updated
-    }
-
 
     suspend fun delete(itemId: String): GrantOutcome {
         // Security S4: id column only back, same reason as in save().

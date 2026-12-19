@@ -21,11 +21,17 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Thrown when the server refuses a PAID file (locked, package required, or the student is not signed in).
- * It is an [IllegalStateException], so every existing `catch (e: Exception)` of the PDF screens treats it as a
- * plain failure; a screen that wants a better text can catch it first and show [message].
+ * Thrown when the server refuses a private PDF (locked with gate `package_required`/`coming_soon`,
+ * `device_not_active`, `update_required`, `not_signed_in`, or `not_found` / `not_paid_file`).
+ * It is an [IllegalStateException], so existing `catch (e: Exception)` blocks still treat it as a plain failure;
+ * [PdfReaderScreen] reads [status], [gate], and [minVersionCode] to show the matching state.
  */
-class BookLockedException(message: String) : IllegalStateException(message)
+class BookLockedException(
+    message: String,
+    val status: String = "locked",
+    val gate: String? = null,
+    val minVersionCode: Int? = null
+) : IllegalStateException(message)
 
 /**
  * Reads the learning content (books, notes, flashcards, question banks, exams) straight from the SAME
@@ -97,6 +103,8 @@ object LearningContentRepository {
     private const val LOCKED_MESSAGE = "This material is locked. Unlock it with your package or ask the admin."
     private const val DEVICE_NOT_ACTIVE_MESSAGE = "This account is registered on another device. Contact Wisdom Tower Academy support to request a device reset."
     private const val SIGN_IN_MESSAGE = "Sign in to open this paid file."
+    const val BOOK_UNAVAILABLE_MESSAGE = "This book is not available right now."
+    const val UPDATE_REQUIRED_MESSAGE = "Please update Wisdom Tower Academy to continue opening this material."
 
     /** `storage_path` prefix of a paid PDF in the private Appwrite bucket (free books use `appwrite:`). */
     private const val PAID_PATH_PREFIX = "appwrite-paid:"
@@ -147,7 +155,6 @@ object LearningContentRepository {
         "gltr1012" to "global-trends"
     )
     private val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-    private val APPWRITE_ID_REGEX = Regex("^[A-Za-z0-9._-]{1,64}$")
 
     private val supabaseUrl: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_URL.trim().trimEnd('/')
     private val anonKey: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY.trim()
@@ -368,13 +375,12 @@ object LearningContentRepository {
         }
 
     /**
-     * The address of a book file, or null when [storagePath] is not a file path:
-     *  - `appwrite:<FILE_ID>` (free book, public bucket): the plain Appwrite address (same URL the website's
-     *    `/api/content/pdf` proxy reads). Uses only the public `NEXT_PUBLIC_APPWRITE_*` values from BuildConfig.
-     *  - `appwrite-paid:<FILE_ID>` (paid PDF, private bucket, security slice S5b): NOT a real address but the marker
-     *    `wtpaid://<FILE_ID>` ([PAID_URL_PREFIX]); [BookFileStore.ensureFile] turns it into a real short-lived
-     *    address through [paidBookUrl] when the file has to be downloaded.
-     * The id may be followed by `|...`; that part is cut off.
+     * Single Bucket (2026-12-19): every PDF lives in the private Appwrite bucket `paid-pdfs` and is stored as
+     * `appwrite-paid:<FILE_ID>`. For those paths this returns the marker [PAID_URL_PREFIX] (`wtpaid://`);
+     * [BookFileStore.ensureFile] swaps the marker for a short-lived link from [paidBookUrl] only when downloading.
+     *
+     * Legacy `appwrite:<FILE_ID>` paths no longer have a public file (the old public Books bucket was deleted).
+     * Never build a public URL from `BuildConfig` for them; return null so callers show [BOOK_UNAVAILABLE_MESSAGE].
      */
     fun appwriteViewUrl(storagePath: String?): String? {
         if (storagePath == null) return null
@@ -383,14 +389,7 @@ object LearningContentRepository {
             // BookFileStore uses the resource UUID to request a short-lived URL from book-url.
             return PAID_URL_PREFIX
         }
-        if (!storagePath.startsWith("appwrite:")) return null
-        val fileId = storagePath.removePrefix("appwrite:").substringBefore('|').trim()
-        if (!APPWRITE_ID_REGEX.matches(fileId)) return null
-        val endpoint = BuildConfig.NEXT_PUBLIC_APPWRITE_ENDPOINT.trim().trimEnd('/')
-        val project = BuildConfig.NEXT_PUBLIC_APPWRITE_PROJECT_ID.trim()
-        val bucket = BuildConfig.NEXT_PUBLIC_APPWRITE_BUCKET_ID.trim()
-        if (endpoint.isEmpty() || project.isEmpty() || bucket.isEmpty()) return null
-        return "$endpoint/storage/buckets/$bucket/files/$fileId/view?project=$project"
+        return null
     }
 
     /**
@@ -403,10 +402,10 @@ object LearningContentRepository {
      * network trouble (the caller shows its "check your internet" text), IllegalStateException for anything else.
      */
     suspend fun paidBookUrl(resourceId: String): String = withContext(Dispatchers.IO) {
-        if (!UUID_REGEX.matches(resourceId)) throw IllegalStateException("Bad file id")
+        if (!UUID_REGEX.matches(resourceId)) throw BookLockedException(BOOK_UNAVAILABLE_MESSAGE, status = "not_found")
         AuthStateManager.refreshIfNeeded()
         val token = AuthStateManager.currentUser.value?.accessToken
-        if (token.isNullOrBlank()) throw BookLockedException(SIGN_IN_MESSAGE)
+        if (token.isNullOrBlank()) throw BookLockedException(SIGN_IN_MESSAGE, status = "not_signed_in")
 
         var reply = callBookUrl(resourceId, token)
         if (reply.first == 401 && AuthStateManager.refreshIfNeeded(force = true)) {
@@ -420,9 +419,23 @@ object LearningContentRepository {
                 val url = answer?.optString("url").orEmpty()
                 if (url.startsWith("https://")) url else throw IllegalStateException("Bad file address")
             }
-            reply.first == 401 -> throw BookLockedException(SIGN_IN_MESSAGE)
-            status == "device_not_active" -> throw BookLockedException(DEVICE_NOT_ACTIVE_MESSAGE)
-            reply.first == 403 || status == "locked" -> throw BookLockedException(LOCKED_MESSAGE)
+            reply.first == 401 || status == "not_signed_in" ->
+                throw BookLockedException(SIGN_IN_MESSAGE, status = "not_signed_in")
+            status == "device_not_active" ->
+                throw BookLockedException(DEVICE_NOT_ACTIVE_MESSAGE, status = "device_not_active")
+            status == "update_required" || reply.first == 426 ->
+                throw BookLockedException(
+                    UPDATE_REQUIRED_MESSAGE,
+                    status = "update_required",
+                    minVersionCode = answer?.optInt("min_version_code")?.takeIf { it > 0 }
+                )
+            status == "not_found" || status == "not_paid_file" || reply.first == 404 ->
+                throw BookLockedException(BOOK_UNAVAILABLE_MESSAGE, status = "not_found")
+            reply.first == 403 || status == "locked" -> {
+                val gate = answer?.optString("gate").takeUnless { it.isNullOrBlank() }
+                val message = if (gate == "coming_soon") ContentAccess.COMING_SOON_BODY else LOCKED_MESSAGE
+                throw BookLockedException(message, status = "locked", gate = gate)
+            }
             else -> {
                 Log.w(TAG, "book-url failed: HTTP ${reply.first}")
                 throw IllegalStateException("HTTP ${reply.first}")
@@ -433,7 +446,12 @@ object LearningContentRepository {
     sealed class PaidBookAccessCheck {
         object Allowed : PaidBookAccessCheck()
         object Unavailable : PaidBookAccessCheck()
-        data class Denied(val message: String) : PaidBookAccessCheck()
+        data class Denied(
+            val message: String,
+            val status: String = "locked",
+            val gate: String? = null,
+            val minVersionCode: Int? = null
+        ) : PaidBookAccessCheck()
     }
 
     /**
@@ -443,12 +461,16 @@ object LearningContentRepository {
      * and a successful server check are required; an unavailable check must not silently bypass revocation.
      */
     suspend fun checkPaidBookAccess(context: Context, resourceId: String): PaidBookAccessCheck = withContext(Dispatchers.IO) {
-        if (!UUID_REGEX.matches(resourceId)) return@withContext PaidBookAccessCheck.Denied("This material is no longer available.")
+        if (!UUID_REGEX.matches(resourceId)) {
+            return@withContext PaidBookAccessCheck.Denied(BOOK_UNAVAILABLE_MESSAGE, status = "not_found")
+        }
         if (!hasValidatedNetwork(context)) return@withContext PaidBookAccessCheck.Unavailable
         try {
             AuthStateManager.refreshIfNeeded()
             var token = AuthStateManager.currentUser.value?.accessToken
-            if (token.isNullOrBlank()) return@withContext PaidBookAccessCheck.Denied(SIGN_IN_MESSAGE)
+            if (token.isNullOrBlank()) {
+                return@withContext PaidBookAccessCheck.Denied(SIGN_IN_MESSAGE, status = "not_signed_in")
+            }
 
             var reply = callBookUrl(resourceId, token, fastAccessHttp, checkOnly = true)
             if (reply.first == 401 && AuthStateManager.refreshIfNeeded(force = true)) {
@@ -459,22 +481,34 @@ object LearningContentRepository {
             val status = answer?.optString("status").orEmpty()
             when {
                 reply.first in 200..299 && status == "ok" -> PaidBookAccessCheck.Allowed
-                status == "locked" -> PaidBookAccessCheck.Denied(LOCKED_MESSAGE)
-                status == "device_not_active" -> PaidBookAccessCheck.Denied(DEVICE_NOT_ACTIVE_MESSAGE)
-                status == "update_required" -> PaidBookAccessCheck.Denied(
-                    "Please update Wisdom Tower Academy to continue opening this material."
-                )
+                reply.first == 401 || status == "not_signed_in" ->
+                    PaidBookAccessCheck.Denied(SIGN_IN_MESSAGE, status = "not_signed_in")
+                status == "locked" || (reply.first == 403 && status != "device_not_active") -> {
+                    val gate = answer?.optString("gate").takeUnless { it.isNullOrBlank() }
+                    val message = if (gate == "coming_soon") ContentAccess.COMING_SOON_BODY else LOCKED_MESSAGE
+                    PaidBookAccessCheck.Denied(message, status = "locked", gate = gate)
+                }
+                status == "device_not_active" ->
+                    PaidBookAccessCheck.Denied(DEVICE_NOT_ACTIVE_MESSAGE, status = "device_not_active")
+                status == "update_required" || reply.first == 426 ->
+                    PaidBookAccessCheck.Denied(
+                        UPDATE_REQUIRED_MESSAGE,
+                        status = "update_required",
+                        minVersionCode = answer?.optInt("min_version_code")?.takeIf { it > 0 }
+                    )
                 status == "not_found" || status == "not_paid_file" || reply.first == 404 ->
-                    PaidBookAccessCheck.Denied("This material is no longer available.")
+                    PaidBookAccessCheck.Denied(BOOK_UNAVAILABLE_MESSAGE, status = "not_found")
                 else -> PaidBookAccessCheck.Denied(
-                    "We couldn't verify access to this saved material. Check your connection and try again."
+                    "We couldn't verify access to this saved material. Check your connection and try again.",
+                    status = "error"
                 )
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             PaidBookAccessCheck.Denied(
-                "We couldn't verify access to this saved material. Check your connection and try again."
+                "We couldn't verify access to this saved material. Check your connection and try again.",
+                status = "error"
             )
         }
     }

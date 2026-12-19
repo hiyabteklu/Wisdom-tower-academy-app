@@ -31,41 +31,36 @@ import androidx.compose.ui.unit.sp
 enum class UiScale(val key: String, val label: String, val factor: Float) {
     Mini("mini", "Mini", 0.5f),
     Compact("compact", "Compact", 0.75f),
+    Medium("medium", "Medium", 0.875f),
     Classic("classic", "Classic", 1.0f);
 
     companion object {
-        fun fromKey(raw: String?): UiScale =
-            values().firstOrNull { it.key == raw } ?: Compact
+        val Fixed: UiScale = Medium
+
+        fun fromKey(raw: String?): UiScale = Fixed
     }
 }
 
 object AppUiScale {
-    private const val PREFS = "wta_display_prefs"
-    private const val KEY = "ui_scale"
-
     private var initialized = false
 
-    var selected: UiScale by mutableStateOf(UiScale.Compact)
+    // Fixed medium display size (between Compact 0.75 and Classic 1.0) with no user-facing toggle.
+    var selected: UiScale by mutableStateOf(UiScale.Fixed)
         private set
 
     fun init(context: Context) {
         if (initialized) return
         initialized = true
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-        selected = UiScale.fromKey(raw)
+        selected = UiScale.Fixed
     }
 
     fun select(context: Context, scale: UiScale) {
         initialized = true
-        selected = scale
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY, scale.key)
-            .apply()
+        selected = UiScale.Fixed
     }
 }
 
-val LocalUiScale = compositionLocalOf { UiScale.Compact }
+val LocalUiScale = compositionLocalOf { UiScale.Fixed }
 
 /**
  * Converts a desired physical dp size (e.g. 44.dp touch target) into scaled dp under [LocalUiScale],
