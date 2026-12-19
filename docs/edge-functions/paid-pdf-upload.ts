@@ -9,6 +9,10 @@
 //   Headers: x-file-name, x-total-size, x-chunk-start, x-upload-id (empty on the first chunk),
 //            x-target (IGNORED: older app builds still send "books"; they now land in the private bucket)
 // Answer: { status: "ok", file_id, done }
+//
+// 2026-12-19 fix: a file that fits in ONE chunk is sent to Appwrite as a plain upload (no Content-Range),
+// exactly like the Appwrite console does. Content-Range is only sent for real multi-chunk uploads.
+// Appwrite's error type AND message are now logged (never the key) to make failures diagnosable.
 
 const APPWRITE_ENDPOINT = "https://fra.cloud.appwrite.io/v1";
 const APPWRITE_PROJECT = "6aa9363c000f7ad5ebf7";
@@ -107,8 +111,10 @@ Deno.serve(async (req: Request) => {
   const headers: Record<string, string> = {
     "X-Appwrite-Project": APPWRITE_PROJECT,
     "X-Appwrite-Key": appwriteKey,
-    "Content-Range": `bytes ${start}-${end}/${total}`,
   };
+  // Whole file in one chunk: plain upload, like the Appwrite console. Otherwise a real chunked upload.
+  const singleChunk = start === 0 && end + 1 === total;
+  if (!singleChunk) headers["Content-Range"] = `bytes ${start}-${end}/${total}`;
   if (uploadId) headers["x-appwrite-id"] = uploadId;
 
   const res = await fetch(`${APPWRITE_ENDPOINT}/storage/buckets/${PAID_BUCKET}/files`, {
@@ -117,10 +123,15 @@ Deno.serve(async (req: Request) => {
     body: form,
   });
   if (!res.ok) {
-    // Log only the status and Appwrite's error type (never the key, never the full body).
+    // Log only the status, Appwrite's error type and message (never the key).
     let kind = "";
-    try { kind = String((await res.json())?.type ?? ""); } catch (_) { /* ignore */ }
-    console.error("paid-pdf-upload: appwrite http", res.status, kind);
+    let msg = "";
+    try {
+      const err = await res.json();
+      kind = String(err?.type ?? "");
+      msg = String(err?.message ?? "").slice(0, 200);
+    } catch (_) { /* ignore */ }
+    console.error("paid-pdf-upload: appwrite http", res.status, kind, msg, singleChunk ? "single" : "chunked", total);
     return json({ status: "error", message: "Could not store the file" }, 502);
   }
   const out = await res.json();
