@@ -46,6 +46,7 @@ import com.wisdomtower.academy.BrandSplashLoader
 import com.wisdomtower.academy.data.content.AiTutorRepository
 import com.wisdomtower.academy.data.content.ContentItemResult
 import com.wisdomtower.academy.data.content.LearningContentRepository
+import com.wisdomtower.academy.data.content.LearningProgressRepository
 import com.wisdomtower.academy.data.content.TutorEvent
 import com.wisdomtower.academy.data.sync.StudyTelemetryBatcher
 import com.wisdomtower.academy.ui.theme.AppBackdrop
