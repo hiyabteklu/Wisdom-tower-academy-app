@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -221,7 +221,7 @@ fun StatusRangePanel(
             for (k in RgKind.values()) {
                 val selected = k == kind
                 val pillBg by animateColorAsState(
-                    targetValue = if (selected) ResourceAccents.BrandCyan.copy(alpha = if (AppThemeMode.isDark) 0.24f else 0.18f) else Color.Transparent,
+                    targetValue = if (selected) RgSky.copy(alpha = if (AppThemeMode.isDark) 0.16f else 0.14f) else Color.Transparent,
                     animationSpec = tween(if (reduceMotion) 0 else 220),
                     label = "rgTabBg"
                 )
@@ -234,10 +234,10 @@ fun StatusRangePanel(
                     modifier = Modifier
                         .weight(1f)
                         .wisdomTouchFeel()
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(pillBg)
                         .then(
-                            if (selected) Modifier.border(BorderStroke(1.dp, ResourceAccents.BrandCyan.copy(alpha = 0.45f)), RoundedCornerShape(11.dp))
+                            if (selected) Modifier.border(BorderStroke(1.dp, RgSky.copy(alpha = 0.36f)), RoundedCornerShape(10.dp))
                             else Modifier
                         )
                         .clickable { kind = k }
@@ -296,18 +296,16 @@ fun StatusRangePanel(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(50))
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(3.dp))
                             .background(RgTrack)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(barAnim.value.coerceIn(0f, 1f))
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    Brush.horizontalGradient(listOf(ResourceAccents.BrandCyan, RgEmerald))
-                                )
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(RgSky)
                         )
                     }
                     Text(
@@ -322,7 +320,8 @@ fun StatusRangePanel(
                         BarChartEntry(
                             label = bar.label,
                             value = bar.seconds.toFloat(),
-                            highlighted = bar.highlighted
+                            highlighted = bar.highlighted,
+                            focusValue = bar.focusSeconds.toFloat()
                         )
                     }
                 }
@@ -332,14 +331,25 @@ fun StatusRangePanel(
                     (goalSec.toFloat() / maxOf(maxBar, goalSec)).coerceIn(0.05f, 0.96f)
                 } else null
 
-                AnimatedBarChart(
-                    entries = entries,
-                    height = 132.dp,
-                    barColor = ResourceAccents.BrandCyan,
-                    barColorEnd = ResourceAccents.BrandTeal,
-                    goalFraction = goalFrac,
-                    goalLabel = if (goalFrac != null) "Goal ${dailyGoalMinutes}m" else null
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AnimatedBarChart(
+                        entries = entries,
+                        height = 132.dp,
+                        barColor = RgSky,
+                        focusColor = RgEmerald,
+                        goalColor = WisdomAccentAmber,
+                        goalFraction = goalFrac,
+                        goalLabel = if (goalFrac != null) "Goal ${dailyGoalMinutes}m" else null
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RgLegendItem(color = RgEmerald, label = "Focus")
+                        RgLegendItem(color = RgSky, label = "Other study time")
+                        if (goalFrac != null) RgLegendItem(color = WisdomAccentAmber, label = "Daily goal")
+                    }
+                }
             }
 
             // Animated Focus bar + synced percentage
@@ -379,19 +389,17 @@ fun StatusRangePanel(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(50))
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(3.dp))
                         .background(RgTrack)
                 ) {
                     if (focusKnown) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(focusAnim.value.coerceIn(0f, 1f))
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    Brush.horizontalGradient(listOf(RgEmerald, Color(0xFF10B981)))
-                                )
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(RgEmerald)
                         )
                     }
                 }
@@ -428,6 +436,19 @@ fun StatusRangePanel(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun RgLegendItem(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(color)
+        )
+        Text(label, fontSize = 10.sp, color = RgMuted)
     }
 }
 

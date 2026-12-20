@@ -25,36 +25,50 @@ import androidx.compose.ui.unit.dp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 
 /**
- * The splash loader (neon rings, spinning gear ticks, animated brand logo in the middle) as a public composable, so
- * any screen can use the same loading animation as the app start. It is an exact copy of `CustomCenteredLoader` /
- * `FuturisticGearRings` in `MainActivity.kt` (those stay private there and are untouched). No text, no percent, no
- * card: draw it on top of whatever background the screen has.
- *
- * D7a (docs/DAY_MODE_PLAN.md, owner order 2026-10-19): by day the bright neon cyan (00E5FF) is almost invisible on the
- * ivory page, so the rings, ticks and arcs use the deep day colours of the Ivory & Navy palette (teal 0B7285, sky 0369A1,
- * indigo 4338CA, the same values as `WisdomLightPalette`). At night every colour below is the old literal, so night is
- * unchanged. The logo in the middle ([BrandLoader], the packed GIF) is not changed by this slice.
- *
- * The launch screen (`AcademyLaunchScreen`) now lives in LaunchScreen.kt (splash redesign S1).
+ * Refined brand splash loader with subtle low-opacity silver and muted green hairline rings
+ * surrounding the animated brand logo. Adapts cleanly to Night, Transparent, and Day modes.
  */
 @Composable
 fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
     val brandSize = size * (64f / 110f)
-    // Read while composing, so the loader follows the Day / Night switch.
     val isDark = AppThemeMode.isDark
-    val ringHairline = if (isDark) Color(0x3300E5FF) else Color(0x330B7285)
-    val tickEven = if (isDark) Color(0xFF00E5FF) else Color(0xFF0B7285)
-    val tickOdd = if (isDark) Color(0xFF38BDF8) else Color(0xFF0369A1)
+
+    val ringHairline = if (isDark) Color(0xFFE2E8F0).copy(alpha = 0.14f) else Color(0xFF334155).copy(alpha = 0.16f)
+    val tickEven = if (isDark) Color(0xFFCBD5E1).copy(alpha = 0.42f) else Color(0xFF475569).copy(alpha = 0.45f)
+    val tickOdd = if (isDark) Color(0xFF34D399).copy(alpha = 0.30f) else Color(0xFF059669).copy(alpha = 0.32f)
+
     val outerArcColors = if (isDark) {
-        listOf(Color(0x0000E5FF), Color(0x5500E5FF), Color(0xFF00E5FF), Color(0xFF38BDF8))
+        listOf(
+            Color.Transparent,
+            Color(0xFFCBD5E1).copy(alpha = 0.22f),
+            Color(0xFFE2E8F0).copy(alpha = 0.58f),
+            Color(0xFF34D399).copy(alpha = 0.42f)
+        )
     } else {
-        listOf(Color(0x000B7285), Color(0x550B7285), Color(0xFF0B7285), Color(0xFF0369A1))
+        listOf(
+            Color.Transparent,
+            Color(0xFF64748B).copy(alpha = 0.24f),
+            Color(0xFF334155).copy(alpha = 0.55f),
+            Color(0xFF059669).copy(alpha = 0.45f)
+        )
     }
+
     val innerArcColors = if (isDark) {
-        listOf(Color(0x00818CF8), Color(0x55818CF8), Color(0xFF818CF8), Color(0xFF00E5FF))
+        listOf(
+            Color.Transparent,
+            Color(0xFF94A3B8).copy(alpha = 0.18f),
+            Color(0xFF34D399).copy(alpha = 0.32f),
+            Color(0xFFCBD5E1).copy(alpha = 0.45f)
+        )
     } else {
-        listOf(Color(0x004338CA), Color(0x554338CA), Color(0xFF4338CA), Color(0xFF0B7285))
+        listOf(
+            Color.Transparent,
+            Color(0xFF94A3B8).copy(alpha = 0.20f),
+            Color(0xFF059669).copy(alpha = 0.35f),
+            Color(0xFF475569).copy(alpha = 0.48f)
+        )
     }
+
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
@@ -64,7 +78,7 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(750, easing = LinearEasing),
+                animation = tween(1500, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "fastSpin"
@@ -73,7 +87,7 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(850, easing = LinearEasing),
+                animation = tween(2200, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "gearSpin"
@@ -82,21 +96,21 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
             initialValue = 360f,
             targetValue = 0f,
             animationSpec = infiniteRepeatable(
-                animation = tween(950, easing = LinearEasing),
+                animation = tween(1800, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "counterSpin"
         )
 
         val numTicks = 16
-        val tickInnerRatio = 0.68f
-        val tickOuterRatio = 0.88f
-        val tickWidth = 3.dp
+        val tickInnerRatio = 0.70f
+        val tickOuterRatio = 0.85f
+        val tickWidth = 2.dp
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val centerOffset = Offset(this.size.width / 2f, this.size.height / 2f)
             val outerRadius = this.size.width / 2f - 3.dp.toPx()
-            val innerRadius = outerRadius * 0.62f
+            val innerRadius = outerRadius * 0.63f
             val rGearInner = outerRadius * tickInnerRatio
             val rGearOuter = outerRadius * tickOuterRatio
             val tickPx = tickWidth.toPx()
@@ -128,21 +142,21 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
             drawArc(
                 brush = Brush.sweepGradient(outerArcColors),
                 startAngle = fastSpin,
-                sweepAngle = 270f,
+                sweepAngle = 250f,
                 useCenter = false,
                 topLeft = Offset(centerOffset.x - outerRadius, centerOffset.y - outerRadius),
                 size = Size(outerRadius * 2, outerRadius * 2),
-                style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
             )
 
             drawArc(
                 brush = Brush.sweepGradient(innerArcColors),
                 startAngle = counterSpin,
-                sweepAngle = 220f,
+                sweepAngle = 200f,
                 useCenter = false,
                 topLeft = Offset(centerOffset.x - innerRadius, centerOffset.y - innerRadius),
                 size = Size(innerRadius * 2, innerRadius * 2),
-                style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
             )
         }
 

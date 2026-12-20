@@ -260,8 +260,8 @@ fun StatusDayPanel(
         AnimatedBarChart(
             entries = entries,
             height = 120.dp,
-            barColor = ResourceAccents.BrandCyan,
-            barColorEnd = ResourceAccents.BrandTeal,
+            barColor = SdSky,
+            goalColor = SdAmber,
             goalFraction = goalFrac,
             goalLabel = if (goalFrac != null) "Goal ${goal}m" else null
         )

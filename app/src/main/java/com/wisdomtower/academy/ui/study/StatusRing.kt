@@ -32,8 +32,8 @@ internal fun statusRingColor(pct: Int?): Color = when {
 
 /**
  * Animated circular gauge powered by [AnimatedGauge]:
- * - Sweeps smoothly over 1050ms with decelerate curve and rounded stroke caps
- * - Soft outer glow + synchronized tabular count-up digits
+ * - Sweeps smoothly over 1050ms with decelerate curve and crisp clean stroke (no outer glow)
+ * - Synchronized tabular count-up digits
  * - Animates from old→new value on refresh (never resets to 0)
  * - Respects `LocalReduceMotion`
  */

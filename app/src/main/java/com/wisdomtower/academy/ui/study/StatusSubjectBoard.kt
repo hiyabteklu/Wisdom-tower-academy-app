@@ -418,7 +418,11 @@ private fun ViewFullProgressButton(
         }
     }
 
-    val shape = RoundedCornerShape(16.dp)
+    val isDark = com.wisdomtower.academy.ui.theme.AppThemeMode.isDark
+    val shape = RoundedCornerShape(14.dp)
+    val btnFill = if (isDark) Color.White.copy(alpha = 0.09f) else WisdomInk.copy(alpha = 0.08f)
+    val btnBorder = if (isDark) Color.White.copy(alpha = 0.22f) else WisdomInk.copy(alpha = 0.18f)
+    val btnInk = WisdomInk
     val description = if (expanded) "Hide full progress details" else "View full progress: weekly chart, focus and streak"
 
     Column(
@@ -435,16 +439,12 @@ private fun ViewFullProgressButton(
                     scaleY = scale
                 }
                 .clip(shape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(ResourceAccents.BrandCyan, ResourceAccents.BrandTeal)
-                    )
-                )
-                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)), shape)
+                .background(btnFill)
+                .border(BorderStroke(1.dp, btnBorder), shape)
                 .semantics { contentDescription = description }
                 .clickable(
                     interactionSource = interaction,
-                    indication = ripple(color = Color.White.copy(alpha = 0.30f)),
+                    indication = ripple(color = if (isDark) Color.White.copy(alpha = 0.18f) else WisdomInk.copy(alpha = 0.12f)),
                     role = Role.Button,
                     onClick = {
                         performWisdomHaptic(view, WisdomHaptic.Tick)
@@ -461,7 +461,7 @@ private fun ViewFullProgressButton(
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = 0.28f),
+                                Color.White.copy(alpha = if (isDark) 0.14f else 0.24f),
                                 Color.Transparent
                             ),
                             start = Offset(startX, 0f),
@@ -477,19 +477,19 @@ private fun ViewFullProgressButton(
                 Icon(
                     imageVector = Icons.Filled.BarChart,
                     contentDescription = null,
-                    tint = Color(0xFF06202B),
+                    tint = btnInk,
                     modifier = Modifier.size(19.dp)
                 )
                 Text(
                     text = if (expanded) "Hide full progress" else "View full progress",
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF06202B)
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = btnInk
                 )
                 Icon(
                     imageVector = Icons.Filled.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = Color(0xFF06202B),
+                    tint = btnInk,
                     modifier = Modifier
                         .size(20.dp)
                         .rotate(chevronRotation)

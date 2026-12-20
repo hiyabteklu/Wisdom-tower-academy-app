@@ -519,23 +519,26 @@ private fun GuideTabRow(
             val selected = slug == activeSlug
             val accent = ResourceAccents.forKey(slug)
             val edge by animateColorAsState(
-                targetValue = if (selected) accent.activeStart.copy(alpha = 0.65f) else WisdomGlassBorder,
+                targetValue = if (selected) {
+                    if (AppThemeMode.isDark) Color.White.copy(alpha = 0.32f) else WisdomInk.copy(alpha = 0.28f)
+                } else WisdomGlassBorder,
                 animationSpec = tween(200),
                 label = "guideTabEdge"
             )
             val fg by animateColorAsState(
-                targetValue = if (selected) accent.onGradient else GuideSoftColor,
+                targetValue = if (selected) WisdomInk else GuideSoftColor,
                 animationSpec = tween(200),
                 label = "guideTabFg"
             )
-            val shape = RoundedCornerShape(13.dp)
+            val shape = RoundedCornerShape(12.dp)
             Row(
                 modifier = Modifier
                     .softClickable { onSelect(slug) }
                     .clip(shape)
-                    .then(
-                        if (selected) Modifier.background(accent.gradient())
-                        else Modifier.background(WisdomGlassFill)
+                    .background(
+                        if (selected) {
+                            if (AppThemeMode.isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.10f)
+                        } else WisdomGlassFill
                     )
                     .border(BorderStroke(1.dp, edge), shape)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -545,7 +548,7 @@ private fun GuideTabRow(
                 Icon(
                     imageVector = guideIcon(slug),
                     contentDescription = null,
-                    tint = if (selected) fg else accent.readableInk,
+                    tint = if (selected) WisdomInk else accent.readableInk,
                     modifier = Modifier.size(17.dp)
                 )
                 Text(
@@ -1078,8 +1081,9 @@ private fun ModularGuideItemCard(
     onOpenUrl: (String) -> Unit
 ) {
     val isAvoid = item.sectionType.equals("avoid", ignoreCase = true)
-    val cardAccentColor = if (isAvoid) WisdomAccentRose else accent.activeStart
-    val headingAccent = if (isAvoid) WisdomAccentRose else WisdomInk
+    val avoidInk = if (AppThemeMode.isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+    val cardAccentColor = if (isAvoid) avoidInk else accent.activeStart
+    val headingAccent = WisdomInk
     val shape = RoundedCornerShape(CardCorner)
 
     Box(
@@ -1091,27 +1095,27 @@ private fun ModularGuideItemCard(
             .border(
                 BorderStroke(
                     1.dp,
-                    if (isAvoid) SolidColor(WisdomAccentRose.copy(alpha = 0.35f)) else accent.borderBrush()
+                    if (isAvoid) SolidColor(avoidInk.copy(alpha = 0.24f)) else accent.borderBrush()
                 ),
                 shape
             )
     ) {
-        // Vertical left accent bar distinguishing each guide card clearly
+        // Subtle vertical left accent bar distinguishing each guide card
         Box(
             modifier = Modifier
-                .width(4.dp)
+                .width(3.dp)
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        if (isAvoid) listOf(WisdomAccentRose, WisdomAccentRose.copy(alpha = 0.45f))
-                        else listOf(accent.activeStart, accent.activeEnd.copy(alpha = 0.55f))
+                        if (isAvoid) listOf(avoidInk.copy(alpha = 0.55f), avoidInk.copy(alpha = 0.22f))
+                        else listOf(accent.activeStart.copy(alpha = 0.55f), accent.activeEnd.copy(alpha = 0.25f))
                     )
                 )
         )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -1120,7 +1124,7 @@ private fun ModularGuideItemCard(
             ) {
                 CountPill(
                     text = item.step.ifBlank { "%02d".format(indexNumber) },
-                    accent = if (isAvoid) ResourceAccents.SuccessStories else accent,
+                    accent = accent,
                     filled = true
                 )
                 if (item.category.isNotBlank()) {
@@ -1129,7 +1133,7 @@ private fun ModularGuideItemCard(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.7.sp,
-                        color = if (isAvoid) WisdomAccentRose else cardAccentColor,
+                        color = if (isAvoid) avoidInk else cardAccentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1147,13 +1151,13 @@ private fun ModularGuideItemCard(
                 )
             }
 
-            // Highlighted callout/quote block with subtle tint, left line, and lightbulb icon
+            // Highlighted callout/quote block with subtle tint and lightbulb icon
             if (item.highlight.isNotBlank()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(cardAccentColor.copy(alpha = if (AppThemeMode.isDark) 0.14f else 0.09f))
+                        .background(cardAccentColor.copy(alpha = if (AppThemeMode.isDark) 0.10f else 0.08f))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.Top
@@ -1161,7 +1165,7 @@ private fun ModularGuideItemCard(
                     Icon(
                         imageVector = Icons.Filled.Lightbulb,
                         contentDescription = null,
-                        tint = if (isAvoid) WisdomAccentRose else accent.readableInk,
+                        tint = if (isAvoid) avoidInk else accent.readableInk,
                         modifier = Modifier.padding(top = 2.dp).size(16.dp)
                     )
                     Text(
@@ -1795,8 +1799,8 @@ private fun DepartmentDetailCard(dept: DepartmentDetail, categoryLabel: String) 
                         }
                     }
                     if (dept.cons.isNotEmpty()) {
-                        InfoBox("Trade-offs", Icons.Filled.Warning, tint = WisdomAccentRose) {
-                            dept.cons.forEach { IconBullet(text = it, icon = Icons.Filled.Warning, color = WisdomAccentRose) }
+                        InfoBox("Trade-offs", Icons.Filled.Warning, tint = GuideSoftColor) {
+                            dept.cons.forEach { IconBullet(text = it, icon = Icons.Filled.Warning, color = GuideSoftColor) }
                         }
                     }
                     ExpandPill(

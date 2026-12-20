@@ -86,10 +86,10 @@ enum class AppBackgroundOption(
     // Was "Dark". Now "Night" (owner order 2026-10-19). Same constant name, same look.
     Black("Night", Color(0xFF000000)),
     Photo1("BG 1", Color(0xFF070C16), photoAsset = "backgrounds/bg_1.jpg"),
-    // TRANSPARENT-CODE (2026-12-20): drawn by code, no picture. Mid graphite base, faint cyan glow top right.
+    // TRANSPARENT-CODE (2026-12-20): pre-baked smooth matte relief, subtle top-right silver sheen, no grain.
     Photo2(
         "Transparent", Color(0xFF282C30),
-        listOf(BackdropGlow(0.85f, 0f, 0.42f, Color(0xFF22D3EE), 0.12f)),
+        listOf(BackdropGlow(0.85f, 0f, 0.45f, Color(0xFFB8C4CE), 0.045f)),
         codeRelief = true
     ),
     Photo3("BG 3", Color(0xFF070C16), photoAsset = "backgrounds/bg_3.jpg"),
@@ -316,7 +316,6 @@ private fun DrawScope.drawBackdrop(opt: AppBackgroundOption, w: Float, h: Float)
             size = full
         )
     }
-    if (opt.codeRelief) drawGrainLayer(w, h)
 }
 
 /**

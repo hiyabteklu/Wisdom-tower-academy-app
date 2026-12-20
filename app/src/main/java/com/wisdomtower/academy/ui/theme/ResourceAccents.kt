@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,9 +45,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -87,8 +87,8 @@ object Motion {
 }
 
 /**
- * Saturated, tasteful (never neon) category gradient tokens for Other Resources
- * and matching full guide screens. Readable in Night, Day, and Transparent modes.
+ * Cohesive obsidian / silver / muted-accent tokens for Other Resources and full guide screens.
+ * No rainbow colors, no red, no bright neon. Readable in Night, Day, and Transparent modes.
  */
 data class ResourceAccent(
     val id: String,
@@ -105,7 +105,10 @@ data class ResourceAccent(
 
     fun gradient(): Brush = Brush.linearGradient(listOf(activeStart, activeEnd))
 
-    fun softTintBrush(alphaTop: Float = if (AppThemeMode.isDark) 0.16f else 0.12f, alphaBottom: Float = if (AppThemeMode.isDark) 0.06f else 0.04f): Brush =
+    fun softTintBrush(
+        alphaTop: Float = if (AppThemeMode.isDark) 0.10f else 0.08f,
+        alphaBottom: Float = if (AppThemeMode.isDark) 0.03f else 0.02f
+    ): Brush =
         Brush.linearGradient(
             colors = listOf(
                 activeStart.copy(alpha = alphaTop),
@@ -116,7 +119,7 @@ data class ResourceAccent(
         )
 
     fun borderBrush(pressed: Boolean = false): Brush {
-        val alpha = if (pressed) 0.72f else if (AppThemeMode.isDark) 0.38f else 0.34f
+        val alpha = if (pressed) 0.42f else if (AppThemeMode.isDark) 0.18f else 0.16f
         return Brush.linearGradient(
             listOf(activeStart.copy(alpha = alpha), activeEnd.copy(alpha = alpha * 0.65f))
         )
@@ -126,7 +129,7 @@ data class ResourceAccent(
     val readableInk: Color
         get() = if (AppThemeMode.isDark) activeStart else activeEnd
 
-    /** Contrast-safe ink for text/icons rendered ON TOP of the filled gradient chip. */
+    /** Contrast-safe ink for text/icons rendered ON TOP of a filled accent chip. */
     val onGradient: Color
         get() {
             val midLum = (activeStart.luminance() + activeEnd.luminance()) * 0.5f
@@ -135,59 +138,62 @@ data class ResourceAccent(
 }
 
 object ResourceAccents {
+    // Unified refined silver/slate/low-opacity-sage/low-opacity-lavender palette (no rainbow, no red)
     val StudyTechniques = ResourceAccent(
         id = "study-techniques",
-        start = Color(0xFFFFB347),
-        end = Color(0xFFFF8A3D),
-        lightStart = Color(0xFFF59E0B),
-        lightEnd = Color(0xFFEA580C)
+        start = Color(0xFFE2E8F0),
+        end = Color(0xFF94A3B8),
+        lightStart = Color(0xFF334155),
+        lightEnd = Color(0xFF0F172A)
     )
     val CampusLife = ResourceAccent(
         id = "campus-life",
-        start = Color(0xFF34D399),
-        end = Color(0xFF10B981),
-        lightStart = Color(0xFF10B981),
-        lightEnd = Color(0xFF047857)
+        start = Color(0xFFA7F3D0),
+        end = Color(0xFF6EE7B7),
+        lightStart = Color(0xFF047857),
+        lightEnd = Color(0xFF065F46)
     )
     val Universities = ResourceAccent(
         id = "universities",
-        start = Color(0xFF4CC9F0),
-        end = Color(0xFF4361EE),
-        lightStart = Color(0xFF0EA5E9),
-        lightEnd = Color(0xFF2563EB)
+        start = Color(0xFFCBD5E1),
+        end = Color(0xFF94A3B8),
+        lightStart = Color(0xFF334155),
+        lightEnd = Color(0xFF1E293B)
     )
     val Departments = ResourceAccent(
         id = "departments",
-        start = Color(0xFFA78BFA),
-        end = Color(0xFF7C3AED),
-        lightStart = Color(0xFF8B5CF6),
-        lightEnd = Color(0xFF6D28D9)
+        start = Color(0xFFDDD6FE),
+        end = Color(0xFFA78BFA),
+        lightStart = Color(0xFF5B21B6),
+        lightEnd = Color(0xFF4C1D95)
     )
     val Scholarships = ResourceAccent(
         id = "scholarships",
-        start = Color(0xFFFACC15),
-        end = Color(0xFFF59E0B),
-        lightStart = Color(0xFFEAB308),
-        lightEnd = Color(0xFFB45309)
+        start = Color(0xFFE2E8F0),
+        end = Color(0xFF6EE7B7),
+        lightStart = Color(0xFF334155),
+        lightEnd = Color(0xFF065F46)
     )
     val SuccessStories = ResourceAccent(
         id = "success-stories",
-        start = Color(0xFFFB7185),
-        end = Color(0xFFF43F5E),
-        lightStart = Color(0xFFF43F5E),
-        lightEnd = Color(0xFFBE123C)
+        start = Color(0xFFD6D3D1),
+        end = Color(0xFF94A3B8),
+        lightStart = Color(0xFF334155),
+        lightEnd = Color(0xFF1E293B)
     )
     val StudentStory = ResourceAccent(
         id = "student-story",
-        start = Color(0xFF2DD4BF),
-        end = Color(0xFF38BDF8),
-        lightStart = Color(0xFF0D9488),
-        lightEnd = Color(0xFF0284C7)
+        start = Color(0xFFE2E8F0),
+        end = Color(0xFF94A3B8),
+        lightStart = Color(0xFF334155),
+        lightEnd = Color(0xFF0F172A)
     )
-    val GoldHighlight = Color(0xFFFACC15)
-    val GoldDeep = Color(0xFFF59E0B)
-    val BrandCyan = Color(0xFF22D3EE)
-    val BrandTeal = Color(0xFF0D9488)
+
+    // Restrained champagne-silver and muted slate-teal accents (no screaming cyan or yellow)
+    val GoldHighlight = Color(0xFFD6D3D1)
+    val GoldDeep = Color(0xFF94A3B8)
+    val BrandCyan = Color(0xFF94A3B8)
+    val BrandTeal = Color(0xFF64748B)
 
     private val customPalette = listOf(
         Universities,
@@ -217,8 +223,7 @@ object ResourceAccents {
 }
 
 /**
- * Reusable filled gradient icon chip with an optional subtle shimmer sweep every ~6s.
- * Respects [LocalReduceMotion].
+ * Clean low-opacity glass icon chip with subtle hairline border matching the obsidian/silver app language.
  */
 @Composable
 fun AccentGradientChip(
@@ -228,60 +233,41 @@ fun AccentGradientChip(
     size: Dp = 38.dp,
     iconSize: Dp = 19.dp,
     cornerRadius: Dp = 12.dp,
-    shimmer: Boolean = true,
+    shimmer: Boolean = false,
     contentDescription: String? = null
 ) {
-    val reduceMotion = LocalReduceMotion.current
+    val isDark = AppThemeMode.isDark
     val shape = RoundedCornerShape(cornerRadius)
-    val shimmerOffset = if (shimmer && !reduceMotion) {
-        val transition = rememberInfiniteTransition(label = "chipShimmer")
-        transition.animateFloat(
-            initialValue = -1.2f,
-            targetValue = 3.2f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = Motion.ShimmerSweepMs, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "chipShimmerOffset"
-        ).value
+    val fillColor = if (isDark) {
+        accent.activeStart.copy(alpha = 0.10f)
     } else {
-        -2f
+        accent.activeEnd.copy(alpha = 0.08f)
     }
+    val strokeColor = if (isDark) {
+        accent.activeStart.copy(alpha = 0.18f)
+    } else {
+        accent.activeEnd.copy(alpha = 0.18f)
+    }
+    val tint = if (isDark) accent.activeStart else accent.activeEnd
 
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(accent.gradient()),
+            .background(fillColor)
+            .border(BorderStroke(1.dp, strokeColor), shape),
         contentAlignment = Alignment.Center
     ) {
-        if (shimmer && !reduceMotion && shimmerOffset in -0.8f..1.8f) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val bandWidth = this.size.width * 0.48f
-                val startX = shimmerOffset * this.size.width
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.28f),
-                            Color.Transparent
-                        ),
-                        start = Offset(startX, 0f),
-                        end = Offset(startX + bandWidth, this.size.height)
-                    )
-                )
-            }
-        }
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = accent.onGradient,
+            tint = tint,
             modifier = Modifier.size(iconSize)
         )
     }
 }
 
-/** Small tinted pill showing a count or quick tag (e.g., "4 guides", "583.03 / 600", "45 campuses"). */
+/** Small subtle glass pill showing a count or quick tag (e.g., "4 guides", "EUEE", "2018"). */
 @Composable
 fun CountPill(
     text: String,
@@ -289,30 +275,32 @@ fun CountPill(
     modifier: Modifier = Modifier,
     filled: Boolean = false
 ) {
-    val shape = RoundedCornerShape(999.dp)
-    val bg = if (filled) {
-        accent.gradient()
-    } else {
-        Brush.linearGradient(
-            listOf(
-                accent.activeStart.copy(alpha = if (AppThemeMode.isDark) 0.18f else 0.13f),
-                accent.activeEnd.copy(alpha = if (AppThemeMode.isDark) 0.12f else 0.08f)
-            )
-        )
+    val isDark = AppThemeMode.isDark
+    val shape = RoundedCornerShape(8.dp)
+    val bg = when {
+        filled && isDark -> Color.White.copy(alpha = 0.14f)
+        filled -> WisdomInk.copy(alpha = 0.10f)
+        isDark -> Color.White.copy(alpha = 0.06f)
+        else -> WisdomInk.copy(alpha = 0.05f)
     }
-    val fg = if (filled) accent.onGradient else accent.readableInk
+    val stroke = when {
+        filled && isDark -> Color.White.copy(alpha = 0.22f)
+        filled -> WisdomInk.copy(alpha = 0.20f)
+        isDark -> Color.White.copy(alpha = 0.11f)
+        else -> WisdomInk.copy(alpha = 0.11f)
+    }
+    val fg = when {
+        filled -> WisdomInk
+        isDark -> Color(0xFFCBD5E1)
+        else -> accent.readableInk
+    }
+
     Box(
         modifier = modifier
             .clip(shape)
             .background(bg)
-            .border(
-                BorderStroke(
-                    width = 1.dp,
-                    color = if (filled) Color.White.copy(alpha = 0.2f) else accent.activeStart.copy(alpha = 0.30f)
-                ),
-                shape = shape
-            )
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .border(BorderStroke(1.dp, stroke), shape)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -328,8 +316,7 @@ fun CountPill(
 }
 
 /**
- * Pressable card container with 0.97 spring press scale, subtle haptic tick, accent border glow,
- * and optional ripple.
+ * Pressable card container with 0.97 spring press scale, subtle haptic tick, and soft ripple.
  */
 @Composable
 fun PressableCard(
@@ -337,7 +324,7 @@ fun PressableCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
     pressScaleTarget: Float = 0.97f,
-    rippleColor: Color = WisdomCyan.copy(alpha = 0.16f),
+    rippleColor: Color = Color.White.copy(alpha = 0.12f),
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable (pressed: Boolean) -> Unit
@@ -381,8 +368,8 @@ fun ShimmerSkeleton(
     shape: Shape = RoundedCornerShape(14.dp)
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val baseColor = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-    val peakColor = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f)
+    val baseColor = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f)
+    val peakColor = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.11f)
 
     if (reduceMotion) {
         Box(modifier = modifier.clip(shape).background(baseColor))
@@ -439,7 +426,6 @@ fun AnimatedCounter(
             lastTarget = targetValue
             onFinished?.invoke()
         } else {
-            // Animate from current animated value (never reset to 0 on refresh)
             if (anim.value != targetValue) {
                 anim.animateTo(
                     targetValue = targetValue,
@@ -466,8 +452,8 @@ fun AnimatedCounter(
 }
 
 /**
- * Circular animated gauge (used directly or by StatusRing) sweeping smoothly over 900–1200ms
- * with rounded stroke caps, soft halo glow, and synchronized count-up tabular digits.
+ * Crisp circular animated gauge (zero outer halo/sponge glow) sweeping smoothly over 900–1200ms
+ * with clean stroke caps and synchronized tabular count-up digits.
  */
 @Composable
 fun AnimatedGauge(
@@ -507,28 +493,19 @@ fun AnimatedGauge(
             val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
             val topLeft = Offset(half, half)
 
-            // Track ring
+            // Crisp background track ring
             drawArc(
-                color = color.copy(alpha = if (hasData) 0.18f else 0.22f),
+                color = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.10f) else WisdomInk.copy(alpha = 0.10f),
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = Stroke(width = strokePx)
+                style = Stroke(width = strokePx, cap = StrokeCap.Butt)
             )
 
-            // Soft outer glow under active sweep
+            // Crisp solid foreground sweep (no outer halo glow)
             if (hasData && anim.value > 0.005f) {
-                drawArc(
-                    color = color.copy(alpha = if (AppThemeMode.isDark) 0.22f else 0.14f),
-                    startAngle = -90f,
-                    sweepAngle = 360f * anim.value,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx * 1.9f, cap = StrokeCap.Round)
-                )
                 drawArc(
                     color = color,
                     startAngle = -90f,
@@ -536,7 +513,7 @@ fun AnimatedGauge(
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    style = Stroke(width = strokePx, cap = StrokeCap.Butt)
                 )
             }
         }
@@ -551,31 +528,38 @@ fun AnimatedGauge(
     }
 }
 
-/** One bar entry for [AnimatedBarChart]. */
+/** One bar entry for [AnimatedBarChart]. Set [focusValue] to draw a crisp stacked Focus + Other bar. */
 data class BarChartEntry(
     val label: String,
     val value: Float,
     val valueLabel: String = "",
-    val highlighted: Boolean = false
+    val highlighted: Boolean = false,
+    val focusValue: Float? = null
 )
 
 /**
- * Animated vertical bar chart with staggered 60ms entrance, spring height morphing on tab switches,
- * and an optional daily goal line that draws left-to-right.
+ * Crisp animated vertical bar chart matching the original flat-bottom stacked bar design:
+ * - Solid crisp fills (no pill rounding, no sponge gradient)
+ * - Optional stacked [focusColor] bottom + [barColor] top when [BarChartEntry.focusValue] is provided
+ * - Subtle 2dp top corners only, flat bottom resting cleanly on baseline
+ * - Staggered 60ms spring entrance + optional thin amber daily-goal line drawing left-to-right
  */
 @Composable
 fun AnimatedBarChart(
     entries: List<BarChartEntry>,
     modifier: Modifier = Modifier,
     height: Dp = 132.dp,
-    barColor: Color = ResourceAccents.BrandCyan,
-    barColorEnd: Color = ResourceAccents.BrandTeal,
+    barColor: Color = WisdomAccentSky,
+    barColorEnd: Color = barColor,
+    focusColor: Color = WisdomAccentEmerald,
+    goalColor: Color = WisdomAccentAmber,
     goalFraction: Float? = null,
     goalLabel: String? = null
 ) {
     val reduceMotion = LocalReduceMotion.current
     val maxVal = remember(entries) { entries.maxOfOrNull { it.value }?.coerceAtLeast(1f) ?: 1f }
     val goalLineProgress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val barPath = remember { Path() }
 
     LaunchedEffect(goalFraction, reduceMotion) {
         if (goalFraction != null && goalFraction > 0f) {
@@ -589,7 +573,7 @@ fun AnimatedBarChart(
 
     Box(modifier = modifier.fillMaxWidth().height(height)) {
         if (goalFraction != null && goalFraction in 0.05f..0.98f) {
-            val lineColor = WisdomAccentAmber.copy(alpha = 0.72f)
+            val lineColor = goalColor.copy(alpha = 0.78f)
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -602,8 +586,8 @@ fun AnimatedBarChart(
                     color = lineColor,
                     start = Offset(0f, y),
                     end = Offset(endX, y),
-                    strokeWidth = 1.5.dp.toPx(),
-                    cap = StrokeCap.Round
+                    strokeWidth = 1.dp.toPx(),
+                    cap = StrokeCap.Butt
                 )
             }
             if (!goalLabel.isNullOrBlank()) {
@@ -611,7 +595,7 @@ fun AnimatedBarChart(
                     text = goalLabel,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = WisdomAccentAmber,
+                    color = goalColor,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(end = 2.dp)
@@ -621,7 +605,7 @@ fun AnimatedBarChart(
 
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (entries.size > 14) 2.dp else 8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             entries.forEachIndexed { index, entry ->
@@ -648,32 +632,86 @@ fun AnimatedBarChart(
                         contentAlignment = Alignment.BottomCenter
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                            val minBarPx = if (entry.value > 0f) 6.dp.toPx() else 2.dp.toPx()
-                            val barHeightPx = (size.height * barAnim.value).coerceAtLeast(minBarPx)
-                            val barWidth = (size.width * 0.68f).coerceAtMost(24.dp.toPx())
+                            val barWidth = (size.width * 0.72f).coerceAtMost(30.dp.toPx()).coerceAtLeast(2.dp.toPx())
                             val x = (size.width - barWidth) / 2f
-                            val y = size.height - barHeightPx
-                            val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
-                            if (entry.value > 0f) {
-                                drawRoundRect(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            if (entry.highlighted) barColor else barColor.copy(alpha = 0.85f),
-                                            if (entry.highlighted) barColorEnd else barColorEnd.copy(alpha = 0.60f)
-                                        ),
-                                        startY = y,
-                                        endY = size.height
-                                    ),
-                                    topLeft = Offset(x, y),
-                                    size = Size(barWidth, barHeightPx),
-                                    cornerRadius = radius
-                                )
+                            val topRadiusPx = 2.dp.toPx().coerceAtMost(barWidth / 2f)
+                            val topCorner = CornerRadius(topRadiusPx, topRadiusPx)
+
+                            if (entry.value > 0f && barAnim.value > 0f) {
+                                val minBarPx = 2.dp.toPx()
+                                val totalHeightPx = (size.height * barAnim.value).coerceAtLeast(minBarPx)
+                                val topY = size.height - totalHeightPx
+
+                                val rawFocus = entry.focusValue?.coerceIn(0f, entry.value)
+                                if (rawFocus != null && rawFocus > 0f) {
+                                    val focusRatio = (rawFocus / entry.value).coerceIn(0f, 1f)
+                                    val focusHeightPx = totalHeightPx * focusRatio
+                                    val otherHeightPx = (totalHeightPx - focusHeightPx).coerceAtLeast(0f)
+
+                                    if (otherHeightPx > 0.5f) {
+                                        // Top segment: other study time with crisp 2dp top corners
+                                        barPath.reset()
+                                        barPath.addRoundRect(
+                                            RoundRect(
+                                                left = x,
+                                                top = topY,
+                                                right = x + barWidth,
+                                                bottom = topY + otherHeightPx,
+                                                topLeft = topCorner,
+                                                topRight = topCorner,
+                                                bottomRight = CornerRadius.Zero,
+                                                bottomLeft = CornerRadius.Zero
+                                            )
+                                        )
+                                        drawPath(path = barPath, color = barColor)
+
+                                        // Bottom segment: solid flat focus time
+                                        drawRect(
+                                            color = focusColor,
+                                            topLeft = Offset(x, size.height - focusHeightPx),
+                                            size = Size(barWidth, focusHeightPx)
+                                        )
+                                    } else {
+                                        // Entire bar is focus time: crisp 2dp top corners, flat bottom
+                                        barPath.reset()
+                                        barPath.addRoundRect(
+                                            RoundRect(
+                                                left = x,
+                                                top = topY,
+                                                right = x + barWidth,
+                                                bottom = size.height,
+                                                topLeft = topCorner,
+                                                topRight = topCorner,
+                                                bottomRight = CornerRadius.Zero,
+                                                bottomLeft = CornerRadius.Zero
+                                            )
+                                        )
+                                        drawPath(path = barPath, color = focusColor)
+                                    }
+                                } else {
+                                    // Single solid crisp bar: 2dp top corners, flat bottom
+                                    barPath.reset()
+                                    barPath.addRoundRect(
+                                        RoundRect(
+                                            left = x,
+                                            top = topY,
+                                            right = x + barWidth,
+                                            bottom = size.height,
+                                            topLeft = topCorner,
+                                            topRight = topCorner,
+                                            bottomRight = CornerRadius.Zero,
+                                            bottomLeft = CornerRadius.Zero
+                                        )
+                                    )
+                                    drawPath(path = barPath, color = barColor)
+                                }
                             } else {
-                                drawRoundRect(
-                                    color = WisdomInk.copy(alpha = 0.10f),
-                                    topLeft = Offset(x, y),
-                                    size = Size(barWidth, barHeightPx),
-                                    cornerRadius = radius
+                                // Empty day: crisp thin baseline tick
+                                val emptyH = 2.dp.toPx()
+                                drawRect(
+                                    color = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.14f),
+                                    topLeft = Offset(x, size.height - emptyH),
+                                    size = Size(barWidth, emptyH)
                                 )
                             }
                         }
@@ -700,11 +738,11 @@ fun ReadingProgressBar(
     accent: ResourceAccent,
     modifier: Modifier = Modifier
 ) {
-    val activeBrush = accent.gradient()
+    val activeColor = if (AppThemeMode.isDark) accent.activeStart.copy(alpha = 0.72f) else accent.activeEnd.copy(alpha = 0.72f)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(2.5.dp)
+            .height(2.dp)
     ) {
         val frac = progress().coerceIn(0f, 1f)
         if (frac > 0f) {
@@ -713,7 +751,7 @@ fun ReadingProgressBar(
                 size = size
             )
             drawRect(
-                brush = activeBrush,
+                color = activeColor,
                 size = Size(width = size.width * frac, height = size.height)
             )
         }
