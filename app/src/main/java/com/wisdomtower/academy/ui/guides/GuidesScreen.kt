@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import com.wisdomtower.academy.ui.theme.AccentGradientChip
 import com.wisdomtower.academy.ui.theme.CountPill
 import com.wisdomtower.academy.ui.theme.LocalReduceMotion
@@ -1088,7 +1089,10 @@ private fun ModularGuideItemCard(
             .clip(shape)
             .background(WisdomGlassFill)
             .border(
-                BorderStroke(1.dp, if (isAvoid) WisdomAccentRose.copy(alpha = 0.35f) else accent.borderBrush()),
+                BorderStroke(
+                    1.dp,
+                    if (isAvoid) SolidColor(WisdomAccentRose.copy(alpha = 0.35f)) else accent.borderBrush()
+                ),
                 shape
             )
     ) {
@@ -2123,3 +2127,4 @@ private fun ScholarshipCardItem(sch: ScholarshipOpportunity) {
         }
     }
 }
+
