@@ -54,36 +54,44 @@ private const val PHOTO_MAX_SIDE = 1280
 private const val DAY_MODE_OFFERED = true
 
 /**
- * The backgrounds the code knows. Offered today: Night and Day (see [AppBackground.options]).
+ * The backgrounds the code knows. Offered today: Night, Day and Transparent (see [AppBackground.options]).
  *
  * Night is the old Dark look (the constant is still named [Black] on purpose: the saved choice is the constant NAME, so
  * keeping it means a phone that already saved Dark keeps it). Day draws no picture: it is only the Day colour plus two
  * soft glows, so nothing is read from the assets folder for it.
  *
- * The picture background that was called "BG 2" and then "Transparent" ([Photo2], file `backgrounds/transparent.jpg`)
- * stays here on purpose (nothing is deleted) but is not offered while [DAY_MODE_OFFERED] is true, and a saved choice of
- * it loads as Night. The same is true of BG 1, BG 3 and Blue.
+ * TRANSPARENT-CODE (owner order 2026-12-20): the look called "Transparent" ([Photo2]) is now drawn BY CODE (see
+ * BackdropRelief.kt and [codeRelief]): graphite gradient, embossed relief, cyan glow, fine grain. It no longer reads
+ * `backgrounds/transparent.jpg` (the file is still in the assets folder, unused, and can be deleted once the new look
+ * has been seen on a phone). The same is true of BG 1, BG 3 and Blue: not offered.
  *
  * The saved choice is the constant NAME. A saved name that is not one of the offered options falls back to the default,
  * Transparent ([Photo2]) since O1 (owner order 2026-10-23).
  * [base] is the plain colour under the look; it is also what native views that need one solid colour use, and what shows
  * while a picture is still loading.
  * [isLight] is true only for the Day look. It is what switches the whole app to day colours (see [AppThemeMode]).
+ * [codeRelief] is true only for Transparent: the look is drawn by BackdropRelief.kt instead of a picture.
  */
 enum class AppBackgroundOption(
     val label: String,
     val base: Color,
     val glows: List<BackdropGlow> = emptyList(),
-    /** Path of the picture inside the app's assets folder, or null for a plain / glow look. */
+    /** Path of the picture inside the app's assets folder, or null for a plain / glow / code look. */
     val photoAsset: String? = null,
     /** True for a light look. Only [Day] is light. */
-    val isLight: Boolean = false
+    val isLight: Boolean = false,
+    /** True for the code-drawn embossed look (Transparent). */
+    val codeRelief: Boolean = false
 ) {
     // Was "Dark". Now "Night" (owner order 2026-10-19). Same constant name, same look.
     Black("Night", Color(0xFF000000)),
     Photo1("BG 1", Color(0xFF070C16), photoAsset = "backgrounds/bg_1.jpg"),
-    // Was "BG 2". Was the "Transparent" look. Not offered now (the Transparent button became Day). File kept in assets.
-    Photo2("Transparent", Color(0xFF070C16), photoAsset = "backgrounds/transparent.jpg"),
+    // TRANSPARENT-CODE (2026-12-20): drawn by code, no picture. Mid graphite base, faint cyan glow top right.
+    Photo2(
+        "Transparent", Color(0xFF282C30),
+        listOf(BackdropGlow(0.85f, 0f, 0.42f, Color(0xFF22D3EE), 0.12f)),
+        codeRelief = true
+    ),
     Photo3("BG 3", Color(0xFF070C16), photoAsset = "backgrounds/bg_3.jpg"),
     Midnight(
         "Blue", Color(0xFF0A1530),
@@ -115,7 +123,8 @@ enum class AppBackgroundOption(
      * The same look as a CSS background value for the local WebView pages (notes, quiz, tutor ...), so a page shows the
      * same look as the native screens. Glow sizes use vmax (1% of the longer viewport side), like [BackdropGlow.radius].
      * A picture is a file:///android_asset URL: if a page cannot read it, the plain colour at the end of the list shows
-     * instead, so the page never goes blank.
+     * instead, so the page never goes blank. The code-drawn Transparent look has no picture: pages get its plain colour
+     * and glow (the pages are see-through anyway, the native backdrop is drawn behind them).
      */
     val cssBackground: String
         get() {
@@ -151,6 +160,9 @@ private fun pct(v: Float): String = String.format(Locale.US, "%.1f", v * 100f)
  *
  * BG-START (2026-10-23): the change of [version] is now written on the MAIN thread (it used to be written from the
  * decoding thread), and [currentVersion] lets [appBackdrop] read it while COMPOSING, see there.
+ *
+ * TRANSPARENT-CODE (2026-12-20): [relief] works the same way for the code-drawn Transparent look: it builds the embossed
+ * relief on a background thread (BackdropRelief.build), keeps it per window size, and bumps [version] when it is ready.
  */
 private object BackdropPhotos {
     private val cache = HashMap<String, ImageBitmap>()
@@ -174,6 +186,31 @@ private object BackdropPhotos {
             synchronized(this) {
                 if (bitmap != null) cache[asset] = bitmap
                 loading.remove(asset)
+            }
+            if (bitmap != null) mainHandler.post { version += 1 }
+        }.start()
+        return null
+    }
+
+    /** The code-drawn relief for a window of [w] x [h] pixels, or null until the background thread has built it. */
+    fun relief(w: Int, h: Int): ImageBitmap? {
+        if (w <= 0 || h <= 0) return null
+        if (version < 0) return null // reads the state so a finished build triggers a redraw
+        val key = "relief:" + w + "x" + h
+        synchronized(this) {
+            cache[key]?.let { return it }
+            if (!loading.add(key)) return null
+        }
+        Thread {
+            val bitmap = runCatching { BackdropRelief.build(w, h) }.getOrNull()
+            synchronized(this) {
+                if (bitmap != null) {
+                    // keep at most a few sizes (the window, a rotation, the small Settings previews)
+                    val stale = cache.keys.filter { it.startsWith("relief:") && it != key }
+                    if (stale.size >= 4) stale.forEach { cache.remove(it) }
+                    cache[key] = bitmap
+                }
+                loading.remove(key)
             }
             if (bitmap != null) mainHandler.post { version += 1 }
         }.start()
@@ -241,10 +278,18 @@ fun Modifier.appBackdrop(option: AppBackgroundOption? = null): Modifier = compos
         }
 }
 
-/** Draws the whole look (colour, picture with shade, glows) into a rectangle of [w] x [h] pixels at the origin. */
+/**
+ * Draws the whole look (colour, picture with shade, glows) into a rectangle of [w] x [h] pixels at the origin.
+ * TRANSPARENT-CODE (2026-12-20): for the code-drawn Transparent look the order is: plain colour, graphite gradient with
+ * the embossed relief (OVERLAY), the cyan glow, then the fine grain (OVERLAY). The relief appears a moment after the
+ * first frame (it is built once on a background thread); the gradient is already there.
+ */
 private fun DrawScope.drawBackdrop(opt: AppBackgroundOption, w: Float, h: Float) {
     val full = Size(w, h)
     drawRect(color = opt.base, size = full)
+    if (opt.codeRelief) {
+        drawReliefLayer(w, h, BackdropPhotos.relief(w.roundToInt(), h.roundToInt()))
+    }
     val photo = BackdropPhotos.get(opt)
     if (photo != null) {
         // "Cover": scale the picture to fill the rectangle and crop the overflow evenly; High quality filtering keeps it smooth.
@@ -271,13 +316,14 @@ private fun DrawScope.drawBackdrop(opt: AppBackgroundOption, w: Float, h: Float)
             size = full
         )
     }
+    if (opt.codeRelief) drawGrainLayer(w, h)
 }
 
 /**
  * The ONE holder of the chosen background. The choice is saved in SharedPreferences (key [KEY], the same key as before)
  * and exposed as Compose state, so every [AtmosphereBackground] redraws the moment [select] is used. Since D1 it also
  * decides day or night for the whole app: see [AppThemeMode].
- * Default: Transparent (the [AppBackgroundOption.Photo2] picture), since O1 (owner order 2026-10-23: "by default, the
+ * Default: Transparent (the [AppBackgroundOption.Photo2] look), since O1 (owner order 2026-10-23: "by default, the
  * transparent mode should be the mode, not dark"). A phone that already saved Night or Day keeps that choice; only a
  * phone with no saved choice, or a saved name that is not offered, gets the default. Only the options in [options] can
  * be chosen or loaded.
@@ -294,8 +340,8 @@ object AppBackground {
     private const val KEY = "wt_app_background"
 
     /**
-     * The options in display order: Night, then Day. If day mode is switched off (see [DAY_MODE_OFFERED]) the list is
-     * Night, then Transparent again. To try another background, add its enum entry here (the Settings pill grows by
+     * The options in display order: Night, Day, Transparent. If day mode is switched off (see [DAY_MODE_OFFERED]) the
+     * list is Night, then Transparent. To try another background, add its enum entry here (the Settings pill grows by
      * itself). Declared BEFORE [state] on purpose.
      */
     val options: List<AppBackgroundOption> =
