@@ -657,10 +657,10 @@ fun AnimatedBarChart(
                                                 top = topY,
                                                 right = x + barWidth,
                                                 bottom = topY + otherHeightPx,
-                                                topLeft = topCorner,
-                                                topRight = topCorner,
-                                                bottomRight = CornerRadius.Zero,
-                                                bottomLeft = CornerRadius.Zero
+                                                topLeftCornerRadius = topCorner,
+                                                topRightCornerRadius = topCorner,
+                                                bottomRightCornerRadius = CornerRadius.Zero,
+                                                bottomLeftCornerRadius = CornerRadius.Zero
                                             )
                                         )
                                         drawPath(path = barPath, color = barColor)
@@ -680,10 +680,10 @@ fun AnimatedBarChart(
                                                 top = topY,
                                                 right = x + barWidth,
                                                 bottom = size.height,
-                                                topLeft = topCorner,
-                                                topRight = topCorner,
-                                                bottomRight = CornerRadius.Zero,
-                                                bottomLeft = CornerRadius.Zero
+                                                topLeftCornerRadius = topCorner,
+                                                topRightCornerRadius = topCorner,
+                                                bottomRightCornerRadius = CornerRadius.Zero,
+                                                bottomLeftCornerRadius = CornerRadius.Zero
                                             )
                                         )
                                         drawPath(path = barPath, color = focusColor)
@@ -697,10 +697,10 @@ fun AnimatedBarChart(
                                             top = topY,
                                             right = x + barWidth,
                                             bottom = size.height,
-                                            topLeft = topCorner,
-                                            topRight = topCorner,
-                                            bottomRight = CornerRadius.Zero,
-                                            bottomLeft = CornerRadius.Zero
+                                            topLeftCornerRadius = topCorner,
+                                            topRightCornerRadius = topCorner,
+                                            bottomRightCornerRadius = CornerRadius.Zero,
+                                            bottomLeftCornerRadius = CornerRadius.Zero
                                         )
                                     )
                                     drawPath(path = barPath, color = barColor)
