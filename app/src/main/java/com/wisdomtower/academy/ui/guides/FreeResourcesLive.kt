@@ -10,6 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import com.wisdomtower.academy.BuildConfig
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +25,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -35,7 +40,8 @@ import java.util.concurrent.TimeUnit
  *   and `docs/migration_sources/` for database migration.
  * - New departments, tips, universities, stories, scholarships, and even custom pages added
  *   via Supabase/admin appear automatically without an app update.
- * - Last real server answer is cached on the phone (`free_resources_cache.json`) for offline reading.
+ * - Last real server answer is cached on the phone (`free_resources_cache_v2.json`) for offline reading.
+ * - TTLs are centrally managed by [RefreshCoordinator] (`RESOURCES`: 24h, `UNIVERSITIES`: 7d).
  */
 object FreeResourcesLive {
     val coreSlugs = setOf(
@@ -61,8 +67,20 @@ object FreeResourcesLive {
     var loaded by mutableStateOf(false)
         private set
 
+    /** True while an active network refresh is in flight. */
+    var isRefreshing by mutableStateOf(false)
+        private set
+
     /** True when the last server call failed (offline or server error). */
     var fetchFailed by mutableStateOf(false)
+        private set
+
+    /** True when the most recent refresh was skipped because the device is offline. */
+    var offlineNotice by mutableStateOf(false)
+        private set
+
+    /** Timestamp of the latest successful server sync. */
+    var lastSyncedAtMs by mutableStateOf(0L)
         private set
 
     val storiesFailed: Boolean get() = fetchFailed && stories.isEmpty()
@@ -81,13 +99,12 @@ object FreeResourcesLive {
     private const val TAG = "FreeResources"
     private const val CACHE_FILE = "free_resources_cache_v2.json"
     private const val ORDER = "&order=sort_order.asc,created_at.desc"
-    private const val REFRESH_COOLDOWN_MS = 15L * 60L * 1000L
     private const val PAGE_SELECT = "slug,title,subtitle,body_md,meta,sort_order"
     private const val ITEM_SELECT = "id,page_slug,kind,title,subtitle,body_md,image_path,external_url,deadline,meta,featured,sort_order"
 
     private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(16, TimeUnit.SECONDS)
         .build()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -97,18 +114,29 @@ object FreeResourcesLive {
     @Volatile
     private var lastFetchedAtMs = 0L
 
-    /** Starts one background load (cache first, then server if stale or [force]). */
-    fun refresh(context: Context, force: Boolean = false) {
+    /** Starts one background load (cache first, then server if past TTL or [force]). */
+    fun refresh(context: Context, force: Boolean = false, onComplete: (() -> Unit)? = null) {
         val app = context.applicationContext
         synchronized(lock) {
-            if (job?.isActive == true) return
-            job = scope.launch { load(app, force) }
+            if (job?.isActive == true && !force) return
+            job = scope.launch {
+                try {
+                    load(app, force)
+                } finally {
+                    onComplete?.invoke()
+                }
+            }
         }
+    }
+
+    /** Suspend variant for pull-to-refresh flows that want to await completion. */
+    suspend fun refreshAwait(context: Context, force: Boolean = true) {
+        load(context.applicationContext, force)
     }
 
     fun pageMeta(slug: String): GuidePageMeta? = pages[slug]
 
-    private fun load(app: Context, force: Boolean) {
+    private suspend fun load(app: Context, force: Boolean) {
         val cacheFile = File(app.filesDir, CACHE_FILE)
         if (!cacheLoaded) {
             cacheLoaded = true
@@ -117,39 +145,135 @@ object FreeResourcesLive {
                 applyPages(parsePages(cached.optJSONArray("pages")))
                 applyItems(cached.optJSONArray("items"))
                 lastFetchedAtMs = cached.optLong("fetched_at_ms", 0L)
+                lastSyncedAtMs = lastFetchedAtMs
+                if (lastFetchedAtMs > 0L && RefreshCoordinator.lastSyncedAtMs(SyncDomain.RESOURCES) == 0L) {
+                    RefreshCoordinator.markSyncedNow(SyncDomain.RESOURCES, atMs = lastFetchedAtMs)
+                }
             }
         }
 
-        val now = System.currentTimeMillis()
-        if (!force && lastFetchedAtMs > 0L && now - lastFetchedAtMs < REFRESH_COOLDOWN_MS) {
+        isRefreshing = force || !loaded
+        try {
+            val outcome = RefreshCoordinator.refresh(
+                domain = SyncDomain.RESOURCES,
+                force = force,
+                reason = if (force) RefreshReason.MANUAL else RefreshReason.TTL
+            ) {
+                var totalBytes = 0L
+                val lastIso = if (!force && lastFetchedAtMs > 0L) {
+                    RefreshCoordinator.lastSyncedIso(SyncDomain.RESOURCES)
+                } else {
+                    null
+                }
+
+                // Try lightweight delta query when not forced and we already have a cached copy.
+                val existingCache = if (lastIso != null) readCache(cacheFile) else null
+                var usedDelta = false
+                var pageRows: JSONArray? = null
+                var itemRows: JSONArray? = null
+
+                if (lastIso != null && existingCache != null) {
+                    val encIso = URLEncoder.encode(lastIso, "UTF-8")
+                    val deltaPages = getWithSize("free_resource_pages?select=$PAGE_SELECT&published=eq.true&updated_at=gt.$encIso&order=sort_order.asc,slug.asc")
+                    val deltaItems = getWithSize("free_resource_items?select=$ITEM_SELECT&published=eq.true&updated_at=gt.$encIso$ORDER")
+                    if (deltaPages != null && deltaItems != null) {
+                        usedDelta = true
+                        totalBytes += deltaPages.second + deltaItems.second
+                        pageRows = mergeByKey(existingCache.optJSONArray("pages"), deltaPages.first, "slug")
+                        itemRows = mergeByKey(existingCache.optJSONArray("items"), deltaItems.first, "id")
+                    }
+                }
+
+                if (!usedDelta) {
+                    val fullPages = getWithSize("free_resource_pages?select=$PAGE_SELECT&published=eq.true&order=sort_order.asc,slug.asc")
+                    val fullItems = getWithSize("free_resource_items?select=$ITEM_SELECT&published=eq.true$ORDER")
+                    if (fullPages != null) {
+                        pageRows = fullPages.first
+                        totalBytes += fullPages.second
+                    }
+                    if (fullItems != null) {
+                        itemRows = fullItems.first
+                        totalBytes += fullItems.second
+                    }
+                }
+
+                if (pageRows != null) applyPages(parsePages(pageRows))
+                if (itemRows != null) applyItems(itemRows)
+
+                if (pageRows == null && itemRows == null) {
+                    throw IllegalStateException("Failed to reach resources endpoint")
+                }
+
+                val fetchedAt = System.currentTimeMillis()
+                lastFetchedAtMs = fetchedAt
+                lastSyncedAtMs = fetchedAt
+                try {
+                    val cache = readCache(cacheFile) ?: JSONObject()
+                    if (pageRows != null) cache.put("pages", pageRows)
+                    if (itemRows != null) cache.put("items", itemRows)
+                    cache.put("fetched_at_ms", fetchedAt)
+                    cacheFile.writeText(cache.toString())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // on-device offline cache is best-effort
+                }
+
+                // Mark universities domain synced too when we just refreshed the full payload.
+                if (!usedDelta && itemRows != null) {
+                    RefreshCoordinator.markSyncedNow(SyncDomain.UNIVERSITIES, atMs = fetchedAt)
+                    RefreshCoordinator.markSyncedNow(SyncDomain.SCHOLARSHIPS, atMs = fetchedAt)
+                }
+                totalBytes
+            }
+
+            when (outcome) {
+                is SyncOutcome.Fetched -> {
+                    fetchFailed = false
+                    offlineNotice = false
+                    lastSyncedAtMs = outcome.syncedAtMs
+                }
+                is SyncOutcome.Offline -> {
+                    offlineNotice = true
+                    fetchFailed = (pages.isEmpty() && stories.isEmpty() && universities.isEmpty())
+                }
+                is SyncOutcome.Failed -> {
+                    offlineNotice = false
+                    fetchFailed = true
+                }
+                is SyncOutcome.SkippedFresh,
+                is SyncOutcome.SkippedCooldown -> {
+                    offlineNotice = false
+                    fetchFailed = false
+                    if (outcome is SyncOutcome.SkippedFresh && outcome.lastSyncedAtMs > 0L) {
+                        lastSyncedAtMs = outcome.lastSyncedAtMs
+                    }
+                }
+            }
+        } finally {
+            isRefreshing = false
             loaded = true
-            return
         }
+    }
 
-        val pageRows = get("free_resource_pages?select=$PAGE_SELECT&published=eq.true&order=sort_order.asc,slug.asc")
-        val itemRows = get("free_resource_items?select=$ITEM_SELECT&published=eq.true$ORDER")
-
-        if (pageRows != null) applyPages(parsePages(pageRows))
-        if (itemRows != null) applyItems(itemRows)
-
-        fetchFailed = (pageRows == null && itemRows == null)
-
-        if (pageRows != null || itemRows != null) {
-            val fetchedAt = if (pageRows != null && itemRows != null) System.currentTimeMillis() else lastFetchedAtMs
-            if (fetchedAt > 0L) lastFetchedAtMs = fetchedAt
-            try {
-                val cache = readCache(cacheFile) ?: JSONObject()
-                if (pageRows != null) cache.put("pages", pageRows)
-                if (itemRows != null) cache.put("items", itemRows)
-                if (fetchedAt > 0L) cache.put("fetched_at_ms", fetchedAt)
-                cacheFile.writeText(cache.toString())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // on-device offline cache is best-effort
+    /** Merges updated delta rows over existing cached rows by [keyField]. */
+    private fun mergeByKey(base: JSONArray?, delta: JSONArray, keyField: String): JSONArray {
+        val map = LinkedHashMap<String, JSONObject>()
+        if (base != null) {
+            for (i in 0 until base.length()) {
+                val obj = base.optJSONObject(i) ?: continue
+                val key = obj.optString(keyField, "")
+                if (key.isNotEmpty()) map[key] = obj
             }
         }
-        loaded = true
+        for (i in 0 until delta.length()) {
+            val obj = delta.optJSONObject(i) ?: continue
+            val key = obj.optString(keyField, "")
+            if (key.isNotEmpty()) map[key] = obj
+        }
+        val out = JSONArray()
+        map.values.forEach { out.put(it) }
+        return out
     }
 
     private fun readCache(file: File): JSONObject? = try {
@@ -158,8 +282,8 @@ object FreeResourcesLive {
         null
     }
 
-    /** GET on the Supabase REST API. Returns the rows, or null when the call failed. */
-    private fun get(path: String): JSONArray? {
+    /** GET on the Supabase REST API returning (rows, payloadBytes), or null when the call failed. */
+    private fun getWithSize(path: String): Pair<JSONArray, Long>? {
         val base = BuildConfig.NEXT_PUBLIC_SUPABASE_URL.trim().trimEnd('/')
         val key = BuildConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY.trim()
         if (base.isEmpty() || key.isEmpty()) return null
@@ -176,7 +300,8 @@ object FreeResourcesLive {
                     Log.w(TAG, "GET failed: HTTP ${resp.code}")
                     null
                 } else {
-                    JSONArray(resp.body?.string().orEmpty())
+                    val raw = resp.body?.string().orEmpty()
+                    JSONArray(raw) to raw.toByteArray(Charsets.UTF_8).size.toLong()
                 }
             }
         } catch (e: CancellationException) {

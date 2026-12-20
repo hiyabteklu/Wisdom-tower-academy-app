@@ -1,5 +1,8 @@
 package com.wisdomtower.academy.ui.study
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,15 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,15 +25,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.content.StudyDayLogFetchResult
 import com.wisdomtower.academy.data.content.StudyDayLogReader
 import com.wisdomtower.academy.data.content.StudyDayRow
+import com.wisdomtower.academy.ui.theme.AnimatedBarChart
+import com.wisdomtower.academy.ui.theme.AnimatedCounter
 import com.wisdomtower.academy.ui.theme.AppThemeMode
+import com.wisdomtower.academy.ui.theme.BarChartEntry
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.Motion
+import com.wisdomtower.academy.ui.theme.ResourceAccents
+import com.wisdomtower.academy.ui.theme.ShimmerSkeleton
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
@@ -50,27 +55,17 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TreeMap
 
-/**
- * U3d (docs/PLAN_2026-11-06_URGENT_FIVE_FIXES.md): one clear panel with the control Today | Week | Month | Total, the study
- * time of that range, how much of it was focus, and bars (a bar per day for Week and Month, a bar per month for Total).
- *
- * REAL DATA ONLY: the numbers come from the student's own `study_day_log` ([StudyDayLogReader], saved copy first, then the
- * server; the saved copy also works offline). A day without a row is shown as empty, never as a made-up value.
- * Each day counts at most [RG_DAY_CAP_SECONDS] (8 hours), so a few old runaway days (a phone left open) cannot dominate the
- * totals; the panel says when it limited a day. Nothing is deleted.
- * Focus: see ActiveStudyTimer (U3c). Days saved before U3c have no focus, so Focus shows a dash until focus exists in the range.
- *
- * STATUS: written, NOT compiled, NOT tested on a device.
- */
 private const val RG_DAY_CAP_SECONDS = 8 * 3600
-private val RG_CHART_HEIGHT = 120.dp
-
-/** How far back the panel reads (a bit more than a year; the reader's row limit is raised to match by the U3d patch). */
 private const val RG_FETCH_DAYS = 400
 
-private enum class RgKind(val label: String) { TODAY("Today"), WEEK("Week"), MONTH("Month"), TOTAL("Total") }
+private enum class RgKind(val label: String, val rangeDescription: String) {
+    TODAY("Today", "Today"),
+    WEEK("Week", "Last 7 days"),
+    MONTH("Month", "Last 30 days"),
+    TOTAL("Total", "All time")
+}
 
-private class RgBar(val label: String, val seconds: Int, val focusSeconds: Int)
+private class RgBar(val label: String, val seconds: Int, val focusSeconds: Int, val highlighted: Boolean = false)
 
 private class RgResult(
     val studySeconds: Int,
@@ -85,14 +80,12 @@ private fun rgDayNight(night: Color, day: Color): Color = if (AppThemeMode.isDar
 
 private val RgSky: Color get() = rgDayNight(Color(0xFF38BDF8), WisdomAccentSky)
 private val RgEmerald: Color get() = rgDayNight(Color(0xFF34D399), WisdomAccentEmerald)
-private val RgAmber: Color get() = rgDayNight(Color(0xFFFBBF24), WisdomAccentAmber)
 private val RgMuted: Color get() = rgDayNight(Color(0xFF94A3B8), WisdomMuted)
 private val RgPanelFill: Color get() = rgDayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFill)
 private val RgPanelBorder: Color get() = rgDayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
 private val RgInnerFill: Color get() = rgDayNight(Color.White.copy(alpha = 0.03f), WisdomGlassFillQuiet)
 private val RgTrack: Color get() = rgDayNight(Color.White.copy(alpha = 0.10f), WisdomInk.copy(alpha = 0.10f))
 
-/** Local date `n` days ago as `yyyy-MM-dd` (the same local date the app uses when it writes a day). */
 private fun rgKeyAgo(n: Int): String {
     val cal = Calendar.getInstance()
     cal.add(Calendar.DAY_OF_YEAR, -n)
@@ -105,21 +98,15 @@ private fun rgLabelAgo(n: Int, pattern: String): String {
     return SimpleDateFormat(pattern, Locale.getDefault()).format(cal.time)
 }
 
-/** "2025-10" -> "Oct" (empty text when it cannot be read). */
 private fun rgMonthLabel(yearMonth: String): String = try {
     val date = SimpleDateFormat("yyyy-MM", Locale.US).parse(yearMonth)
     if (date == null) "" else SimpleDateFormat("MMM", Locale.getDefault()).format(date)
-} catch (e: Exception) {
+} catch (_: Exception) {
     ""
 }
 
-private fun rgDuration(totalSeconds: Int): String {
-    val minutes = (totalSeconds + 30) / 60
-    if (minutes < 60) return "$minutes min"
-    val h = minutes / 60
-    val m = minutes % 60
-    return if (m == 0) "$h h" else "$h h $m min"
-}
+private fun rgDuration(totalSeconds: Int): String =
+    StudyTimeFormat.formatDuration(totalSeconds.toLong(), zeroText = "0m")
 
 private fun rgCompute(kind: RgKind, rows: List<StudyDayRow>): RgResult {
     val byDay = HashMap<String, StudyDayRow>()
@@ -130,7 +117,6 @@ private fun rgCompute(kind: RgKind, rows: List<StudyDayRow>): RgResult {
     var best = 0
     var limited = 0
 
-    // Adds one day (capped) to the totals and returns [seconds, focus] after the cap.
     fun addDay(r: StudyDayRow?): IntArray {
         if (r == null) return intArrayOf(0, 0)
         val s = r.seconds.coerceIn(0, RG_DAY_CAP_SECONDS)
@@ -148,11 +134,11 @@ private fun rgCompute(kind: RgKind, rows: List<StudyDayRow>): RgResult {
         RgKind.TODAY -> addDay(byDay[rgKeyAgo(0)])
         RgKind.WEEK -> for (n in 6 downTo 0) {
             val v = addDay(byDay[rgKeyAgo(n)])
-            bars.add(RgBar(rgLabelAgo(n, "EEE").take(3), v[0], v[1]))
+            bars.add(RgBar(rgLabelAgo(n, "EEE").take(3), v[0], v[1], highlighted = n == 0))
         }
         RgKind.MONTH -> for (n in 29 downTo 0) {
             val v = addDay(byDay[rgKeyAgo(n)])
-            bars.add(RgBar(if (n % 5 == 0) rgLabelAgo(n, "d") else "", v[0], v[1]))
+            bars.add(RgBar(if (n % 5 == 0) rgLabelAgo(n, "d") else "", v[0], v[1], highlighted = n == 0))
         }
         RgKind.TOTAL -> {
             val months = TreeMap<String, IntArray>()
@@ -163,8 +149,9 @@ private fun rgCompute(kind: RgKind, rows: List<StudyDayRow>): RgResult {
                 m[0] += v[0]
                 m[1] += v[1]
             }
-            for (e in months.entries.toList().takeLast(12)) {
-                bars.add(RgBar(rgMonthLabel(e.key), e.value[0], e.value[1]))
+            val list = months.entries.toList().takeLast(12)
+            list.forEachIndexed { idx, e ->
+                bars.add(RgBar(rgMonthLabel(e.key), e.value[0], e.value[1], highlighted = idx == list.lastIndex))
             }
         }
     }
@@ -172,21 +159,25 @@ private fun rgCompute(kind: RgKind, rows: List<StudyDayRow>): RgResult {
 }
 
 @Composable
-fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
+fun StatusRangePanel(
+    dailyGoalMinutes: Int,
+    modifier: Modifier = Modifier,
+    reloadKey: Int = 0
+) {
     var rows by remember { mutableStateOf<List<StudyDayRow>?>(null) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var kind by remember { mutableStateOf(RgKind.WEEK) }
     val netBack = rememberNetworkReturnCount()
+    val reduceMotion = LocalReduceMotion.current
 
-    LaunchedEffect(netBack) {
-        // Saved copy first (no network), then the server; a failed refresh keeps what is already drawn.
+    LaunchedEffect(netBack, reloadKey) {
         val saved = StudyDayLogReader.fetchRecentSaved(RG_FETCH_DAYS)
         if (saved != null) {
             rows = saved.rows
             loading = false
         }
-        when (val r = StudyDayLogReader.fetchRecent(RG_FETCH_DAYS)) {
+        when (val r = StudyDayLogReader.fetchRecent(RG_FETCH_DAYS, force = reloadKey > 0)) {
             is StudyDayLogFetchResult.Success -> {
                 rows = r.rows
                 failed = false
@@ -204,13 +195,20 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .background(RgPanelFill)
-            .border(BorderStroke(1.dp, RgSky.copy(alpha = 0.20f)), RoundedCornerShape(24.dp))
+            .border(BorderStroke(1.dp, RgSky.copy(alpha = 0.22f)), RoundedCornerShape(24.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("STUDY TIME", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = RgSky, letterSpacing = 0.8.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("STUDY TIME", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = RgSky, letterSpacing = 0.8.sp)
+            Text(kind.rangeDescription, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = RgMuted)
+        }
 
-        // Today | Week | Month | Total
+        // Animated Today | Week | Month | Total selector
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -222,12 +220,26 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
         ) {
             for (k in RgKind.values()) {
                 val selected = k == kind
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) ResourceAccents.BrandCyan.copy(alpha = if (AppThemeMode.isDark) 0.24f else 0.18f) else Color.Transparent,
+                    animationSpec = tween(if (reduceMotion) 0 else 220),
+                    label = "rgTabBg"
+                )
+                val pillFg by animateColorAsState(
+                    targetValue = if (selected) WisdomInk else RgMuted,
+                    animationSpec = tween(if (reduceMotion) 0 else 220),
+                    label = "rgTabFg"
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .wisdomTouchFeel()
                         .clip(RoundedCornerShape(11.dp))
-                        .background(if (selected) RgSky.copy(alpha = 0.22f) else Color.Transparent)
+                        .background(pillBg)
+                        .then(
+                            if (selected) Modifier.border(BorderStroke(1.dp, ResourceAccents.BrandCyan.copy(alpha = 0.45f)), RoundedCornerShape(11.dp))
+                            else Modifier
+                        )
                         .clickable { kind = k }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
@@ -236,7 +248,7 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
                         k.label,
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) WisdomInk else RgMuted
+                        color = pillFg
                     )
                 }
             }
@@ -244,34 +256,42 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
 
         if (result == null) {
             if (loading) {
-                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = RgSky, modifier = Modifier.size(24.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ShimmerSkeleton(modifier = Modifier.height(32.dp).fillMaxWidth(0.45f))
+                    ShimmerSkeleton(modifier = Modifier.height(124.dp).fillMaxWidth())
+                    ShimmerSkeleton(modifier = Modifier.height(54.dp).fillMaxWidth())
                 }
             } else {
                 Text("—", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = RgMuted)
                 Text(
-                    if (failed) "Could not reach the server. Connect to the internet once to load your study time." else "No study time recorded yet.",
+                    if (failed) "Showing saved progress when available. Pull down to retry." else "No study time recorded yet.",
                     fontSize = 11.sp,
                     color = RgMuted,
                     lineHeight = 16.sp
                 )
             }
         } else {
-            val rangeLine = when (kind) {
-                RgKind.TODAY -> "Today"
-                RgKind.WEEK -> "Last 7 days"
-                RgKind.MONTH -> "Last 30 days"
-                RgKind.TOTAL -> "All time"
-            }
+            // Animated count-up duration header
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(rgDuration(result.studySeconds), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = RgSky)
-                Text(rangeLine, fontSize = 11.sp, color = RgMuted)
+                AnimatedCounter(
+                    targetValue = result.studySeconds.toFloat(),
+                    durationMs = Motion.SlowMs,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = RgSky,
+                    formatter = { secs -> rgDuration(secs.toInt()) }
+                )
+                Text(kind.rangeDescription, fontSize = 11.sp, color = RgMuted)
             }
 
             if (kind == RgKind.TODAY) {
-                // Today against the student's own daily goal
                 val goalSeconds = dailyGoalMinutes.coerceAtLeast(1) * 60
                 val frac = (result.studySeconds.toFloat() / goalSeconds).coerceIn(0f, 1f)
+                val barAnim = remember { Animatable(if (reduceMotion) frac else 0f) }
+                LaunchedEffect(frac, reduceMotion) {
+                    if (reduceMotion) barAnim.snapTo(frac)
+                    else barAnim.animateTo(frac, tween(Motion.SlowMs, easing = Motion.Decelerate))
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
                         modifier = Modifier
@@ -282,10 +302,12 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(frac)
+                                .fillMaxWidth(barAnim.value.coerceIn(0f, 1f))
                                 .height(10.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(RgEmerald)
+                                .background(
+                                    Brush.horizontalGradient(listOf(ResourceAccents.BrandCyan, RgEmerald))
+                                )
                         )
                     }
                     Text(
@@ -295,11 +317,41 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
                     )
                 }
             } else {
-                RgBars(kind = kind, bars = result.bars, goalSeconds = dailyGoalMinutes.coerceAtLeast(1) * 60)
+                val entries = remember(result.bars) {
+                    result.bars.map { bar ->
+                        BarChartEntry(
+                            label = bar.label,
+                            value = bar.seconds.toFloat(),
+                            highlighted = bar.highlighted
+                        )
+                    }
+                }
+                val maxBar = maxOf(result.bars.maxOfOrNull { it.seconds } ?: 1, 1)
+                val goalSec = dailyGoalMinutes.coerceAtLeast(1) * 60
+                val goalFrac = if (kind != RgKind.TOTAL && goalSec <= maxBar * 1.4f) {
+                    (goalSec.toFloat() / maxOf(maxBar, goalSec)).coerceIn(0.05f, 0.96f)
+                } else null
+
+                AnimatedBarChart(
+                    entries = entries,
+                    height = 132.dp,
+                    barColor = ResourceAccents.BrandCyan,
+                    barColorEnd = ResourceAccents.BrandTeal,
+                    goalFraction = goalFrac,
+                    goalLabel = if (goalFrac != null) "Goal ${dailyGoalMinutes}m" else null
+                )
             }
 
-            // Study vs focus
+            // Animated Focus bar + synced percentage
             val focusKnown = result.focusSeconds > 0 && result.studySeconds > 0
+            val focusPct = if (focusKnown) (StudyTimeFormat.percent(result.focusSeconds, result.studySeconds) ?: 0) else 0
+            val focusFrac = if (focusKnown) (result.focusSeconds.toFloat() / result.studySeconds).coerceIn(0f, 1f) else 0f
+            val focusAnim = remember { Animatable(if (reduceMotion) focusFrac else 0f) }
+            LaunchedEffect(focusFrac, reduceMotion) {
+                if (reduceMotion) focusAnim.snapTo(focusFrac)
+                else focusAnim.animateTo(focusFrac, tween(Motion.SlowMs, easing = Motion.Decelerate))
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -309,14 +361,20 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("FOCUS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomInk, letterSpacing = 0.6.sp)
-                    Text(
-                        if (focusKnown) "${(result.focusSeconds * 100L / result.studySeconds).toInt()}% of your study time" else "—",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (focusKnown) RgEmerald else RgMuted
-                    )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("FOCUS · ${kind.rangeDescription.uppercase()}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomInk, letterSpacing = 0.6.sp)
+                    if (focusKnown) {
+                        AnimatedCounter(
+                            targetValue = focusPct.toFloat(),
+                            durationMs = Motion.SlowMs,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = RgEmerald,
+                            formatter = { "${it.toInt()}% focused" }
+                        )
+                    } else {
+                        Text("—", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = RgMuted)
+                    }
                 }
                 Box(
                     modifier = Modifier
@@ -328,18 +386,20 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
                     if (focusKnown) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth((result.focusSeconds.toFloat() / result.studySeconds).coerceIn(0f, 1f))
+                                .fillMaxWidth(focusAnim.value.coerceIn(0f, 1f))
                                 .height(10.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(RgEmerald)
+                                .background(
+                                    Brush.horizontalGradient(listOf(RgEmerald, Color(0xFF10B981)))
+                                )
                         )
                     }
                 }
                 Text(
                     if (focusKnown) {
-                        "Focus = you touched, scrolled or turned a page in the last 3 minutes."
+                        "Focus tracks active reading & interaction in the last 3 minutes."
                     } else {
-                        "Focus is recorded by the newest version of the app while you read. Nothing is recorded for this range yet."
+                        "Focus is recorded automatically while you read. Nothing recorded for this range yet."
                     },
                     fontSize = 11.sp,
                     color = RgMuted,
@@ -347,12 +407,11 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
                 )
             }
 
-            // Numbers behind the bars
             if (kind != RgKind.TODAY) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RgStat("Active days", "${result.activeDays}", Modifier.weight(1f))
                     RgStat(
-                        "Average per active day",
+                        "Avg / active day",
                         if (result.activeDays > 0) rgDuration(result.studySeconds / result.activeDays) else "—",
                         Modifier.weight(1f)
                     )
@@ -362,9 +421,9 @@ fun StatusRangePanel(dailyGoalMinutes: Int, modifier: Modifier = Modifier) {
 
             if (result.limitedDays > 0) {
                 Text(
-                    "${result.limitedDays} day(s) over 8 hours are counted as 8 hours, so a phone left open cannot inflate your totals.",
+                    "${result.limitedDays} day(s) over 8 hours are capped at 8 hours to keep totals honest.",
                     fontSize = 11.sp,
-                    color = RgMuted,
+                    color = WisdomAccentAmber.copy(alpha = 0.85f),
                     lineHeight = 16.sp
                 )
             }
@@ -384,101 +443,5 @@ private fun RgStat(label: String, value: String, modifier: Modifier) {
     ) {
         Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
         Text(label, fontSize = 10.sp, color = RgMuted, lineHeight = 13.sp)
-    }
-}
-
-/** Bars of the range: lower part = focus (green), upper part = the rest of the study time (blue). Amber line = daily goal. */
-@Composable
-private fun RgBars(kind: RgKind, bars: List<RgBar>, goalSeconds: Int) {
-    val showGoal = kind != RgKind.TOTAL
-    var scaleMax = 1
-    for (b in bars) if (b.seconds > scaleMax) scaleMax = b.seconds
-    if (showGoal && goalSeconds > scaleMax) scaleMax = goalSeconds
-    val gap = when (kind) {
-        RgKind.MONTH -> 2.dp
-        RgKind.TOTAL -> 6.dp
-        else -> 8.dp
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(modifier = Modifier.fillMaxWidth().height(RG_CHART_HEIGHT)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(RG_CHART_HEIGHT),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                for (b in bars) {
-                    Column(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.Bottom
-                    ) {
-                        if (b.seconds <= 0) {
-                            Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(RgTrack))
-                        } else {
-                            val barHeight = RG_CHART_HEIGHT * (b.seconds.toFloat() / scaleMax)
-                            val focusShare = (b.focusSeconds.toFloat() / b.seconds).coerceIn(0f, 1f)
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(barHeight * (1f - focusShare))
-                                        .background(RgSky.copy(alpha = 0.60f))
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(barHeight * focusShare)
-                                        .background(RgEmerald)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            if (showGoal) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(bottom = (RG_CHART_HEIGHT * (goalSeconds.toFloat() / scaleMax)).coerceAtMost(RG_CHART_HEIGHT - 1.dp))
-                        .height(1.dp)
-                        .background(RgAmber.copy(alpha = 0.70f))
-                )
-            }
-        }
-        // Labels under the bars
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            for (b in bars) {
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(
-                        b.label,
-                        fontSize = 9.sp,
-                        color = RgMuted,
-                        maxLines = 1,
-                        softWrap = false,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.wrapContentWidth(unbounded = true)
-                    )
-                }
-            }
-        }
-        // Legend
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            RgLegend("Focus", RgEmerald)
-            RgLegend("Other study time", RgSky.copy(alpha = 0.60f))
-            if (showGoal) RgLegend("Daily goal", RgAmber)
-        }
-    }
-}
-
-@Composable
-private fun RgLegend(text: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
-        Text(text, fontSize = 10.sp, color = RgMuted)
     }
 }

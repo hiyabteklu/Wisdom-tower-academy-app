@@ -14,8 +14,21 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Brush
+import com.wisdomtower.academy.ui.theme.AccentGradientChip
+import com.wisdomtower.academy.ui.theme.CountPill
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.ReadingProgressBar
+import com.wisdomtower.academy.ui.theme.ResourceAccent
+import com.wisdomtower.academy.ui.theme.ResourceAccents
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -285,110 +298,181 @@ fun GuidesScreen(
         GuidesRepository.mergeUniversities(universityStructure, liveUnis)
     }
 
+    val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
     val tabItems = remember(extraPages) {
         val core = GUIDE_TABS.map { it.slug to it.title }
         val custom = extraPages.map { it.slug to it.title.ifBlank { defaultTabTitle(it.slug) } }
         core + custom
     }
+    val activeAccent = ResourceAccents.forKey(activeSlug)
+    val bgTint by animateColorAsState(
+        targetValue = activeAccent.activeStart.copy(alpha = if (AppThemeMode.isDark) 0.14f else 0.09f),
+        animationSpec = tween(if (reduceMotion) 0 else 420),
+        label = "guideBgTint"
+    )
 
-    LaunchedEffect(activeSlug) {
+    // Scroll-driven reading progress (0..1) without recomposing whole list
+    val readingProgress = remember(listState) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val total = info.totalItemsCount
+            if (total <= 1) return@derivedStateOf 0f
+            val first = listState.firstVisibleItemIndex
+            val offset = listState.firstVisibleItemScrollOffset
+            val itemHeight = info.visibleItemsInfo.firstOrNull()?.size?.coerceAtLeast(1) ?: 1
+            ((first + (offset.toFloat() / itemHeight)) / (total - 1).coerceAtLeast(1)).coerceIn(0f, 1f)
+        }
+    }
+
+    LaunchedEffect(activeSlug, tabItems) {
         if (listState.firstVisibleItemIndex > 1) listState.animateScrollToItem(1)
+        val idx = tabItems.indexOfFirst { it.first == activeSlug }
+        if (idx >= 0) {
+            val approxTarget = (idx * 240 - 120).coerceAtLeast(0)
+            tabScroll.animateScrollTo(approxTarget.coerceAtMost(tabScroll.maxValue))
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item(key = "top_nav") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = GuideSide),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    GuideBackPill(onBack = onBack)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Other resources",
-                        fontFamily = OutfitFontFamily,
-                        fontSize = 21.sp,
-                        lineHeight = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = WisdomInk
+        // Soft crossfading category-tinted wash at top of screen
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(bgTint, Color.Transparent)
                     )
-                }
-            }
-
-            item(key = "switcher_row") {
-                GuideTabRow(
-                    tabs = tabItems,
-                    activeSlug = activeSlug,
-                    scroll = tabScroll,
-                    onSelect = { activeSlug = it }
                 )
-            }
+        )
 
-            item(key = "guide_content") {
-                AnimatedContent(
-                    modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f)),
-                    targetState = activeSlug,
-                    transitionSpec = {
-                        (fadeIn(animationSpec = tween(260, delayMillis = 60)) +
-                            slideInVertically(animationSpec = tween(260, delayMillis = 60)) { it / 18 }) togetherWith
-                            fadeOut(animationSpec = tween(100))
-                    },
-                    label = "guideTabContent"
-                ) { slug ->
-                    when (slug) {
-                        "success-stories" -> SuccessStoriesFullSection(
-                            meta = FreeResourcesLive.pageMeta(slug),
-                            stories = liveStories
-                        )
-                        "campus-life" -> ModularArticleSection(
-                            slug = slug,
-                            meta = FreeResourcesLive.pageMeta(slug),
-                            items = liveCampus,
-                            emptyTitle = "No campus life guides yet",
-                            emptyBody = "Published campus life guides from Supabase will appear here."
-                        )
-                        "universities" -> UniversitiesFullSection(
-                            meta = FreeResourcesLive.pageMeta(slug),
-                            universities = mergedUniversities
-                        )
-                        "departments" -> DepartmentsFullSection(
-                            meta = FreeResourcesLive.pageMeta(slug),
-                            categories = liveDeptCats,
-                            departments = liveDepts
-                        )
-                        "scholarships" -> ScholarshipsFullSection(
-                            meta = FreeResourcesLive.pageMeta(slug),
-                            scholarships = liveScholarships
-                        )
-                        "study-techniques" -> ModularArticleSection(
-                            slug = slug,
-                            meta = FreeResourcesLive.pageMeta(slug),
-                            items = liveStudy,
-                            emptyTitle = "No study guides yet",
-                            emptyBody = "Published study technique guides from Supabase will appear here."
-                        )
-                        else -> ModularArticleSection(
-                            slug = slug,
-                            meta = FreeResourcesLive.pageMeta(slug),
-                            items = FreeResourcesLive.customItems[slug].orEmpty(),
-                            emptyTitle = "No items yet",
-                            emptyBody = "Published items for this section will appear here."
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Fixed slim reading progress line directly under app top bar
+            ReadingProgressBar(
+                progress = { readingProgress.value },
+                accent = activeAccent
+            )
+
+            WisdomPullToRefresh(
+                isRefreshing = FreeResourcesLive.isRefreshing,
+                onRefresh = { scope.launch { FreeResourcesLive.refreshAwait(context, force = true) } },
+                accentStart = activeAccent.activeStart,
+                accentEnd = activeAccent.activeEnd,
+                offlineNotice = FreeResourcesLive.offlineNotice,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item(key = "top_nav") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = GuideSide),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GuideBackPill(onBack = onBack)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Other resources",
+                                    fontFamily = OutfitFontFamily,
+                                    fontSize = 21.sp,
+                                    lineHeight = 25.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = WisdomInk
+                                )
+                                Text(
+                                    text = tabItems.firstOrNull { it.first == activeSlug }?.second ?: "",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = activeAccent.readableInk
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "switcher_row") {
+                        GuideTabRow(
+                            tabs = tabItems,
+                            activeSlug = activeSlug,
+                            scroll = tabScroll,
+                            onSelect = { activeSlug = it }
                         )
                     }
-                }
-            }
 
-            item(key = "bottom_space") {
-                Spacer(modifier = Modifier.height(36.dp))
+                    item(key = "guide_content") {
+                        AnimatedContent(
+                            modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f)),
+                            targetState = activeSlug,
+                            transitionSpec = {
+                                val oldIdx = tabItems.indexOfFirst { it.first == initialState }
+                                val newIdx = tabItems.indexOfFirst { it.first == targetState }
+                                val dir = if (newIdx >= oldIdx) 1 else -1
+                                if (reduceMotion) {
+                                    fadeIn(tween(100)) togetherWith fadeOut(tween(100))
+                                } else {
+                                    (fadeIn(animationSpec = tween(260, delayMillis = 40)) +
+                                        slideInHorizontally(animationSpec = tween(280)) { (it / 8) * dir }) togetherWith
+                                        (fadeOut(animationSpec = tween(140)) +
+                                            slideOutHorizontally(animationSpec = tween(180)) { -(it / 10) * dir })
+                                }
+                            },
+                            label = "guideTabContent"
+                        ) { slug ->
+                            when (slug) {
+                                "success-stories" -> SuccessStoriesFullSection(
+                                    meta = FreeResourcesLive.pageMeta(slug),
+                                    stories = liveStories
+                                )
+                                "campus-life" -> ModularArticleSection(
+                                    slug = slug,
+                                    meta = FreeResourcesLive.pageMeta(slug),
+                                    items = liveCampus,
+                                    emptyTitle = "No campus life guides yet",
+                                    emptyBody = "Published campus life guides from Supabase will appear here."
+                                )
+                                "universities" -> UniversitiesFullSection(
+                                    meta = FreeResourcesLive.pageMeta(slug),
+                                    universities = mergedUniversities
+                                )
+                                "departments" -> DepartmentsFullSection(
+                                    meta = FreeResourcesLive.pageMeta(slug),
+                                    categories = liveDeptCats,
+                                    departments = liveDepts
+                                )
+                                "scholarships" -> ScholarshipsFullSection(
+                                    meta = FreeResourcesLive.pageMeta(slug),
+                                    scholarships = liveScholarships
+                                )
+                                "study-techniques" -> ModularArticleSection(
+                                    slug = slug,
+                                    meta = FreeResourcesLive.pageMeta(slug),
+                                    items = liveStudy,
+                                    emptyTitle = "No study guides yet",
+                                    emptyBody = "Published study technique guides from Supabase will appear here."
+                                )
+                                else -> ModularArticleSection(
+                                    slug = slug,
+                                    meta = FreeResourcesLive.pageMeta(slug),
+                                    items = FreeResourcesLive.customItems[slug].orEmpty(),
+                                    emptyTitle = "No items yet",
+                                    emptyBody = "Published items for this section will appear here."
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "bottom_space") {
+                        Spacer(modifier = Modifier.height(36.dp))
+                    }
+                }
             }
         }
     }
@@ -432,27 +516,27 @@ private fun GuideTabRow(
     ) {
         tabs.forEach { (slug, label) ->
             val selected = slug == activeSlug
-            val fill by animateColorAsState(
-                targetValue = if (selected) WisdomInk.copy(alpha = 0.14f) else WisdomGlassFill,
-                animationSpec = tween(200),
-                label = "guideTabFill"
-            )
+            val accent = ResourceAccents.forKey(slug)
             val edge by animateColorAsState(
-                targetValue = if (selected) WisdomInk.copy(alpha = 0.36f) else WisdomGlassBorder,
+                targetValue = if (selected) accent.activeStart.copy(alpha = 0.65f) else WisdomGlassBorder,
                 animationSpec = tween(200),
                 label = "guideTabEdge"
             )
             val fg by animateColorAsState(
-                targetValue = if (selected) WisdomInk else GuideSoftColor,
+                targetValue = if (selected) accent.onGradient else GuideSoftColor,
                 animationSpec = tween(200),
                 label = "guideTabFg"
             )
+            val shape = RoundedCornerShape(13.dp)
             Row(
                 modifier = Modifier
                     .softClickable { onSelect(slug) }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(fill)
-                    .border(BorderStroke(1.dp, edge), RoundedCornerShape(12.dp))
+                    .clip(shape)
+                    .then(
+                        if (selected) Modifier.background(accent.gradient())
+                        else Modifier.background(WisdomGlassFill)
+                    )
+                    .border(BorderStroke(1.dp, edge), shape)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -460,7 +544,7 @@ private fun GuideTabRow(
                 Icon(
                     imageVector = guideIcon(slug),
                     contentDescription = null,
-                    tint = fg,
+                    tint = if (selected) fg else accent.readableInk,
                     modifier = Modifier.size(17.dp)
                 )
                 Text(
@@ -523,23 +607,47 @@ private fun GuideSurfaceCard(
 private fun GuideHeaderCard(
     slug: String,
     title: String,
-    body: String?
+    body: String?,
+    countLabel: String? = null
 ) {
-    GuideSurfaceCard {
+    val accent = ResourceAccents.forKey(slug)
+    val shape = RoundedCornerShape(CardCorner)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GuideSide)
+            .clip(shape)
+            .background(WisdomGlassFill)
+            .background(accent.softTintBrush(alphaTop = if (AppThemeMode.isDark) 0.16f else 0.10f, alphaBottom = 0.03f))
+            .border(BorderStroke(1.dp, accent.borderBrush()), shape)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IconTile(icon = guideIcon(slug), tile = 44.dp, glyph = 22.dp)
-            Text(
-                text = title,
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
-                lineHeight = 26.sp,
-                color = WisdomInk,
-                modifier = Modifier.weight(1f)
+            AccentGradientChip(
+                icon = guideIcon(slug),
+                accent = accent,
+                size = 46.dp,
+                iconSize = 23.dp,
+                cornerRadius = 14.dp,
+                shimmer = true
             )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = title,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 21.sp,
+                    lineHeight = 26.sp,
+                    color = WisdomInk
+                )
+                if (!countLabel.isNullOrBlank()) {
+                    CountPill(text = countLabel, accent = accent)
+                }
+            }
         }
         if (!body.isNullOrBlank()) {
             Paragraphs(text = body)
@@ -897,12 +1005,16 @@ private fun ModularArticleSection(
     val heading = meta?.title?.ifBlank { defaultTabTitle(slug) } ?: defaultTabTitle(slug)
     val introBody = meta?.bodyMd?.ifBlank { meta.subtitle }.orEmpty().ifBlank { null }
 
+    val accent = ResourceAccents.forKey(slug)
+    val countLabel = if (items.isNotEmpty()) "${items.size} ${if (items.size == 1) "guide" else "guides"}" else null
+
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Reveal(0) {
             GuideHeaderCard(
                 slug = slug,
                 title = heading,
-                body = introBody
+                body = introBody,
+                countLabel = countLabel
             )
         }
 
@@ -918,7 +1030,12 @@ private fun ModularArticleSection(
             items.forEachIndexed { index, item ->
                 key(item.id.ifBlank { "${slug}_$index" }) {
                     Reveal(index + 1) {
-                        ModularGuideItemCard(item = item, onOpenUrl = { url -> openLink(context, url) })
+                        ModularGuideItemCard(
+                            item = item,
+                            accent = accent,
+                            indexNumber = index + 1,
+                            onOpenUrl = { url -> openLink(context, url) }
+                        )
                     }
                 }
             }
@@ -927,7 +1044,25 @@ private fun ModularArticleSection(
         if (!meta?.closing.isNullOrBlank()) {
             Reveal(items.size + 1) {
                 GuideSurfaceCard {
-                    Text(text = meta?.closing.orEmpty(), style = GuideQuoteStyle)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(accent.gradient())
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.Lightbulb,
+                            contentDescription = null,
+                            tint = accent.readableInk,
+                            modifier = Modifier.padding(top = 2.dp).size(18.dp)
+                        )
+                        Text(text = meta?.closing.orEmpty(), style = GuideQuoteStyle, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -937,64 +1072,114 @@ private fun ModularArticleSection(
 @Composable
 private fun ModularGuideItemCard(
     item: GuideArticleItem,
+    accent: ResourceAccent = ResourceAccents.StudyTechniques,
+    indexNumber: Int = 1,
     onOpenUrl: (String) -> Unit
 ) {
     val isAvoid = item.sectionType.equals("avoid", ignoreCase = true)
+    val cardAccentColor = if (isAvoid) WisdomAccentRose else accent.activeStart
     val headingAccent = if (isAvoid) WisdomAccentRose else WisdomInk
+    val shape = RoundedCornerShape(CardCorner)
 
-    GuideSurfaceCard {
-        if (item.step.isNotBlank() || item.category.isNotBlank()) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GuideSide)
+            .clip(shape)
+            .background(WisdomGlassFill)
+            .border(
+                BorderStroke(1.dp, if (isAvoid) WisdomAccentRose.copy(alpha = 0.35f) else accent.borderBrush()),
+                shape
+            )
+    ) {
+        // Vertical left accent bar distinguishing each guide card clearly
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        if (isAvoid) listOf(WisdomAccentRose, WisdomAccentRose.copy(alpha = 0.45f))
+                        else listOf(accent.activeStart, accent.activeEnd.copy(alpha = 0.55f))
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (item.step.isNotBlank()) {
-                    PillTag(label = item.step, color = WisdomInk)
-                }
+                CountPill(
+                    text = item.step.ifBlank { "%02d".format(indexNumber) },
+                    accent = if (isAvoid) ResourceAccents.SuccessStories else accent,
+                    filled = true
+                )
                 if (item.category.isNotBlank()) {
                     Text(
                         text = item.category.uppercase(),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.7.sp,
-                        color = if (isAvoid) WisdomAccentRose else WisdomMuted,
+                        color = if (isAvoid) WisdomAccentRose else cardAccentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-        }
 
-        if (item.title.isNotBlank()) {
-            Text(
-                text = item.title,
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                lineHeight = 23.sp,
-                color = headingAccent
-            )
-        }
+            if (item.title.isNotBlank()) {
+                Text(
+                    text = item.title,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    lineHeight = 23.sp,
+                    color = headingAccent
+                )
+            }
 
-        if (item.highlight.isNotBlank()) {
-            Text(
-                text = item.highlight,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.5.sp,
-                lineHeight = 22.sp,
-                color = WisdomInk
-            )
-        } else if (item.subtitle.isNotBlank() && item.step.isNotBlank()) {
-            Text(
-                text = item.subtitle,
-                fontFamily = PlusJakartaSansFontFamily,
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.5.sp,
-                lineHeight = 20.sp,
-                color = GuideSoftColor
-            )
-        }
+            // Highlighted callout/quote block with subtle tint, left line, and lightbulb icon
+            if (item.highlight.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(cardAccentColor.copy(alpha = if (AppThemeMode.isDark) 0.14f else 0.09f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lightbulb,
+                        contentDescription = null,
+                        tint = if (isAvoid) WisdomAccentRose else accent.readableInk,
+                        modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                    )
+                    Text(
+                        text = item.highlight,
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        color = WisdomInk,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            } else if (item.subtitle.isNotBlank() && item.step.isNotBlank()) {
+                Text(
+                    text = item.subtitle,
+                    fontFamily = PlusJakartaSansFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.5.sp,
+                    lineHeight = 20.sp,
+                    color = GuideSoftColor
+                )
+            }
 
         if (item.body.isNotBlank()) {
             Paragraphs(text = item.body)
@@ -1036,6 +1221,7 @@ private fun ModularGuideItemCard(
 
         if (item.externalUrl.isNotBlank()) {
             LinkPill(label = "Learn more", filled = false) { onOpenUrl(item.externalUrl) }
+        }
         }
     }
 }
@@ -1772,15 +1958,33 @@ private fun SchArticleView(sections: List<SchArtSection>) {
                                     IconBullet(text = schInline(b).text, icon = Icons.Filled.CheckCircle)
                                 }
                             }
-                            is SchArtItem.Callout -> Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(WisdomInk.copy(alpha = 0.05f))
-                                    .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(12.dp))
-                                    .padding(14.dp)
-                            ) {
-                                Text(text = schInline(item.text), style = GuideQuoteStyle)
+                            is SchArtItem.Callout -> {
+                                val schAccent = ResourceAccents.Scholarships
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(schAccent.activeStart.copy(alpha = if (AppThemeMode.isDark) 0.14f else 0.09f))
+                                        .border(BorderStroke(1.dp, schAccent.activeStart.copy(alpha = 0.28f)), RoundedCornerShape(12.dp))
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(3.dp)
+                                            .height(32.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(schAccent.gradient())
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Filled.Lightbulb,
+                                        contentDescription = null,
+                                        tint = schAccent.readableInk,
+                                        modifier = Modifier.padding(top = 2.dp).size(17.dp)
+                                    )
+                                    Text(text = schInline(item.text), style = GuideQuoteStyle, modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }

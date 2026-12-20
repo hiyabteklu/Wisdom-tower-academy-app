@@ -46,8 +46,8 @@ import com.wisdomtower.academy.BrandSplashLoader
 import com.wisdomtower.academy.data.content.AiTutorRepository
 import com.wisdomtower.academy.data.content.ContentItemResult
 import com.wisdomtower.academy.data.content.LearningContentRepository
-import com.wisdomtower.academy.data.content.LearningProgressRepository
 import com.wisdomtower.academy.data.content.TutorEvent
+import com.wisdomtower.academy.data.sync.StudyTelemetryBatcher
 import com.wisdomtower.academy.ui.theme.AppBackdrop
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomCyan
@@ -87,23 +87,21 @@ private class NoteProgress {
     @Volatile var timer: ActiveStudyTimer? = null // U3b
 }
 
-/** Adds the reading seconds since the last flush (and the current percent) to `learning_progress`. */
-private fun flushNoteProgress(resourceId: String, progress: NoteProgress) {
+/** Records reading seconds locally in StudyTelemetryBatcher (optimistic local update + batched flush). */
+private fun flushNoteProgress(resourceId: String, progress: NoteProgress, flushImmediately: Boolean = false) {
     if (!progress.active) return
-    // U3b: only the seconds the note was really in front (screen on, app open), at most 10 minutes per save
-    val slice = progress.timer?.takeSlice(600) // U3c: study seconds and the focus part of them
+    val slice = progress.timer?.takeSlice(600)
     val seconds = slice?.seconds ?: 0
     val focusSeconds = slice?.focusSeconds ?: 0
-    if (seconds < 1) return
+    if (seconds < 1 && !flushImmediately) return
     val pct = progress.pct
-    notesSaveScope.launch {
-        LearningProgressRepository.saveProgress(
-            resourceId = resourceId,
-            progressPct = pct,
-            addSeconds = seconds,
-            addFocusSeconds = focusSeconds // U3c
-        )
-    }
+    StudyTelemetryBatcher.record(
+        resourceId = resourceId,
+        progressPct = pct,
+        addSeconds = seconds,
+        addFocusSeconds = focusSeconds,
+        flushImmediately = flushImmediately
+    )
 }
 
 /**
@@ -219,20 +217,20 @@ fun NotesReaderScreen(
         }
     }
 
-    // Reading time: starts when the note is shown, added every 30 seconds (the website does the same)
+    // Reading time: accumulated locally every 60s, flushed in one batch every 4 min / on pause / on exit
     val noteShown = result is ContentItemResult.Found
     LaunchedEffect(resourceId, noteShown) {
         if (noteShown) {
             progress.lastFlush = SystemClock.elapsedRealtime()
             progress.active = true
             while (true) {
-                delay(30_000L)
-                flushNoteProgress(resourceId, progress)
+                delay(60_000L)
+                flushNoteProgress(resourceId, progress, flushImmediately = false)
             }
         }
     }
     DisposableEffect(resourceId) {
-        onDispose { flushNoteProgress(resourceId, progress) }
+        onDispose { flushNoteProgress(resourceId, progress, flushImmediately = true) }
     }
 
     // ---- Inline AI tutor (2026-11-03): one running answer at a time, pushed into the note page ----

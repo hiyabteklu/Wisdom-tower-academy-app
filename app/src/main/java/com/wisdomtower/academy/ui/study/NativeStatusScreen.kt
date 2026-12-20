@@ -59,8 +59,33 @@ import com.wisdomtower.academy.data.content.ProgressFetchResult
 import com.wisdomtower.academy.data.content.ProgressRow
 import com.wisdomtower.academy.data.content.ResourceScopeIndex
 import com.wisdomtower.academy.data.content.StudentProgressReader
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import com.wisdomtower.academy.data.content.StatusSnapshotStore
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.ui.theme.AnimatedCounter
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.Motion
+import com.wisdomtower.academy.ui.theme.ResourceAccents
+import com.wisdomtower.academy.ui.theme.ShimmerSkeleton
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
@@ -73,6 +98,12 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMessageCard
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -173,17 +204,23 @@ fun NativeStatusScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var reloadKey by remember { mutableStateOf(0) }
+    var reloadKey by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(isLoggedIn) }
+    var refreshing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
-    var countedLine by remember { mutableStateOf<String?>(null) }
+    var countedLine by remember {
+        mutableStateOf(
+            AuthStateManager.currentUser.value?.id?.let { StatusSnapshotStore.loadMeta(it, "counted_line") }
+        )
+    }
     var rows by remember { mutableStateOf<List<ProgressRow>?>(null) }
     // OFFLINE STATUS (O2): true when the rows are the saved copy of the latest sync, and when it was saved
     var fromCache by remember { mutableStateOf(false) }
     var savedAtMs by remember { mutableStateOf<Long?>(null) }
     // OFFLINE STATUS (O5a): goes up when the internet comes back, which reads the numbers again
     val netBack = rememberNetworkReturnCount()
+    val currentUserId = AuthStateManager.currentUser.value?.id.orEmpty()
 
     LaunchedEffect(isLoggedIn, reloadKey, netBack) {
         if (!isLoggedIn) {
@@ -204,7 +241,9 @@ fun NativeStatusScreen(
                 fromCache = result.fromCache
                 savedAtMs = result.savedAtMs
                 rows = result.rows
-                countedLine = "Counting all your study activity. Choose your subjects in Settings > My Subjects."
+                val line = "Counting all your study activity. Choose your subjects in Settings > My Subjects."
+                countedLine = line
+                if (userId != null) StatusSnapshotStore.saveMeta(userId, "counted_line", line)
                 return true
             }
             val first = ResourceScopeIndex.get(context)
@@ -219,30 +258,38 @@ fun NativeStatusScreen(
             fromCache = result.fromCache
             savedAtMs = result.savedAtMs
             rows = counted
-            countedLine = buildCountedLine(picks.keys, result.rows.size - counted.size)
+            val line = buildCountedLine(picks.keys, result.rows.size - counted.size)
+            countedLine = line
+            if (userId != null) StatusSnapshotStore.saveMeta(userId, "counted_line", line)
             return true
         }
 
         // P1c c2b: the saved copy first (no network), drawn at once and WITHOUT the "No connection" line
-        var drewSaved = false
-        val saved = StudentProgressReader.fetchAllSaved()
-        if (saved != null && applyRows(saved)) {
-            fromCache = false
-            savedAtMs = null
-            failed = false
-            errorText = null
-            loading = false
-            drewSaved = true
+        var drewSaved = rows != null
+        if (!drewSaved) {
+            val saved = StudentProgressReader.fetchAllSaved()
+            if (saved != null && applyRows(saved)) {
+                fromCache = false
+                savedAtMs = saved.savedAtMs
+                failed = false
+                errorText = null
+                loading = false
+                drewSaved = true
+            }
         }
         if (!drewSaved) {
             loading = true
+            refreshing = false
             failed = false
             errorText = null
             fromCache = false
             savedAtMs = null
+        } else {
+            refreshing = true
         }
 
-        when (val result = StudentProgressReader.fetchAll()) {
+        val isManualForce = reloadKey > 0
+        when (val result = StudentProgressReader.fetchAll(force = isManualForce)) {
             is ProgressFetchResult.Success -> {
                 if (!applyRows(result) && !drewSaved) {
                     rows = null
@@ -256,10 +303,14 @@ fun NativeStatusScreen(
                 if (!drewSaved) {
                     rows = null
                     failed = true
+                } else {
+                    fromCache = true
+                    savedAtMs = savedAtMs ?: RefreshCoordinator.lastSyncedAtMs(SyncDomain.PROGRESS, currentUserId).takeIf { it > 0L }
                 }
             }
         }
         loading = false
+        refreshing = false
     }
 
     val defaultTrack = remember(educationLevel, stream) { resolveStatusTrack(educationLevel, stream) }
@@ -268,8 +319,15 @@ fun NativeStatusScreen(
     val track = STATUS_TRACKS.firstOrNull { it.id == selectedTrackId } ?: defaultTrack
     val summary = remember(rows, track) { rows?.let { computeStatus(it, track) } }
     // U3e: study time + focus of the four cards and of the summary sentence come from study_day_log (each day capped at 8 h)
-    val cappedTotals = rememberCappedStudyTotals(isLoggedIn)
+    val cappedTotals = rememberCappedStudyTotals(isLoggedIn, reloadKey = reloadKey)
     val name = studentName?.takeIf { it.isNotBlank() } ?: "Scholar"
+    val updatedAgoText = remember(reloadKey, loading, refreshing, fromCache, savedAtMs, currentUserId) {
+        val synced = RefreshCoordinator.lastSyncedAtMs(SyncDomain.PROGRESS, currentUserId)
+        val ts = if (synced > 0L) synced else (savedAtMs ?: 0L)
+        if (ts > 0L) RefreshCoordinator.formatUpdatedAgo(SyncDomain.PROGRESS, currentUserId).let {
+            if (it == "Not updated yet") "Updated ${formatSavedAt(ts)}" else it
+        } else null
+    }
 
     BackHandler(enabled = true) { onBack() }
 
@@ -298,16 +356,40 @@ fun NativeStatusScreen(
                     Icon(Icons.Filled.School, contentDescription = null, tint = StSky, modifier = Modifier.size(16.dp))
                     Text("YOUR STATUS", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = StSkyText, letterSpacing = 0.8.sp)
                 }
+                if (updatedAgoText != null && isLoggedIn) {
+                    Text(
+                        text = updatedAgoText,
+                        fontSize = 10.5.sp,
+                        color = StMuted,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 2.dp)
+                    )
+                }
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            // Thin linear progress indicator ONLY while background-refreshing cached data
+            if (refreshing && !loading) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
+                    color = StCyan,
+                    trackColor = StCyan.copy(alpha = 0.14f)
+                )
+            }
+
+            WisdomPullToRefresh(
+                isRefreshing = refreshing && !loading,
+                onRefresh = { if (isLoggedIn) reloadKey += 1 },
+                enabled = isLoggedIn,
+                offlineNotice = fromCache,
+                modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                 // 1. Header: Standing, track selector, summary
                 StPanel(borderColor = StSky.copy(alpha = 0.20f)) {
 
@@ -385,11 +467,12 @@ fun NativeStatusScreen(
                         }
                     }
 
-                    // OFFLINE STATUS (O2): the numbers below are the saved copy of the latest sync, say when it was saved
+                    // OFFLINE STATUS (O2): calm saved-progress notice with pull-to-refresh hint
                     val savedAt = savedAtMs
-                    if (fromCache && savedAt != null && isLoggedIn && !loading && !failed) {
+                    if (fromCache && isLoggedIn && !loading && !failed) {
+                        val stamp = if (savedAt != null) " (${formatSavedAt(savedAt)})" else ""
                         Text(
-                            "No connection to the server. Showing your status as last saved on ${formatSavedAt(savedAt)}. Connect to the internet to update.",
+                            "Showing saved progress$stamp. ${updatedAgoText ?: "Pull down to retry when online."}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = StAmber,
@@ -411,8 +494,18 @@ fun NativeStatusScreen(
                         showSignIn = true
                     )
                 } else if (loading) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = StCyan, modifier = Modifier.size(28.dp))
+                    // Shimmer skeleton ONLY on true first install (no cached snapshot yet)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        repeat(3) {
+                            ShimmerSkeleton(
+                                modifier = Modifier.fillMaxWidth().height(92.dp),
+                                shape = RoundedCornerShape(20.dp)
+                            )
+                        }
+                        ShimmerSkeleton(
+                            modifier = Modifier.fillMaxWidth().height(168.dp),
+                            shape = RoundedCornerShape(24.dp)
+                        )
                     }
                 } else if (failed || summary == null) {
                     // OFFLINE STATUS (O2): a notice with Retry, then the EMPTY skeleton (dashes, no invented zeros)
@@ -424,8 +517,8 @@ fun NativeStatusScreen(
                     StHudCards(summary = null, track = track, dailyGoalMinutes = dailyGoalMinutes, capped = cappedTotals)
                     // OFFLINE STATUS (O3): subject rows (empty, names from the packed list) and the day panel (its own saved copy)
                     StatusSubjectsPanel(rows = emptyList(), educationLevel = educationLevel, progressKnown = false)
-                    StatusRangePanel(dailyGoalMinutes = dailyGoalMinutes) // U3d
-                    StatusDayPanel(dailyGoalMinutes = dailyGoalMinutes)
+                    StatusRangePanel(dailyGoalMinutes = dailyGoalMinutes, reloadKey = reloadKey) // U3d
+                    StatusDayPanel(dailyGoalMinutes = dailyGoalMinutes, reloadKey = reloadKey)
                     // Competition points (own saved copy, own offline states)
                     StatusCompetitionPanel()
                     val fixedRecommendations = remember(track) { computeStatus(emptyList(), track).recommendations }
@@ -442,7 +535,7 @@ fun NativeStatusScreen(
                     }
 
                     // U3d: Today | Week | Month | Total (study and focus from study_day_log, each day capped at 8 h)
-                    StatusRangePanel(dailyGoalMinutes = dailyGoalMinutes)
+                    StatusRangePanel(dailyGoalMinutes = dailyGoalMinutes, reloadKey = reloadKey)
 
                     // STATUS CARD (S2): plain "Your week" sentences (own file, reads StatusCardData)
                     StatusWeekBlock(rows = rows.orEmpty(), summary = summary, track = track, studentName = name, educationLevel = educationLevel)
@@ -451,7 +544,7 @@ fun NativeStatusScreen(
                     StatusSubjectsPanel(rows = rows.orEmpty(), educationLevel = educationLevel)
 
                     // My Status V2 (S6d): today ring + 7-day bars from study_day_log
-                    StatusDayPanel(dailyGoalMinutes = dailyGoalMinutes) // MYSTATUS-S6
+                    StatusDayPanel(dailyGoalMinutes = dailyGoalMinutes, reloadKey = reloadKey) // MYSTATUS-S6
 
                     // Competition points: real points and exam entries from the database (own saved copy, no pop-in)
                     StatusCompetitionPanel()
@@ -549,6 +642,7 @@ fun NativeStatusScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -608,10 +702,12 @@ private fun StHudCards(summary: StatusSummary?, track: StatusTrack, dailyGoalMin
         title = "Study Time",
         badge = null,
         accent = StSky,
-        big = if (capped != null) formatStatusNumber(capped.hours) else "—", // U3e: capped day-log total
+        numericTarget = capped?.hours?.toFloat(),
+        numericFormatter = { value -> formatStatusNumber(value.toDouble()) },
+        big = if (capped != null) formatStatusNumber(capped.hours) else "—",
         unit = if (capped != null) "hrs" else null,
         line = "Target: ${formatStatusNumber(track.weeklyTargetHours)} hrs/wk",
-        footer = null
+        footer = if (capped != null) "All time · ${capped.formattedDuration}" else null
     )
     StHudCard(
         icon = Icons.Filled.Speed,
@@ -619,6 +715,8 @@ private fun StHudCards(summary: StatusSummary?, track: StatusTrack, dailyGoalMin
         title = "Focus",
         badge = null,
         accent = focusAccent,
+        numericTarget = focus?.toFloat(),
+        numericFormatter = { value -> "${value.toInt()}%" },
         big = if (focus != null) "$focus%" else "—",
         unit = null,
         line = "Time you stayed focused",
@@ -630,6 +728,8 @@ private fun StHudCards(summary: StatusSummary?, track: StatusTrack, dailyGoalMin
         title = "Accuracy",
         badge = accuracyBadge,
         accent = accuracyAccent,
+        numericTarget = accuracy?.toFloat(),
+        numericFormatter = { value -> "${formatStatusNumber(value.toDouble())}%" },
         big = if (accuracy != null) "${formatStatusNumber(accuracy)}%" else "—",
         unit = null,
         line = if (summary != null) "Solved: ${summary.questionsCorrect} of ${summary.questionsAttempted} drills" else "Solved: — of — drills",
@@ -641,10 +741,14 @@ private fun StHudCards(summary: StatusSummary?, track: StatusTrack, dailyGoalMin
         title = "Active Streak",
         badge = if (summary != null && summary.streakDays > 0) (if (summary.streakDays >= 7) "Unbroken" else "Active") else null,
         accent = streakAccent,
+        numericTarget = summary?.streakDays?.toFloat(),
+        numericFormatter = { value -> "${value.toInt()}" },
         big = if (summary != null) "${summary.streakDays}" else "—",
         unit = if (summary != null) "days" else null,
         line = "Daily active learning recorded",
-        footer = "Daily goal: $dailyGoalMinutes mins / day."
+        footer = "Daily goal: $dailyGoalMinutes mins / day.",
+        pulseFlame = summary != null && summary.streakDays > 0,
+        milestoneSparkle = summary != null && (summary.streakDays in setOf(7, 14, 30) || summary.streakDays > 30)
     )
 }
 
@@ -709,56 +813,127 @@ private fun StHudCard(
     big: String,
     unit: String?,
     line: String,
-    footer: String?
+    footer: String?,
+    numericTarget: Float? = null,
+    numericFormatter: ((Float) -> String)? = null,
+    pulseFlame: Boolean = false,
+    milestoneSparkle: Boolean = false
 ) {
-    Column(
+    val reduceMotion = LocalReduceMotion.current
+    var showBadge by remember(badge) { mutableStateOf(badge != null && (numericTarget == null || reduceMotion)) }
+    val flameScale = if (pulseFlame && !reduceMotion) {
+        val transition = rememberInfiniteTransition(label = "streakFlame")
+        transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "streakFlameScale"
+        ).value
+    } else 1f
+
+    val sparkleBurst = remember { Animatable(0f) }
+    LaunchedEffect(milestoneSparkle, reduceMotion) {
+        if (milestoneSparkle && !reduceMotion) {
+            sparkleBurst.snapTo(0f)
+            sparkleBurst.animateTo(1f, tween(durationMillis = 850, easing = Motion.Decelerate))
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(StHudFill)
             .border(BorderStroke(1.dp, accent.copy(alpha = 0.30f)), RoundedCornerShape(20.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        if (milestoneSparkle && !reduceMotion && sparkleBurst.value in 0.01f..0.99f) {
+            val p = sparkleBurst.value
+            val particleColor = ResourceAccents.GoldHighlight.copy(alpha = (1f - p) * 0.85f)
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val origin = Offset(size.width * 0.85f, size.height * 0.30f)
+                for (i in 0 until 8) {
+                    val angle = (i * 45.0) * (PI / 180.0)
+                    val radius = (10.dp.toPx() + 26.dp.toPx() * p)
+                    val pos = Offset(
+                        origin.x + (cos(angle) * radius).toFloat(),
+                        origin.y + (sin(angle) * radius).toFloat()
+                    )
+                    drawCircle(color = particleColor, radius = 2.6.dp.toPx() * (1f - p * 0.5f), center = pos)
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .graphicsLayer {
+                                scaleX = flameScale
+                                scaleY = flameScale
+                            }
+                            .clip(CircleShape)
+                            .background(iconTint.copy(alpha = 0.15f))
+                            .border(BorderStroke(1.dp, iconTint.copy(alpha = 0.30f)), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(14.dp))
+                    }
+                    Text(title.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = StSlate300, letterSpacing = 0.8.sp)
+                }
+                if (badge != null) {
+                    AnimatedVisibility(
+                        visible = showBadge,
+                        enter = fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.86f)
+                    ) {
+                        StChip(badge, accent)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                if (numericTarget != null && numericFormatter != null) {
+                    AnimatedCounter(
+                        targetValue = numericTarget,
+                        durationMs = Motion.SlowMs,
+                        color = accent,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        formatter = numericFormatter,
+                        onFinished = { if (badge != null) showBadge = true }
+                    )
+                } else {
+                    Text(big, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = accent)
+                }
+                if (unit != null) {
+                    Text(" $unit", fontSize = 13.sp, color = StMuted, modifier = Modifier.padding(bottom = 4.dp))
+                }
+            }
+            Text(line, fontSize = 11.sp, color = StSlate300)
+            if (footer != null) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(iconTint.copy(alpha = 0.15f))
-                        .border(BorderStroke(1.dp, iconTint.copy(alpha = 0.30f)), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(14.dp))
-                }
-                Text(title.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = StSlate300, letterSpacing = 0.8.sp)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(StInnerBorder)
+                )
+                Text(footer, fontSize = 11.sp, color = StMuted, lineHeight = 15.sp)
             }
-            if (badge != null) StChip(badge, accent)
-        }
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(big, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = accent)
-            if (unit != null) {
-                Text(" $unit", fontSize = 13.sp, color = StMuted, modifier = Modifier.padding(bottom = 4.dp))
-            }
-        }
-        Text(line, fontSize = 11.sp, color = StSlate300)
-        if (footer != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(StInnerBorder)
-            )
-            Text(footer, fontSize = 11.sp, color = StMuted, lineHeight = 15.sp)
         }
     }
 }

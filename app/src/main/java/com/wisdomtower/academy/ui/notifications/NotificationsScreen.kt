@@ -66,6 +66,7 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomMessageCard
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
 
 /**
@@ -102,6 +103,7 @@ fun NotificationsScreen(
     val unreadCount by NotificationRepository.unreadCount.collectAsState()
     val isRefreshing by NotificationRepository.isRefreshing.collectAsState()
     val lastError by NotificationRepository.lastError.collectAsState()
+    val offlineNotice by NotificationRepository.offlineNotice.collectAsState()
     val currentUser by AuthStateManager.currentUser.collectAsState()
     val isLoggedIn by AuthStateManager.isLoggedIn.collectAsState()
     var filter by remember { mutableStateOf(NoticeFilter.All) }
@@ -185,12 +187,20 @@ fun NotificationsScreen(
             }
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 16.dp, end = 16.dp, bottom = 24.dp
-            )
+        WisdomPullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                NotificationRepository.refreshNotifications(currentUser?.id, currentUser?.email, force = true)
+            },
+            offlineNotice = offlineNotice,
+            modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    start = 16.dp, end = 16.dp, bottom = 24.dp
+                )
+            ) {
             // Header
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -293,7 +303,7 @@ fun NotificationsScreen(
                         isError = true,
                         retryLabel = "Try again",
                         onRetry = {
-                            NotificationRepository.refreshNotifications(currentUser?.id, currentUser?.email)
+                            NotificationRepository.refreshNotifications(currentUser?.id, currentUser?.email, force = true)
                         }
                     )
                     Spacer(Modifier.height(16.dp))
@@ -363,6 +373,7 @@ fun NotificationsScreen(
                         NotificationCategory.MATERIAL -> onOpenUrl(n.url)
                     }
                 })
+            }
             }
         }
     }

@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import com.wisdomtower.academy.data.sync.StudyTelemetryBatcher
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -420,11 +421,11 @@ private fun PdfPages(file: File, resourceId: String?, modifier: Modifier) {
     LaunchedEffect(currentPage, restored) {
         val id = resourceId
         if (!restored || id == null) return@LaunchedEffect
-        // Wait a moment: a quick fling over many pages is saved once, at the page where it stopped.
+        // Wait a moment: a quick fling over many pages is saved once locally, flushed in batches.
         delay(400)
         prefs.edit().putInt("last_page_$id", currentPage).apply()
         delay(2100)
-        saveReading(id, currentPage, pageCount, studyTimer)
+        saveReading(id, currentPage, pageCount, studyTimer, flushImmediately = false)
     }
 
     DisposableEffect(file, resourceId) {
@@ -433,10 +434,7 @@ private fun PdfPages(file: File, resourceId: String?, modifier: Modifier) {
             if (id != null && latestRestored.value) {
                 val page = latestPage.value
                 prefs.edit().putInt("last_page_$id", page).apply()
-                // The screen is closing, so use a scope that is not cancelled with it.
-                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-                    saveReading(id, page, pageCount, studyTimer)
-                }
+                saveReading(id, page, pageCount, studyTimer, flushImmediately = true)
             }
         }
     }
@@ -526,20 +524,25 @@ private fun PdfPages(file: File, resourceId: String?, modifier: Modifier) {
 }
 
 /**
- * Sends the reading state to `learning_progress`: page, percent (page / pages, the server keeps the higher
- * value) and the seconds since the last save (at most 10 minutes per save, so a phone left open does not
- * count as reading). Does nothing when the student is signed out.
+ * Records the reading state locally via [StudyTelemetryBatcher] (optimistic local snapshot update,
+ * batched flush every 4 min / on pause / on reader exit).
  */
-private suspend fun saveReading(resourceId: String, page: Int, pageCount: Int, timer: ActiveStudyTimer) {
-    val slice = timer.takeSlice(600) // U3b + U3c: active seconds only (at most 10 minutes per save) and the focus part
-    val seconds = slice.seconds
+private fun saveReading(
+    resourceId: String,
+    page: Int,
+    pageCount: Int,
+    timer: ActiveStudyTimer,
+    flushImmediately: Boolean = false
+) {
+    val slice = timer.takeSlice(600)
     val percent = (page * 100 / pageCount.coerceAtLeast(1)).coerceIn(0, 100)
-    LearningProgressRepository.saveProgress(
+    StudyTelemetryBatcher.record(
         resourceId = resourceId,
         progressPct = percent,
-        addSeconds = seconds,
-        addFocusSeconds = slice.focusSeconds, // U3c
-        lastPage = page
+        addSeconds = slice.seconds,
+        addFocusSeconds = slice.focusSeconds,
+        lastPage = page,
+        flushImmediately = flushImmediately
     )
 }
 

@@ -115,6 +115,13 @@ import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomPrimaryBtnGradient
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
+import com.wisdomtower.academy.data.auth.ProfileFetchResult
+import com.wisdomtower.academy.data.auth.SupabaseAccountClient
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -285,25 +292,68 @@ fun AccountScreen(
     }
 
     val metrics = LocalWisdomGridMetrics.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val authUser by AuthStateManager.currentUser.collectAsState()
+    var isRefreshing by remember { mutableStateOf(false) }
+    var offlineNotice by remember { mutableStateOf(false) }
+
+    fun refreshProfile(force: Boolean) {
+        val uid = authUser?.id ?: return
+        if (force) isRefreshing = true
+        scope.launch {
+            val outcome = RefreshCoordinator.refresh(
+                domain = SyncDomain.PROFILE,
+                scopeKey = uid,
+                force = force,
+                reason = if (force) RefreshReason.MANUAL else RefreshReason.TTL
+            ) {
+                AuthStateManager.refreshIfNeeded(force = false)
+                val active = AuthStateManager.currentUser.value ?: throw IllegalStateException("Signed out")
+                val token = active.accessToken ?: throw IllegalStateException("No token")
+                when (val fetched = SupabaseAccountClient.fetchProfile(active.id, token, userProfile)) {
+                    is ProfileFetchResult.Found -> {
+                        AuthStateManager.updateProfile(fetched.profile)
+                        512L
+                    }
+                    else -> throw IllegalStateException("Profile fetch failed")
+                }
+            }
+            offlineNotice = outcome is SyncOutcome.Offline || (outcome is SyncOutcome.Failed && !RefreshCoordinator.isOnline(context))
+            isRefreshing = false
+        }
+    }
+
+    LaunchedEffect(authUser?.id) {
+        refreshProfile(force = false)
+    }
+
     Box(modifier = modifier.fillMaxSize().wisdomScreenEntrance()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        WisdomPullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = { refreshProfile(force = true) },
+            offlineNotice = offlineNotice,
+            modifier = Modifier.fillMaxSize()
         ) {
-            // ADMIN-entry: shown only for admins (database check); above the profile panel so Log Out stays last
-            item(key = "admin_entry") {
-                AdminEntryButton(userKey = userEmail, onOpen = { onNavigateToUrl("/admin") })
-            }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // ADMIN-entry: shown only for admins (database check); above the profile panel so Log Out stays last
+                item(key = "admin_entry") {
+                    AdminEntryButton(userKey = userEmail, onOpen = { onNavigateToUrl("/admin") })
+                }
 
-            item(key = "my_profile_panel") {
-                MyProfilePanel(profile = currentProfile, onSignOut = onSignOut)
-            }
+                item(key = "my_profile_panel") {
+                    MyProfilePanel(profile = currentProfile, onSignOut = onSignOut)
+                }
 
-            item(key = "bottom_space") {
-                Spacer(modifier = Modifier.height(24.dp))
+                item(key = "bottom_space") {
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
             }
         }
     }

@@ -89,6 +89,8 @@ import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomMessageCard
 import com.wisdomtower.academy.ui.theme.WisdomSkeletonBox
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import com.wisdomtower.academy.ui.theme.wisdomPress
@@ -183,6 +185,8 @@ fun HubItemListScreen(
     var reload by remember { mutableStateOf(0) }
     // P1a: true while the background refresh has run longer than UPDATING_HINT_DELAY_MS
     var updating by remember(scopePath, hubId) { mutableStateOf(false) }
+    var pullRefreshing by remember(scopePath, hubId) { mutableStateOf(false) }
+    var offlineNotice by remember(scopePath, hubId) { mutableStateOf(false) }
     val seenPrefs = remember { context.getSharedPreferences("wt_seen_resources", Context.MODE_PRIVATE) }
     var seen by remember { mutableStateOf<Set<String>>(seenPrefs.getStringSet("ids", null)?.toSet() ?: emptySet()) }
 
@@ -269,19 +273,29 @@ fun HubItemListScreen(
                 updating = true
             }
             try {
-                val fresh = LearningContentRepository.list(context, scopePath, hubId)
-                val now = result
-                if (fresh is ContentListResult.Success) {
-                    // Replace only when the rows really differ (data class equality of every field).
-                    if (now !is ContentListResult.Success || now.items != fresh.items) result = fresh
-                } else if (now !is ContentListResult.Success) {
-                    // A failed refresh never throws away a list that is already on the screen.
-                    result = fresh
+                if (!RefreshCoordinator.isOnline(context)) {
+                    offlineNotice = true
+                } else {
+                    val fresh = LearningContentRepository.list(context, scopePath, hubId)
+                    val now = result
+                    if (fresh is ContentListResult.Success) {
+                        offlineNotice = false
+                        // Replace only when the rows really differ (data class equality of every field).
+                        if (now !is ContentListResult.Success || now.items != fresh.items) result = fresh
+                    } else if (now !is ContentListResult.Success) {
+                        // A failed refresh never throws away a list that is already on the screen.
+                        result = fresh
+                    } else {
+                        offlineNotice = true
+                    }
                 }
             } finally {
                 hint.cancel()
                 updating = false
+                pullRefreshing = false
             }
+        } else {
+            pullRefreshing = false
         }
     }
 
@@ -306,11 +320,23 @@ fun HubItemListScreen(
     Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = metrics.sideMargin, end = metrics.sideMargin, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+        WisdomPullToRefresh(
+            isRefreshing = pullRefreshing,
+            onRefresh = {
+                if (loggedIn) {
+                    pullRefreshing = true
+                    reload += 1
+                }
+            },
+            enabled = loggedIn,
+            offlineNotice = offlineNotice,
+            modifier = Modifier.fillMaxSize()
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = metrics.sideMargin, end = metrics.sideMargin, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+            ) {
             item(key = "hub_list_header") {
                 Text(
                     // P1a: a saved list is on screen and the refresh is slow: one small muted word, never blocking.
@@ -430,6 +456,7 @@ fun HubItemListScreen(
             }
 
             item(key = "hub_list_bottom") { Spacer(modifier = Modifier.height(32.dp)) }
+            }
         }
 
         val toRemove = confirmRemove

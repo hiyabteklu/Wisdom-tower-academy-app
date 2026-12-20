@@ -52,6 +52,11 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassCard
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 
 // D7f (docs/DAY_MODE_PLAN.md, 2026-10-19): day mode. The private colours were top-level vals (read once at class load, so
@@ -105,16 +110,37 @@ fun CompetitionLeaderboardScreen(
     var errorText by remember(competitionId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(competitionId) { mutableIntStateOf(0) }
 
+    var isRefreshing by remember(competitionId) { mutableStateOf(false) }
+    var offlineNotice by remember(competitionId) { mutableStateOf(false) }
+
     LaunchedEffect(competitionId, reloadKey) {
-        loading = true
+        val force = reloadKey > 0
+        if (result == null) loading = true
+        isRefreshing = force
         errorText = null
-        val r = CompetitionRepository.leaderboard(competitionId)
-        if (r is CompetitionResult.Ok) {
-            result = r.value
-        } else if (r is CompetitionResult.Failed) {
-            errorText = r.message
+        try {
+            val outcome = RefreshCoordinator.refresh(
+                domain = SyncDomain.LEADERBOARD,
+                scopeKey = "lb_$competitionId",
+                force = force,
+                reason = if (force) RefreshReason.MANUAL else RefreshReason.TTL
+            ) {
+                val r = CompetitionRepository.leaderboard(competitionId)
+                if (r is CompetitionResult.Ok) {
+                    result = r.value
+                    512L
+                } else if (r is CompetitionResult.Failed) {
+                    errorText = r.message
+                    throw IllegalStateException(r.message)
+                } else {
+                    0L
+                }
+            }
+            offlineNotice = outcome is SyncOutcome.Offline
+        } finally {
+            loading = false
+            isRefreshing = false
         }
-        loading = false
     }
 
     BackHandler(enabled = true) { onBack() }
@@ -122,49 +148,56 @@ fun CompetitionLeaderboardScreen(
     Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        WisdomPullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = { reloadKey += 1 },
+            offlineNotice = offlineNotice,
+            modifier = Modifier.fillMaxSize()
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CompetitionPillButton(
-                    label = "Back",
-                    onClick = onBack,
-                    modifier = Modifier.widthIn(min = 76.dp)
-                )
-                Spacer(modifier = Modifier.size(12.dp))
-                Text(
-                    text = title,
-                    color = WisdomInk,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CompetitionPillButton(
+                        label = "Back",
+                        onClick = onBack,
+                        modifier = Modifier.widthIn(min = 76.dp)
+                    )
+                    Spacer(modifier = Modifier.size(12.dp))
+                    Text(
+                        text = title,
+                        color = WisdomInk,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
-            val res = result
-            val err = errorText
-            if (loading && res == null) {
-                Text(text = "Loading...", color = LbMuted, fontSize = 14.sp)
-            } else if (res == null) {
-                Text(text = err ?: "The leaderboard could not be loaded.", color = LbRed, fontSize = 13.sp)
-                CompetitionPillButton(
-                    label = "Try again",
-                    onClick = { reloadKey += 1 },
-                    modifier = Modifier.widthIn(min = 110.dp),
-                    emphasized = true
-                )
-            } else if (res is LeaderboardResult.NotAvailable) {
-                Text(
-                    text = "The leaderboard opens when the competition window closes.",
-                    color = LbMuted,
-                    fontSize = 14.sp
-                )
-            } else if (res is LeaderboardResult.Available) {
-                LeaderboardBody(competitionId = competitionId, res = res)
+                val res = result
+                val err = errorText
+                if (loading && res == null) {
+                    Text(text = "Loading...", color = LbMuted, fontSize = 14.sp)
+                } else if (res == null) {
+                    Text(text = err ?: "The leaderboard could not be loaded.", color = LbRed, fontSize = 13.sp)
+                    CompetitionPillButton(
+                        label = "Try again",
+                        onClick = { reloadKey += 1 },
+                        modifier = Modifier.widthIn(min = 110.dp),
+                        emphasized = true
+                    )
+                } else if (res is LeaderboardResult.NotAvailable) {
+                    Text(
+                        text = "The leaderboard opens when the competition window closes.",
+                        color = LbMuted,
+                        fontSize = 14.sp
+                    )
+                } else if (res is LeaderboardResult.Available) {
+                    LeaderboardBody(competitionId = competitionId, res = res)
+                }
             }
         }
     }

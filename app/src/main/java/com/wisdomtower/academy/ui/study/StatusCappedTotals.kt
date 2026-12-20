@@ -34,13 +34,14 @@ class CappedStudyTotals(
     /** how many days were over 8 hours and counted as 8 hours */
     val limitedDays: Int
 ) {
-    val minutes: Int get() = (studySeconds / 60.0).roundToInt()
+    val minutes: Int get() = StudyTimeFormat.roundedMinutes(studySeconds)
     val hours: Double get() = ((minutes / 60.0) * 10).roundToInt() / 10.0
+    val formattedDuration: String get() = StudyTimeFormat.formatDuration(studySeconds, zeroText = "0m")
 
     /** null until some focus time exists (the card then shows a dash) */
     val focusPct: Int?
         get() = if (studySeconds > 0L && focusSeconds > 0L) {
-            minOf(100, (focusSeconds * 100.0 / studySeconds).roundToInt())
+            StudyTimeFormat.percent(focusSeconds, studySeconds)
         } else {
             null
         }
@@ -68,26 +69,26 @@ fun cumulativeStudySentence(totals: CappedStudyTotals?, streakDays: Int): String
     val streak = "Your active streak is $streakDays days."
     if (totals == null) return "Your cumulative study time is loading. $streak"
     val limit = if (totals.limitedDays > 0) " Days over 8 hours count as 8 hours." else ""
-    return "Your cumulative study time is ${formatStatusNumber(totals.hours)} hours (${totals.minutes} minutes).$limit $streak"
+    return "Your cumulative study time (all time) is ${formatStatusNumber(totals.hours)} hours (${totals.minutes} minutes).$limit $streak"
 }
 
 /**
  * Reads the day log (saved copy first, then the server, so it also works offline) and returns the capped totals, or null
- * while nothing is known yet. Reads again by itself when the internet comes back.
+ * while nothing is known yet. Reads again by itself when the internet comes back or [reloadKey] changes.
  */
 @Composable
-fun rememberCappedStudyTotals(isLoggedIn: Boolean): CappedStudyTotals? {
+fun rememberCappedStudyTotals(isLoggedIn: Boolean, reloadKey: Int = 0): CappedStudyTotals? {
     var totals by remember { mutableStateOf<CappedStudyTotals?>(null) }
     val netBack = rememberNetworkReturnCount()
 
-    LaunchedEffect(isLoggedIn, netBack) {
+    LaunchedEffect(isLoggedIn, netBack, reloadKey) {
         if (!isLoggedIn) {
             totals = null
             return@LaunchedEffect
         }
         val saved = StudyDayLogReader.fetchRecentSaved(CAPPED_FETCH_DAYS)
         if (saved != null) totals = cappedStudyTotals(saved.rows)
-        val fresh = StudyDayLogReader.fetchRecent(CAPPED_FETCH_DAYS)
+        val fresh = StudyDayLogReader.fetchRecent(CAPPED_FETCH_DAYS, force = reloadKey > 0)
         if (fresh is StudyDayLogFetchResult.Success) totals = cappedStudyTotals(fresh.rows)
     }
     return totals

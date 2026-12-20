@@ -3,8 +3,14 @@ package com.wisdomtower.academy.data.content
 import android.util.Log
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncConfig
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -53,16 +59,10 @@ sealed class ProgressFetchResult {
  * access token (refreshed when needed, one retry after a 401). Never logs tokens or bodies, only HTTP status codes.
  * Never throws.
  *
- * OFFLINE STATUS (2026-10-23, docs/OFFLINE_STATUS_PLAN.md slice O1): every good read is saved on the phone
- * ([StatusSnapshotStore], kind `progress`, per student). When a read fails (offline, server error) and a saved copy of the
- * SAME student exists, it is returned as `Success(fromCache = true, savedAtMs = ...)`; otherwise `Failed` as before.
- * `NotSignedIn` never uses a copy. The screens do not show the "from cache" notice yet (slice O2).
- *
- * SAVED COPY FIRST (2026-11-03, docs/READER_EXAM_FLASHCARD_FIX_PLAN.md slice P1c, part c1): [fetchAllSaved] returns the saved
- * copy with NO network so a screen can draw it at once, and [fetchAll] uses a SHORT client (4 s connect + 8 s read) when a
- * saved copy of this student exists (15 s + 20 s when nothing is saved, as before).
- *
- * STATUS: written, NOT compiled, NOT tested on a device.
+ * Bandwidth-efficiency upgrade (Plan Part 3):
+ * - Routed through [RefreshCoordinator] (`SyncDomain.PROGRESS`, 10-min TTL, coalesced, 5s manual cooldown).
+ * - Uses 8s SWR timeout with 1 transient retry + backoff.
+ * - Supports optional `updated_at > lastSyncedAt` delta merge with automatic fallback if column is absent.
  */
 object StudentProgressReader {
     private const val TAG = "StudentProgress"
@@ -76,10 +76,10 @@ object StudentProgressReader {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    /** P1c: used instead of [http] when a saved copy of this student exists (the copy is the fallback, so waiting long gains nothing). */
+    /** Short client (~8s read timeout) for background SWR refreshes when a cached snapshot exists. */
     private val fastHttp = http.newBuilder()
         .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(SyncConfig.SWR_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .build()
 
     private val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -87,13 +87,10 @@ object StudentProgressReader {
     private val supabaseUrl: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_URL.trim().trimEnd('/')
     private val anonKey: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY.trim()
 
-    private class ReadOutcome(val status: Int, val rows: List<ProgressRow>)
+    private class ReadOutcome(val status: Int, val rows: List<ProgressRow>, val bytes: Long = 0L)
 
     /**
-     * P1c: the saved copy of the signed-in student, read from the phone only (no network, no sign-in refresh). Null when
-     * nobody is signed in, nothing was saved, the file cannot be read, or the saved list is EMPTY (an empty copy counts as
-     * "nothing saved", so a screen keeps its loading state until the server answers instead of showing an old empty answer).
-     * The result has `fromCache = true` and `savedAtMs` set. Never throws.
+     * P1c: the saved copy of the signed-in student, read from the phone only (no network, no sign-in refresh).
      */
     suspend fun fetchAllSaved(): ProgressFetchResult.Success? = withContext(Dispatchers.IO) {
         val id = AuthStateManager.currentUser.value?.id ?: return@withContext null
@@ -101,32 +98,81 @@ object StudentProgressReader {
         if (saved.rows.isEmpty()) null else saved
     }
 
-    suspend fun fetchAll(): ProgressFetchResult = withContext(Dispatchers.IO) {
+    suspend fun fetchAll(force: Boolean = false): ProgressFetchResult = withContext(Dispatchers.IO) {
         var userId: String? = null
         try {
-            AuthStateManager.refreshIfNeeded()
-            val first = AuthStateManager.currentUser.value
-            val token1 = first?.accessToken
-            if (first == null || token1.isNullOrBlank() || !UUID_REGEX.matches(first.id)) {
+            val initialUser = AuthStateManager.currentUser.value
+            if (initialUser == null || !UUID_REGEX.matches(initialUser.id)) {
                 return@withContext ProgressFetchResult.NotSignedIn
             }
-            userId = first.id
-            // P1c: short timeouts when a saved copy of this student can answer instead.
-            val client = if (runCatching { StatusSnapshotStore.load(first.id, KIND) }.getOrNull() != null) fastHttp else http
-            var outcome = read(first.id, token1, client)
-            if (outcome.status == STATUS_UNAUTHORIZED && AuthStateManager.refreshIfNeeded(force = true)) {
-                val second = AuthStateManager.currentUser.value
-                val token2 = second?.accessToken
-                if (second != null && !token2.isNullOrBlank() && UUID_REGEX.matches(second.id)) {
-                    outcome = read(second.id, token2, client)
-                    userId = second.id
+            userId = initialUser.id
+            val hasCache = runCatching { StatusSnapshotStore.load(userId, KIND) }.getOrNull() != null
+
+            val syncOutcome = RefreshCoordinator.refresh(
+                domain = SyncDomain.PROGRESS,
+                scopeKey = userId,
+                force = force,
+                reason = if (force) RefreshReason.MANUAL else RefreshReason.TTL
+            ) {
+                AuthStateManager.refreshIfNeeded()
+                val first = AuthStateManager.currentUser.value
+                val token1 = first?.accessToken
+                if (first == null || token1.isNullOrBlank() || !UUID_REGEX.matches(first.id)) {
+                    throw IllegalStateException("Not signed in")
                 }
+                val client = if (hasCache) fastHttp else http
+                val lastIso = if (!force && hasCache) RefreshCoordinator.lastSyncedIso(SyncDomain.PROGRESS, first.id) else null
+
+                var outcome = readWithFallback(first.id, token1, client, lastIso)
+                if (outcome.status == STATUS_UNAUTHORIZED && AuthStateManager.refreshIfNeeded(force = true)) {
+                    val second = AuthStateManager.currentUser.value
+                    val token2 = second?.accessToken
+                    if (second != null && !token2.isNullOrBlank() && UUID_REGEX.matches(second.id)) {
+                        outcome = readWithFallback(second.id, token2, client, lastIso)
+                        userId = second.id
+                    }
+                }
+                if (outcome.status == STATUS_FAILED) {
+                    delay(SyncConfig.SWR_RETRY_BACKOFF_MS)
+                    val retryUser = AuthStateManager.currentUser.value
+                    val retryToken = retryUser?.accessToken
+                    if (retryUser != null && !retryToken.isNullOrBlank() && UUID_REGEX.matches(retryUser.id)) {
+                        outcome = readWithFallback(retryUser.id, retryToken, client, null)
+                        userId = retryUser.id
+                    }
+                }
+                if (outcome.status != STATUS_OK) {
+                    throw IllegalStateException("Progress read failed")
+                }
+                val mergedRows = if (lastIso != null && hasCache) {
+                    mergeRows((cachedOrFailed(userId) as? ProgressFetchResult.Success)?.rows.orEmpty(), outcome.rows)
+                } else {
+                    outcome.rows
+                }
+                saveSnapshot(userId!!, mergedRows)
+                outcome.bytes
             }
-            if (outcome.status == STATUS_OK) {
-                saveSnapshot(userId, outcome.rows)
-                ProgressFetchResult.Success(outcome.rows)
-            } else {
-                cachedOrFailed(userId)
+
+            when (syncOutcome) {
+                is SyncOutcome.Fetched -> {
+                    val latest = cachedOrFailed(userId)
+                    if (latest is ProgressFetchResult.Success) {
+                        ProgressFetchResult.Success(latest.rows, fromCache = false, savedAtMs = syncOutcome.syncedAtMs)
+                    } else {
+                        latest
+                    }
+                }
+                is SyncOutcome.SkippedFresh,
+                is SyncOutcome.SkippedCooldown -> {
+                    val cached = cachedOrFailed(userId)
+                    if (cached is ProgressFetchResult.Success) {
+                        ProgressFetchResult.Success(cached.rows, fromCache = false, savedAtMs = cached.savedAtMs)
+                    } else {
+                        cached
+                    }
+                }
+                is SyncOutcome.Offline,
+                is SyncOutcome.Failed -> cachedOrFailed(userId)
             }
         } catch (e: CancellationException) {
             throw e
@@ -134,6 +180,22 @@ object StudentProgressReader {
             Log.w(TAG, "fetchAll failed: ${e.javaClass.simpleName}")
             cachedOrFailed(userId ?: AuthStateManager.currentUser.value?.id)
         }
+    }
+
+    private fun mergeRows(base: List<ProgressRow>, delta: List<ProgressRow>): List<ProgressRow> {
+        if (delta.isEmpty()) return base
+        val map = LinkedHashMap<String, ProgressRow>(base.size + delta.size)
+        for (r in base) map[r.resourceId] = r
+        for (r in delta) map[r.resourceId] = r
+        return map.values.toList()
+    }
+
+    private fun readWithFallback(userId: String, token: String, client: OkHttpClient, updatedAfterIso: String?): ReadOutcome {
+        if (!updatedAfterIso.isNullOrBlank()) {
+            val delta = read(userId, token, client, updatedAfterIso)
+            if (delta.status == STATUS_OK || delta.status == STATUS_UNAUTHORIZED) return delta
+        }
+        return read(userId, token, client, null)
     }
 
     /** Saves the latest good read for this student. Never throws. */
@@ -187,14 +249,21 @@ object StudentProgressReader {
         return ProgressFetchResult.Success(rows, fromCache = true, savedAtMs = saved.savedAtMs)
     }
 
-    private fun read(userId: String, token: String, client: OkHttpClient): ReadOutcome {
-        val url = "$supabaseUrl/rest/v1/learning_progress".toHttpUrl().newBuilder()
+    private fun read(
+        userId: String,
+        token: String,
+        client: OkHttpClient,
+        updatedAfterIso: String? = null
+    ): ReadOutcome {
+        val builder = "$supabaseUrl/rest/v1/learning_progress".toHttpUrl().newBuilder()
             .addQueryParameter("select", "resource_id,progress_pct,total_seconds,focus_seconds,last_opened_at,last_page,meta")
             .addQueryParameter("user_id", "eq.$userId")
             .addQueryParameter("limit", "1000")
-            .build()
+        if (!updatedAfterIso.isNullOrBlank()) {
+            builder.addQueryParameter("updated_at", "gt.$updatedAfterIso")
+        }
         val request = Request.Builder()
-            .url(url)
+            .url(builder.build())
             .addHeader("apikey", anonKey)
             .addHeader("Authorization", "Bearer $token")
             .addHeader("Accept", "application/json")
@@ -206,7 +275,9 @@ object StudentProgressReader {
                 Log.w(TAG, "read failed: HTTP ${resp.code}")
                 return ReadOutcome(STATUS_FAILED, emptyList())
             }
-            val arr = JSONArray(resp.body?.string().orEmpty())
+            val raw = resp.body?.string().orEmpty()
+            val bytes = raw.toByteArray(Charsets.UTF_8).size.toLong()
+            val arr = JSONArray(raw)
             val rows = ArrayList<ProgressRow>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
@@ -230,7 +301,7 @@ object StudentProgressReader {
                     )
                 )
             }
-            return ReadOutcome(STATUS_OK, rows)
+            return ReadOutcome(STATUS_OK, rows, bytes)
         }
     }
 }

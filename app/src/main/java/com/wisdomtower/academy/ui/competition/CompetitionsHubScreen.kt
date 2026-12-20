@@ -52,6 +52,11 @@ import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMessageCard
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -141,41 +146,54 @@ fun CompetitionsHubScreen(
     var reviewOf by remember { mutableStateOf<CompetitionSummary?>(null) }
     val scope = rememberCoroutineScope()
 
+    var isRefreshing by remember { mutableStateOf(false) }
+    var offlineNotice by remember { mutableStateOf(false) }
+
     LaunchedEffect(reloadKey) {
+        val force = reloadKey > 0
         if (contests.isEmpty()) loading = true
-        when (val r = CompetitionRepository.listCompetitions()) {
-            is CompetitionResult.Ok -> {
-                contests = r.value.items
-                errorText = null
-                val unseenIds = r.value.items.filter { it.unseen }.map { it.id }
-                if (unseenIds.isNotEmpty()) {
-                    freshIds = freshIds + unseenIds
-                    for (id in unseenIds) {
-                        if (id !in markedIds) {
-                            val marked = CompetitionRepository.markSeen(id)
-                            if (marked is CompetitionResult.Ok) markedIds.add(id)
+        isRefreshing = force
+        try {
+            val outcome = RefreshCoordinator.refresh(
+                domain = SyncDomain.LEADERBOARD,
+                scopeKey = "hub",
+                force = force,
+                reason = if (force) RefreshReason.MANUAL else RefreshReason.TTL
+            ) {
+                when (val r = CompetitionRepository.listCompetitions()) {
+                    is CompetitionResult.Ok -> {
+                        contests = r.value.items
+                        errorText = null
+                        val unseenIds = r.value.items.filter { it.unseen }.map { it.id }
+                        if (unseenIds.isNotEmpty()) {
+                            freshIds = freshIds + unseenIds
+                            for (id in unseenIds) {
+                                if (id !in markedIds) {
+                                    val marked = CompetitionRepository.markSeen(id)
+                                    if (marked is CompetitionResult.Ok) markedIds.add(id)
+                                }
+                            }
                         }
+                        (r.value.items.size * 256L).coerceAtLeast(64L)
+                    }
+                    is CompetitionResult.Failed -> {
+                        errorText = r.message
+                        throw IllegalStateException(r.message)
                     }
                 }
             }
-            is CompetitionResult.Failed -> errorText = r.message
+            offlineNotice = outcome is SyncOutcome.Offline
+        } finally {
+            loading = false
+            isRefreshing = false
         }
-        loading = false
     }
 
-    // clock for the countdown (server-corrected), once per second
+    // local clock for the countdown (server-corrected), once per second (no network!)
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = CompetitionRepository.serverNowMs()
             delay(1000L)
-        }
-    }
-
-    // poll the server every 30 seconds (not while an exam, a leaderboard or a review is open)
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000L)
-            if (session == null && leaderboardOf == null && reviewOf == null) reloadKey += 1
         }
     }
 
@@ -252,10 +270,16 @@ fun CompetitionsHubScreen(
             )
         }
 
-        Box(
+        WisdomPullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = { reloadKey += 1 },
+            offlineNotice = offlineNotice,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp)
+        ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
             if (loading && contests.isEmpty()) {
@@ -304,6 +328,7 @@ fun CompetitionsHubScreen(
                     }
                 }
             }
+        }
         }
     }
 

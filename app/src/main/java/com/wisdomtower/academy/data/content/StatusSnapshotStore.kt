@@ -64,4 +64,28 @@ object StatusSnapshotStore {
             null
         }
     }
+
+    /** Saves a small string metadata value (e.g. cached "Counting N subjects: ...") per student. */
+    fun saveMeta(userId: String, key: String, value: String) {
+        try {
+            val folder = dir() ?: return
+            val target = File(folder, safe(userId) + "_meta_" + safe(key) + ".json")
+            val root = JSONObject().put("t", System.currentTimeMillis()).put("v", value)
+            target.writeText(root.toString())
+        } catch (e: Exception) {
+            Log.w(TAG, "saveMeta failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Loads a previously saved metadata string for [userId] and [key], or null. */
+    fun loadMeta(userId: String, key: String): String? {
+        return try {
+            val folder = dir() ?: return null
+            val file = File(folder, safe(userId) + "_meta_" + safe(key) + ".json")
+            if (!file.exists()) return null
+            JSONObject(file.readText()).optString("v", "").ifBlank { null }
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

@@ -105,11 +105,20 @@ import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
+import androidx.compose.runtime.rememberCoroutineScope
+import com.wisdomtower.academy.data.content.ContentAccess
+import com.wisdomtower.academy.data.content.StudentProgressReader
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import com.wisdomtower.academy.ui.theme.wisdomPress
 import com.wisdomtower.academy.ui.theme.wisdomPressClickable
 import com.wisdomtower.academy.ui.theme.wisdomPressable
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.launch
 
 /**
  * Native Learning screen mirroring website reference:
@@ -326,15 +335,44 @@ fun LearningScreen(
         AcademicLevels.resolvePackages(userProfile?.educationLevel, packageList)
     }
 
+    val scope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
+    var offlineNotice by remember { mutableStateOf(false) }
+
+    fun refreshLearning() {
+        isRefreshing = true
+        scope.launch {
+            val accessOutcome = RefreshCoordinator.refresh(
+                domain = SyncDomain.ACCESS,
+                force = true,
+                reason = RefreshReason.MANUAL
+            ) {
+                ContentAccess.warmUp()
+                256L
+            }
+            if (isLoggedIn) {
+                StudentProgressReader.fetchAll(force = true)
+            }
+            offlineNotice = accessOutcome is SyncOutcome.Offline || !RefreshCoordinator.isOnline(toolContext)
+            isRefreshing = false
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+        WisdomPullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = { refreshLearning() },
+            offlineNotice = offlineNotice,
+            modifier = Modifier.fillMaxSize()
         ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+            ) {
             // GUEST SCHOLAR BANNER (if signed out)
             if (!isLoggedIn) {
                 item(key = "guest_banner") {
@@ -581,6 +619,7 @@ fun LearningScreen(
 
             item(key = "learning_bottom_spacer") {
                 Spacer(modifier = Modifier.height(32.dp))
+            }
             }
         }
     }

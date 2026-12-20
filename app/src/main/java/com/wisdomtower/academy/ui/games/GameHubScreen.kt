@@ -70,6 +70,9 @@ import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomSkeletonBox
+import androidx.compose.runtime.mutableIntStateOf
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.launch
 
@@ -209,21 +212,44 @@ private fun subjectImage(scopePath: String, name: String): String? =
 @Composable
 private fun CourseStep(packageList: List<NativePackage>, onPick: (NativePackage) -> Unit) {
     val metrics = LocalWisdomGridMetrics.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+    var offlineNotice by remember { mutableStateOf(false) }
     StepColumn(kicker = "Games", title = "Choose a course") {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
-        ) {
-            openGrid("game_courses", packageList) { pkg ->
-                val year = eceYearOf(pkg)
-                if (year != null) {
-                    // One card per ECE year; the semester is chosen on the next step.
-                    OpenCard("ECE Year $year", eceYearCover(year)) { onPick(pkg) }
-                } else {
-                    OpenCard(pkg.name, pkg.assetImage) { onPick(pkg) }
+        WisdomPullToRefresh(
+            isRefreshing = refreshing,
+            onRefresh = {
+                refreshing = true
+                scope.launch {
+                    if (RefreshCoordinator.isOnline(context)) {
+                        GameResultsRepository.flushPending(context)
+                        com.wisdomtower.academy.data.content.PackagePrices.refresh()
+                        offlineNotice = false
+                    } else {
+                        offlineNotice = true
+                    }
+                    refreshing = false
                 }
+            },
+            offlineNotice = offlineNotice,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+            ) {
+                openGrid("game_courses", packageList) { pkg ->
+                    val year = eceYearOf(pkg)
+                    if (year != null) {
+                        // One card per ECE year; the semester is chosen on the next step.
+                        OpenCard("ECE Year $year", eceYearCover(year)) { onPick(pkg) }
+                    } else {
+                        OpenCard(pkg.name, pkg.assetImage) { onPick(pkg) }
+                    }
+                }
+                item(key = "bottom_space") { Spacer(Modifier.height(32.dp)) }
             }
-            item(key = "bottom_space") { Spacer(Modifier.height(32.dp)) }
         }
     }
 }
@@ -250,32 +276,56 @@ private fun SubjectStep(kicker: String, packageId: String, onPick: (GameHubSubje
     val metrics = LocalWisdomGridMetrics.current
     var subjects by remember(packageId) { mutableStateOf<List<GameHubSubject>?>(null) }
     var failure by remember(packageId) { mutableStateOf<String?>(null) }
-    LaunchedEffect(packageId) {
+    var reloadKey by remember(packageId) { mutableIntStateOf(0) }
+    var refreshing by remember(packageId) { mutableStateOf(false) }
+    var offlineNotice by remember(packageId) { mutableStateOf(false) }
+
+    LaunchedEffect(packageId, reloadKey) {
+        if (reloadKey > 0) refreshing = true
         val known = GameHubIndex.knownSubjects(packageId)
-        if (known.isNotEmpty()) {
+        if (known.isNotEmpty() && reloadKey == 0) {
             subjects = known
+            refreshing = false
         } else {
-            when (val result = GameHubIndex.packageSubjects(context, packageId)) {
-                is GameSetsResult.Success -> subjects = result.value
-                is GameSetsResult.Failure -> failure = result.message
+            if (!RefreshCoordinator.isOnline(context) && subjects != null) {
+                offlineNotice = true
+            } else {
+                when (val result = GameHubIndex.packageSubjects(context, packageId)) {
+                    is GameSetsResult.Success -> {
+                        subjects = result.value
+                        failure = null
+                        offlineNotice = false
+                    }
+                    is GameSetsResult.Failure -> {
+                        if (subjects == null) failure = result.message else offlineNotice = true
+                    }
+                }
             }
+            refreshing = false
         }
     }
     val list = subjects
     val error = failure
     StepColumn(kicker = kicker, title = "Choose a subject") {
-        when {
-            error != null -> StatusText(error)
-            list == null -> WisdomCardSkeletonGrid(rows = 2)
-            list.isEmpty() -> StatusText("Coming soon")
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
-            ) {
-                openGrid("game_subjects_$packageId", list) { subject ->
-                    OpenCard(cleanSubjectTitle(subject.name), subjectImage(subject.scopePath, subject.name)) { onPick(subject) }
+        WisdomPullToRefresh(
+            isRefreshing = refreshing,
+            onRefresh = { reloadKey += 1 },
+            offlineNotice = offlineNotice,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when {
+                error != null -> StatusText(error)
+                list == null -> WisdomCardSkeletonGrid(rows = 2)
+                list.isEmpty() -> StatusText("Coming soon")
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+                ) {
+                    openGrid("game_subjects_$packageId", list) { subject ->
+                        OpenCard(cleanSubjectTitle(subject.name), subjectImage(subject.scopePath, subject.name)) { onPick(subject) }
+                    }
+                    item(key = "bottom_space") { Spacer(Modifier.height(32.dp)) }
                 }
-                item(key = "bottom_space") { Spacer(Modifier.height(32.dp)) }
             }
         }
     }
@@ -298,12 +348,27 @@ private fun ChapterStep(
     // Package ownership (plan 2026-11-09): chapter number -> gate. A chapter without an entry is treated as open for
     // display only; the tap is checked again before the set loads.
     var gates by remember(subject.scopePath) { mutableStateOf<Map<Int, HubGate>>(emptyMap()) }
+    var reloadKey by remember(subject.scopePath) { mutableIntStateOf(0) }
+    var refreshing by remember(subject.scopePath) { mutableStateOf(false) }
+    var offlineNotice by remember(subject.scopePath) { mutableStateOf(false) }
 
-    LaunchedEffect(subject.scopePath) {
-        when (val result = GameSetsRepository.chapters(context, subject.scopePath)) {
-            is GameSetsResult.Success -> chapters = result.value
-            is GameSetsResult.Failure -> failure = result.message
+    LaunchedEffect(subject.scopePath, reloadKey) {
+        if (reloadKey > 0) refreshing = true
+        if (!RefreshCoordinator.isOnline(context) && chapters != null) {
+            offlineNotice = true
+        } else {
+            when (val result = GameSetsRepository.chapters(context, subject.scopePath)) {
+                is GameSetsResult.Success -> {
+                    chapters = result.value
+                    failure = null
+                    offlineNotice = false
+                }
+                is GameSetsResult.Failure -> {
+                    if (chapters == null) failure = result.message else offlineNotice = true
+                }
+            }
         }
+        refreshing = false
     }
     val list = chapters
     val error = failure
@@ -330,21 +395,27 @@ private fun ChapterStep(
 
     val metrics = LocalWisdomGridMetrics.current
     StepColumn(kicker = "Games \u00B7 ${cleanSubjectTitle(subject.name)}", title = "Choose a chapter") {
-        when {
-            error != null -> StatusText(error)
-            list == null -> Column(verticalArrangement = Arrangement.spacedBy(metrics.gridGap)) {
-                repeat(3) {
-                    WisdomSkeletonBox(
-                        modifier = Modifier.fillMaxWidth().height(92.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    )
+        WisdomPullToRefresh(
+            isRefreshing = refreshing,
+            onRefresh = { reloadKey += 1 },
+            offlineNotice = offlineNotice,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when {
+                error != null -> StatusText(error)
+                list == null -> Column(verticalArrangement = Arrangement.spacedBy(metrics.gridGap)) {
+                    repeat(3) {
+                        WisdomSkeletonBox(
+                            modifier = Modifier.fillMaxWidth().height(92.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                    }
                 }
-            }
-            list.isEmpty() -> StatusText("Coming soon")
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
-            ) {
+                list.isEmpty() -> StatusText("Coming soon")
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
+                ) {
                 items(list, key = { it.chapter }) { chapter ->
                     val gate = gates[chapter.chapter] ?: HubGate.Open
                     val label = if (chapter.title.isEmpty()) "Chapter ${chapter.chapter}"
@@ -400,6 +471,7 @@ private fun ChapterStep(
                     }
                 }
                 item(key = "bottom_space") { Spacer(Modifier.height(32.dp)) }
+                }
             }
         }
     }

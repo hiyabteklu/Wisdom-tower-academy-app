@@ -6,6 +6,10 @@ import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.data.model.NativeNotificationItem
 import com.wisdomtower.academy.data.model.NotificationBlock
 import com.wisdomtower.academy.data.model.NotificationRun
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +45,9 @@ object NotificationRepository {
     // Plain-language error of the last refresh, or null when it worked.
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    private val _offlineNotice = MutableStateFlow(false)
+    val offlineNotice: StateFlow<Boolean> = _offlineNotice.asStateFlow()
 
     // N12: ids the student has read on this phone (the website keeps the same kind of list in localStorage).
     // Only ids are stored, never titles or text.
@@ -122,65 +129,73 @@ object NotificationRepository {
         }
     }
 
-    fun refreshNotifications(userId: String? = null, email: String? = null) {
-        if (_isRefreshing.value) return
+    fun refreshNotifications(userId: String? = null, email: String? = null, force: Boolean = false) {
+        if (_isRefreshing.value && !force) return
         _isRefreshing.value = true
         scope.launch {
             try {
-                val queryParams = mutableListOf<String>()
-                if (!userId.isNullOrBlank()) queryParams.add("userId=" + URLEncoder.encode(userId, "UTF-8"))
-                if (!email.isNullOrBlank()) queryParams.add("email=" + URLEncoder.encode(email, "UTF-8"))
-                val qs = if (queryParams.isNotEmpty()) "?" + queryParams.joinToString("&") else ""
-                val url = "https://www.wisdom-tower-academy.live/api/notifications$qs"
+                val scopeKey = userId.orEmpty()
+                val outcome = RefreshCoordinator.refresh(
+                    domain = SyncDomain.NOTIFICATIONS,
+                    scopeKey = scopeKey,
+                    force = force,
+                    reason = if (force) RefreshReason.MANUAL else RefreshReason.TTL
+                ) {
+                    val queryParams = mutableListOf<String>()
+                    if (!userId.isNullOrBlank()) queryParams.add("userId=" + URLEncoder.encode(userId, "UTF-8"))
+                    if (!email.isNullOrBlank()) queryParams.add("email=" + URLEncoder.encode(email, "UTF-8"))
+                    val qs = if (queryParams.isNotEmpty()) "?" + queryParams.joinToString("&") else ""
+                    val url = "https://www.wisdom-tower-academy.live/api/notifications$qs"
 
-                // 2026-10-23: send the student's login token (when signed in) so the website can verify who is
-                // asking and fill in their first name in the welcome notice. Without a token (signed out, or the
-                // refresh failed) the old ?userId=&email= request is sent as before.
-                val token: String? = try {
-                    AuthStateManager.refreshIfNeeded(force = false)
-                    AuthStateManager.currentUser.value?.accessToken?.takeIf { it.isNotBlank() }
-                } catch (_: Exception) {
-                    null
-                }
-                val builder = Request.Builder().url(url)
-                if (token != null) builder.addHeader("Authorization", "Bearer $token")
-                val request = builder.build()
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        _lastError.value = "Could not load notifications (error ${response.code}). Try again."
-                        return@use
+                    val token: String? = try {
+                        AuthStateManager.refreshIfNeeded(force = false)
+                        AuthStateManager.currentUser.value?.accessToken?.takeIf { it.isNotBlank() }
+                    } catch (_: Exception) {
+                        null
                     }
-                    val body = response.body?.string().orEmpty()
-                    val arr = if (body.isNotBlank()) JSONObject(body).optJSONArray("notifications") else null
-                    if (arr == null) {
-                        _lastError.value = "Could not read the notifications reply. Try again."
-                        return@use
-                    }
-                    val list = mutableListOf<NativeNotificationItem>()
-                    for (i in 0 until arr.length()) {
-                        val item = arr.getJSONObject(i)
-                        val id = item.optString("id", "notif_$i")
-                        list.add(
-                            NativeNotificationItem(
-                                id = id,
-                                title = item.optString("title", ""),
-                                body = item.optString("body", ""),
-                                type = item.optString("type", "general"),
-                                target = item.optString("target", "all"),
-                                url = item.optString("url", "/learning"),
-                                createdAt = item.optString("createdAt", ""),
-                                read = isRead(id, item.optBoolean("read", false)),
-                                content = parseContent(item)
+                    val builder = Request.Builder().url(url)
+                    if (token != null) builder.addHeader("Authorization", "Bearer $token")
+                    val request = builder.build()
+                    httpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            _lastError.value = "Could not load notifications (error ${response.code}). Try again."
+                            throw IllegalStateException("HTTP ${response.code}")
+                        }
+                        val body = response.body?.string().orEmpty()
+                        val arr = if (body.isNotBlank()) JSONObject(body).optJSONArray("notifications") else null
+                        if (arr == null) {
+                            _lastError.value = "Could not read the notifications reply. Try again."
+                            throw IllegalStateException("Invalid notifications payload")
+                        }
+                        val list = mutableListOf<NativeNotificationItem>()
+                        for (i in 0 until arr.length()) {
+                            val item = arr.getJSONObject(i)
+                            val id = item.optString("id", "notif_$i")
+                            list.add(
+                                NativeNotificationItem(
+                                    id = id,
+                                    title = item.optString("title", ""),
+                                    body = item.optString("body", ""),
+                                    type = item.optString("type", "general"),
+                                    target = item.optString("target", "all"),
+                                    url = item.optString("url", "/learning"),
+                                    createdAt = item.optString("createdAt", ""),
+                                    read = isRead(id, item.optBoolean("read", false)),
+                                    content = parseContent(item)
+                                )
                             )
-                        )
+                        }
+                        _notifications.value = list
+                        _unreadCount.value = list.count { !it.read }
+                        _lastError.value = null
+                        body.toByteArray(Charsets.UTF_8).size.toLong()
                     }
-                    // An empty list from the server really means "no notifications".
-                    _notifications.value = list
-                    _unreadCount.value = list.count { !it.read }
-                    _lastError.value = null
+                }
+                _offlineNotice.value = outcome is SyncOutcome.Offline
+                if (outcome is SyncOutcome.Offline && _notifications.value.isEmpty()) {
+                    _lastError.value = "You're offline. Connect to load notifications."
                 }
             } catch (_: Exception) {
-                // Keep what we already have; tell the user instead of failing silently.
                 _lastError.value = "Check your internet connection and try again."
             } finally {
                 _isRefreshing.value = false

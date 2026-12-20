@@ -3,8 +3,14 @@ package com.wisdomtower.academy.data.content
 import android.util.Log
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncConfig
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -38,20 +44,10 @@ sealed class StudyDayLogFetchResult {
 }
 
 /**
- * My Status V2 (S6c): reads the signed-in student's own recent `study_day_log` rows (policy `auth.uid() = user_id`), same
- * pattern as [ExamAttemptsReader] (own token, refresh when needed, one retry after a 401, only HTTP codes logged, never
- * throws). Days without a row simply are not in the list: the UI shows them as empty, never as a made-up value (G4).
- *
- * OFFLINE STATUS (2026-10-23, docs/OFFLINE_STATUS_PLAN.md slice O1): every good read is saved on the phone
- * ([StatusSnapshotStore], kind `daylog`, per student). When a read fails and a saved copy of the SAME student exists it is
- * returned as `Success(fromCache = true, savedAtMs = ...)`, keeping only the days inside the asked window; otherwise
- * `Failed` as before. `NotSignedIn` never uses a copy.
- *
- * SAVED COPY FIRST (2026-11-03, docs/READER_EXAM_FLASHCARD_FIX_PLAN.md slice P1c, part c1): [fetchRecentSaved] returns the
- * saved copy (days inside the window) with NO network so a screen can draw it at once, and [fetchRecent] uses a SHORT client
- * (4 s connect + 8 s read) when a saved copy of this student exists (15 s + 20 s when nothing is saved, as before).
- *
- * STATUS: written, NOT compiled, NOT tested on a device.
+ * My Status V2 (S6c): reads the signed-in student's own recent `study_day_log` rows (policy `auth.uid() = user_id`).
+ * Bandwidth-efficiency upgrade (Plan Part 3):
+ * - Routed through [RefreshCoordinator] (`SyncDomain.DAYLOG`, 10-min TTL, coalesced, 5s manual cooldown).
+ * - Uses 8s SWR timeout with 1 transient retry + backoff.
  */
 object StudyDayLogReader {
     private const val TAG = "StudyDayLog"
@@ -65,10 +61,10 @@ object StudyDayLogReader {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    /** P1c: used instead of [http] when a saved copy of this student exists (the copy is the fallback, so waiting long gains nothing). */
+    /** P1c: used instead of [http] when a saved copy of this student exists. */
     private val fastHttp = http.newBuilder()
         .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(SyncConfig.SWR_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .build()
 
     private val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -76,15 +72,9 @@ object StudyDayLogReader {
     private val supabaseUrl: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_URL.trim().trimEnd('/')
     private val anonKey: String get() = BuildConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY.trim()
 
-    private class ReadOutcome(val status: Int, val rows: List<StudyDayRow>)
+    private class ReadOutcome(val status: Int, val rows: List<StudyDayRow>, val bytes: Long = 0L)
 
-    /**
-     * P1c: the saved copy of the signed-in student (only the last [days] days including today, oldest first, like
-     * [fetchRecent]), read from the phone only (no network, no sign-in refresh). Null when nobody is signed in, nothing
-     * was saved, the file cannot be read, or no saved day falls inside the window (that counts as "nothing saved", so a
-     * screen keeps its loading state until the server answers). The result has `fromCache = true` and `savedAtMs` set.
-     * Never throws.
-     */
+    /** P1c: saved copy of the signed-in student (no network). */
     suspend fun fetchRecentSaved(days: Int = 14): StudyDayLogFetchResult.Success? = withContext(Dispatchers.IO) {
         val id = AuthStateManager.currentUser.value?.id ?: return@withContext null
         val saved = cachedOrFailed(id, sinceDay(days)) as? StudyDayLogFetchResult.Success ?: return@withContext null
@@ -92,33 +82,72 @@ object StudyDayLogReader {
     }
 
     /** The last [days] days including today (default 14), oldest first. */
-    suspend fun fetchRecent(days: Int = 14): StudyDayLogFetchResult = withContext(Dispatchers.IO) {
+    suspend fun fetchRecent(days: Int = 14, force: Boolean = false): StudyDayLogFetchResult = withContext(Dispatchers.IO) {
         var userId: String? = null
         try {
-            AuthStateManager.refreshIfNeeded()
-            val first = AuthStateManager.currentUser.value
-            val token1 = first?.accessToken
-            if (first == null || token1.isNullOrBlank() || !UUID_REGEX.matches(first.id)) {
+            val initialUser = AuthStateManager.currentUser.value
+            if (initialUser == null || !UUID_REGEX.matches(initialUser.id)) {
                 return@withContext StudyDayLogFetchResult.NotSignedIn
             }
-            userId = first.id
+            userId = initialUser.id
             val since = sinceDay(days)
-            // P1c: short timeouts when a saved copy of this student can answer instead.
-            val client = if (runCatching { StatusSnapshotStore.load(first.id, KIND) }.getOrNull() != null) fastHttp else http
-            var outcome = read(first.id, token1, since, client)
-            if (outcome.status == STATUS_UNAUTHORIZED && AuthStateManager.refreshIfNeeded(force = true)) {
-                val second = AuthStateManager.currentUser.value
-                val token2 = second?.accessToken
-                if (second != null && !token2.isNullOrBlank() && UUID_REGEX.matches(second.id)) {
-                    outcome = read(second.id, token2, since, client)
-                    userId = second.id
+            val hasCache = runCatching { StatusSnapshotStore.load(userId, KIND) }.getOrNull() != null
+            val scopeKey = "$userId:$days"
+
+            val syncOutcome = RefreshCoordinator.refresh(
+                domain = SyncDomain.DAYLOG,
+                scopeKey = scopeKey,
+                force = force,
+                reason = if (force) RefreshReason.MANUAL else RefreshReason.TTL
+            ) {
+                AuthStateManager.refreshIfNeeded()
+                val first = AuthStateManager.currentUser.value
+                val token1 = first?.accessToken
+                if (first == null || token1.isNullOrBlank() || !UUID_REGEX.matches(first.id)) {
+                    throw IllegalStateException("Not signed in")
                 }
+                val client = if (hasCache) fastHttp else http
+                var outcome = read(first.id, token1, since, client)
+                if (outcome.status == STATUS_UNAUTHORIZED && AuthStateManager.refreshIfNeeded(force = true)) {
+                    val second = AuthStateManager.currentUser.value
+                    val token2 = second?.accessToken
+                    if (second != null && !token2.isNullOrBlank() && UUID_REGEX.matches(second.id)) {
+                        outcome = read(second.id, token2, since, client)
+                        userId = second.id
+                    }
+                }
+                if (outcome.status == STATUS_FAILED) {
+                    delay(SyncConfig.SWR_RETRY_BACKOFF_MS)
+                    val retryUser = AuthStateManager.currentUser.value
+                    val retryToken = retryUser?.accessToken
+                    if (retryUser != null && !retryToken.isNullOrBlank() && UUID_REGEX.matches(retryUser.id)) {
+                        outcome = read(retryUser.id, retryToken, since, client)
+                        userId = retryUser.id
+                    }
+                }
+                if (outcome.status != STATUS_OK) {
+                    throw IllegalStateException("Day log read failed")
+                }
+                saveSnapshot(userId!!, outcome.rows)
+                outcome.bytes
             }
-            if (outcome.status == STATUS_OK) {
-                saveSnapshot(userId, outcome.rows)
-                StudyDayLogFetchResult.Success(outcome.rows)
-            } else {
-                cachedOrFailed(userId, since)
+
+            when (syncOutcome) {
+                is SyncOutcome.Fetched -> {
+                    val latest = cachedOrFailed(userId, since)
+                    if (latest is StudyDayLogFetchResult.Success) {
+                        StudyDayLogFetchResult.Success(latest.rows, fromCache = false, savedAtMs = syncOutcome.syncedAtMs)
+                    } else latest
+                }
+                is SyncOutcome.SkippedFresh,
+                is SyncOutcome.SkippedCooldown -> {
+                    val cached = cachedOrFailed(userId, since)
+                    if (cached is StudyDayLogFetchResult.Success) {
+                        StudyDayLogFetchResult.Success(cached.rows, fromCache = false, savedAtMs = cached.savedAtMs)
+                    } else cached
+                }
+                is SyncOutcome.Offline,
+                is SyncOutcome.Failed -> cachedOrFailed(userId, since)
             }
         } catch (e: CancellationException) {
             throw e
@@ -200,7 +229,9 @@ object StudyDayLogReader {
                 Log.w(TAG, "read failed: HTTP ${resp.code}")
                 return ReadOutcome(STATUS_FAILED, emptyList())
             }
-            val arr = JSONArray(resp.body?.string().orEmpty())
+            val raw = resp.body?.string().orEmpty()
+            val bytes = raw.toByteArray(Charsets.UTF_8).size.toLong()
+            val arr = JSONArray(raw)
             val rows = ArrayList<StudyDayRow>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
@@ -208,7 +239,7 @@ object StudyDayLogReader {
                 if (day.length < 10) continue
                 rows.add(StudyDayRow(day.substring(0, 10), o.optInt("seconds", 0), o.optInt("focus_seconds", 0)))
             }
-            return ReadOutcome(STATUS_OK, rows)
+            return ReadOutcome(STATUS_OK, rows, bytes)
         }
     }
 }

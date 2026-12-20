@@ -43,7 +43,7 @@ data class StatusCardDay(
     val seconds: Int?,
     val isToday: Boolean
 ) {
-    val minutes: Int? get() = seconds?.let { it / 60 }
+    val minutes: Int? get() = seconds?.let { StudyTimeFormat.roundedMinutes(it.toLong()) }
 }
 
 data class StatusCardSubject(
@@ -137,7 +137,7 @@ internal fun scStudentId(raw: String?): String? {
     return if (five == "00000") null else "WTA-$five"
 }
 
-/** "45 min", "5 h", "5 h 20 min". */
+/** "45 min", "5 h", "5 h 20 min" (canonical rounding via [StudyTimeFormat]). */
 internal fun scDuration(minutes: Int): String {
     val m = maxOf(minutes, 0)
     val h = m / 60

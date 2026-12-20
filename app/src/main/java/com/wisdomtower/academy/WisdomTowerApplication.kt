@@ -11,12 +11,19 @@ import coil.ImageLoaderFactory
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.decode.SvgDecoder
+import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.data.content.ContentAccess
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.StudyTelemetryBatcher
+import com.wisdomtower.academy.data.sync.SyncDomain
 import com.wisdomtower.academy.ui.study.NativePlannerState
 import com.wisdomtower.academy.ui.study.PlannerSync
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +50,14 @@ class WisdomTowerApplication : Application(), ImageLoaderFactory {
                     .maxSizePercent(0.25)
                     .build()
             }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(File(cacheDir, "image_cache"))
+                    .maxSizeBytes(128L * 1024L * 1024L)
+                    .build()
+            }
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .memoryCachePolicy(CachePolicy.ENABLED)
             .respectCacheHeaders(false)
             .allowHardware(true)
             .build()
@@ -57,6 +72,10 @@ class WisdomTowerApplication : Application(), ImageLoaderFactory {
             android.os.Process.killProcess(android.os.Process.myPid())
             return
         }
+
+        // Bandwidth-efficiency sync coordinator + persistent study telemetry batcher
+        RefreshCoordinator.init(this)
+        StudyTelemetryBatcher.init(this)
 
         val imageLoader = newImageLoader()
         Coil.setImageLoader(imageLoader)
@@ -94,13 +113,24 @@ class WisdomTowerApplication : Application(), ImageLoaderFactory {
 
         // S-A2 follow-up: ask the server which packages the student owns as soon as a student is signed in
         // (app start with a saved session, or a fresh sign-in), so the first course screen already knows.
-        // Runs once per signed-in student id; ContentAccess.warmUp() is cached 30 s and never throws on network errors.
+        // Runs once per signed-in student id; ContentAccess.warmUp() is gated via RefreshCoordinator.
         appScope.launch {
             AuthStateManager.currentUser
                 .map { it?.id }
                 .distinctUntilChanged()
                 .collect { userId ->
-                    if (userId != null) ContentAccess.warmUp()
+                    if (userId != null) {
+                        RefreshCoordinator.refresh(
+                            domain = SyncDomain.ACCESS,
+                            scopeKey = userId,
+                            force = false,
+                            reason = RefreshReason.TTL
+                        ) {
+                            ContentAccess.warmUp()
+                            0L
+                        }
+                        StudyTelemetryBatcher.flushIfDue(force = true)
+                    }
                 }
         }
 
@@ -121,17 +151,37 @@ class WisdomTowerApplication : Application(), ImageLoaderFactory {
                     // Also covers the case where nothing needed renewing but a page was restored
                     // from the background holding an older copy of the session.
                     AuthStateManager.injectIntoAllWebViews()
-                    // Refresh ownership when the app comes to the front (a grant may have been added meanwhile).
-                    ContentAccess.warmUp()
+                    val uid = AuthStateManager.currentUser.value?.id.orEmpty()
+                    // Refresh ownership only when past TTL (no spam on every task switch).
+                    RefreshCoordinator.refresh(
+                        domain = SyncDomain.ACCESS,
+                        scopeKey = uid,
+                        force = false,
+                        reason = RefreshReason.RESUME
+                    ) {
+                        ContentAccess.warmUp()
+                        0L
+                    }
                 }
-                // Study planner: send unsent edits and take a newer server copy (an admin may have pushed a plan).
+                // Study planner: gate background sync via TTL (unsent local edits remain persisted).
                 appScope.launch {
                     NativePlannerState.ensureLoaded(this@WisdomTowerApplication)
-                    PlannerSync.sync()
+                    val uid = AuthStateManager.currentUser.value?.id.orEmpty()
+                    RefreshCoordinator.refresh(
+                        domain = SyncDomain.PLANNER,
+                        scopeKey = uid,
+                        force = false,
+                        reason = RefreshReason.RESUME
+                    ) {
+                        PlannerSync.sync()
+                        0L
+                    }
                 }
             }
             override fun onActivityPaused(activity: Activity) {
                 AuthStateManager.onAppBackground(activity)
+                // Flush any queued study-time/progress telemetry when app moves to background
+                StudyTelemetryBatcher.flushAsync(force = true)
             }
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}

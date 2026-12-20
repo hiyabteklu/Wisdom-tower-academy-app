@@ -102,6 +102,12 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassCard
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomOnInk
+import com.wisdomtower.academy.data.auth.ProfileFetchResult
+import com.wisdomtower.academy.data.sync.RefreshCoordinator
+import com.wisdomtower.academy.data.sync.RefreshReason
+import com.wisdomtower.academy.data.sync.SyncDomain
+import com.wisdomtower.academy.data.sync.SyncOutcome
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -163,15 +169,51 @@ fun SettingsScreen(
 
     val metrics = LocalWisdomGridMetrics.current
     val hapticsView = LocalView.current
+    var pullRefreshing by remember { mutableStateOf(false) }
+    var offlineNotice by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize().wisdomScreenEntrance()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        WisdomPullToRefresh(
+            isRefreshing = pullRefreshing,
+            onRefresh = {
+                pullRefreshing = true
+                scope.launch {
+                    val user = AuthStateManager.currentUser.value
+                    if (user != null) {
+                        val outcome = RefreshCoordinator.refresh(
+                            domain = SyncDomain.PROFILE,
+                            scopeKey = user.id,
+                            force = true,
+                            reason = RefreshReason.MANUAL
+                        ) {
+                            AuthStateManager.refreshIfNeeded(force = false)
+                            val active = AuthStateManager.currentUser.value ?: throw IllegalStateException("Signed out")
+                            val token = active.accessToken ?: throw IllegalStateException("No token")
+                            when (val fetched = SupabaseAccountClient.fetchProfile(active.id, token, currentProfile)) {
+                                is ProfileFetchResult.Found -> {
+                                    AuthStateManager.updateProfile(fetched.profile)
+                                    512L
+                                }
+                                else -> throw IllegalStateException("Profile fetch failed")
+                            }
+                        }
+                        offlineNotice = outcome is SyncOutcome.Offline || !RefreshCoordinator.isOnline(context)
+                    } else {
+                        offlineNotice = !RefreshCoordinator.isOnline(context)
+                    }
+                    pullRefreshing = false
+                }
+            },
+            offlineNotice = offlineNotice,
+            modifier = Modifier.fillMaxSize()
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = metrics.sideMargin, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             // FIRST ITEM (owner order 2026-10-19): only the Dark | Transparent pill, always visible
             item(key = "section_display_theme") {
                 DisplayThemeSection()
@@ -635,6 +677,7 @@ fun SettingsScreen(
 
             item(key = "settings_bottom_spacer") {
                 Spacer(modifier = Modifier.height(32.dp))
+            }
             }
         }
     }

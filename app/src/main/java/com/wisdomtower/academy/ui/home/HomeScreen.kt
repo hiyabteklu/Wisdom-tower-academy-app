@@ -74,6 +74,9 @@ import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.wisdomPressClickable
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
+import androidx.compose.runtime.rememberCoroutineScope
+import com.wisdomtower.academy.ui.theme.ResourceAccents
+import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -280,6 +283,8 @@ fun HomeScreen(
     var bannerImage by remember(context) {
         mutableStateOf<Any?>(HomeBannerRepository.cachedOrFallback(context))
     }
+    val homeScope = rememberCoroutineScope()
+    var homeRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(context) {
         HomeBannerRepository.refresh(context) { image -> bannerImage = image }
         FreeResourcesLive.refresh(context)
@@ -349,6 +354,21 @@ fun HomeScreen(
         // Atmospheric radial background
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
+        WisdomPullToRefresh(
+            isRefreshing = homeRefreshing || FreeResourcesLive.isRefreshing,
+            onRefresh = {
+                homeRefreshing = true
+                homeScope.launch {
+                    HomeBannerRepository.refresh(context) { image -> bannerImage = image }
+                    FreeResourcesLive.refreshAwait(context, force = true)
+                    homeRefreshing = false
+                }
+            },
+            accentStart = ResourceAccents.BrandCyan,
+            accentEnd = ResourceAccents.BrandTeal,
+            offlineNotice = FreeResourcesLive.offlineNotice,
+            modifier = Modifier.fillMaxSize()
+        ) {
         // No horizontal contentPadding here: every item adds metrics.sideMargin, except the horizontal rows
         // of "Other resources", which run edge to edge and pad their own content by metrics.sideMargin.
         LazyColumn(
@@ -454,6 +474,7 @@ fun HomeScreen(
             item(key = "bottom_spacer") {
                 Spacer(modifier = Modifier.height(28.dp))
             }
+        }
         }
 
         comingSoonProgram?.let { programName ->

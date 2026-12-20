@@ -1,28 +1,35 @@
 package com.wisdomtower.academy.ui.study
 
 import android.content.Context
-import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +40,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,18 +59,27 @@ import com.wisdomtower.academy.data.content.ExamAttemptsReader
 import com.wisdomtower.academy.data.content.ProgressFetchResult
 import com.wisdomtower.academy.data.content.ResourceCatalogIndex
 import com.wisdomtower.academy.data.content.StudentProgressReader
+import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.ui.theme.Motion
+import com.wisdomtower.academy.ui.theme.ResourceAccents
+import com.wisdomtower.academy.ui.theme.ShimmerSkeleton
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
-import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
+import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.performWisdomHaptic
+import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import kotlinx.coroutines.CancellationException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+
+/** Tracks whether the single gentle attention shimmer on "View full progress" already played this session. */
+private var sbCtaShimmerPlayed = false
 
 /** Result of reading one subject's real status (My Status V2, slice B2; offline copy added in O4). */
 sealed interface SubjectBoardLoad {
@@ -189,14 +214,19 @@ fun StatusSubjectBoard(
 
     when (val s = state) {
         null -> SbPanel(modifier) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CircularProgressIndicator(color = WisdomCyan, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                Text("My status", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+            Text("My status", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                repeat(4) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ShimmerSkeleton(modifier = Modifier.size(56.dp), shape = RoundedCornerShape(999.dp))
+                        ShimmerSkeleton(modifier = Modifier.size(width = 48.dp, height = 10.dp), shape = RoundedCornerShape(6.dp))
+                    }
+                }
             }
+            ShimmerSkeleton(modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(16.dp))
         }
 
         SubjectBoardLoad.NoSubject -> Unit
@@ -229,43 +259,34 @@ fun StatusSubjectBoard(
             val completion = t.completionPct?.roundToInt()
             val savedAt = s.savedAtMs
             SbPanel(modifier) {
-                // header: title + expand chevron (the whole row toggles)
+                // Header row (entire header remains tappable too)
                 Row(
-                    modifier = Modifier.wisdomTouchFeel()
+                    modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable { expanded = !expanded },
+                        .clickable(role = Role.Button) { expanded = !expanded }
+                        .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         "My status",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = WisdomInk,
-                        modifier = Modifier.weight(1f)
+                        color = WisdomInk
                     )
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(WisdomAccentSky.copy(alpha = 0.15f))
-                            .border(BorderStroke(1.dp, WisdomAccentSky.copy(alpha = 0.30f)), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                            contentDescription = if (expanded) "Hide status details" else "Show status details",
-                            tint = WisdomAccentSky,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    Text(
+                        text = if (expanded) "Expanded" else "All time",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WisdomMuted
+                    )
                 }
 
-                // OFFLINE STATUS (O4): the numbers below are the saved copy of the latest sync
+                // OFFLINE STATUS (O4): calm amber line when showing saved snapshot
                 if (savedAt != null) {
                     Text(
-                        "No connection to the server. Showing your status as last saved on ${sbFormatSavedAt(savedAt)}. Connect to the internet to update.",
+                        "Showing saved progress (${sbFormatSavedAt(savedAt)}). Pull down to refresh.",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = WisdomAccentAmber,
@@ -273,13 +294,19 @@ fun StatusSubjectBoard(
                     )
                 }
 
-                // ONE row of the four key gauges
+                // ONE row of the four animated gauges
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     SbRing("Completion", completion)
                     SbRing("Accuracy", t.accuracyPct)
                     SbRing("Focus", t.focusPct)
                     SbRing("Flashcards known", t.flashKnownPct)
                 }
+
+                // Prominent full-width CTA replacing the old tiny 36dp chevron (Plan §2.4)
+                ViewFullProgressButton(
+                    expanded = expanded,
+                    onClick = { expanded = !expanded }
+                )
 
                 if (expanded) StatusSubjectDetailInline(title = title, breakdown = b)
             }
@@ -362,14 +389,127 @@ private fun SbTile(label: String, value: String, modifier: Modifier = Modifier) 
     }
 }
 
-/** 0 seconds = nothing recorded = dash (G4). Same rule as the subject card. */
-private fun sbDuration(seconds: Long): String {
-    if (seconds <= 0L) return "—"
-    val m = seconds / 60L
-    if (m < 1L) return "<1m"
-    val h = m / 60L
-    return if (h > 0L) "${h}h ${m % 60L}m" else "${m}m"
+@Composable
+private fun ViewFullProgressButton(
+    expanded: Boolean,
+    onClick: () -> Unit
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val view = LocalView.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) 0.98f else 1f,
+        animationSpec = if (reduceMotion) snap() else Motion.PressSpring,
+        label = "fullProgressScale"
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = if (reduceMotion) snap() else tween(260),
+        label = "fullProgressChevron"
+    )
+
+    // Single gentle attention shimmer sweep once per session
+    val shimmerAnim = remember { Animatable(-0.8f) }
+    LaunchedEffect(reduceMotion) {
+        if (!reduceMotion && !sbCtaShimmerPlayed) {
+            sbCtaShimmerPlayed = true
+            shimmerAnim.animateTo(1.8f, tween(durationMillis = 1200, delayMillis = 500))
+        }
+    }
+
+    val shape = RoundedCornerShape(16.dp)
+    val description = if (expanded) "Hide full progress details" else "View full progress: weekly chart, focus and streak"
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(shape)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(ResourceAccents.BrandCyan, ResourceAccents.BrandTeal)
+                    )
+                )
+                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)), shape)
+                .semantics { contentDescription = description }
+                .clickable(
+                    interactionSource = interaction,
+                    indication = ripple(color = Color.White.copy(alpha = 0.30f)),
+                    role = Role.Button,
+                    onClick = {
+                        performWisdomHaptic(view, WisdomHaptic.Tick)
+                        onClick()
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!reduceMotion && shimmerAnim.value in -0.5f..1.5f) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val band = size.width * 0.34f
+                    val startX = shimmerAnim.value * size.width
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.28f),
+                                Color.Transparent
+                            ),
+                            start = Offset(startX, 0f),
+                            end = Offset(startX + band, size.height)
+                        )
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.BarChart,
+                    contentDescription = null,
+                    tint = Color(0xFF06202B),
+                    modifier = Modifier.size(19.dp)
+                )
+                Text(
+                    text = if (expanded) "Hide full progress" else "View full progress",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF06202B)
+                )
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = Color(0xFF06202B),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .rotate(chevronRotation)
+                )
+            }
+        }
+        if (!expanded) {
+            Text(
+                text = "Tap to see your weekly chart, focus and streak",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = WisdomMuted,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
 }
+
+/** 0 seconds = nothing recorded = dash (G4). Uses shared [StudyTimeFormat]. */
+private fun sbDuration(seconds: Long): String = StudyTimeFormat.formatDuration(seconds)
 
 private val SB_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
