@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Shield
@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.games.WisdomDefenseEngine
 import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.WisdomCyan
-import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
@@ -107,9 +106,9 @@ private fun PowerChip(icon: ImageVector, label: String, ready: Boolean, onClick:
             popScale.snapTo(1f)
         }
     }
-    val shape = RoundedCornerShape(50)
-    val edge = if (ready) WisdomCyan else WisdomCyan.copy(alpha = 0.45f)
-    val bg = if (ready) Color(0xCC14566B) else WisdomGlassFill
+    val shape = CutCornerShape(6.dp)
+    val edge = if (ready) WisdomCyan else Color(0xFF475569)
+    val bg = if (ready) Color(0xE60E3545) else Color(0xD90A1019)
     val tint = if (ready) Color.White else WisdomCyan
     Row(
         modifier = Modifier
@@ -120,12 +119,12 @@ private fun PowerChip(icon: ImageVector, label: String, ready: Boolean, onClick:
             .then(if (ready) Modifier.wisdomTouchFeel() else Modifier)
             .clip(shape)
             .background(bg)
-            .border(2.dp, edge, shape)
+            .border(1.4.dp, edge, shape)
             .clickable(enabled = ready) {
                 performWisdomHaptic(view, WisdomHaptic.Tick)
                 onClick()
             }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {

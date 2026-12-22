@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,9 +42,7 @@ import com.wisdomtower.academy.ui.games.common.GameSaveLine
 import com.wisdomtower.academy.ui.games.common.GameSecondaryButton
 import com.wisdomtower.academy.ui.games.common.GameTheme
 import com.wisdomtower.academy.ui.theme.LocalReduceMotion
-import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
-import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
@@ -175,12 +173,12 @@ private fun multiplierText(m: Float): String {
 
 @Composable
 private fun LevelChip(label: String) {
-    val shape = RoundedCornerShape(50)
+    val shape = CutCornerShape(6.dp)
     Box(
         Modifier
             .clip(shape)
-            .background(WisdomCyan.copy(alpha = 0.15f))
-            .border(1.dp, WisdomCyan.copy(alpha = 0.6f), shape)
+            .background(Color(0xE60B111B))
+            .border(1.dp, WisdomCyan.copy(alpha = 0.65f), shape)
             .padding(horizontal = 14.dp, vertical = 4.dp)
     ) {
         Text("$label level", color = WisdomCyan, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -189,12 +187,12 @@ private fun LevelChip(label: String) {
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = CutCornerShape(8.dp)
     Column(
         modifier = modifier
             .clip(shape)
-            .background(WisdomGlassFill)
-            .border(1.dp, WisdomBorderWhite, shape)
+            .background(Color(0xE60C121B))
+            .border(1.dp, Color(0xFF38475C), shape)
             .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -246,7 +244,7 @@ private fun ConfettiBurst(modifier: Modifier, startDelayMs: Long, pieces: Int) {
         t.animateTo(1f, tween(2200, easing = LinearEasing))
     }
     val colors = remember {
-        listOf(Color(0xFFFBBF24), Color(0xFF22D3EE), Color(0xFF4ADE80), Color(0xFFF43F5E), Color(0xFFA78BFA))
+        listOf(Color(0xFF22D3EE), Color(0xFF94A3B8), Color(0xFFF97316), Color(0xFFCBD5E1), Color(0xFFFB923C))
     }
     Canvas(modifier) {
         val p0 = t.value

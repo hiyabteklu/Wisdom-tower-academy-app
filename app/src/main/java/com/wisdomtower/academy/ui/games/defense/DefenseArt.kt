@@ -1,6 +1,5 @@
 package com.wisdomtower.academy.ui.games.defense
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -8,67 +7,97 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import com.wisdomtower.academy.data.games.GameLevel
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * Wisdom Defense art (docs/GAMES_FEEL_PLAN.md slice D2): Canvas monsters, perspective, lane, empire wall.
- * Pure drawing helpers, no state. [clock] is seconds since the game started (animation only).
- * Effects (particles, trail, shake, vignette) come in D3.
+ * Wisdom Defense art — V2 art direction (docs/DEFENSE_UI_V2_PLAN.md slice S2).
+ * Serious sci-fi military palette: near-black steel, gunmetal, one cyan energy color ([WisdomCyan]), and orange for
+ * fire, heat, and damage. Zero pastel colors, zero round cute shapes, zero cartoon faces.
  *
- * Slice W2 (docs/GAMES_COOL_PLAN.md): level skins ([defenseSkin]: Easy friendly green, Medium purple, Hard ember),
- * a portal flash when an enemy enters at the far edge, a blurred second pair of bat wings, stomp dust under the golem,
- * armor plates on an armored golem (they come off as the armor is cracked), and the Hard boss: a bigger golem with a
- * health bar. All of it is drawn from data the engine already has (armor, boss); no engine change.
+ * Same engine kinds (`0`, `1`, `2`), `armor`, `boss`, `bossFrac`, and `spawnT`:
+ *   - `kind == 0`: **Armored Hover Drone** (angular gunmetal chassis, thruster glow, single optical sensor eye).
+ *   - `kind == 1`: **Stealth Recon/Striker Drone** (swept twin-delta steel wings, dorsal spine, targeting visor slit).
+ *   - `kind == 2`: **Heavy Armored Walker** (`boss == true` = **Siege Mech** with dual shoulder pods, orange overdrive
+ *     reactor, removable reactive steel/orange armor plates, and a crisp steel-framed health bar).
+ *
+ * Pre-allocates reusable [Path]s and static arrays so drawing allocates zero path/array objects per frame.
  */
 
 private fun Color.a(f: Float): Color = copy(alpha = (alpha * f).coerceIn(0f, 1f))
 
-/** Colours of the three enemy kinds for one level. */
+private val STEEL_BLACK = Color(0xFF070B12)
+private val STEEL_RIM = Color(0xFF9FB2C9)
+private val FIRE_ORANGE = Color(0xFFF97316)
+private val FIRE_BRIGHT = Color(0xFFFDBA74)
+private val DANGER_RED = Color(0xFFEF4444)
+
+private val SIDE_SIGNS = floatArrayOf(-1f, 1f)
+
+private object ArtPaths {
+    val lane = Path()
+    val chevron = Path()
+    val crystal = Path()
+    val hull = Path()
+    val wing = Path()
+    val visor = Path()
+    val plate = Path()
+}
+
+/** Palette of the three armored unit classes for one level (all within serious steel / cyan / orange). */
 internal class DefenseSkin(
-    val slimeTop: Color,
-    val slimeBottom: Color,
-    val batWing: Color,
-    val batTop: Color,
-    val batBottom: Color,
-    val golemStone: Color,
-    val golemLight: Color,
-    val golemDark: Color
+    val droneLight: Color,
+    val droneMid: Color,
+    val droneDark: Color,
+    val sensor: Color,
+    val strikerLight: Color,
+    val strikerMid: Color,
+    val strikerDark: Color,
+    val walkerLight: Color,
+    val walkerMid: Color,
+    val walkerDark: Color
 )
 
 private val SKIN_EASY = DefenseSkin(
-    slimeTop = Color(0xFF4ADE80),
-    slimeBottom = Color(0xFF15803D),
-    batWing = Color(0xFF0D9488),
-    batTop = Color(0xFF5EEAD4),
-    batBottom = Color(0xFF0F766E),
-    golemStone = Color(0xFF64748B),
-    golemLight = Color(0xFF94A3B8),
-    golemDark = Color(0xFF334155)
+    droneLight = Color(0xFF64748B),
+    droneMid = Color(0xFF334155),
+    droneDark = Color(0xFF141C28),
+    sensor = WisdomCyan,
+    strikerLight = Color(0xFF70839C),
+    strikerMid = Color(0xFF2E3B4E),
+    strikerDark = Color(0xFF101722),
+    walkerLight = Color(0xFF7B8FA6),
+    walkerMid = Color(0xFF3A495E),
+    walkerDark = Color(0xFF182230)
 )
 
 private val SKIN_MEDIUM = DefenseSkin(
-    slimeTop = Color(0xFFC084FC),
-    slimeBottom = Color(0xFF7E22CE),
-    batWing = Color(0xFF6D28D9),
-    batTop = Color(0xFFA78BFA),
-    batBottom = Color(0xFF5B21B6),
-    golemStone = Color(0xFF6D6A8A),
-    golemLight = Color(0xFF9C99B8),
-    golemDark = Color(0xFF37364F)
+    droneLight = Color(0xFF5C6B80),
+    droneMid = Color(0xFF2A3444),
+    droneDark = Color(0xFF101620),
+    sensor = FIRE_BRIGHT,
+    strikerLight = Color(0xFF68768A),
+    strikerMid = Color(0xFF252F3E),
+    strikerDark = Color(0xFF0E141D),
+    walkerLight = Color(0xFF718096),
+    walkerMid = Color(0xFF313D4F),
+    walkerDark = Color(0xFF141B26)
 )
 
 private val SKIN_HARD = DefenseSkin(
-    slimeTop = Color(0xFFFB923C),
-    slimeBottom = Color(0xFFB91C1C),
-    batWing = Color(0xFF991B1B),
-    batTop = Color(0xFFFB7185),
-    batBottom = Color(0xFF9F1239),
-    golemStone = Color(0xFF78716C),
-    golemLight = Color(0xFFA8A29E),
-    golemDark = Color(0xFF44403C)
+    droneLight = Color(0xFF525A66),
+    droneMid = Color(0xFF252A33),
+    droneDark = Color(0xFF0E1117),
+    sensor = FIRE_ORANGE,
+    strikerLight = Color(0xFF5F6672),
+    strikerMid = Color(0xFF22262E),
+    strikerDark = Color(0xFF0C0F14),
+    walkerLight = Color(0xFF686E78),
+    walkerMid = Color(0xFF2D3138),
+    walkerDark = Color(0xFF111419)
 )
 
 internal fun defenseSkin(level: GameLevel): DefenseSkin = when (level) {
@@ -77,216 +106,163 @@ internal fun defenseSkin(level: GameLevel): DefenseSkin = when (level) {
     GameLevel.HARD -> SKIN_HARD
 }
 
-/** Y of an enemy's feet. progress 0 = far edge, 1 = empire wall. */
+/** Y of an enemy's feet. progress 0 = far edge, 1 = barricade wall. */
 internal fun defenseLaneY(h: Float, progress: Float): Float = h * (0.12f + progress * 0.7f)
 
 /** X of an enemy: stays near the lane centre, spreads a little as it comes closer. */
 internal fun defenseLaneX(w: Float, id: Int, progress: Float): Float =
     w * 0.5f + sin(id * 1.7f) * w * (0.03f + 0.07f * progress.coerceIn(0f, 1f))
 
-/** Perspective: small far away (0.5), big at the wall (1.3). */
+/** Perspective: small far away (0.5), large at the barricade (1.3). */
 internal fun defenseScale(progress: Float): Float = 0.5f + 0.8f * progress.coerceIn(0f, 1f)
 
 /** Base size unit of an enemy at this distance. */
 internal fun defenseUnit(w: Float, h: Float, progress: Float): Float =
     minOf(w, h) * 0.065f * defenseScale(progress)
 
-/** Where shots start (the empire crystal). */
+/** Legacy muzzle Y helper (kept for compatibility with effects that fall back before gun deck coords). */
 internal fun defenseMuzzleY(h: Float): Float = h * 0.70f
 
-/** Horizon glow, lane in perspective with moving centre dashes. */
+/** Deeper perspective steel combat corridor with advancing tactical chevrons. */
 internal fun DrawScope.drawDefenseField(w: Float, h: Float, clock: Float) {
     val cx = w * 0.5f
-    val topHalf = w * 0.11f
-    val botHalf = w * 0.40f
-    drawRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0x3322D3EE), Color.Transparent),
-            startY = 0f,
-            endY = h * 0.45f
-        ),
-        size = Size(w, h * 0.45f)
-    )
-    val lane = Path().apply {
-        moveTo(cx - topHalf, 0f)
-        lineTo(cx + topHalf, 0f)
-        lineTo(cx + botHalf, h)
-        lineTo(cx - botHalf, h)
-        close()
-    }
+    val topHalf = w * 0.085f
+    val botHalf = w * 0.44f
+
+    // Dark recessed asphalt-steel combat lane
+    val lane = ArtPaths.lane
+    lane.reset()
+    lane.moveTo(cx - topHalf, 0f)
+    lane.lineTo(cx + topHalf, 0f)
+    lane.lineTo(cx + botHalf, h)
+    lane.lineTo(cx - botHalf, h)
+    lane.close()
+
     drawPath(
-        lane,
-        Brush.verticalGradient(
-            colors = listOf(Color(0x1A22D3EE), Color(0x550E7490)),
+        path = lane,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0x8806090F),
+                Color(0xCC111927),
+                Color(0xE61A2433)
+            ),
             startY = 0f,
             endY = h
         )
     )
-    drawLine(WisdomCyan.a(0.45f), Offset(cx - topHalf, 0f), Offset(cx - botHalf, h), strokeWidth = 3f)
-    drawLine(WisdomCyan.a(0.45f), Offset(cx + topHalf, 0f), Offset(cx + botHalf, h), strokeWidth = 3f)
-    val n = 8
-    val phase = (clock * 0.35f) % 1f
-    for (i in 0 until n) {
-        val t0 = (i + phase) / n
-        val t1 = t0 + (0.30f / n) * (0.5f + t0)
-        drawLine(
-            Color.White.a(0.10f + 0.18f * t0),
-            Offset(cx, h * t0),
-            Offset(cx, h * t1),
-            strokeWidth = 2f + 4f * t0
-        )
+
+    // Subtle brushed-steel edge shoulders
+    drawLine(Color(0xFF475569).a(0.65f), Offset(cx - topHalf, 0f), Offset(cx - botHalf, h), strokeWidth = 2.6f)
+    drawLine(Color(0xFF475569).a(0.65f), Offset(cx + topHalf, 0f), Offset(cx + botHalf, h), strokeWidth = 2.6f)
+
+    // Advancing centerline tactical chevron guide arrows
+    val chev = ArtPaths.chevron
+    val chevCount = 6
+    val phase = (clock * 0.34f) % 1f
+    for (i in 0 until chevCount) {
+        val t = (i + phase) / chevCount
+        val y = h * t * t
+        val half = (topHalf + (botHalf - topHalf) * (y / h)) * 0.16f
+        val depth = half * 0.45f
+        val alpha = 0.06f + 0.18f * t
+        chev.reset()
+        chev.moveTo(cx - half, y - depth)
+        chev.lineTo(cx, y)
+        chev.lineTo(cx + half, y - depth)
+        drawPath(chev, WisdomCyan.a(alpha), style = Stroke(width = 1.2f + 2.0f * t))
     }
 
-    // Short inset lane markers add a sense of road scale and forward motion without
-    // turning the battlefield into a busy grid. Their spacing expands with perspective.
-    val roadPhase = (clock * 0.48f) % 1f
+    // Side distance ticks scrolling along the steel rails
+    val tickPhase = (clock * 0.48f) % 1f
     for (i in 0 until 7) {
-        val t0 = (i + roadPhase) / 7f
-        val t1 = (t0 + (0.13f / 7f) * (0.45f + t0)).coerceAtMost(1f)
+        val t0 = (i + tickPhase) / 7f
+        val t1 = (t0 + (0.12f / 7f) * (0.45f + t0)).coerceAtMost(1f)
         val half0 = topHalf + (botHalf - topHalf) * t0
         val half1 = topHalf + (botHalf - topHalf) * t1
-        val inset0 = half0 * 0.78f
-        val inset1 = half1 * 0.78f
-        val markerAlpha = 0.035f + 0.075f * t0
-        for (side in floatArrayOf(-1f, 1f)) {
+        val inset0 = half0 * 0.80f
+        val inset1 = half1 * 0.80f
+        val markerAlpha = 0.04f + 0.09f * t0
+        for (side in SIDE_SIGNS) {
             drawLine(
-                Color(0xFF67E8F9).a(markerAlpha),
-                Offset(cx + side * inset0, h * t0),
-                Offset(cx + side * inset1, h * t1),
-                strokeWidth = 0.8f + 1.4f * t0
+                color = STEEL_RIM.a(markerAlpha),
+                start = Offset(cx + side * inset0, h * t0),
+                end = Offset(cx + side * inset1, h * t1),
+                strokeWidth = 0.9f + 1.4f * t0
             )
         }
     }
 }
 
-/** Empire: battlement wall, tower with a glowing crystal, pulsing shield arch. */
+/** Legacy empire helper kept unused-safe for any older references. */
 internal fun DrawScope.drawDefenseEmpire(w: Float, h: Float, clock: Float) {
-    val cx = w * 0.5f
-    val wallTop = h * 0.84f
-    val wallH = h * 0.10f
-    val wallW = w * 0.64f
-    val left = cx - wallW / 2f
-    val pulse = 0.5f + 0.5f * sin(clock * 2.2f)
-
-    // shield arch
-    val archH = wallW * 0.5f
-    val archTop = Offset(left - w * 0.02f, wallTop - archH / 2f)
-    val archSize = Size(wallW + w * 0.04f, archH)
-    drawArc(WisdomCyan.a(0.05f + 0.05f * pulse), 180f, 180f, true, archTop, archSize)
-    drawArc(WisdomCyan.a(0.30f + 0.25f * pulse), 180f, 180f, false, archTop, archSize, style = Stroke(width = 3f))
-
-    // wall body and top edge
-    drawRoundRect(
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF1E3A5F), Color(0xFF0F1F36)),
-            startY = wallTop,
-            endY = wallTop + wallH
-        ),
-        topLeft = Offset(left, wallTop),
-        size = Size(wallW, wallH),
-        cornerRadius = CornerRadius(6f)
-    )
-    drawLine(WisdomCyan.a(0.7f), Offset(left, wallTop), Offset(left + wallW, wallTop), strokeWidth = 3f)
-    drawLine(
-        Color.White.a(0.08f),
-        Offset(left, wallTop + wallH * 0.5f),
-        Offset(left + wallW, wallTop + wallH * 0.5f),
-        strokeWidth = 2f
-    )
-
-    // battlements
-    val mw = wallW / 17f
-    for (i in 0 until 9) {
-        drawRoundRect(
-            Color(0xFF1E3A5F),
-            Offset(left + i * 2f * mw, wallTop - mw * 0.9f),
-            Size(mw, mw * 0.9f),
-            CornerRadius(3f)
-        )
-    }
-
-    // tower
-    val tw = wallW * 0.12f
-    val th = wallH * 1.3f
-    drawRoundRect(
-        Color(0xFF16304F),
-        Offset(cx - tw / 2f, wallTop - th),
-        Size(tw, th),
-        CornerRadius(4f)
-    )
-    drawRoundRect(
-        Color(0xFF22507A),
-        Offset(cx - tw * 0.65f, wallTop - th - tw * 0.15f),
-        Size(tw * 1.3f, tw * 0.3f),
-        CornerRadius(3f)
-    )
-
-    // crystal
-    val cr = wallW * 0.035f
-    val cy = wallTop - th - cr * 1.4f - 3f * sin(clock * 2.5f)
-    val glowR = cr * 3.2f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(WisdomCyan.a(0.45f + 0.2f * pulse), Color.Transparent),
-            center = Offset(cx, cy),
-            radius = glowR
-        ),
-        radius = glowR,
-        center = Offset(cx, cy)
-    )
-    val crystal = Path().apply {
-        moveTo(cx, cy - cr * 1.3f)
-        lineTo(cx + cr * 0.8f, cy)
-        lineTo(cx, cy + cr * 1.3f)
-        lineTo(cx - cr * 0.8f, cy)
-        close()
-    }
-    drawPath(
-        crystal,
-        Brush.verticalGradient(
-            colors = listOf(Color(0xFFA5F3FC), Color(0xFF0891B2)),
-            startY = cy - cr * 1.3f,
-            endY = cy + cr * 1.3f
-        )
-    )
-}
-
-/** Ring on the ground under the enemy the next shot will hit: dual lock-on reticle with ticks. */
-internal fun DrawScope.drawDefenseTargetRing(x: Float, footY: Float, unit: Float, clock: Float) {
-    val pulse = 0.5f + 0.5f * sin(clock * 6f)
-    val rx = unit * 1.55f
-    val ry = unit * 0.34f
-    // Soft ground glow under the targeted enemy
-    drawOval(
-        WisdomCyan.a(0.14f + 0.08f * pulse),
-        Offset(x - rx * 1.15f, footY - ry * 1.15f),
-        Size(rx * 2.3f, ry * 2.3f)
-    )
-    // Outer ring
-    drawOval(
-        WisdomCyan.a(0.55f + 0.35f * pulse),
-        Offset(x - rx, footY - ry),
-        Size(rx * 2f, ry * 2f),
-        style = Stroke(width = 2.8f)
-    )
-    // Inner precision ring
-    drawOval(
-        Color.White.a(0.35f + 0.25f * pulse),
-        Offset(x - rx * 0.62f, footY - ry * 0.62f),
-        Size(rx * 1.24f, ry * 1.24f),
-        style = Stroke(width = 1.4f)
-    )
-    // Cardinal crosshair ticks
-    drawLine(WisdomCyan.a(0.8f), Offset(x - rx * 1.22f, footY), Offset(x - rx * 0.82f, footY), strokeWidth = 2f)
-    drawLine(WisdomCyan.a(0.8f), Offset(x + rx * 0.82f, footY), Offset(x + rx * 1.22f, footY), strokeWidth = 2f)
+    drawDefenseWall(w, h, clock)
 }
 
 /**
- * One enemy. [kind] 0 slime, 1 bat, 2 golem. [footY] is where it touches the ground.
- * [alpha] fades it (death), [flash] 0..1 paints a white hit flash.
- * W2: [skin] colours (see [defenseSkin]); [armor] > 0 draws armor plates on a golem (2 = chest and shoulders, 1 = chest
- * only); [boss] draws the golem 1.6 times bigger with a health bar filled to [bossFrac] (0..1); [spawnT] 0..1 is the
- * strength of the portal flash while the enemy enters at the far edge (0 = none).
+ * Crisp tactical lock-on reticle beneath and around the targeted enemy.
+ * [lockAmount] 0..1 tightens the four angular corner brackets onto the target as the turret finishes tracking.
+ */
+internal fun DrawScope.drawDefenseTargetRing(
+    x: Float,
+    footY: Float,
+    unit: Float,
+    clock: Float,
+    lockAmount: Float = 1f
+) {
+    val locked = lockAmount.coerceIn(0f, 1f)
+    val expand = 1f + (1f - locked) * 0.55f
+    val rx = unit * 1.48f * expand
+    val ry = unit * 0.34f * expand
+    val col = if (locked >= 0.92f) WisdomCyan else FIRE_BRIGHT
+    val alpha = 0.55f + 0.35f * locked
+    val strokeW = (1.6f + 0.8f * locked).coerceAtLeast(1.2f)
+
+    // Ground ellipse bracket
+    drawOval(
+        color = col.a(0.12f * locked),
+        topLeft = Offset(x - rx, footY - ry),
+        size = Size(rx * 2f, ry * 2f)
+    )
+    drawOval(
+        color = col.a(alpha * 0.7f),
+        topLeft = Offset(x - rx, footY - ry),
+        size = Size(rx * 2f, ry * 2f),
+        style = Stroke(width = strokeW * 0.75f)
+    )
+
+    // Upper tactical corner-bracket box framing the locked unit
+    val cy = footY - unit * 1.15f
+    val halfW = unit * 1.38f * expand
+    val halfH = unit * 1.25f * expand
+    val br = unit * 0.42f
+    for (sx in SIDE_SIGNS) {
+        for (sy in SIDE_SIGNS) {
+            val cxCorner = x + sx * halfW
+            val cyCorner = cy + sy * halfH
+            drawLine(col.a(alpha), Offset(cxCorner, cyCorner), Offset(cxCorner - sx * br, cyCorner), strokeWidth = strokeW)
+            drawLine(col.a(alpha), Offset(cxCorner, cyCorner), Offset(cxCorner, cyCorner - sy * br), strokeWidth = strokeW)
+        }
+    }
+
+    // Slow rotating center crosshair diamond when locked
+    if (locked > 0.35f) {
+        rotate(degrees = clock * 42f, pivot = Offset(x, cy)) {
+            val r = unit * 0.28f * expand
+            val d = ArtPaths.crystal
+            d.reset()
+            d.moveTo(x, cy - r)
+            d.lineTo(x + r, cy)
+            d.lineTo(x, cy + r)
+            d.lineTo(x - r, cy)
+            d.close()
+            drawPath(d, col.a(0.45f * locked), style = Stroke(width = 1.2f))
+        }
+    }
+}
+
+/**
+ * Draws one hostile unit.
+ * [kind]: 0 = Armored Hover Drone, 1 = Stealth Striker Drone, 2 = Heavy Armored Walker (`boss == true` = Siege Mech).
  */
 internal fun DrawScope.drawDefenseEnemy(
     kind: Int,
@@ -304,210 +280,271 @@ internal fun DrawScope.drawDefenseEnemy(
     spawnT: Float = 0f
 ) {
     val u = if (boss) unit * 1.6f else unit
-    val shadowHalf = if (kind == 1) 1.0f else 1.6f
+    val shadowHalf = if (kind == 1) 1.05f else if (boss) 1.85f else 1.50f
     drawOval(
-        Color.Black.a(0.35f * alpha),
-        Offset(x - u * shadowHalf, footY - u * 0.12f),
+        Color.Black.a(0.46f * alpha),
+        Offset(x - u * shadowHalf, footY - u * 0.14f),
         Size(u * shadowHalf * 2f, u * 0.34f)
     )
-    // Portal glow behind the enemy while it enters (the boss gets a bigger red one).
-    val portalColor = if (boss) Color(0xFFF43F5E) else skin.slimeTop
+
+    // Tactical drop-in warp ring when spawning at the far horizon
     if (spawnT > 0f) {
-        val c = Offset(x, footY - u * 1.0f)
-        val pr = u * (if (boss) 3.2f else 1.2f + 1.6f * spawnT)
+        val c = Offset(x, footY - u * 1.05f)
+        val portalColor = if (boss) FIRE_ORANGE else skin.sensor
+        val pr = u * (if (boss) 3.1f else 1.2f + 1.4f * spawnT)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(portalColor.a(0.6f * spawnT * alpha), Color.Transparent),
+                colors = listOf(portalColor.a(0.55f * spawnT * alpha), Color.Transparent),
                 center = c,
                 radius = pr
             ),
             radius = pr,
             center = c
         )
-    }
-    when (kind) {
-        1 -> drawBat(x, footY, u, clock, seed, alpha, skin)
-        2 -> drawGolem(x, footY, u, clock, seed, alpha, skin, armor)
-        else -> drawSlime(x, footY, u, clock, seed, alpha, skin)
-    }
-    if (spawnT > 0f) {
-        val c = Offset(x, footY - u * 1.0f)
         drawCircle(
-            Color.White.a(0.7f * spawnT * alpha),
-            u * (0.9f + 1.4f * (1f - spawnT)),
-            c,
-            style = Stroke(width = 3f)
+            color = portalColor.a(0.75f * spawnT * alpha),
+            radius = u * (0.85f + 1.3f * (1f - spawnT)),
+            center = c,
+            style = Stroke(width = 2.4f)
         )
     }
-    if (boss && alpha > 0.5f) {
-        val bw = u * 3.0f
-        val bh = u * 0.22f
-        val left = x - bw / 2f
-        val top = footY - u * 2.55f - u * 0.55f
-        drawRoundRect(Color.Black.a(0.55f * alpha), Offset(left - 2f, top - 2f), Size(bw + 4f, bh + 4f), CornerRadius(bh))
-        drawRoundRect(
-            Color(0xFFF43F5E).a(alpha),
-            Offset(left, top),
-            Size(bw * bossFrac.coerceIn(0f, 1f), bh),
-            CornerRadius(bh)
-        )
+
+    when (kind) {
+        1 -> drawStrikerDrone(x, footY, u, clock, seed, alpha, skin)
+        2 -> drawArmoredWalker(x, footY, u, clock, seed, alpha, skin, armor, boss)
+        else -> drawHoverDrone(x, footY, u, clock, seed, alpha, skin)
     }
+
+    // Crisp steel-framed segmented health bar for the Siege Mech boss
+    if (boss && alpha > 0.45f) {
+        val bw = u * 3.1f
+        val bh = (u * 0.22f).coerceAtLeast(6f)
+        val left = x - bw * 0.5f
+        val top = footY - u * 3.15f
+        drawRect(STEEL_BLACK.a(0.82f * alpha), Offset(left - 2f, top - 2f), Size(bw + 4f, bh + 4f))
+        val fill = bw * bossFrac.coerceIn(0f, 1f)
+        if (fill > 0f) {
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(DANGER_RED.a(alpha), FIRE_ORANGE.a(alpha)),
+                    startX = left,
+                    endX = left + bw
+                ),
+                topLeft = Offset(left, top),
+                size = Size(fill, bh)
+            )
+        }
+        drawRect(STEEL_RIM.a(0.72f * alpha), Offset(left - 2f, top - 2f), Size(bw + 4f, bh + 4f), style = Stroke(width = 1.4f))
+        for (s in 1..4) {
+            val sx = left + bw * (s / 5f)
+            drawLine(STEEL_BLACK.a(0.75f * alpha), Offset(sx, top), Offset(sx, top + bh), strokeWidth = 1.2f)
+        }
+    }
+
     if (flash > 0f) {
-        drawCircle(Color.White.a(0.55f * flash), u * 1.6f, Offset(x, footY - u * 1.2f))
+        drawCircle(Color.White.a(0.62f * flash), u * 1.48f, Offset(x, footY - u * 1.15f))
     }
 }
 
-private fun DrawScope.drawSlime(x: Float, foot: Float, u: Float, clk: Float, seed: Int, al: Float, skin: DefenseSkin) {
-    val bob = sin(clk * 5f + seed)
-    val squash = 1f - 0.05f * bob
-    val bw = u * 1.18f * squash
-    val bh = u * 1.52f * (1f + 0.07f * bob)
-    val top = foot - bh
+/** Kind 0: Armored Hover Drone — angular gunmetal octagon chassis, side thrusters, single glowing sensor eye. */
+private fun DrawScope.drawHoverDrone(
+    x: Float,
+    foot: Float,
+    u: Float,
+    clk: Float,
+    seed: Int,
+    al: Float,
+    skin: DefenseSkin
+) {
+    val bob = sin(clk * 4.5f + seed) * u * 0.14f
+    val cy = foot - u * 1.25f + bob
+    val thrusterPulse = 0.65f + 0.35f * sin(clk * 18f + seed)
 
-    // Translucent puddle base ring on the ground
-    drawOval(
-        skin.slimeBottom.a(0.38f * al),
-        Offset(x - bw * 1.12f, foot - u * 0.14f),
-        Size(bw * 2.24f, u * 0.28f)
-    )
-
-    val body = Path().apply {
-        moveTo(x - bw, foot)
-        cubicTo(x - bw * 1.08f, top + bh * 0.15f, x - bw * 0.52f, top, x, top)
-        cubicTo(x + bw * 0.52f, top, x + bw * 1.08f, top + bh * 0.15f, x + bw, foot)
-        close()
+    // Thruster downdraft glow under side pods
+    for (s in SIDE_SIGNS) {
+        val tx = x + s * u * 0.92f
+        val ty = cy + u * 0.36f
+        val coneH = u * (0.45f + 0.25f * thrusterPulse)
+        val p = ArtPaths.wing
+        p.reset()
+        p.moveTo(tx - u * 0.16f, ty)
+        p.lineTo(tx + u * 0.16f, ty)
+        p.lineTo(tx, ty + coneH)
+        p.close()
+        drawPath(
+            path = p,
+            brush = Brush.verticalGradient(
+                colors = listOf(skin.sensor.a(0.65f * al), Color.Transparent),
+                startY = ty,
+                endY = ty + coneH
+            )
+        )
+        // Armored side thruster pod
+        drawRect(skin.droneDark.a(al), Offset(tx - u * 0.24f, cy - u * 0.28f), Size(u * 0.48f, u * 0.66f))
+        drawRect(STEEL_RIM.a(0.45f * al), Offset(tx - u * 0.24f, cy - u * 0.28f), Size(u * 0.48f, u * 0.66f), style = Stroke(width = (u * 0.04f).coerceAtLeast(0.8f)))
     }
+
+    // Angular faceted gunmetal hull
+    val hull = ArtPaths.hull
+    hull.reset()
+    hull.moveTo(x - u * 0.56f, cy - u * 0.66f)
+    hull.lineTo(x + u * 0.56f, cy - u * 0.66f)
+    hull.lineTo(x + u * 0.92f, cy - u * 0.18f)
+    hull.lineTo(x + u * 0.72f, cy + u * 0.52f)
+    hull.lineTo(x + u * 0.26f, cy + u * 0.68f)
+    hull.lineTo(x - u * 0.26f, cy + u * 0.68f)
+    hull.lineTo(x - u * 0.72f, cy + u * 0.52f)
+    hull.lineTo(x - u * 0.92f, cy - u * 0.18f)
+    hull.close()
+
     drawPath(
-        body,
-        Brush.verticalGradient(
-            colors = listOf(skin.slimeTop.a(0.92f * al), skin.slimeBottom.a(0.96f * al)),
-            startY = top,
-            endY = foot
-        )
-    )
-    // Floating inner nucleus (lags slightly behind the outer gelatinous bounce for realism)
-    val coreBob = sin(clk * 5f + seed - 0.55f)
-    val coreCenter = Offset(x, foot - bh * (0.42f + 0.04f * coreBob))
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.White.a(0.55f * al), skin.slimeTop.a(0.35f * al), Color.Transparent),
-            center = coreCenter,
-            radius = u * 0.55f
-        ),
-        radius = u * 0.55f,
-        center = coreCenter
-    )
-    // Suspended micro-bubbles inside the gel
-    drawCircle(Color.White.a(0.32f * al), u * 0.09f, Offset(x - bw * 0.45f, foot - bh * 0.28f))
-    drawCircle(Color.White.a(0.26f * al), u * 0.07f, Offset(x + bw * 0.48f, foot - bh * 0.34f))
-
-    // Rim light & glossy specular highlight
-    drawPath(
-        body,
-        Color.White.a(0.34f * al),
-        style = Stroke(width = (u * 0.05f).coerceAtLeast(1f))
-    )
-    drawOval(
-        Color.White.a(0.42f * al),
-        Offset(x - bw * 0.58f, top + bh * 0.11f),
-        Size(bw * 0.52f, bh * 0.18f)
-    )
-    val ink = Color(0xFF111827).a(al)
-    for (s in floatArrayOf(-1f, 1f)) {
-        val ex = x + s * bw * 0.38f
-        val ey = top + bh * 0.48f
-        drawCircle(Color.White.a(al), u * 0.25f, Offset(ex, ey))
-        drawCircle(ink, u * 0.12f, Offset(ex, ey + u * 0.05f))
-        drawCircle(Color.White.a(0.9f * al), u * 0.045f, Offset(ex - u * 0.04f, ey + u * 0.01f))
-        drawLine(
-            ink,
-            Offset(ex + s * u * 0.32f, ey - u * 0.34f),
-            Offset(ex - s * u * 0.2f, ey - u * 0.18f),
-            strokeWidth = u * 0.09f
-        )
-    }
-}
-
-private fun DrawScope.drawBat(x: Float, foot: Float, u: Float, clk: Float, seed: Int, al: Float, skin: DefenseSkin) {
-    val cy = foot - u * 1.7f + u * 0.3f * sin(clk * 7f + seed)
-    val flap = sin(clk * 14f + seed)
-    val wingCol = skin.batWing.a(al)
-
-    fun wingPath(s: Float, fl: Float): Path = Path().apply {
-        moveTo(x + s * u * 0.4f, cy - u * 0.1f)
-        quadraticBezierTo(
-            x + s * u * 1.4f, cy - u * 0.9f + fl * u * 0.5f,
-            x + s * u * 2.15f, cy - u * 0.2f + fl * u * 0.82f
-        )
-        quadraticBezierTo(x + s * u * 1.5f, cy + u * 0.1f, x + s * u * 1.2f, cy + u * 0.62f)
-        quadraticBezierTo(x + s * u * 0.85f, cy + u * 0.2f, x + s * u * 0.4f, cy + u * 0.45f)
-        close()
-    }
-
-    for (s in floatArrayOf(-1f, 1f)) {
-        // Motion-blurred trailing wing ghost
-        drawPath(wingPath(s, sin(clk * 14f + seed + 1.3f)), wingCol.a(0.28f))
-        val wing = wingPath(s, flap)
-        drawPath(wing, wingCol)
-        // Articulated wing bone struts inside membrane
-        val tipY = cy - u * 0.2f + flap * u * 0.82f
-        val midRibY = cy + u * 0.55f + flap * u * 0.25f
-        drawLine(
-            Color(0xFFE9D5FF).a(0.32f * al),
-            Offset(x + s * u * 0.45f, cy - u * 0.05f),
-            Offset(x + s * u * 1.2f, midRibY),
-            strokeWidth = (u * 0.03f).coerceAtLeast(0.7f)
-        )
-        drawLine(
-            Color(0xFFE9D5FF).a(0.26f * al),
-            Offset(x + s * u * 0.95f, cy - u * 0.35f + flap * u * 0.35f),
-            Offset(x + s * u * 2.0f, tipY),
-            strokeWidth = (u * 0.03f).coerceAtLeast(0.7f)
-        )
-        // Fine edge light keeps the thin wings readable against the dark battlefield.
-        drawPath(wing, Color(0xFFE9D5FF).a(0.52f * al), style = Stroke(width = (u * 0.038f).coerceAtLeast(0.8f)))
-    }
-    val bodyTop = skin.batTop.a(al)
-    val bodyBottom = skin.batBottom.a(al)
-    for (s in floatArrayOf(-1f, 1f)) {
-        val ear = Path().apply {
-            moveTo(x + s * u * 0.15f, cy - u * 0.5f)
-            lineTo(x + s * u * 0.55f, cy - u * 0.5f)
-            lineTo(x + s * u * 0.45f, cy - u * 0.98f)
-            close()
-        }
-        drawPath(ear, bodyBottom)
-    }
-    drawCircle(
+        path = hull,
         brush = Brush.verticalGradient(
-            colors = listOf(bodyTop, bodyBottom),
-            startY = cy - u * 0.62f,
-            endY = cy + u * 0.62f
-        ),
-        radius = u * 0.62f,
-        center = Offset(x, cy)
+            colors = listOf(skin.droneLight.a(al), skin.droneMid.a(al), skin.droneDark.a(al)),
+            startY = cy - u * 0.66f,
+            endY = cy + u * 0.68f
+        )
     )
-    // Chest fur highlight arc
-    drawOval(
-        Color.White.a(0.16f * al),
-        Offset(x - u * 0.34f, cy - u * 0.36f),
-        Size(u * 0.68f, u * 0.32f)
-    )
-    for (s in floatArrayOf(-1f, 1f)) {
-        drawCircle(Color(0xFFF43F5E).a(0.40f * al), u * 0.25f, Offset(x + s * u * 0.24f, cy - u * 0.08f))
-        drawCircle(Color(0xFFF43F5E).a(al), u * 0.13f, Offset(x + s * u * 0.24f, cy - u * 0.08f))
-        drawCircle(Color.White.a(0.85f * al), u * 0.04f, Offset(x + s * u * 0.22f, cy - u * 0.10f))
-        val fang = Path().apply {
-            moveTo(x + s * u * 0.2f, cy + u * 0.2f)
-            lineTo(x + s * u * 0.08f, cy + u * 0.2f)
-            lineTo(x + s * u * 0.14f, cy + u * 0.44f)
-            close()
-        }
-        drawPath(fang, Color.White.a(al))
+    drawPath(hull, STEEL_RIM.a(0.58f * al), style = Stroke(width = (u * 0.048f).coerceAtLeast(1f)))
+
+    // Top armored brow plate & subtle twin antenna fins
+    for (s in SIDE_SIGNS) {
+        drawLine(
+            STEEL_RIM.a(0.55f * al),
+            Offset(x + s * u * 0.36f, cy - u * 0.66f),
+            Offset(x + s * u * 0.52f, cy - u * 1.02f),
+            strokeWidth = (u * 0.055f).coerceAtLeast(1f)
+        )
     }
+
+    // Recessed dark visor bay
+    val visor = ArtPaths.visor
+    visor.reset()
+    visor.moveTo(x - u * 0.58f, cy - u * 0.16f)
+    visor.lineTo(x + u * 0.58f, cy - u * 0.16f)
+    visor.lineTo(x + u * 0.44f, cy + u * 0.24f)
+    visor.lineTo(x - u * 0.44f, cy + u * 0.24f)
+    visor.close()
+    drawPath(visor, STEEL_BLACK.a(0.92f * al))
+
+    // Single sharp optical combat sensor (sweeps very slightly left/right)
+    val scanX = x + sin(clk * 3.2f + seed) * u * 0.16f
+    val eyeY = cy + u * 0.04f
+    drawCircle(skin.sensor.a(0.38f * al), u * 0.32f, Offset(scanX, eyeY))
+    drawCircle(skin.sensor.a(al), u * 0.14f, Offset(scanX, eyeY))
+    drawCircle(Color.White.a(0.92f * al), u * 0.055f, Offset(scanX, eyeY))
+
+    // Lower chin seam / recoil vent
+    drawLine(
+        STEEL_BLACK.a(0.85f * al),
+        Offset(x - u * 0.30f, cy + u * 0.44f),
+        Offset(x + u * 0.30f, cy + u * 0.44f),
+        strokeWidth = (u * 0.06f).coerceAtLeast(1f)
+    )
 }
 
-private fun DrawScope.drawGolem(
+/** Kind 1: Stealth Recon/Striker Drone — swept angular twin-delta steel wings, dorsal spine, targeting visor slit. */
+private fun DrawScope.drawStrikerDrone(
+    x: Float,
+    foot: Float,
+    u: Float,
+    clk: Float,
+    seed: Int,
+    al: Float,
+    skin: DefenseSkin
+) {
+    val cy = foot - u * 1.72f + u * 0.20f * sin(clk * 5.8f + seed)
+    val bank = sin(clk * 4.1f + seed) * u * 0.12f
+    val exhaustPulse = 0.65f + 0.35f * sin(clk * 20f + seed)
+
+    // Swept angular twin-delta wings
+    for (s in SIDE_SIGNS) {
+        val tipY = cy + u * 0.42f + s * bank
+        val wPath = ArtPaths.wing
+        wPath.reset()
+        wPath.moveTo(x + s * u * 0.24f, cy - u * 0.56f)
+        wPath.lineTo(x + s * u * 1.88f, tipY)
+        wPath.lineTo(x + s * u * 1.38f, tipY + u * 0.34f)
+        wPath.lineTo(x + s * u * 0.36f, cy + u * 0.18f)
+        wPath.close()
+
+        drawPath(
+            path = wPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(skin.strikerLight.a(al), skin.strikerMid.a(al), skin.strikerDark.a(al)),
+                startY = cy - u * 0.56f,
+                endY = tipY + u * 0.34f
+            )
+        )
+        drawPath(wPath, STEEL_RIM.a(0.62f * al), style = Stroke(width = (u * 0.042f).coerceAtLeast(0.9f)))
+
+        // Sharp wing rib crease
+        drawLine(
+            STEEL_BLACK.a(0.65f * al),
+            Offset(x + s * u * 0.42f, cy - u * 0.14f),
+            Offset(x + s * u * 1.44f, tipY + u * 0.14f),
+            strokeWidth = (u * 0.04f).coerceAtLeast(0.8f)
+        )
+        // Wingtip thruster glint
+        drawCircle(
+            skin.sensor.a(0.75f * exhaustPulse * al),
+            u * 0.11f,
+            Offset(x + s * u * 1.72f, tipY + u * 0.08f)
+        )
+        // Faint intake exhaust glow under wing root
+        drawRect(
+            color = FIRE_ORANGE.a(0.45f * exhaustPulse * al),
+            topLeft = Offset(x + s * u * 0.62f - u * 0.12f, cy + u * 0.12f),
+            size = Size(u * 0.24f, u * 0.10f)
+        )
+    }
+
+    // Angular needle-nose central fuselage
+    val body = ArtPaths.hull
+    body.reset()
+    body.moveTo(x, cy - u * 0.88f)
+    body.lineTo(x + u * 0.46f, cy - u * 0.16f)
+    body.lineTo(x + u * 0.34f, cy + u * 0.62f)
+    body.lineTo(x, cy + u * 0.82f)
+    body.lineTo(x - u * 0.34f, cy + u * 0.62f)
+    body.lineTo(x - u * 0.46f, cy - u * 0.16f)
+    body.close()
+
+    drawPath(
+        path = body,
+        brush = Brush.verticalGradient(
+            colors = listOf(skin.strikerLight.a(al), skin.strikerMid.a(al), skin.strikerDark.a(al)),
+            startY = cy - u * 0.88f,
+            endY = cy + u * 0.82f
+        )
+    )
+    drawPath(body, STEEL_RIM.a(0.68f * al), style = Stroke(width = (u * 0.045f).coerceAtLeast(0.9f)))
+
+    // Dorsal spine specular highlight
+    drawLine(
+        Color.White.a(0.28f * al),
+        Offset(x, cy - u * 0.80f),
+        Offset(x, cy + u * 0.56f),
+        strokeWidth = (u * 0.045f).coerceAtLeast(0.8f)
+    )
+
+    // Sharp glowing targeting visor slit (no cute round eyes)
+    drawLine(
+        color = skin.sensor.a(0.45f * al),
+        start = Offset(x - u * 0.30f, cy - u * 0.08f),
+        end = Offset(x + u * 0.30f, cy - u * 0.08f),
+        strokeWidth = (u * 0.22f).coerceAtLeast(3f)
+    )
+    drawLine(
+        color = skin.sensor.a(al),
+        start = Offset(x - u * 0.26f, cy - u * 0.08f),
+        end = Offset(x + u * 0.26f, cy - u * 0.08f),
+        strokeWidth = (u * 0.09f).coerceAtLeast(1.4f)
+    )
+}
+
+/** Kind 2: Heavy Armored Walker / Siege Mech (when [boss] is true, adds heavy shoulder cannons & overdrive vents). */
+private fun DrawScope.drawArmoredWalker(
     x0: Float,
     foot: Float,
     u: Float,
@@ -515,90 +552,151 @@ private fun DrawScope.drawGolem(
     seed: Int,
     al: Float,
     skin: DefenseSkin,
-    armor: Int
+    armor: Int,
+    boss: Boolean
 ) {
-    val step = sin(clk * 3f + seed)
-    val x = x0 + step * u * 0.05f
-    val f = foot - abs(step) * u * 0.06f
-    val stone = skin.golemStone.a(al)
-    val dark = skin.golemDark.a(al)
-    val light = skin.golemLight.a(al)
-    val crack = Color(0xFF1E293B).a(0.85f * al)
-    val bodyTop = f - u * 1.92f
-    val leftStride = step * u * 0.12f
-    val rightStride = -step * u * 0.12f
+    val step = sin(clk * 3.2f + seed)
+    val x = x0 + step * u * 0.04f
+    val f = foot - abs(step) * u * 0.055f
+    val light = skin.walkerLight.a(al)
+    val mid = skin.walkerMid.a(al)
+    val dark = skin.walkerDark.a(al)
+    val bodyTop = f - u * 2.02f
+    val leftStride = step * u * 0.14f
+    val rightStride = -step * u * 0.14f
+    val coreColor = if (boss) FIRE_ORANGE else skin.sensor
+    val corePulse = 0.72f + 0.28f * sin(clk * 5.2f + seed)
 
-    // Stomp dust when a foot hits the ground.
+    // Heavy foot-impact dust puff
     val contact = abs(step)
-    if (contact < 0.18f) {
-        val k = 1f - contact / 0.18f
-        val dust = Color(0xFFCBD5E1).a(0.32f * k * al)
-        drawCircle(dust, u * (0.14f + 0.24f * (1f - k)), Offset(x - u * 1.05f, foot - u * 0.05f))
-        drawCircle(dust, u * (0.14f + 0.24f * (1f - k)), Offset(x + u * 1.05f, foot - u * 0.05f))
+    if (contact < 0.20f) {
+        val k = 1f - contact / 0.20f
+        val dust = Color(0xFF94A3B8).a(0.28f * k * al)
+        drawCircle(dust, u * (0.14f + 0.24f * (1f - k)), Offset(x - u * 0.92f, foot - u * 0.05f))
+        drawCircle(dust, u * (0.14f + 0.24f * (1f - k)), Offset(x + u * 0.92f, foot - u * 0.05f))
     }
 
-    // Articulated legs with alternating stride offset
-    drawRoundRect(dark, Offset(x - u * 0.76f, f - u * 0.52f + leftStride * 0.5f), Size(u * 0.62f, u * 0.52f), CornerRadius(u * 0.12f))
-    drawRoundRect(dark, Offset(x + u * 0.14f, f - u * 0.52f + rightStride * 0.5f), Size(u * 0.62f, u * 0.52f), CornerRadius(u * 0.12f))
-    // Swinging forearms and heavy stone fists
-    drawRoundRect(dark, Offset(x - u * 1.34f, bodyTop + u * 0.52f - leftStride), Size(u * 0.42f, u * 0.88f), CornerRadius(u * 0.12f))
-    drawRoundRect(dark, Offset(x + u * 0.92f, bodyTop + u * 0.52f - rightStride), Size(u * 0.42f, u * 0.88f), CornerRadius(u * 0.12f))
-    drawRoundRect(light, Offset(x - u * 1.38f, bodyTop + u * 1.15f - leftStride), Size(u * 0.50f, u * 0.34f), CornerRadius(u * 0.10f))
-    drawRoundRect(light, Offset(x + u * 0.88f, bodyTop + u * 1.15f - rightStride), Size(u * 0.50f, u * 0.34f), CornerRadius(u * 0.10f))
-
-    // Torso
-    drawRoundRect(
-        brush = Brush.verticalGradient(colors = listOf(light, stone, dark), startY = bodyTop, endY = bodyTop + u * 1.48f),
-        topLeft = Offset(x - u * 0.96f, bodyTop),
-        size = Size(u * 1.92f, u * 1.48f),
-        cornerRadius = CornerRadius(u * 0.22f)
-    )
-    // Stone bevel highlights
-    drawLine(
-        Color.White.a(0.25f * al),
-        Offset(x - u * 0.76f, bodyTop + u * 0.18f),
-        Offset(x - u * 0.76f, bodyTop + u * 1.14f),
-        strokeWidth = u * 0.05f
-    )
-    drawLine(
-        Color(0xFF0F172A).a(0.26f * al),
-        Offset(x + u * 0.78f, bodyTop + u * 0.22f),
-        Offset(x + u * 0.78f, bodyTop + u * 1.22f),
-        strokeWidth = u * 0.055f
-    )
-    // Massive pauldrons (shoulders)
-    drawRoundRect(light, Offset(x - u * 1.38f, bodyTop - u * 0.06f), Size(u * 0.62f, u * 0.62f), CornerRadius(u * 0.16f))
-    drawRoundRect(light, Offset(x + u * 0.76f, bodyTop - u * 0.06f), Size(u * 0.62f, u * 0.62f), CornerRadius(u * 0.16f))
-    // Head with brow ridge
-    drawRoundRect(light, Offset(x - u * 0.52f, bodyTop - u * 0.66f), Size(u * 1.04f, u * 0.76f), CornerRadius(u * 0.16f))
-    drawLine(dark, Offset(x - u * 0.38f, bodyTop - u * 0.38f), Offset(x + u * 0.38f, bodyTop - u * 0.38f), strokeWidth = u * 0.07f)
-    for (s in floatArrayOf(-1f, 1f)) {
-        val c = Offset(x + s * u * 0.21f, bodyTop - u * 0.27f)
-        drawCircle(Color(0xFFFB923C).a(0.42f * al), u * 0.22f, c)
-        drawCircle(Color(0xFFFDBA74).a(al), u * 0.10f, c)
+    // Bipedal hydraulic legs & armored foot pads
+    for (i in 0..1) {
+        val s = if (i == 0) -1f else 1f
+        val st = if (i == 0) leftStride else rightStride
+        val lx = x + s * u * 0.56f
+        // Hydraulic thigh / piston
+        drawRect(dark, Offset(lx - u * 0.22f, f - u * 0.72f + st * 0.35f), Size(u * 0.44f, u * 0.42f))
+        drawLine(STEEL_RIM.a(0.45f * al), Offset(lx - s * u * 0.12f, f - u * 0.72f + st * 0.35f), Offset(lx - s * u * 0.12f, f - u * 0.30f + st * 0.35f), strokeWidth = (u * 0.05f).coerceAtLeast(1f))
+        // Armored lower shin + foot pad
+        drawRect(mid, Offset(lx - u * 0.30f, f - u * 0.36f + st * 0.5f), Size(u * 0.60f, u * 0.36f))
+        drawRect(STEEL_RIM.a(0.50f * al), Offset(lx - u * 0.30f, f - u * 0.36f + st * 0.5f), Size(u * 0.60f, u * 0.36f), style = Stroke(width = (u * 0.04f).coerceAtLeast(0.8f)))
     }
-    // Glowing magma cracks and chest reactor core
-    val corePulse = 0.75f + 0.25f * sin(clk * 4.5f + seed)
-    drawLine(crack, Offset(x - u * 0.22f, bodyTop + u * 0.2f), Offset(x + u * 0.04f, bodyTop + u * 0.75f), strokeWidth = u * 0.06f)
-    drawLine(Color(0xFFFB923C).a(0.45f * corePulse * al), Offset(x - u * 0.22f, bodyTop + u * 0.2f), Offset(x + u * 0.04f, bodyTop + u * 0.75f), strokeWidth = u * 0.025f)
-    drawLine(crack, Offset(x + u * 0.5f, bodyTop + u * 0.3f), Offset(x + u * 0.32f, bodyTop + u * 0.82f), strokeWidth = u * 0.06f)
-    drawCircle(Color(0xFFFB923C).a(0.52f * corePulse * al), u * 0.32f, Offset(x, bodyTop + u * 0.95f))
-    drawCircle(Color(0xFFFDBA74).a(al), u * 0.14f, Offset(x, bodyTop + u * 0.95f))
 
-    // Armor plates (only while armor is left): shoulders go first, the chest plate on the last armor point.
+    // Boss dorsal overdrive exhaust stacks
+    if (boss) {
+        for (s in SIDE_SIGNS) {
+            val sx = x + s * u * 0.52f
+            drawRect(dark, Offset(sx - u * 0.16f, bodyTop - u * 0.95f), Size(u * 0.32f, u * 0.62f))
+            drawRect(STEEL_RIM.a(0.52f * al), Offset(sx - u * 0.16f, bodyTop - u * 0.95f), Size(u * 0.32f, u * 0.62f), style = Stroke(width = 1.2f))
+            drawRect(FIRE_ORANGE.a(0.75f * corePulse * al), Offset(sx - u * 0.10f, bodyTop - u * 0.98f), Size(u * 0.20f, u * 0.10f))
+        }
+    }
+
+    // Shoulder weapon pods & gun barrels
+    for (i in 0..1) {
+        val s = if (i == 0) -1f else 1f
+        val st = if (i == 0) leftStride else rightStride
+        val px = x + s * u * 1.18f
+        val podW = u * (if (boss) 0.64f else 0.52f)
+        val podH = u * (if (boss) 0.88f else 0.72f)
+        val podY = bodyTop + u * 0.14f - st * 0.55f
+        drawRect(mid, Offset(px - podW * 0.5f, podY), Size(podW, podH))
+        drawRect(STEEL_RIM.a(0.55f * al), Offset(px - podW * 0.5f, podY), Size(podW, podH), style = Stroke(width = (u * 0.04f).coerceAtLeast(0.9f)))
+        // Twin barrel tips protruding from each pod
+        drawRect(STEEL_BLACK.a(al), Offset(px - u * 0.14f, podY + podH * 0.72f), Size(u * 0.10f, u * 0.38f))
+        drawRect(STEEL_BLACK.a(al), Offset(px + u * 0.04f, podY + podH * 0.72f), Size(u * 0.10f, u * 0.38f))
+        if (boss) {
+            drawCircle(FIRE_ORANGE.a(0.7f * corePulse * al), u * 0.09f, Offset(px, podY + podH * 0.28f))
+        }
+    }
+
+    // Beveled angular armored torso chassis
+    val torso = ArtPaths.hull
+    torso.reset()
+    torso.moveTo(x - u * 0.88f, bodyTop)
+    torso.lineTo(x + u * 0.88f, bodyTop)
+    torso.lineTo(x + u * 1.04f, bodyTop + u * 0.55f)
+    torso.lineTo(x + u * 0.74f, bodyTop + u * 1.38f)
+    torso.lineTo(x - u * 0.74f, bodyTop + u * 1.38f)
+    torso.lineTo(x - u * 1.04f, bodyTop + u * 0.55f)
+    torso.close()
+    drawPath(
+        path = torso,
+        brush = Brush.verticalGradient(
+            colors = listOf(light, mid, dark),
+            startY = bodyTop,
+            endY = bodyTop + u * 1.38f
+        )
+    )
+    drawPath(torso, STEEL_RIM.a(0.62f * al), style = Stroke(width = (u * 0.048f).coerceAtLeast(1f)))
+
+    // Chest reactor vent housing
+    drawRect(STEEL_BLACK.a(0.92f * al), Offset(x - u * 0.36f, bodyTop + u * 0.62f), Size(u * 0.72f, u * 0.44f))
+    drawCircle(coreColor.a(0.45f * corePulse * al), u * 0.32f, Offset(x, bodyTop + u * 0.84f))
+    drawRect(coreColor.a(al), Offset(x - u * 0.26f, bodyTop + u * 0.76f), Size(u * 0.52f, u * 0.16f))
+    drawRect(Color.White.a(0.75f * corePulse * al), Offset(x - u * 0.16f, bodyTop + u * 0.80f), Size(u * 0.32f, u * 0.08f))
+
+    // Hooded angular mech head turret with single horizontal combat visor slit
+    val head = ArtPaths.visor
+    head.reset()
+    head.moveTo(x - u * 0.44f, bodyTop - u * 0.52f)
+    head.lineTo(x + u * 0.44f, bodyTop - u * 0.52f)
+    head.lineTo(x + u * 0.58f, bodyTop - u * 0.10f)
+    head.lineTo(x + u * 0.38f, bodyTop + u * 0.06f)
+    head.lineTo(x - u * 0.38f, bodyTop + u * 0.06f)
+    head.lineTo(x - u * 0.58f, bodyTop - u * 0.10f)
+    head.close()
+    drawPath(head, light)
+    drawPath(head, STEEL_RIM.a(0.68f * al), style = Stroke(width = (u * 0.042f).coerceAtLeast(0.9f)))
+
+    // Recessed visor glow slit
+    drawRect(STEEL_BLACK.a(al), Offset(x - u * 0.38f, bodyTop - u * 0.28f), Size(u * 0.76f, u * 0.18f))
+    drawLine(
+        color = coreColor.a(al),
+        start = Offset(x - u * 0.32f, bodyTop - u * 0.19f),
+        end = Offset(x + u * 0.32f, bodyTop - u * 0.19f),
+        strokeWidth = (u * 0.085f).coerceAtLeast(1.5f)
+    )
+
+    // Reactive steel / orange ERA armor plates (shoulders drop first at armor < 2, chest at armor < 1)
     if (armor >= 2) {
-        val gold = Color(0xFFFBBF24).a(al)
-        val plate = Color(0xFFE2E8F0).a(0.80f * al)
-        drawRoundRect(plate, Offset(x - u * 1.44f, bodyTop - u * 0.12f), Size(u * 0.76f, u * 0.52f), CornerRadius(u * 0.12f))
-        drawRoundRect(plate, Offset(x + u * 0.68f, bodyTop - u * 0.12f), Size(u * 0.76f, u * 0.52f), CornerRadius(u * 0.12f))
-        drawRoundRect(gold, Offset(x - u * 1.44f, bodyTop - u * 0.12f), Size(u * 0.76f, u * 0.52f), CornerRadius(u * 0.12f), style = Stroke(width = u * 0.075f))
-        drawRoundRect(gold, Offset(x + u * 0.68f, bodyTop - u * 0.12f), Size(u * 0.76f, u * 0.52f), CornerRadius(u * 0.12f), style = Stroke(width = u * 0.075f))
+        for (s in SIDE_SIGNS) {
+            val px = x + s * u * 1.18f
+            val py = bodyTop + u * 0.02f
+            val p = ArtPaths.plate
+            p.reset()
+            p.moveTo(px - u * 0.36f, py)
+            p.lineTo(px + u * 0.36f, py)
+            p.lineTo(px + u * 0.42f, py + u * 0.46f)
+            p.lineTo(px - u * 0.42f, py + u * 0.46f)
+            p.close()
+            drawPath(p, Color(0xFF475569).a(0.95f * al))
+            drawPath(p, FIRE_ORANGE.a(0.9f * al), style = Stroke(width = (u * 0.065f).coerceAtLeast(1.2f)))
+        }
     }
     if (armor >= 1) {
-        val gold = Color(0xFFFBBF24).a(al)
-        val plate = Color(0xFFE2E8F0).a(0.80f * al)
-        drawRoundRect(plate, Offset(x - u * 0.82f, bodyTop + u * 0.2f), Size(u * 1.64f, u * 0.86f), CornerRadius(u * 0.14f))
-        drawRoundRect(gold, Offset(x - u * 0.82f, bodyTop + u * 0.2f), Size(u * 1.64f, u * 0.86f), CornerRadius(u * 0.14f), style = Stroke(width = u * 0.075f))
-        drawCircle(Color(0xFFFB923C).a(0.5f * al), u * 0.28f, Offset(x, bodyTop + u * 0.95f))
+        val cp = ArtPaths.plate
+        cp.reset()
+        cp.moveTo(x - u * 0.76f, bodyTop + u * 0.26f)
+        cp.lineTo(x + u * 0.76f, bodyTop + u * 0.26f)
+        cp.lineTo(x + u * 0.62f, bodyTop + u * 1.06f)
+        cp.lineTo(x - u * 0.62f, bodyTop + u * 1.06f)
+        cp.close()
+        drawPath(cp, Color(0xFF3E4C61).a(0.95f * al))
+        drawPath(cp, FIRE_ORANGE.a(0.92f * al), style = Stroke(width = (u * 0.065f).coerceAtLeast(1.2f)))
+        // Glowing shield seam bar across reactive chest plate
+        drawLine(
+            FIRE_BRIGHT.a(0.75f * al),
+            Offset(x - u * 0.48f, bodyTop + u * 0.66f),
+            Offset(x + u * 0.48f, bodyTop + u * 0.66f),
+            strokeWidth = (u * 0.05f).coerceAtLeast(1f)
+        )
     }
 }
