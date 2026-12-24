@@ -70,6 +70,66 @@ class OhmmeterDevice(
     }
 }
 
+/** High-impedance frequency counter using positive-going zero/mid-level crossings. */
+class FrequencyMeterDevice(
+    override val partId: String,
+    private val nPos: Int,
+    private val nNeg: Int
+) : SimDevice {
+    private var previous = 0.0
+    private var initialized = false
+    private var low = Double.POSITIVE_INFINITY
+    private var high = Double.NEGATIVE_INFINITY
+    private var lastCrossing = Double.NaN
+    private var periodSum = 0.0
+    private var periodCount = 0
+
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        mna.stampConductance(nPos, nNeg, 1e-9)
+    }
+
+    override fun commit(sol: DoubleArray, time: Double, dt: Double) {
+        val vp = if (nPos > 0 && nPos <= sol.size) sol[nPos - 1] else 0.0
+        val vn = if (nNeg > 0 && nNeg <= sol.size) sol[nNeg - 1] else 0.0
+        val value = vp - vn
+        if (!value.isFinite()) return
+        low = minOf(low, value)
+        high = maxOf(high, value)
+        val threshold = (low + high) * 0.5
+        if (initialized && previous < threshold && value >= threshold && high - low > 1e-6) {
+            if (lastCrossing.isFinite()) {
+                val period = time - lastCrossing
+                if (period > 0.0 && period.isFinite()) {
+                    periodSum += period
+                    periodCount++
+                    if (periodCount > 16) {
+                        periodSum *= 0.5
+                        periodCount = 8
+                    }
+                }
+            }
+            lastCrossing = time
+        }
+        previous = value
+        initialized = true
+    }
+
+    override fun readout(sol: DoubleArray, time: Double, dt: Double): String {
+        if (periodCount == 0 || periodSum <= 0.0) return "--"
+        return formatEngineering(periodCount / periodSum, "Hz")
+    }
+
+    override fun reset() {
+        previous = 0.0
+        initialized = false
+        low = Double.POSITIVE_INFINITY
+        high = Double.NEGATIVE_INFINITY
+        lastCrossing = Double.NaN
+        periodSum = 0.0
+        periodCount = 0
+    }
+}
+
 class ProbeDevice(
     override val partId: String,
     private val n: Int
@@ -95,6 +155,7 @@ internal fun buildMeterDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? =
     "voltmeter" -> VoltmeterDevice(part.id, nodeOf(0), nodeOf(1))
     "ammeter" -> AmmeterDevice(part.id, nodeOf(0), nodeOf(1))
     "ohmmeter" -> OhmmeterDevice(part.id, nodeOf(0), nodeOf(1))
+    "frequency_meter" -> FrequencyMeterDevice(part.id, nodeOf(0), nodeOf(1))
     "probe" -> ProbeDevice(part.id, nodeOf(0))
     "text_label" -> NoOpDevice(part.id, part.label)
     "ground", "junction" -> NoOpDevice(part.id)

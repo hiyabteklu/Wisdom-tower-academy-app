@@ -145,51 +145,6 @@ object LabEditorOps {
     fun deleteWire(circuit: LabCircuit, wireId: String): LabCircuit =
         circuit.copy(wires = circuit.wires.filterNot { it.id == wireId })
 
-    fun flipPart(circuit: LabCircuit, partId: String): LabCircuit =
-        circuit.copy(
-            parts = circuit.parts.map { if (it.id == partId) it.copy(flipped = !it.flipped) else it }
-        )
-
-    fun updateWireColor(circuit: LabCircuit, wireId: String, color: String): LabCircuit =
-        circuit.copy(
-            wires = circuit.wires.map { if (it.id == wireId) it.copy(color = color) else it }
-        )
-
-    fun moveParts(circuit: LabCircuit, partIds: Set<String>, dx: Int, dy: Int): LabCircuit {
-        if (partIds.isEmpty() || (dx == 0 && dy == 0)) return circuit
-        return circuit.copy(
-            parts = circuit.parts.map {
-                if (it.id in partIds) it.copy(x = it.x + dx, y = it.y + dy) else it
-            }
-        )
-    }
-
-    fun deleteParts(circuit: LabCircuit, partIds: Set<String>): LabCircuit {
-        if (partIds.isEmpty()) return circuit
-        return circuit.copy(
-            parts = circuit.parts.filterNot { it.id in partIds },
-            wires = circuit.wires.filterNot { it.from.partId in partIds || it.to.partId in partIds }
-        )
-    }
-
-    /** Align selected parts to their average X or Y coordinate (horizontal or vertical row). */
-    fun alignParts(circuit: LabCircuit, partIds: Set<String>, horizontal: Boolean): LabCircuit {
-        val selected = circuit.parts.filter { it.id in partIds }
-        if (selected.size < 2) return circuit
-        val target = if (horizontal) {
-            (selected.sumOf { it.y } / selected.size.toDouble()).let { kotlin.math.round(it).toInt() }
-        } else {
-            (selected.sumOf { it.x } / selected.size.toDouble()).let { kotlin.math.round(it).toInt() }
-        }
-        return circuit.copy(
-            parts = circuit.parts.map {
-                if (it.id in partIds) {
-                    if (horizontal) it.copy(y = target) else it.copy(x = target)
-                } else it
-            }
-        )
-    }
-
     fun updateSettings(circuit: LabCircuit, settings: LabSettings): LabCircuit =
         circuit.copy(settings = settings)
 }

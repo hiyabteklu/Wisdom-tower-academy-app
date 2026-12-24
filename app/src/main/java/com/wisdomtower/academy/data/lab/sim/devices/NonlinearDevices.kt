@@ -1,6 +1,7 @@
 package com.wisdomtower.academy.data.lab.sim.devices
 
 import com.wisdomtower.academy.data.lab.model.LabPart
+import com.wisdomtower.academy.data.lab.model.formatEngineering
 import com.wisdomtower.academy.data.lab.sim.MnaSystem
 import com.wisdomtower.academy.data.lab.sim.SimDevice
 import kotlin.math.abs
@@ -146,6 +147,57 @@ class DiodeDevice(
     override fun reset() { lastI = 0.0 }
 }
 
+/** Three independently driven LED junctions with one shared cathode. */
+class RgbLedDevice(
+    override val partId: String,
+    nCommonCathode: Int,
+    nRed: Int,
+    nGreen: Int,
+    nBlue: Int
+) : SimDevice {
+    private val red = DiodeDevice(partId + "_R", nRed, nCommonCathode, isSat = 2e-18, emissionN = 2.0)
+    private val green = DiodeDevice(partId + "_G", nGreen, nCommonCathode, isSat = 1e-18, emissionN = 2.0)
+    private val blue = DiodeDevice(partId + "_B", nBlue, nCommonCathode, isSat = 5e-19, emissionN = 2.0)
+    override val isNonlinear: Boolean get() = true
+
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        red.stamp(mna, time, dt, guess)
+        green.stamp(mna, time, dt, guess)
+        blue.stamp(mna, time, dt, guess)
+    }
+
+    override fun limitStep(nextGuess: DoubleArray, prevGuess: DoubleArray) {
+        red.limitStep(nextGuess, prevGuess)
+        green.limitStep(nextGuess, prevGuess)
+        blue.limitStep(nextGuess, prevGuess)
+    }
+
+    override fun checkConvergence(sol: DoubleArray, prevGuess: DoubleArray, tol: Double): Boolean =
+        red.checkConvergence(sol, prevGuess, tol) &&
+            green.checkConvergence(sol, prevGuess, tol) &&
+            blue.checkConvergence(sol, prevGuess, tol)
+
+    override fun commit(sol: DoubleArray, time: Double, dt: Double) {
+        red.commit(sol, time, dt)
+        green.commit(sol, time, dt)
+        blue.commit(sol, time, dt)
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double =
+        red.current(sol, time, dt) + green.current(sol, time, dt) + blue.current(sol, time, dt)
+
+    override fun reset() {
+        red.reset()
+        green.reset()
+        blue.reset()
+    }
+
+    override fun readout(sol: DoubleArray, time: Double, dt: Double): String =
+        "R " + formatEngineering(red.current(sol, time, dt), "A") +
+            "  G " + formatEngineering(green.current(sol, time, dt), "A") +
+            "  B " + formatEngineering(blue.current(sol, time, dt), "A")
+}
+
 /** 4-diode full-wave bridge rectifier (pins: 0=AC1, 1=DC+, 2=AC2, 3=DC-). */
 class DiodeBridgeDevice(
     override val partId: String,
@@ -284,6 +336,7 @@ internal fun buildNonlinearDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevic
         "dpdt_switch" -> DpdtSwitchDevice(part.id, n0, n1, n2, nodeOf(3), nodeOf(4), nodeOf(5), part.param("pos", 0.0) >= 0.5)
         "diode" -> DiodeDevice(part.id, n0, n1, isSat = 1e-14, emissionN = 1.0)
         "led" -> DiodeDevice(part.id, n0, n1, isSat = 1e-22, emissionN = part.param("n", 1.8))
+        "rgb_led" -> RgbLedDevice(part.id, n0, n1, n2, nodeOf(3))
         "schottky" -> DiodeDevice(part.id, n0, n1, isSat = 1e-7, emissionN = 1.05)
         "zener" -> DiodeDevice(part.id, n0, n1, isSat = 1e-12, emissionN = 1.0, zenerV = part.param("vz", 5.1))
         "varactor" -> DiodeDevice(part.id, n0, n1, isSat = 1e-12, emissionN = 1.0)

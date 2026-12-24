@@ -138,6 +138,16 @@ fun DrawScope.drawPartSymbol(
             }
         }
 
+        "buzzer" -> {
+            drawLine(strokeColor, Offset(-unit * 2f, 0f), Offset(-unit * 0.8f, 0f), sw)
+            drawRect(fillColor, Offset(-unit * 0.8f, -unit * 0.7f), Size(unit * 0.8f, unit * 1.4f))
+            drawRect(strokeColor, Offset(-unit * 0.8f, -unit * 0.7f), Size(unit * 0.8f, unit * 1.4f), style = st)
+            drawLine(strokeColor, Offset(0f, -unit * 0.8f), Offset(unit * 0.8f, -unit * 1.3f), sw)
+            drawLine(strokeColor, Offset(0f, unit * 0.8f), Offset(unit * 0.8f, unit * 1.3f), sw)
+            drawLine(accentColor, Offset(unit * 0.35f, -unit * 0.55f), Offset(unit * 1.05f, -unit * 0.9f), sw)
+            drawLine(accentColor, Offset(unit * 0.35f, unit * 0.55f), Offset(unit * 1.05f, unit * 0.9f), sw)
+        }
+
         "bulb" -> {
             drawLine(strokeColor, Offset(-unit * 2f, 0f), Offset(-unit * 0.72f, 0f), sw)
             drawLine(strokeColor, Offset(unit * 0.72f, 0f), Offset(unit * 2f, 0f), sw)
@@ -156,15 +166,15 @@ fun DrawScope.drawPartSymbol(
             drawRect(strokeColor, topLeft = Offset(-unit * 0.25f, -unit * 0.65f), size = Size(unit * 0.5f, unit * 1.3f), style = st)
         }
 
-        "dc_source", "current_source", "ac_source", "square_source", "triangle_source",
-        "sawtooth_source", "pulse_source", "noise_source", "am_source", "fm_source",
-        "wobbulator", "solar_cell" -> {
+        "dc_source", "device_battery", "current_source", "ac_source", "audio_input", "microphone",
+        "square_source", "triangle_source", "sawtooth_source", "pulse_source", "noise_source",
+        "am_source", "fm_source", "wobbulator", "solar_cell" -> {
             drawLine(strokeColor, Offset(0f, -unit * 2f), Offset(0f, -unit * 0.95f), sw)
             drawLine(strokeColor, Offset(0f, unit * 0.95f), Offset(0f, unit * 2f), sw)
             drawCircle(fillColor, radius = unit * 0.95f, center = Offset.Zero)
             drawCircle(strokeColor, radius = unit * 0.95f, center = Offset.Zero, style = st)
             when (type) {
-                "dc_source", "solar_cell" -> {
+                "dc_source", "device_battery", "solar_cell" -> {
                     drawLine(strokeColor, Offset(-unit * 0.25f, -unit * 0.45f), Offset(unit * 0.25f, -unit * 0.45f), sw)
                     drawLine(strokeColor, Offset(0f, -unit * 0.7f), Offset(0f, -unit * 0.2f), sw)
                     drawLine(strokeColor, Offset(-unit * 0.25f, unit * 0.45f), Offset(unit * 0.25f, unit * 0.45f), sw)
@@ -243,6 +253,17 @@ fun DrawScope.drawPartSymbol(
             drawCircle(strokeColor, radius = unit * 0.16f, center = Offset(unit * 0.65f, unit))
         }
 
+        "rgb_led" -> {
+            drawLine(strokeColor, Offset(-unit * 2f, 0f), Offset(-unit * 0.7f, 0f), sw)
+            drawLine(strokeColor, Offset(unit * 0.7f, -unit), Offset(unit * 2f, -unit), sw)
+            drawLine(strokeColor, Offset(unit * 0.7f, 0f), Offset(unit * 2f, 0f), sw)
+            drawLine(strokeColor, Offset(unit * 0.7f, unit), Offset(unit * 2f, unit), sw)
+            drawCircle(Color(0xFFFF5B62), radius = unit * 0.42f, center = Offset.Zero.copy(y = -unit * 0.72f))
+            drawCircle(Color(0xFF54DB8A), radius = unit * 0.42f, center = Offset.Zero)
+            drawCircle(Color(0xFF5BA8FF), radius = unit * 0.42f, center = Offset.Zero.copy(y = unit * 0.72f))
+            drawCircle(strokeColor, radius = unit * 1.05f, center = Offset.Zero, style = st)
+        }
+
         "diode", "led", "schottky", "zener", "varactor", "photodiode", "tunnel_diode", "diac" -> {
             drawLine(strokeColor, Offset(-unit * 2f, 0f), Offset(-unit * 0.5f, 0f), sw)
             drawLine(strokeColor, Offset(unit * 0.5f, 0f), Offset(unit * 2f, 0f), sw)
@@ -310,7 +331,7 @@ fun DrawScope.drawPartSymbol(
             }
         }
 
-        "voltmeter", "ammeter", "ohmmeter" -> {
+        "voltmeter", "ammeter", "ohmmeter", "frequency_meter" -> {
             drawLine(strokeColor, Offset(-unit * 2f, 0f), Offset(-unit * 0.95f, 0f), sw)
             drawLine(strokeColor, Offset(unit * 0.95f, 0f), Offset(unit * 2f, 0f), sw)
             drawCircle(fillColor, radius = unit * 0.95f, center = Offset.Zero)
@@ -321,6 +342,23 @@ fun DrawScope.drawPartSymbol(
             drawLine(strokeColor, Offset(0f, unit), Offset(0f, 0f), sw)
             drawCircle(accentColor.copy(alpha = 0.25f), radius = unit * 0.58f, center = Offset(0f, -unit * 0.45f))
             drawCircle(accentColor, radius = unit * 0.58f, center = Offset(0f, -unit * 0.45f), style = st)
+        }
+
+        "fourteen_seg" -> {
+            drawRoundRect(fillColor, Offset(-unit * 1.35f, -unit * 1.9f), Size(unit * 2.7f, unit * 3.8f), CornerRadius(unit * 0.25f))
+            drawRoundRect(strokeColor, Offset(-unit * 1.35f, -unit * 1.9f), Size(unit * 2.7f, unit * 3.8f), CornerRadius(unit * 0.25f), style = st)
+            val segments = listOf(
+                Offset(-unit * 0.8f, -unit * 1.25f) to Offset(unit * 0.8f, -unit * 1.25f),
+                Offset(-unit * 0.8f, 0f) to Offset(unit * 0.8f, 0f),
+                Offset(-unit * 0.8f, unit * 1.25f) to Offset(unit * 0.8f, unit * 1.25f),
+                Offset(-unit * 0.8f, -unit * 1.15f) to Offset(-unit * 0.8f, -unit * 0.1f),
+                Offset(-unit * 0.8f, unit * 0.1f) to Offset(-unit * 0.8f, unit * 1.15f),
+                Offset(unit * 0.8f, -unit * 1.15f) to Offset(unit * 0.8f, -unit * 0.1f),
+                Offset(unit * 0.8f, unit * 0.1f) to Offset(unit * 0.8f, unit * 1.15f),
+                Offset(-unit * 0.75f, -unit * 1.1f) to Offset(unit * 0.75f, unit * 1.1f),
+                Offset(unit * 0.75f, -unit * 1.1f) to Offset(-unit * 0.75f, unit * 1.1f)
+            )
+            segments.forEach { (a, b) -> drawLine(accentColor, a, b, sw * 1.5f, cap = StrokeCap.Round) }
         }
 
         "logic_in", "logic_out" -> {

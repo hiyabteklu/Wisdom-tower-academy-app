@@ -54,8 +54,7 @@ data class LabPart(
     val y: Int,
     val rotation: Int = 0, // degrees: 0, 90, 180, 270
     val params: Map<String, Double> = emptyMap(),
-    val label: String = "",
-    val flipped: Boolean = false
+    val label: String = ""
 ) {
     fun param(key: String, fallback: Double): Double = params[key] ?: fallback
 }
@@ -63,8 +62,7 @@ data class LabPart(
 data class Wire(
     val id: String,
     val from: PinRef,
-    val to: PinRef,
-    val color: String = "auto"
+    val to: PinRef
 )
 
 enum class IntegrationMethod {
@@ -81,8 +79,7 @@ data class LabSettings(
     val timeStepSec: Double = 5e-6,
     val simSpeed: Double = 1.0,
     val currentSpeed: Double = 1.0,
-    val integration: IntegrationMethod = IntegrationMethod.TRAPEZOIDAL,
-    val breadboardMode: Boolean = true
+    val integration: IntegrationMethod = IntegrationMethod.BACKWARD_EULER
 )
 
 data class LabCircuit(
@@ -104,10 +101,9 @@ fun rotateOffset(dx: Int, dy: Int, rotationDeg: Int): Pair<Int, Int> {
     }
 }
 
-/** World grid position of a pin on [part] using its local offset [pinDef] (supports flip + rotation). */
+/** World grid position of a pin on [part] using its local offset [pinDef]. */
 fun pinGridPos(part: LabPart, pinDef: PinDef): Pair<Int, Int> {
-    val localX = if (part.flipped) -pinDef.dx else pinDef.dx
-    val (rx, ry) = rotateOffset(localX, pinDef.dy, part.rotation)
+    val (rx, ry) = rotateOffset(pinDef.dx, pinDef.dy, part.rotation)
     return Pair(part.x + rx, part.y + ry)
 }
 

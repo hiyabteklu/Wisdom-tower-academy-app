@@ -1,6 +1,5 @@
 package com.wisdomtower.academy.ui.lab
 
-import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -29,7 +28,6 @@ import com.wisdomtower.academy.ui.theme.WisdomMuted
 /**
  * Full-screen host for the ECE Virtual Lab inside the existing Wisdom Tower Academy app.
  *  - Edge-to-edge with transient immersive system bars (swipe to show).
- *  - Forces landscape when the WT-1202 full-screen scope is open, and restores on close.
  *  - Re-checks ECE ownership on entry and finishes immediately if not owned.
  *  - Preserves circuit state across rotation via [LabViewModel].
  */
@@ -37,33 +35,21 @@ class LabActivity : ComponentActivity() {
     private val labViewModel: LabViewModel by lazy {
         ViewModelProvider(this)[LabViewModel::class.java]
     }
-    private var previousOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        previousOrientation = requestedOrientation
         enableEdgeToEdge()
         hideSystemBars()
 
         setContent {
             MyApplicationTheme {
                 val user by AuthStateManager.currentUser.collectAsState()
-                val uiState by labViewModel.ui.collectAsState()
                 var accessState by remember { mutableStateOf<Boolean?>(null) }
 
                 LaunchedEffect(user) {
                     val allowed = ContentAccess.ownsAnyEce(user != null)
                     accessState = allowed
                     if (!allowed) finish()
-                }
-
-                // Force landscape for the full-screen WT-1202 oscilloscope and restore on exit.
-                LaunchedEffect(uiState.scopeOpen) {
-                    requestedOrientation = if (uiState.scopeOpen) {
-                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    } else {
-                        previousOrientation
-                    }
                 }
 
                 when (accessState) {
