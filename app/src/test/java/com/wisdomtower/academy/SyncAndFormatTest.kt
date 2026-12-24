@@ -94,7 +94,8 @@ class SyncAndFormatTest {
 
     @Test
     fun syncRules_formatsUpdatedAgoCleanly() {
-        val now = 10_000_000L
+        // Large enough that "4 days ago" is still a positive timestamp.
+        val now = 1_000_000_000L
         assertEquals("Not updated yet", SyncRules.formatUpdatedAgo(0L, now))
         assertEquals("Updated just now", SyncRules.formatUpdatedAgo(now - 20_000L, now))
         assertEquals("Updated 1 min ago", SyncRules.formatUpdatedAgo(now - 60_000L, now))
