@@ -98,6 +98,15 @@ class CapacitorDevice(
         lastIeq = 0.0
     }
 
+    override fun exportState(): DoubleArray = doubleArrayOf(prevV, prevI)
+
+    override fun importState(state: DoubleArray) {
+        if (state.size >= 2) {
+            prevV = state[0]
+            prevI = state[1]
+        }
+    }
+
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = prevI
 }
 
@@ -154,6 +163,15 @@ class InductorDevice(
         prevI = 0.0
     }
 
+    override fun exportState(): DoubleArray = doubleArrayOf(prevV, prevI)
+
+    override fun importState(state: DoubleArray) {
+        if (state.size >= 2) {
+            prevV = state[0]
+            prevI = state[1]
+        }
+    }
+
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = prevI
 }
 
@@ -183,6 +201,15 @@ class BulbDevice(
     override fun reset() {
         rEff = rCold.coerceAtLeast(1.0)
         brightness = 0.0
+    }
+
+    override fun exportState(): DoubleArray = doubleArrayOf(rEff, brightness)
+
+    override fun importState(state: DoubleArray) {
+        if (state.size >= 2) {
+            rEff = state[0].coerceAtLeast(1.0)
+            brightness = state[1].coerceIn(0.0, 1.0)
+        }
     }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
@@ -223,6 +250,15 @@ class FuseDevice(
     override fun reset() {
         blown = false
         overheatSec = 0.0
+    }
+
+    override fun exportState(): DoubleArray = doubleArrayOf(if (blown) 1.0 else 0.0, overheatSec)
+
+    override fun importState(state: DoubleArray) {
+        if (state.size >= 2) {
+            blown = state[0] >= 0.5
+            overheatSec = state[1].coerceAtLeast(0.0)
+        }
     }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
@@ -292,6 +328,12 @@ class MemristorDevice(
 
     override fun reset() {
         x = 0.5
+    }
+
+    override fun exportState(): DoubleArray = doubleArrayOf(x)
+
+    override fun importState(state: DoubleArray) {
+        if (state.isNotEmpty()) x = state[0].coerceIn(0.0, 1.0)
     }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {

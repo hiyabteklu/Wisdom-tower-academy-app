@@ -29,7 +29,8 @@ object LabJsonCodec {
         sb.append("\"timeStepSec\":").append(safeNum(s.timeStepSec)).append(',')
         sb.append("\"simSpeed\":").append(safeNum(s.simSpeed)).append(',')
         sb.append("\"currentSpeed\":").append(safeNum(s.currentSpeed)).append(',')
-        sb.append("\"integration\":").append(quote(s.integration.name))
+        sb.append("\"integration\":").append(quote(s.integration.name)).append(',')
+        sb.append("\"breadboardMode\":").append(s.breadboardMode)
         sb.append("},")
 
         sb.append("\"parts\":[")
@@ -41,6 +42,7 @@ object LabJsonCodec {
             sb.append("\"x\":").append(part.x).append(',')
             sb.append("\"y\":").append(part.y).append(',')
             sb.append("\"rotation\":").append(part.rotation).append(',')
+            sb.append("\"flipped\":").append(part.flipped).append(',')
             sb.append("\"label\":").append(quote(part.label)).append(',')
             sb.append("\"params\":{")
             var first = true
@@ -61,7 +63,8 @@ object LabJsonCodec {
             sb.append("\"fromPart\":").append(quote(w.from.partId)).append(',')
             sb.append("\"fromPin\":").append(w.from.pin).append(',')
             sb.append("\"toPart\":").append(quote(w.to.partId)).append(',')
-            sb.append("\"toPin\":").append(w.to.pin)
+            sb.append("\"toPin\":").append(w.to.pin).append(',')
+            sb.append("\"color\":").append(quote(w.color))
             sb.append('}')
         }
         sb.append("]}")
@@ -78,7 +81,7 @@ object LabJsonCodec {
             val settings = if (sMap != null) {
                 val integRaw = sMap["integration"] as? String
                 val integ = IntegrationMethod.entries.firstOrNull { it.name == integRaw }
-                    ?: IntegrationMethod.BACKWARD_EULER
+                    ?: IntegrationMethod.TRAPEZOIDAL
                 LabSettings(
                     showVoltages = sMap["showVoltages"] as? Boolean ?: true,
                     showCurrentDots = sMap["showCurrentDots"] as? Boolean ?: true,
@@ -88,7 +91,8 @@ object LabJsonCodec {
                     timeStepSec = ((sMap["timeStepSec"] as? Number)?.toDouble() ?: 5e-6).coerceIn(1e-9, 0.05),
                     simSpeed = ((sMap["simSpeed"] as? Number)?.toDouble() ?: 1.0).coerceIn(0.1, 10.0),
                     currentSpeed = ((sMap["currentSpeed"] as? Number)?.toDouble() ?: 1.0).coerceIn(0.1, 5.0),
-                    integration = integ
+                    integration = integ,
+                    breadboardMode = sMap["breadboardMode"] as? Boolean ?: true
                 )
             } else {
                 LabSettings()
@@ -103,6 +107,7 @@ object LabJsonCodec {
                 val x = (m["x"] as? Number)?.toInt() ?: 0
                 val y = (m["y"] as? Number)?.toInt() ?: 0
                 val rot = (m["rotation"] as? Number)?.toInt() ?: 0
+                val flipped = m["flipped"] as? Boolean ?: false
                 val label = (m["label"] as? String).orEmpty()
                 val paramsRaw = m["params"] as? Map<*, *>
                 val params = LinkedHashMap<String, Double>()
@@ -113,7 +118,7 @@ object LabJsonCodec {
                         if (num.isFinite()) params[key] = num
                     }
                 }
-                parts.add(LabPart(id = id, type = type, x = x, y = y, rotation = rot, params = params, label = label))
+                parts.add(LabPart(id = id, type = type, x = x, y = y, rotation = rot, params = params, label = label, flipped = flipped))
             }
 
             val wiresRaw = root["wires"] as? List<*> ?: emptyList<Any>()
@@ -125,7 +130,8 @@ object LabJsonCodec {
                 val fPin = (m["fromPin"] as? Number)?.toInt() ?: continue
                 val tp = m["toPart"] as? String ?: continue
                 val tPin = (m["toPin"] as? Number)?.toInt() ?: continue
-                wires.add(Wire(id, PinRef(fp, fPin), PinRef(tp, tPin)))
+                val color = (m["color"] as? String).orEmpty().ifBlank { "auto" }
+                wires.add(Wire(id, PinRef(fp, fPin), PinRef(tp, tPin), color))
             }
 
             LabCircuit(parts = parts, wires = wires, settings = settings, version = version, name = name)

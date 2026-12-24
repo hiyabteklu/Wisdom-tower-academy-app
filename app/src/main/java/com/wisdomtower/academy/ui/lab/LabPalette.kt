@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,8 +53,8 @@ import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import com.wisdomtower.academy.ui.theme.WisdomPopupScrim
 
 /**
- * Full-height glass component picker with categories, search bar, and a 2-column symbol + name grid.
- * Only parts registered in [PartCatalog] (all of which truly simulate) appear here.
+ * Searchable bottom-sheet component picker with rounded-line category icons and drawn part previews.
+ * Only parts registered in [PartCatalog] (all of which simulate in the MNA engine) appear here.
  */
 @Composable
 fun LabPaletteOverlay(
@@ -80,7 +81,7 @@ fun LabPaletteOverlay(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.78f)
+                .fillMaxHeight(0.76f)
                 .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                 .background(WisdomPopupFill)
                 .border(1.dp, WisdomGlassBorder, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
@@ -93,14 +94,16 @@ fun LabPaletteOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Add Component", color = WisdomInk, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Box(
+                Row(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .clickable(onClick = onClose)
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    Icon(LabIcons.Close, contentDescription = "Close", tint = WisdomCyan, modifier = Modifier.size(18.dp))
                     Text("Close", color = WisdomCyan, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
@@ -122,7 +125,7 @@ fun LabPaletteOverlay(
             ) {
                 PartCategory.entries.forEach { cat ->
                     val active = query.isBlank() && selectedCategory == cat
-                    Box(
+                    Row(
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
@@ -132,14 +135,21 @@ fun LabPaletteOverlay(
                                 query = ""
                                 selectedCategory = cat
                             }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Icon(
+                            LabIcons.categoryIcon(cat),
+                            contentDescription = cat.label,
+                            tint = if (active) WisdomCyan else WisdomInk,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
                             cat.label,
                             color = if (active) WisdomCyan else WisdomInk,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
+                            fontSize = 12.sp
                         )
                     }
                 }

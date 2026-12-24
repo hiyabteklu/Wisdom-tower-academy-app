@@ -235,6 +235,12 @@ class Timer555Device(
         outputHigh = false
     }
 
+    override fun exportState(): DoubleArray = doubleArrayOf(if (outputHigh) 1.0 else 0.0)
+
+    override fun importState(state: DoubleArray) {
+        if (state.isNotEmpty()) outputHigh = state[0] >= 0.5
+    }
+
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String = if (outputHigh) "HIGH" else "LOW"
 }
 

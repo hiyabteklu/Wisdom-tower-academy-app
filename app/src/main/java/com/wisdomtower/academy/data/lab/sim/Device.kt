@@ -117,6 +117,12 @@ interface SimDevice {
     /** Resets internal state (charges, flux, flip-flops, timers) back to t = 0. */
     fun reset() {}
 
+    /** Optional state snapshot for preserving reactive/digital state across live parameter edits. */
+    fun exportState(): DoubleArray? = null
+
+    /** Optional restore paired with [exportState]. */
+    fun importState(state: DoubleArray) {}
+
     /** Estimated branch current (amps) for dot animation and meters. */
     fun current(sol: DoubleArray, time: Double, dt: Double): Double = 0.0
 
