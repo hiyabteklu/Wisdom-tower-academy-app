@@ -1,12 +1,7 @@
 name: Lab check
 
+# Owner's order: MANUAL ONLY. Do not add a push or schedule trigger.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "app/**"
-      - ".github/workflows/lab-check.yml"
   workflow_dispatch:
 
 permissions:
