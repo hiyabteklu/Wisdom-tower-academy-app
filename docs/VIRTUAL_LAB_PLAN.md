@@ -3,11 +3,14 @@
 For the coding agent (Google AI Studio or any other). The owner is NOT a coder: do all code, config and docs yourself. Ask him only for things listed in "Owner's manual jobs", in simple words.
 Experiments, test values and logic IC list: `docs/VIRTUAL_LAB_CONTENT.md`.
 
+**The lab is a screen INSIDE the existing Wisdom Tower Academy app. Never create a separate or sample app, a new module, a web version, or a second app id. Do not change `applicationId` or add `applicationIdSuffix`.**
+
 ## 0. Before every session
 1. Work from the LATEST `main` on GitHub. Never push an old workspace copy over newer commits.
 2. Read this file, the content file, `AGENTS.md`. Then continue from the Progress log at the bottom.
-3. The AGENTS.md read limits (4 reads, 8 KB) are for a small free-tier assistant; lab work may read more. All other AGENTS.md rules apply.
-4. One phase at a time. One commit per phase. Do not start the next phase until the build check is green.
+3. The AGENTS.md read limits (4 reads, 8 KB) and its "one small slice" rule are for a small free-tier assistant; they do not apply to lab work. All other AGENTS.md rules apply.
+4. **First run: do P0, P1, P2, P3 and P4 without stopping**, one commit each. P4 is the first version the owner can use. After P4, stop and report. Later runs: one phase at a time.
+5. If you cannot run a build yourself, write the code anyway and say it is not compiled. If you must stop early, say why and which phase is next.
 
 ## 1. Hard rules
 - Native Kotlin + Compose Canvas. No new app dependencies. Offline. No Supabase, payment, access or release changes. Year 3 packages stay untouched.
@@ -61,7 +64,7 @@ Use the app's Wisdom theme (Day, Night, Transparent), respect display size and r
 ## 6. Phases
 | Phase | Build | Done when |
 |---|---|---|
-| P0 | `.github/workflows/lab-check.yml`: on push touching `app/**` and manual. Copy JDK, Android SDK, Gradle, MainActivity restore and google-services steps from `build-apk.yml`; run `testDebugUnitTest assembleDebug`; upload debug APK and log. No GitHub Release, no production secrets. | Green run on current code |
+| P0 | `.github/workflows/lab-check.yml`: on push touching `app/**` and manual. Copy the steps of `build-apk.yml` (MainActivity restore, JDK, google-services, Android SDK, signing from the same secrets, Gradle, icons); run `testDebugUnitTest assembleRelease -PpaidUi=true`; upload the signed APK as an artifact, and the log. **No GitHub Release step.** | Workflow file added |
 | P1 | Model, nodes, matrix, ground, wire, resistor, DC source, current source + unit tests | Experiments 1-3 pass |
 | P2 | C, L, AC, square, triangle, sawtooth, pulse + tests | Experiments 4-6 pass |
 | P3 | Canvas, symbols, place/move/rotate/delete/wire, pan/zoom | Compiles; model operations tested |
@@ -83,9 +86,9 @@ Unit tests live in `app/src/test/java/com/wisdomtower/academy/lab/`. If JUnit is
 - Touch targets at least 48 dp. No work on the main thread. Rotation keeps the circuit.
 
 ## 8. Owner's manual jobs
-1. Give the agent the latest repo and the start instruction; export/push its commit to GitHub.
-2. After each phase: GitHub > Actions > Lab check. If red, send the agent the first error line or the log.
-3. From P4: install the debug APK and try the listed experiment; send screenshots of problems. A debug APK may need the store app removed first (different signature): UNSURE, agent must check and warn, or give the debug build its own app id suffix.
+1. Give the agent the latest repo and the start instruction; export/push its commits to GitHub.
+2. GitHub > Actions > Lab check. If red, send the agent the first error line or the log.
+3. From P4: download the APK from the green Lab check run and install it over the current app (same app, same signature). Try the listed experiment; send screenshots of problems.
 4. Before students get it: bump version, run "Build Release APK" (it publishes to GitHub Releases, and replaces the APK if the version was not bumped). Check whether the in-app update table `app_versions` needs a row.
 5. Decide: keep free or make paid; optional card artwork (your own or licensed).
 
