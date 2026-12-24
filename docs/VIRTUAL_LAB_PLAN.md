@@ -2,6 +2,7 @@
 
 Goal: a "Virtual LAB" card in the Games tab that opens a working electronics workbench: place parts, wire them, run, measure.
 Status: PLAN ONLY. No code yet.
+Experiments, test values and IC list: docs/VIRTUAL_LAB_CONTENT.md.
 
 ## Decisions
 - Native Kotlin + Compose Canvas. No new dependencies. Works offline. No Supabase changes.
