@@ -464,6 +464,17 @@ object ContentAccess {
         }
     }
 
+    /**
+     * ECE Virtual Lab access check (docs/VIRTUAL_LAB_PLAN.md section 5):
+     * requires signed-in user owning any ECE Year 1-5 package (either semester) or `__all__`.
+     * Ignores static enforcement flag and reuses the saved offline answer.
+     */
+    suspend fun ownsAnyEce(signedIn: Boolean): Boolean {
+        if (!signedIn) return false
+        val access = liveAccess(true) ?: return false
+        return access.packages.any { it == ALL_PACKAGES || it.startsWith("ece-y") }
+    }
+
     private val RE_ECE_YEAR_PREFIX = Regex("^ece-y[1-5]-sem-")
 
     /** Bundles (owner, 2026-12-02): the key package opens with the value package, no extra payment. Same as the server. */

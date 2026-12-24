@@ -19,12 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
 import com.wisdomtower.academy.data.auth.AcademicLevels
 import com.wisdomtower.academy.data.auth.AuthStateManager
+import com.wisdomtower.academy.data.content.ContentAccess
 import com.wisdomtower.academy.data.content.HubGate
 import com.wisdomtower.academy.data.content.PackagePrices
 import com.wisdomtower.academy.data.games.GameAccess
 import com.wisdomtower.academy.data.games.GameLevel
+import com.wisdomtower.academy.ui.lab.LabActivity
 import com.wisdomtower.academy.data.games.GameLevelPrefs
 import com.wisdomtower.academy.data.games.GameResultsRepository
 import com.wisdomtower.academy.data.games.GameSetData
@@ -75,10 +78,23 @@ fun GameTabScreen(
     val unusedSelect = onSelectPackage
 
     val profile by AuthStateManager.currentProfile.collectAsState()
+    val currentUser by AuthStateManager.currentUser.collectAsState()
+    val signedIn = currentUser != null
     val enrolledPackages = remember(packageList, profile?.educationLevel) {
         enrolledGamePackages(profile?.educationLevel, packageList)
     }
     val comingSoon = !AcademicLevels.hasGames(profile?.educationLevel)
+    val eceYearForOffer = remember(enrolledPackages) {
+        val re = Regex("^ece-y([1-5])-sem-[12]$")
+        enrolledPackages.firstNotNullOfOrNull { re.find(it.id)?.groupValues?.get(1)?.toIntOrNull() }
+    }
+    val labOfferScope = remember(eceYearForOffer) {
+        when (eceYearForOffer) {
+            3 -> "ece/sem-1"
+            1, 2, 4, 5 -> "ece/y${eceYearForOffer}-sem-1"
+            else -> null
+        }
+    }
 
     var pendingMatch by remember { mutableStateOf<GameSetData?>(null) }
     var activeMatch by remember { mutableStateOf<GameSetData?>(null) }
@@ -90,8 +106,9 @@ fun GameTabScreen(
     var gameScope by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // Subject path of a locked chapter the student tapped: shows the purchase screen of its package.
+    // Subject path of a locked chapter or Virtual Lab the student tapped: shows the purchase screen of its package.
     var purchaseScope by remember { mutableStateOf<String?>(null) }
+    var labAllowed by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -100,6 +117,10 @@ fun GameTabScreen(
     LaunchedEffect(Unit) { GameResultsRepository.flushPending(context) }
     // Dashboard prices, needed by the purchase screen.
     LaunchedEffect(Unit) { PackagePrices.refresh() }
+    // Re-check ECE Virtual Lab ownership whenever sign-in changes or a purchase dialog closes.
+    LaunchedEffect(signedIn, purchaseScope) {
+        labAllowed = ContentAccess.ownsAnyEce(signedIn)
+    }
 
     BackHandler(
         enabled = pendingMatch != null || activeMatch != null ||
@@ -214,6 +235,20 @@ fun GameTabScreen(
                 GameHubScreen(
                     packageList = enrolledPackages,
                     modifier = Modifier.fillMaxSize(),
+                    labLocked = !labAllowed,
+                    onOpenLab = {
+                        scope.launch {
+                            val allowed = ContentAccess.ownsAnyEce(AuthStateManager.currentUser.value != null)
+                            labAllowed = allowed
+                            if (allowed) {
+                                context.startActivity(Intent(context, LabActivity::class.java))
+                            } else if (labOfferScope != null) {
+                                purchaseScope = labOfferScope
+                            } else {
+                                error = GameAccess.message(HubGate.PackageRequired)
+                            }
+                        }
+                    },
                     onLocked = { gate, lockedScope ->
                         if (gate == HubGate.PackageRequired) purchaseScope = lockedScope
                         else error = GameAccess.message(gate)

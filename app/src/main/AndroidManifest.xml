@@ -43,6 +43,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.lab.LabActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.MyApplication" />
+
         <!-- Native Study Planner reminders: alarm receiver and the receiver that rebuilds the alarms -->
         <receiver
             android:name=".data.reminders.PlannerReminderReceiver"

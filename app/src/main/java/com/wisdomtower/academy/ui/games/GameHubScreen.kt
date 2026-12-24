@@ -113,6 +113,8 @@ import kotlinx.coroutines.launch
 fun GameHubScreen(
     packageList: List<NativePackage>,
     modifier: Modifier = Modifier,
+    labLocked: Boolean = false,
+    onOpenLab: () -> Unit = {},
     onLocked: (gate: HubGate, scopePath: String) -> Unit = { _, _ -> },
     onPlay: (game: String, scopePath: String, chapter: Int) -> Unit = { _, _, _ -> }
 ) {
@@ -151,11 +153,16 @@ fun GameHubScreen(
     Box(modifier = modifier.fillMaxSize().wisdomScreenEntrance()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         when {
-            pkg == null -> CourseStep(packageList, onPick = {
-                pkgId = it.id
-                semId = null
-                subjectScope = null
-            })
+            pkg == null -> CourseStep(
+                packageList = packageList,
+                labLocked = labLocked,
+                onOpenLab = onOpenLab,
+                onPick = {
+                    pkgId = it.id
+                    semId = null
+                    subjectScope = null
+                }
+            )
             year != null && semester == null -> SemesterStep(year, semesters, onPick = { semId = it.id })
             subject == null -> SubjectStep(
                 kicker = if (year != null && semester != null) "Games \u00B7 ECE Year $year \u00B7 ${semester.label}" else "Games \u00B7 ${pkg.name}",
@@ -209,13 +216,30 @@ private fun subjectImage(scopePath: String, name: String): String? =
     SUBJECT_IMAGES[scopePath]
         ?: if (scopePath.startsWith("ece/")) eceCourseCover(scopePath.substringAfterLast('/'), cleanSubjectTitle(name)) else null
 
+private sealed interface CourseGridEntry {
+    data class PackageEntry(val pkg: NativePackage) : CourseGridEntry
+    data class LabEntry(val eceYear: Int) : CourseGridEntry
+}
+
 @Composable
-private fun CourseStep(packageList: List<NativePackage>, onPick: (NativePackage) -> Unit) {
+private fun CourseStep(
+    packageList: List<NativePackage>,
+    labLocked: Boolean,
+    onOpenLab: () -> Unit,
+    onPick: (NativePackage) -> Unit
+) {
     val metrics = LocalWisdomGridMetrics.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var offlineNotice by remember { mutableStateOf(false) }
+    val firstEceYear = remember(packageList) { packageList.firstNotNullOfOrNull { eceYearOf(it) } }
+    val gridItems = remember(packageList, firstEceYear) {
+        buildList<CourseGridEntry> {
+            packageList.forEach { add(CourseGridEntry.PackageEntry(it)) }
+            if (firstEceYear != null) add(CourseGridEntry.LabEntry(firstEceYear))
+        }
+    }
     StepColumn(kicker = "Games", title = "Choose a course") {
         WisdomPullToRefresh(
             isRefreshing = refreshing,
@@ -239,13 +263,26 @@ private fun CourseStep(packageList: List<NativePackage>, onPick: (NativePackage)
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(metrics.gridGap)
             ) {
-                openGrid("game_courses", packageList) { pkg ->
-                    val year = eceYearOf(pkg)
-                    if (year != null) {
-                        // One card per ECE year; the semester is chosen on the next step.
-                        OpenCard("ECE Year $year", eceYearCover(year)) { onPick(pkg) }
-                    } else {
-                        OpenCard(pkg.name, pkg.assetImage) { onPick(pkg) }
+                openGrid("game_courses", gridItems) { entry ->
+                    when (entry) {
+                        is CourseGridEntry.PackageEntry -> {
+                            val pkg = entry.pkg
+                            val year = eceYearOf(pkg)
+                            if (year != null) {
+                                // One card per ECE year; the semester is chosen on the next step.
+                                OpenCard("ECE Year $year", eceYearCover(year)) { onPick(pkg) }
+                            } else {
+                                OpenCard(pkg.name, pkg.assetImage) { onPick(pkg) }
+                            }
+                        }
+                        is CourseGridEntry.LabEntry -> {
+                            OpenCard(
+                                title = "Virtual Lab",
+                                image = eceYearCover(entry.eceYear),
+                                subtitle = if (labLocked) "Package required" else null,
+                                onClick = onOpenLab
+                            )
+                        }
                     }
                 }
                 item(key = "bottom_space") { Spacer(Modifier.height(32.dp)) }

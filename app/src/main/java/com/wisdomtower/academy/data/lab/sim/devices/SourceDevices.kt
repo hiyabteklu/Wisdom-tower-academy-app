@@ -1,0 +1,192 @@
+package com.wisdomtower.academy.data.lab.sim.devices
+
+import com.wisdomtower.academy.data.lab.model.LabPart
+import com.wisdomtower.academy.data.lab.sim.MnaSystem
+import com.wisdomtower.academy.data.lab.sim.SimDevice
+import kotlin.math.PI
+import kotlin.math.floor
+import kotlin.math.sin
+
+/**
+ * Independent voltage sources (DC, AC Sine, Square, Triangle, Sawtooth, Pulse, Rail, AM, FM, Wobbulator, Noise, Antenna)
+ * and independent current sources (DC Current, Solar Cell).
+ */
+class VoltageSourceDevice(
+    override val partId: String,
+    private val nPos: Int,
+    private val nNeg: Int,
+    private val valueAt: (Double) -> Double
+) : SimDevice {
+    private var branch = -1
+    override val extraBranches: Int get() = 1
+
+    override fun assignBranches(firstBranch: Int) {
+        branch = firstBranch
+    }
+
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        mna.stampVoltageSource(nPos, nNeg, branch, valueAt(time))
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double =
+        if (branch > 0 && branch <= sol.size) sol[branch - 1] else 0.0
+}
+
+class CurrentSourceDevice(
+    override val partId: String,
+    private val nFrom: Int,
+    private val nTo: Int,
+    private val valueAt: (Double) -> Double
+) : SimDevice {
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        mna.stampCurrent(nFrom, nTo, valueAt(time))
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double = valueAt(time)
+}
+
+/** Solar cell modeled as light-dependent current source in parallel with a silicon diode. */
+class SolarCellDevice(
+    override val partId: String,
+    private val nPos: Int,
+    private val nNeg: Int,
+    private val iShort: Double,
+    private val vOpen: Double
+) : SimDevice {
+    override val isNonlinear: Boolean get() = true
+    private val vt = 0.02585
+    private val n = 1.5
+    private val isSat = (iShort / kotlin.math.exp((vOpen / (n * vt)).coerceIn(1.0, 40.0))).coerceAtLeast(1e-14)
+
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        mna.stampCurrent(nNeg, nPos, iShort)
+        val vd = (mna.nodeV(guess, nPos) - mna.nodeV(guess, nNeg)).coerceIn(-5.0, vOpen + 0.5)
+        val expArg = (vd / (n * vt)).coerceIn(-40.0, 38.0)
+        val ev = kotlin.math.exp(expArg)
+        val id = isSat * (ev - 1.0)
+        val gd = (isSat * ev / (n * vt)).coerceAtLeast(1e-12)
+        mna.stampNonlinearBranch(nPos, nNeg, id, gd, vd)
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double = iShort
+}
+
+/** Deterministic PRNG for repeatable offline noise source without allocating Random. */
+private fun hashNoise(t: Double, seed: Int): Double {
+    val x = sin(t * 123456.7 + seed * 78.233) * 43758.5453
+    return (x - floor(x)) * 2.0 - 1.0
+}
+
+internal fun buildSourceDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? {
+    val n0 = nodeOf(0)
+    val n1 = nodeOf(1)
+    return when (part.type) {
+        "dc_source" -> {
+            val v = part.param("v", 9.0)
+            VoltageSourceDevice(part.id, n0, n1) { v }
+        }
+        "rail" -> {
+            val v = part.param("v", 5.0)
+            VoltageSourceDevice(part.id, n0, 0) { v }
+        }
+        "current_source" -> {
+            val i = part.param("i", 0.01)
+            CurrentSourceDevice(part.id, n0, n1) { i }
+        }
+        "ac_source" -> {
+            val amp = part.param("amp", 5.0)
+            val freq = part.param("f", 1000.0)
+            val off = part.param("offset", 0.0)
+            val phase = part.param("phase", 0.0) * (PI / 180.0)
+            VoltageSourceDevice(part.id, n0, n1) { t -> off + amp * sin(2.0 * PI * freq * t + phase) }
+        }
+        "square_source" -> {
+            val amp = part.param("amp", 5.0)
+            val freq = part.param("f", 1000.0).coerceAtLeast(1e-3)
+            val off = part.param("offset", 0.0)
+            val duty = part.param("duty", 0.5).coerceIn(0.01, 0.99)
+            VoltageSourceDevice(part.id, n0, n1) { t ->
+                val frac = (t * freq) % 1.0
+                val norm = if (frac < 0.0) frac + 1.0 else frac
+                if (norm < duty) off + amp else off - amp
+            }
+        }
+        "triangle_source" -> {
+            val amp = part.param("amp", 5.0)
+            val freq = part.param("f", 1000.0).coerceAtLeast(1e-3)
+            val off = part.param("offset", 0.0)
+            VoltageSourceDevice(part.id, n0, n1) { t ->
+                val frac = (t * freq) % 1.0
+                val norm = if (frac < 0.0) frac + 1.0 else frac
+                val tri = if (norm < 0.5) (4.0 * norm - 1.0) else (3.0 - 4.0 * norm)
+                off + amp * tri
+            }
+        }
+        "sawtooth_source" -> {
+            val amp = part.param("amp", 5.0)
+            val freq = part.param("f", 1000.0).coerceAtLeast(1e-3)
+            val off = part.param("offset", 0.0)
+            VoltageSourceDevice(part.id, n0, n1) { t ->
+                val frac = (t * freq) % 1.0
+                val norm = if (frac < 0.0) frac + 1.0 else frac
+                off + amp * (2.0 * norm - 1.0)
+            }
+        }
+        "pulse_source" -> {
+            val vLow = part.param("vLow", 0.0)
+            val vHigh = part.param("vHigh", 5.0)
+            val freq = part.param("f", 1000.0).coerceAtLeast(1e-3)
+            val duty = part.param("duty", 0.25).coerceIn(0.01, 0.99)
+            VoltageSourceDevice(part.id, n0, n1) { t ->
+                val frac = (t * freq) % 1.0
+                val norm = if (frac < 0.0) frac + 1.0 else frac
+                if (norm < duty) vHigh else vLow
+            }
+        }
+        "noise_source" -> {
+            val amp = part.param("amp", 1.0)
+            val seed = part.id.hashCode()
+            VoltageSourceDevice(part.id, n0, n1) { t -> amp * hashNoise(t, seed) }
+        }
+        "am_source" -> {
+            val amp = part.param("amp", 5.0)
+            val fc = part.param("fc", 5000.0)
+            val fm = part.param("fm", 500.0)
+            val mod = part.param("mod", 0.5).coerceIn(0.0, 1.0)
+            VoltageSourceDevice(part.id, n0, n1) { t ->
+                amp * (1.0 + mod * sin(2.0 * PI * fm * t)) * sin(2.0 * PI * fc * t)
+            }
+        }
+        "fm_source" -> {
+            val amp = part.param("amp", 5.0)
+            val fc = part.param("fc", 5000.0)
+            val fm = part.param("fm", 500.0)
+            val dev = part.param("dev", 1500.0)
+            VoltageSourceDevice(part.id, n0, n1) { t ->
+                val beta = dev / fm.coerceAtLeast(1.0)
+                amp * sin(2.0 * PI * fc * t + beta * sin(2.0 * PI * fm * t))
+            }
+        }
+        "wobbulator" -> {
+            val amp = part.param("amp", 5.0)
+            val fStart = part.param("fStart", 100.0)
+            val fStop = part.param("fStop", 5000.0)
+            val sweepSec = part.param("sweep", 0.05).coerceAtLeast(1e-3)
+            VoltageSourceDevice(part.id, n0, n1) { t ->
+                val tm = t % sweepSec
+                val k = (fStop - fStart) / sweepSec
+                amp * sin(2.0 * PI * (fStart * tm + 0.5 * k * tm * tm))
+            }
+        }
+        "solar_cell" -> {
+            val light = part.param("light", 1.0).coerceIn(0.0, 1.0)
+            SolarCellDevice(part.id, n0, n1, part.param("i", 0.05) * light, part.param("v", 0.6))
+        }
+        "antenna" -> {
+            val amp = part.param("amp", 0.5)
+            val freq = part.param("f", 10_000.0)
+            VoltageSourceDevice(part.id, n0, 0) { t -> amp * sin(2.0 * PI * freq * t) }
+        }
+        else -> null
+    }
+}
