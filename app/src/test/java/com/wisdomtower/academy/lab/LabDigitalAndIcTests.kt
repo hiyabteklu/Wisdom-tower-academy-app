@@ -39,6 +39,41 @@ class LabDigitalAndIcTests {
     }
 
     @Test
+    fun fourteenSegmentDisplayReportsDrivenSegments() {
+        var c = LabCircuit()
+        c = LabEditorOps.addPart(c, "logic_in", 0, 0, id = "SEG_A", params = mapOf("state" to 1.0)).first
+        c = LabEditorOps.addPart(c, "fourteen_seg", 4, 0, id = "DISP").first
+        c = LabEditorOps.addPart(c, "ground", 0, 4, id = "GND").first
+        c = LabEditorOps.addWire(c, p("SEG_A", 0), p("DISP", 0))
+        c = LabEditorOps.addWire(c, p("GND", 0), p("DISP", 1))
+
+        val sim = Simulator(c)
+        assertTrue(sim.step(2))
+        assertEquals("A", sim.partReadout("DISP"))
+    }
+
+    @Test
+    fun cmos4051SelectsTheAddressedAnalogInput() {
+        var c = LabCircuit()
+        c = LabEditorOps.addPart(c, "dc_source", 0, 0, id = "V1", params = mapOf("v" to 5.0)).first
+        c = LabEditorOps.addPart(c, "ic_4051", 6, 0, id = "MUX").first
+        c = LabEditorOps.addPart(c, "resistor", 12, 0, id = "RL", params = mapOf("r" to 1000.0)).first
+        c = LabEditorOps.addPart(c, "ground", 0, 6, id = "GND").first
+        c = LabEditorOps.addWire(c, p("V1", 0), p("MUX", 0)) // X0
+        c = LabEditorOps.addWire(c, p("MUX", 8), p("RL", 0)) // COM
+        c = LabEditorOps.addWire(c, p("RL", 1), p("V1", 1))
+        c = LabEditorOps.addWire(c, p("V1", 1), p("GND", 0))
+        c = LabEditorOps.addWire(c, p("MUX", 9), p("GND", 0)) // A = 0
+        c = LabEditorOps.addWire(c, p("MUX", 10), p("GND", 0)) // B = 0
+        c = LabEditorOps.addWire(c, p("MUX", 11), p("GND", 0)) // C = 0
+        c = LabEditorOps.addWire(c, p("MUX", 12), p("GND", 0)) // EN active low
+
+        val sim = Simulator(c)
+        assertTrue(sim.step(2))
+        assertEquals(5.0 * 1000.0 / 1150.0, sim.pinVoltage("RL", 0), 0.08)
+    }
+
+    @Test
     fun vcvsAndTransformerScaleVoltage() {
         var c = LabCircuit()
         c = LabEditorOps.addPart(c, "dc_source", 0, 0, id = "V1", params = mapOf("v" to 3.0)).first

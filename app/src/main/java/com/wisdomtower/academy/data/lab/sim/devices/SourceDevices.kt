@@ -32,6 +32,29 @@ class VoltageSourceDevice(
         if (branch > 0 && branch <= sol.size) sol[branch - 1] else 0.0
 }
 
+/** Thevenin battery model: ideal EMF in series with a configurable internal resistance. */
+class BatteryDevice(
+    override val partId: String,
+    private val nPos: Int,
+    private val nNeg: Int,
+    private val emf: Double,
+    private val internalResistance: Double
+) : SimDevice {
+    private val resistance = internalResistance.coerceIn(1e-3, 1e6)
+
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        val conductance = 1.0 / resistance
+        mna.stampConductance(nPos, nNeg, conductance)
+        mna.stampCurrent(nNeg, nPos, emf * conductance)
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
+        val vp = if (nPos > 0 && nPos <= sol.size) sol[nPos - 1] else 0.0
+        val vn = if (nNeg > 0 && nNeg <= sol.size) sol[nNeg - 1] else 0.0
+        return (emf - (vp - vn)) / resistance
+    }
+}
+
 class CurrentSourceDevice(
     override val partId: String,
     private val nFrom: Int,
@@ -85,6 +108,11 @@ internal fun buildSourceDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? 
             val v = part.param("v", 9.0)
             VoltageSourceDevice(part.id, n0, n1) { v }
         }
+        "device_battery" -> BatteryDevice(
+            part.id, n0, n1,
+            part.param("v", 3.7),
+            part.param("rInternal", 0.15)
+        )
         "rail" -> {
             val v = part.param("v", 5.0)
             VoltageSourceDevice(part.id, n0, 0) { v }
@@ -99,6 +127,17 @@ internal fun buildSourceDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? 
             val off = part.param("offset", 0.0)
             val phase = part.param("phase", 0.0) * (PI / 180.0)
             VoltageSourceDevice(part.id, n0, n1) { t -> off + amp * sin(2.0 * PI * freq * t + phase) }
+        }
+        "audio_input", "microphone" -> {
+            val amp = part.param("amp", 0.2)
+            val freq = part.param("f", 1000.0).coerceAtLeast(0.1)
+            val off = part.param("offset", 0.0)
+            VoltageSourceDevice(part.id, n0, n1) { t -> off + amp * sin(2.0 * PI * freq * t) }
+        }
+        "sensor_pressure", "sensor_gyro", "sensor_light", "sensor_magnetic",
+        "sensor_proximity", "sensor_temperature", "sensor_humidity" -> {
+            val value = part.param("value", 2.5).coerceIn(0.0, 5.0)
+            VoltageSourceDevice(part.id, n0, n1) { value }
         }
         "square_source" -> {
             val amp = part.param("amp", 5.0)

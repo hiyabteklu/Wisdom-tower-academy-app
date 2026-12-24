@@ -196,6 +196,28 @@ class AnalogSwitch4016Device(
     }
 }
 
+/** CMOS analog multiplexer family: 4051 (8:1), 4052 (dual 4:1), 4053 (triple SPDT). */
+class AnalogMuxDevice(
+    override val partId: String,
+    private val groups: List<Pair<Int, IntArray>>,
+    private val selectPins: IntArray,
+    private val enablePin: Int
+) : SimDevice {
+    override val isNonlinear: Boolean get() = true
+
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        if (mna.nodeV(guess, enablePin) >= LOGIC_THRESH) return // active-high inhibit
+        var selected = 0
+        selectPins.forEachIndexed { bit, node ->
+            if (mna.nodeV(guess, node) >= LOGIC_THRESH) selected = selected or (1 shl bit)
+        }
+        groups.forEach { (common, channels) ->
+            val channel = channels.getOrNull(selected) ?: return@forEach
+            mna.stampConductance(common, channel, 1.0 / 150.0)
+        }
+    }
+}
+
 internal fun buildIcDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? {
     val n = { i: Int -> nodeOf(i) }
     return when (part.type) {
@@ -211,6 +233,17 @@ internal fun buildIcDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? {
         "ic_4017" -> DecadeCounter4017Device(part.id, n(0), n(1), IntArray(10) { n(2 + it) })
         "ic_7485" -> Comparator7485Device(part.id, IntArray(4) { n(it) }, IntArray(4) { n(4 + it) }, n(8), n(9), n(10))
         "ic_4016" -> AnalogSwitch4016Device(part.id, n(0), n(1), n(2))
+        "ic_4051" -> AnalogMuxDevice(part.id, listOf(n(8) to IntArray(8) { n(it) }), intArrayOf(n(9), n(10), n(11)), n(12))
+        "ic_4052" -> AnalogMuxDevice(
+            part.id,
+            listOf(n(0) to IntArray(4) { n(1 + it) }, n(5) to IntArray(4) { n(6 + it) }),
+            intArrayOf(n(10), n(11)), n(12)
+        )
+        "ic_4053" -> AnalogMuxDevice(
+            part.id,
+            listOf(n(0) to intArrayOf(n(1), n(2)), n(3) to intArrayOf(n(4), n(5)), n(6) to intArrayOf(n(7), n(8))),
+            intArrayOf(n(9), n(10), n(11)), n(12)
+        )
         "ic_7493" -> Counter4Device(part.id, n(0), n(1), intArrayOf(n(2), n(3), n(4), n(5)))
         "ic_4511" -> BcdTo7SegDevice(part.id, intArrayOf(n(0), n(1), n(2), n(3)), IntArray(7) { n(4 + it) })
         // Core 7400 / 4000 logic family shorthand gates (behavioral single-unit building blocks)

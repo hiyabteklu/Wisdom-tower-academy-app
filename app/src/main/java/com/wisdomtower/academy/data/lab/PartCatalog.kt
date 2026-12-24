@@ -121,9 +121,11 @@ object PartCatalog {
         PartDef("capacitor", "Capacitor", "C", PartCategory.BASIC, twoPins("1", "2"), listOf(p("c", "Capacitance", "F", 1e-6, 1e-12, 1.0)), "c", "C"),
         PartDef("inductor", "Inductor", "L", PartCategory.BASIC, twoPins("1", "2"), listOf(p("l", "Inductance", "H", 1e-3, 1e-9, 100.0), p("rs", "Series R", "\u03A9", 0.0, 0.0, 1e6)), "l", "L"),
         PartDef("dc_source", "DC Voltage", "VDC", PartCategory.BASIC, twoPinsVertical("+", "-"), listOf(p("v", "Voltage", "V", 9.0, -1000.0, 1000.0)), "v", "V", 2, 4),
+        PartDef("device_battery", "Device Battery", "BAT", PartCategory.SOURCES, twoPinsVertical("+", "-"), listOf(p("v", "EMF", "V", 3.7, 0.1, 24.0), p("rInternal", "Internal R", "Ω", 0.15, 0.001, 10.0)), "v", "BAT", 2, 4),
         PartDef("rail", "Power Rail", "VCC", PartCategory.BASIC, listOf(PinDef(0, "V", 0, 1)), listOf(p("v", "Voltage", "V", 5.0, -100.0, 100.0)), "v", "PWR", 2, 2),
         PartDef("spst_switch", "SPST Switch", "SW", PartCategory.BASIC, twoPins("1", "2"), listOf(p("closed", "Closed", "", 0.0, 0.0, 1.0, isBool = true)), "closed", "SW", isToggleable = true),
         PartDef("led", "LED", "LED", PartCategory.BASIC, twoPins("A", "K"), listOf(p("n", "Emission n", "", 1.8, 1.0, 4.0)), "n", "D"),
+        PartDef("rgb_led", "RGB LED", "RGB", PartCategory.DIODES, listOf(PinDef(0, "K", -2, 0), PinDef(1, "R", 2, -2), PinDef(2, "G", 2, 0), PinDef(3, "B", 2, 2)), defaultPrefix = "D", widthCells = 4, heightCells = 4),
         PartDef("diode", "Diode", "D", PartCategory.BASIC, twoPins("A", "K"), defaultPrefix = "D"),
         PartDef("probe", "Probe", "PRB", PartCategory.BASIC, listOf(PinDef(0, "P", 0, 1)), defaultPrefix = "P", widthCells = 2, heightCells = 2),
         PartDef("voltmeter", "Voltmeter", "V", PartCategory.BASIC, twoPins("+", "-"), defaultPrefix = "VM"),
@@ -140,6 +142,8 @@ object PartCatalog {
                 p("phase", "Phase", "deg", 0.0, -360.0, 360.0)
             ), "amp", "VAC", 2, 4
         ),
+        PartDef("audio_input", "Audio Signal", "AUD", PartCategory.SOURCES, twoPinsVertical("+", "-"), listOf(p("amp", "Amplitude", "V", 0.2, 0.0, 5.0), p("f", "Frequency", "Hz", 1000.0, 0.1, 20000.0), p("offset", "Offset", "V", 0.0, -5.0, 5.0)), "amp", "AUD", 2, 4),
+        PartDef("microphone", "Microphone Input", "MIC", PartCategory.SOURCES, twoPinsVertical("+", "-"), listOf(p("amp", "Amplitude", "V", 0.2, 0.0, 5.0), p("f", "Frequency", "Hz", 440.0, 0.1, 20000.0), p("offset", "Offset", "V", 0.0, -5.0, 5.0)), "amp", "MIC", 2, 4),
         PartDef(
             "square_source", "Square Wave", "SQ", PartCategory.SOURCES, twoPinsVertical("+", "-"),
             listOf(
@@ -223,6 +227,7 @@ object PartCatalog {
             "r", "RV", 4, 3
         ),
         PartDef("bulb", "Bulb", "LP", PartCategory.PASSIVE, twoPins("1", "2"), listOf(p("r", "Cold R", "\u03A9", 20.0, 1.0, 1e5), p("v", "Rated V", "V", 5.0, 0.5, 1000.0)), "v", "LP"),
+        PartDef("buzzer", "Buzzer", "BZ", PartCategory.PASSIVE, twoPins("+", "-"), listOf(p("r", "Coil R", "Ω", 32.0, 1.0, 10000.0), p("v", "Drive V", "V", 2.0, 0.1, 24.0)), "v", "BZ"),
         PartDef("fuse", "Fuse", "F", PartCategory.PASSIVE, twoPins("1", "2"), listOf(p("i", "Rating", "A", 1.0, 0.001, 1000.0)), "i", "F"),
         PartDef("thermistor", "Thermistor NTC", "NTC", PartCategory.PASSIVE, twoPins("1", "2"), listOf(p("r", "R @ 25C", "\u03A9", 10_000.0, 1.0, 1e8), p("temp", "Temp", "C", 25.0, -40.0, 200.0)), "temp", "TH"),
         PartDef("photoresistor", "Photoresistor", "LDR", PartCategory.PASSIVE, twoPins("1", "2"), listOf(p("rDark", "Dark R", "\u03A9", 100_000.0, 100.0, 1e8), p("light", "Light", "", 0.5, 0.01, 1.0)), "light", "LDR"),
@@ -308,6 +313,7 @@ object PartCatalog {
         PartDef("full_adder", "Full Adder", "FA", PartCategory.DIGITAL, icPins(listOf("A", "B", "Cin"), listOf("Sum", "Cout")), defaultPrefix = "U", widthCells = 6, heightCells = 6),
         PartDef("bcd_7seg", "BCD to 7-Seg", "BCD7", PartCategory.DIGITAL, icPins(nPinList("D", 4), listOf("a", "b", "c", "d", "e", "f", "g")), defaultPrefix = "U", widthCells = 6, heightCells = 14),
         PartDef("seven_seg", "7-Seg Display", "7SEG", PartCategory.DIGITAL, listOf(PinDef(0, "a", -3, -6), PinDef(1, "b", -3, -4), PinDef(2, "c", -3, -2), PinDef(3, "d", -3, 0), PinDef(4, "e", -3, 2), PinDef(5, "f", -3, 4), PinDef(6, "g", -3, 6)), defaultPrefix = "DS", widthCells = 6, heightCells = 14),
+        PartDef("fourteen_seg", "14-Segment Display", "14SEG", PartCategory.DIGITAL, icPins(listOf("A", "B", "C", "D", "E", "F", "G1"), listOf("G2", "H", "I", "J", "K", "L", "M")), defaultPrefix = "DS", widthCells = 6, heightCells = 18),
         PartDef("led_bar", "LED Bar (8)", "BAR8", PartCategory.DIGITAL, List(8) { PinDef(it, "L$it", -2, -7 + it * 2) }, defaultPrefix = "DS", widthCells = 4, heightCells = 16),
 
         // ---------- ICs ----------
@@ -323,6 +329,9 @@ object PartCatalog {
         PartDef("ic_4017", "4017 Decade", "4017", PartCategory.ICS, icPins(listOf("CLK", "RST"), nPinList("Q", 10)), defaultPrefix = "U", widthCells = 6, heightCells = 20),
         PartDef("ic_7485", "7485 Compare", "7485", PartCategory.ICS, icPins(listOf("A0", "A1", "A2", "A3", "B0", "B1", "B2", "B3"), listOf("GT", "EQ", "LT")), defaultPrefix = "U", widthCells = 6, heightCells = 16),
         PartDef("ic_4016", "4016 Analog SW", "4016", PartCategory.ICS, listOf(PinDef(0, "A", -2, 0), PinDef(1, "B", 2, 0), PinDef(2, "CTL", 0, 2)), defaultPrefix = "U", widthCells = 4, heightCells = 4),
+        PartDef("ic_4051", "4051 8:1 Analog MUX", "4051", PartCategory.ICS, icPins(listOf("X0", "X1", "X2", "X3"), listOf("X4", "X5", "X6", "X7", "COM", "A", "B", "C", "EN")), defaultPrefix = "U", widthCells = 8, heightCells = 18),
+        PartDef("ic_4052", "4052 Dual 4:1 MUX", "4052", PartCategory.ICS, icPins(listOf("COM X", "X0", "X1", "X2", "X3", "COM Y"), listOf("Y0", "Y1", "Y2", "Y3", "A", "B", "EN")), defaultPrefix = "U", widthCells = 8, heightCells = 18),
+        PartDef("ic_4053", "4053 Triple SPDT MUX", "4053", PartCategory.ICS, icPins(listOf("COM X", "X0", "X1", "COM Y", "Y0", "Y1"), listOf("COM Z", "Z0", "Z1", "A", "B", "C", "EN")), defaultPrefix = "U", widthCells = 8, heightCells = 18),
         PartDef("ic_7493", "7493 Counter", "7493", PartCategory.ICS, icPins(listOf("CLK", "RST"), nPinList("Q", 4)), defaultPrefix = "U", widthCells = 6, heightCells = 8),
         PartDef("ic_4511", "4511 BCD-7Seg", "4511", PartCategory.ICS, icPins(nPinList("D", 4), listOf("a", "b", "c", "d", "e", "f", "g")), defaultPrefix = "U", widthCells = 6, heightCells = 14),
         PartDef("ic_7401", "7401 NAND OC", "7401", PartCategory.ICS, gatePins(2), defaultPrefix = "U"),
@@ -355,11 +364,19 @@ object PartCatalog {
 
         // ---------- METERS ----------
         PartDef("ohmmeter", "Ohmmeter", "\u03A9", PartCategory.METERS, twoPins("+", "-"), defaultPrefix = "OHM"),
+        PartDef("frequency_meter", "Frequency Meter", "FREQ", PartCategory.METERS, twoPins("+", "-"), defaultPrefix = "FM"),
         PartDef("text_label", "Text Label", "TXT", PartCategory.METERS, emptyList(), defaultPrefix = "NOTE", widthCells = 4, heightCells = 2),
 
         // ---------- SPECIAL ----------
         PartDef("dc_motor", "DC Motor", "MTR", PartCategory.SPECIAL, twoPins("+", "-"), listOf(p("r", "Armature R", "\u03A9", 5.0, 0.5, 1000.0), p("ke", "Back-EMF Ke", "V/rad", 0.05, 0.001, 2.0)), "r", "M"),
-        PartDef("spark_gap", "Spark Gap", "GAP", PartCategory.SPECIAL, twoPins("1", "2"), listOf(p("v", "Break V", "V", 100.0, 10.0, 5000.0)), "v", "SG")
+        PartDef("spark_gap", "Spark Gap", "GAP", PartCategory.SPECIAL, twoPins("1", "2"), listOf(p("v", "Break V", "V", 100.0, 10.0, 5000.0)), "v", "SG"),
+        PartDef("sensor_pressure", "Pressure Sensor", "PRESS", PartCategory.SPECIAL, twoPinsVertical("OUT", "GND"), listOf(p("value", "Output", "V", 2.5, 0.0, 5.0)), "value", "S"),
+        PartDef("sensor_gyro", "Gyroscope Sensor", "GYRO", PartCategory.SPECIAL, twoPinsVertical("OUT", "GND"), listOf(p("value", "Output", "V", 2.5, 0.0, 5.0)), "value", "S"),
+        PartDef("sensor_light", "Light Sensor", "LIGHT", PartCategory.SPECIAL, twoPinsVertical("OUT", "GND"), listOf(p("value", "Output", "V", 2.5, 0.0, 5.0)), "value", "S"),
+        PartDef("sensor_magnetic", "Magnetic Field Sensor", "MAG", PartCategory.SPECIAL, twoPinsVertical("OUT", "GND"), listOf(p("value", "Output", "V", 2.5, 0.0, 5.0)), "value", "S"),
+        PartDef("sensor_proximity", "Proximity Sensor", "PROX", PartCategory.SPECIAL, twoPinsVertical("OUT", "GND"), listOf(p("value", "Output", "V", 0.0, 0.0, 5.0)), "value", "S"),
+        PartDef("sensor_temperature", "Temperature Sensor", "TEMP", PartCategory.SPECIAL, twoPinsVertical("OUT", "GND"), listOf(p("value", "Output", "V", 2.5, 0.0, 5.0)), "value", "S"),
+        PartDef("sensor_humidity", "Humidity Sensor", "HUM", PartCategory.SPECIAL, twoPinsVertical("OUT", "GND"), listOf(p("value", "Output", "V", 2.5, 0.0, 5.0)), "value", "S")
     )
 
     private val byType: Map<String, PartDef> = all.associateBy { it.type }
@@ -370,7 +387,7 @@ object PartCatalog {
         if (category == PartCategory.METERS) {
             // Show all meters together even though voltmeter/ammeter/probe live in BASIC for quick access.
             return listOfNotNull(
-                byType["voltmeter"], byType["ammeter"], byType["ohmmeter"], byType["probe"], byType["text_label"]
+                byType["voltmeter"], byType["ammeter"], byType["ohmmeter"], byType["frequency_meter"], byType["probe"], byType["text_label"]
             )
         }
         return all.filter { it.category == category }

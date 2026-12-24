@@ -38,7 +38,7 @@ class Simulator(private val circuit: LabCircuit) {
     private var solution: DoubleArray
     private var guess: DoubleArray
     private var nextGuess: DoubleArray
-    private var dt: Double = circuit.settings.timeStepSec.coerceIn(1e-9, 0.1)
+    private val dt: Double = circuit.settings.timeStepSec.coerceIn(1e-9, 0.1)
 
     var timeSec: Double = 0.0
         private set
@@ -110,63 +110,6 @@ class Simulator(private val circuit: LabCircuit) {
         lastError = validateCircuit()
     }
 
-    /** Update integration time step dynamically (1 ns to 0.1 s). */
-    fun setTimeStep(newDt: Double) {
-        if (newDt.isFinite()) dt = newDt.coerceIn(1e-9, 0.1)
-    }
-
-    fun currentTimeStep(): Double = dt
-
-    /** Shortest active AC/periodic source period in seconds, or Double.POSITIVE_INFINITY if DC only. */
-    fun shortestSourcePeriodSec(): Double {
-        var best = Double.POSITIVE_INFINITY
-        for (i in 0 until circuit.parts.size) {
-            val part = circuit.parts[i]
-            val f = when (part.type) {
-                "ac_source", "square_source", "triangle_source", "sawtooth_source", "pulse_source", "antenna" ->
-                    part.param("f", 1000.0)
-                "am_source", "fm_source" ->
-                    part.param("fc", 5000.0)
-                "wobbulator" ->
-                    part.param("fStop", 5000.0)
-                else -> 0.0
-            }
-            if (f > 0.0 && f.isFinite()) {
-                val period = 1.0 / f
-                if (period < best) best = period
-            }
-        }
-        return best
-    }
-
-    /** Carry time, step count, and reactive/digital device state from [previous] by matching part id. */
-    fun carryStateFrom(previous: Simulator) {
-        timeSec = previous.timeSec
-        stepCount = previous.stepCount
-        val saved = previous.exportDeviceStates()
-        importDeviceStates(saved)
-        // Warm-start solution vector for matching pinned nets so NR converges immediately.
-        val n = minOf(solution.size, previous.solution.size)
-        for (i in 0 until n) solution[i] = previous.solution[i]
-    }
-
-    fun exportDeviceStates(): Map<String, DoubleArray> {
-        val out = HashMap<String, DoubleArray>(devices.size)
-        for (i in 0 until devices.size) {
-            val d = devices[i]
-            d.exportState()?.let { out[d.partId] = it }
-        }
-        return out
-    }
-
-    fun importDeviceStates(states: Map<String, DoubleArray>) {
-        if (states.isEmpty()) return
-        for (i in 0 until devices.size) {
-            val d = devices[i]
-            states[d.partId]?.let { d.importState(it) }
-        }
-    }
-
     /** Advance simulation by [steps] time steps of [dt]. Stops immediately on error. */
     fun step(steps: Int = 1): Boolean {
         if (lastError != null) return false
@@ -175,21 +118,6 @@ class Simulator(private val circuit: LabCircuit) {
         }
         return true
     }
-
-    /** Advance simulation while calling [onStep] after every single solver step (zero-alloc). */
-    inline fun stepWithCallback(steps: Int, onStep: (Simulator) -> Unit): Boolean {
-        if (lastError != null) return false
-        var s = 0
-        while (s < steps) {
-            if (!stepSingle()) return false
-            onStep(this)
-            s++
-        }
-        return true
-    }
-
-    /** Public hook used by inline [stepWithCallback]. */
-    fun stepSingle(): Boolean = stepOnce()
 
     /** Advances exactly one time step [dt] with zero heap allocation. */
     private fun stepOnce(): Boolean {
@@ -273,10 +201,6 @@ class Simulator(private val circuit: LabCircuit) {
     }
 
     fun pinVoltage(partId: String, pin: Int): Double = nodeVoltage(netList.nodeOf(partId, pin))
-
-    fun netOfPin(partId: String, pin: Int): Int = netList.nodeOf(partId, pin)
-
-    fun wireNet(wireId: String): Int = netList.wireNodes[wireId] ?: -1
 
     fun partCurrent(partId: String): Double {
         for (i in 0 until devices.size) {

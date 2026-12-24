@@ -60,6 +60,22 @@ class LabAcTests {
     }
 
     @Test
+    fun frequencyMeterReadsOneKilohertzSource() {
+        var c = LabCircuit(settings = LabSettings(timeStepSec = 1e-5))
+        c = LabEditorOps.addPart(c, "ac_source", 0, 0, id = "V1", params = mapOf("amp" to 2.0, "f" to 1000.0)).first
+        c = LabEditorOps.addPart(c, "frequency_meter", 4, 0, id = "FM1").first
+        c = LabEditorOps.addPart(c, "ground", 0, 4, id = "GND").first
+        c = LabEditorOps.addWire(c, p("V1", 0), p("FM1", 0))
+        c = LabEditorOps.addWire(c, p("FM1", 1), p("V1", 1))
+        c = LabEditorOps.addWire(c, p("V1", 1), p("GND", 0))
+
+        val sim = Simulator(c)
+        assertTrue(sim.step(1500))
+        val readout = sim.partReadout("FM1") ?: ""
+        assertTrue("Expected a 1 kHz reading, got: $readout", readout.contains("1 kHz") || readout.contains("1.0 kHz"))
+    }
+
+    @Test
     fun experiment6_lcResonancePeaksNear1592Hz() {
         fun peakAt(freq: Double): Double {
             val dt = 5e-6

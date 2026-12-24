@@ -389,6 +389,21 @@ class SevenSegDisplayDevice(
     }
 }
 
+/** Fourteen independently driven alphanumeric display segments. */
+class FourteenSegDisplayDevice(
+    override val partId: String,
+    private val segmentPins: IntArray
+) : SimDevice {
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        segmentPins.forEach { mna.stampConductance(it, 0, 1e-6) }
+    }
+
+    override fun readout(sol: DoubleArray, time: Double, dt: Double): String {
+        val names = arrayOf("A", "B", "C", "D", "E", "F", "G1", "G2", "H", "I", "J", "K", "L", "M")
+        return names.indices.filter { isHigh(sol, segmentPins[it]) }.joinToString("").ifEmpty { "-" }
+    }
+}
+
 /** 8-LED bar graph display (pins 0..7). */
 class LedBarDevice(
     override val partId: String,
@@ -435,6 +450,7 @@ internal fun buildLogicDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? {
         "full_adder" -> FullAdderDevice(part.id, n(0), n(1), n(2), n(3), n(4))
         "bcd_7seg" -> BcdTo7SegDevice(part.id, intArrayOf(n(0), n(1), n(2), n(3)), intArrayOf(n(4), n(5), n(6), n(7), n(8), n(9), n(10)))
         "seven_seg" -> SevenSegDisplayDevice(part.id, intArrayOf(n(0), n(1), n(2), n(3), n(4), n(5), n(6)))
+        "fourteen_seg" -> FourteenSegDisplayDevice(part.id, IntArray(14) { n(it) })
         "led_bar" -> LedBarDevice(part.id, intArrayOf(n(0), n(1), n(2), n(3), n(4), n(5), n(6), n(7)))
         else -> null
     }

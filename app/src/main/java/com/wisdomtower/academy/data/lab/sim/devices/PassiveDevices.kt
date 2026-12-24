@@ -98,15 +98,6 @@ class CapacitorDevice(
         lastIeq = 0.0
     }
 
-    override fun exportState(): DoubleArray = doubleArrayOf(prevV, prevI)
-
-    override fun importState(state: DoubleArray) {
-        if (state.size >= 2) {
-            prevV = state[0]
-            prevI = state[1]
-        }
-    }
-
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = prevI
 }
 
@@ -163,15 +154,6 @@ class InductorDevice(
         prevI = 0.0
     }
 
-    override fun exportState(): DoubleArray = doubleArrayOf(prevV, prevI)
-
-    override fun importState(state: DoubleArray) {
-        if (state.size >= 2) {
-            prevV = state[0]
-            prevI = state[1]
-        }
-    }
-
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = prevI
 }
 
@@ -203,15 +185,6 @@ class BulbDevice(
         brightness = 0.0
     }
 
-    override fun exportState(): DoubleArray = doubleArrayOf(rEff, brightness)
-
-    override fun importState(state: DoubleArray) {
-        if (state.size >= 2) {
-            rEff = state[0].coerceAtLeast(1.0)
-            brightness = state[1].coerceIn(0.0, 1.0)
-        }
-    }
-
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
         return v / rEff
@@ -219,6 +192,33 @@ class BulbDevice(
 
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String =
         "${(brightness * 100.0).toInt()}%"
+}
+
+/** Electrical buzzer load with a visible ON/OFF readout above its drive threshold. */
+class BuzzerDevice(
+    override val partId: String,
+    private val n0: Int,
+    private val n1: Int,
+    private val resistance: Double,
+    private val threshold: Double
+) : SimDevice {
+    private val r = resistance.coerceIn(1.0, 1e6)
+
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        mna.stampConductance(n0, n1, 1.0 / r)
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
+        val v0 = if (n0 > 0 && n0 <= sol.size) sol[n0 - 1] else 0.0
+        val v1 = if (n1 > 0 && n1 <= sol.size) sol[n1 - 1] else 0.0
+        return (v0 - v1) / r
+    }
+
+    override fun readout(sol: DoubleArray, time: Double, dt: Double): String {
+        val v0 = if (n0 > 0 && n0 <= sol.size) sol[n0 - 1] else 0.0
+        val v1 = if (n1 > 0 && n1 <= sol.size) sol[n1 - 1] else 0.0
+        return if (kotlin.math.abs(v0 - v1) >= threshold) "ON" else "OFF"
+    }
 }
 
 /** Thermal fuse: trips permanently to open circuit (1e12 ohm) if I > rating for > 2 ms. */
@@ -250,15 +250,6 @@ class FuseDevice(
     override fun reset() {
         blown = false
         overheatSec = 0.0
-    }
-
-    override fun exportState(): DoubleArray = doubleArrayOf(if (blown) 1.0 else 0.0, overheatSec)
-
-    override fun importState(state: DoubleArray) {
-        if (state.size >= 2) {
-            blown = state[0] >= 0.5
-            overheatSec = state[1].coerceAtLeast(0.0)
-        }
     }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
@@ -330,12 +321,6 @@ class MemristorDevice(
         x = 0.5
     }
 
-    override fun exportState(): DoubleArray = doubleArrayOf(x)
-
-    override fun importState(state: DoubleArray) {
-        if (state.isNotEmpty()) x = state[0].coerceIn(0.0, 1.0)
-    }
-
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
         return v / rNow().coerceAtLeast(1.0)
@@ -385,6 +370,7 @@ internal fun buildPassiveDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice?
         "capacitor" -> CapacitorDevice(part.id, n0, n1, part.param("c", 1e-6))
         "inductor" -> InductorDevice(part.id, n0, n1, part.param("l", 1e-3), part.param("rs", 0.0))
         "bulb" -> BulbDevice(part.id, n0, n1, part.param("r", 20.0), part.param("v", 5.0))
+        "buzzer" -> BuzzerDevice(part.id, n0, n1, part.param("r", 32.0), part.param("v", 2.0))
         "fuse" -> FuseDevice(part.id, n0, n1, part.param("i", 1.0))
         "thermistor" -> {
             val t = part.param("temp", 25.0)
