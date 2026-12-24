@@ -3,24 +3,28 @@
 For the coding agent (Google AI Studio or any other). The owner is NOT a coder: do all code, config and docs yourself. Ask him only for things listed in "Owner's manual jobs", in simple words.
 Experiments, test values and logic IC list: `docs/VIRTUAL_LAB_CONTENT.md`.
 
-**The lab is a screen INSIDE the existing Wisdom Tower Academy app. Never create a separate or sample app, a new module, a web version, or a second app id. Do not change `applicationId` or add `applicationIdSuffix`.**
+## Owner's orders (these win over anything else in the repo)
+1. **Work nonstop, as far as you possibly can.** Do P0 to P12 in order without stopping to ask or report. Stop only when your capacity runs out or at P13.
+2. **Paid feature.** Needs at least one Electrical and Computer Engineering year package (any of Year 1 to 5). See section 5.
+3. **Full screen, cool, our app theme, circuit-board look.** See section 4.
+4. **Inside the existing app.** Never a separate or sample app, new module, web version or second app id. Do not change `applicationId` or add `applicationIdSuffix`.
 
-## 0. Before every session
-1. Work from the LATEST `main` on GitHub. Never push an old workspace copy over newer commits.
-2. Read this file, the content file, `AGENTS.md`. Then continue from the Progress log at the bottom.
-3. The AGENTS.md read limits (4 reads, 8 KB) and its "one small slice" rule are for a small free-tier assistant; they do not apply to lab work. All other AGENTS.md rules apply.
-4. **First run: do P0, P1, P2, P3 and P4 without stopping**, one commit each. P4 is the first version the owner can use. After P4, stop and report. Later runs: one phase at a time.
-5. If you cannot run a build yourself, write the code anyway and say it is not compiled. If you must stop early, say why and which phase is next.
+## 0. How to work
+1. Start from the LATEST `main` on GitHub. Never push an old workspace copy over newer commits.
+2. Read this file, the content file, `AGENTS.md`. Continue from the Progress log at the bottom.
+3. AGENTS.md read limits, "one small slice" and patch-script size rules are for a small free-tier assistant; they do not apply here. All its other rules apply.
+4. One commit per phase, pushed to GitHub. Keep `main` compiling. If you cannot run a build, review your code carefully, write "not compiled" in the log and continue.
+5. When you must stop, add the log line: what is done, what is next.
 
 ## 1. Hard rules
-- Native Kotlin + Compose Canvas. No new app dependencies. Offline. No Supabase, payment, access or release changes. Year 3 packages stay untouched.
+- Native Kotlin + Compose Canvas. No new app dependencies. Lab works offline. No Supabase, payment or release changes. The only access change allowed is the one read-only function in section 5. Year 3 packages and their selling stay untouched.
 - Never edit `MainActivity.kt` (CI restores it by script). Never touch `.env*`, keys, `google-services.json`. After an export, confirm `.env.example` was not blanked.
 - Public repo: no third-party app assets, icons, circuits, fonts, sounds or datasheet PDFs. Draw our own symbols. No GPL code.
 - A part appears in the palette only when it really simulates.
 - Never claim something builds or works without evidence.
 
 ## 2. Architecture
-Base: `app/src/main/java/com/wisdomtower/academy/`. New files only, one job each, about 300 lines max.
+Base: `app/src/main/java/com/wisdomtower/academy/`. One job per file, about 300 lines max.
 
 `data/lab/` (pure Kotlin, no `android.*` or `org.json`):
 - `model/`: `LabPart(id, type, x, y, rotation, params: Map<String, Double>)`, `Wire(from, to)` between `PinRef(partId, pin)` or junctions, `LabCircuit(parts, wires, settings)`
@@ -31,7 +35,7 @@ Base: `app/src/main/java/com/wisdomtower/academy/`. New files only, one job each
 - `sim/Simulator.kt`: `step()`, node voltages, part currents, `LabError`
 - `sim/devices/`: one file per family
 
-`ui/lab/`: `LabScreen`, `LabViewModel` (or state holder matching app style), `LabCanvas`, `LabSymbols`, `LabPalette`, `LabInspector`, `LabSettingsSheet`, `LabScope`, `LabStore`, `LabExperiments`.
+`ui/lab/`: `LabActivity`, `LabScreen`, `LabViewModel`, `LabCanvas`, `LabBoard`, `LabSymbols`, `LabPalette`, `LabInspector`, `LabSettingsSheet`, `LabScope`, `LabStore`, `LabExperiments`.
 
 ## 3. Engine spec
 - Modified Nodal Analysis. Extra unknown current for each voltage source, inductor or op-amp output as needed.
@@ -42,33 +46,48 @@ Base: `app/src/main/java/com/wisdomtower/academy/`. New files only, one job each
 - Default dt 5 us; user can change it. Run on `Dispatchers.Default`; publish a UI snapshot about 30 times per second. Stop when the screen leaves or app is backgrounded.
 - Errors shown in plain words: "Add a ground", "Voltage source is short-circuited", "This circuit cannot be solved". No crashes, no NaN on screen.
 
-## 4. Screen spec
-Use the app's Wisdom theme (Day, Night, Transparent), respect display size and reduce-motion.
-- Full-screen dotted grid with pan and pinch zoom. Parts and wires snap to grid.
+## 4. Look and screen
+**Full screen:** `LabActivity` (declared in the manifest, same app), edge to edge, system bars hidden (swipe to show), no app top bar or bottom nav. Respect the notch with insets. Rotation keeps the circuit.
+
+**Theme:** wrap in the app's theme and follow Day, Night, Transparent: `WisdomColors`, `WisdomCyan` accent, glass panels (`wisdomGlass` / `WisdomGlassCard`), app fonts, haptics, display size, reduce-motion.
+
+**Circuit-board look** (drawn by us in `LabBoard`): PCB background with faint copper traces, solder pads and vias over the grid; very subtle so parts stay readable; wires look like glowing traces; current shown as moving dots; small power-on animation when Run is pressed (none with reduce-motion). Day theme uses a light board.
+
+- Pan and pinch zoom. Parts and wires snap to grid.
 - Add button opens a palette: categories, search, two columns of symbol + name.
 - Tap palette item: placed at screen centre. Drag moves. Tap selects: rotate, delete, duplicate, edit value (number + unit: p n u m k M).
 - Wiring: tap a pin, then tap another pin or a wire (makes a junction).
 - Buttons: run/pause, reset, undo, redo, back.
 - Settings: show voltage, current dots, labels, values; IEC symbols; time step; simulation speed; current speed.
-- Voltage colouring on wires: positive, zero, negative clearly different.
-- Scope: pick a node or part, trace on top, shows RMS, peak-to-peak, min, max, average; time and volt scale; close and hide.
+- Wire colour shows positive, zero, negative voltage.
+- Scope: pick a node or part, trace on top, RMS, peak-to-peak, min, max, average; time and volt scale; close and hide.
 - Save, open, rename, delete circuits on the phone (JSON with a `version` field). Ask before discarding unsaved work.
 
-## 5. Entry point
-- `ui/games/GameHubScreen.kt`, `CourseStep`: show a "Virtual Lab" `OpenCard` in the same grid as the course card, only when `packageList` has an ECE package (`eceYearOf(pkg) != null`). Add an `onOpenLab: () -> Unit` parameter to `GameHubScreen` and pass it down.
-- Card picture: reuse `eceYearCover(year)` until the owner gives artwork.
-- `ui/games/GameTabScreen.kt`: add `labOpen` state (`rememberSaveable`), show `LabScreen` when true, include it in `BackHandler`.
-- Free for all ECE students (owner may change later). No package check.
-- Check that the app's bottom bar does not cover lab buttons. If hiding it needs `MainActivity.kt`, keep the bar and pad instead.
+## 5. Entry point and paid lock
+**Card:** `ui/games/GameHubScreen.kt`, `CourseStep`: "Virtual Lab" `OpenCard` in the same grid as the course card, shown when `packageList` has an ECE package (`eceYearOf(pkg) != null`). Use `eceYearCover(year)` as picture until the owner gives artwork. Label it "Package required" when locked. Pass an `onOpenLab` callback to `ui/games/GameTabScreen.kt`.
+
+**Who can open:** signed in AND owns any ECE Year 1-5 package (either semester counts, Year 3 too), or `__all__`. Do NOT use `CourseAccess.owned` from `staticAccess`: it opens everything when enforcement is off. Add to `data/content/ContentAccess.kt`, changing nothing else there:
+```kotlin
+suspend fun ownsAnyEce(signedIn: Boolean): Boolean {
+    if (!signedIn) return false
+    val access = liveAccess(true) ?: return false
+    return access.packages.any { it == ALL_PACKAGES || it.startsWith("ece-y") }
+}
+```
+It reuses the saved answer offline.
+
+**Locked tap:** open the same `PaidPurchaseScreen` that locked games use, for the student's own ECE year package (see how `GameTabScreen` and `rememberPaidOfferForScope` do it; read `PaidCheckoutOffer.kt`, do not invent scope paths or prices). No offer (Play build or no price): show "Package required" text, no price. After a purchase or grant the lab opens without reinstalling.
+
+**Check again** inside `LabActivity`; close it if not owned. Add "Virtual Lab" to the ECE bullet on the purchase screen ONLY after P4 works.
 
 ## 6. Phases
 | Phase | Build | Done when |
 |---|---|---|
-| P0 | `.github/workflows/lab-check.yml`: on push touching `app/**` and manual. Copy the steps of `build-apk.yml` (MainActivity restore, JDK, google-services, Android SDK, signing from the same secrets, Gradle, icons); run `testDebugUnitTest assembleRelease -PpaidUi=true`; upload the signed APK as an artifact, and the log. **No GitHub Release step.** | Workflow file added |
+| P0 | `.github/workflows/lab-check.yml`: on push touching `app/**` and manual. Copy the steps of `build-apk.yml` (MainActivity restore, JDK, google-services, Android SDK, signing from the same secrets, Gradle, icons); run `testDebugUnitTest assembleRelease -PpaidUi=true`; upload the signed APK as an artifact, and the log. No GitHub Release step. | Workflow added |
 | P1 | Model, nodes, matrix, ground, wire, resistor, DC source, current source + unit tests | Experiments 1-3 pass |
 | P2 | C, L, AC, square, triangle, sawtooth, pulse + tests | Experiments 4-6 pass |
-| P3 | Canvas, symbols, place/move/rotate/delete/wire, pan/zoom | Compiles; model operations tested |
-| P4 | LabScreen, palette, inspector, run/pause/reset, lab card (section 5) | **Owner can build experiment 2 on his phone** |
+| P3 | Board background, canvas, symbols, place/move/rotate/delete/wire, pan/zoom | Model operations tested |
+| P4 | LabActivity, palette, inspector, run/pause/reset, card and paid lock (section 5) | Experiment 2 buildable on a phone; locked for non-owners |
 | P5 | Voltmeter, ammeter, ohmmeter, probe, text label, scope | RC filter trace and readings correct |
 | P6 | Save/open, undo/redo, ready experiments menu, settings | Circuit survives app restart |
 | P7 | SPST, SPDT, push switch, diode, LED, Zener, Schottky, bulb, fuse, potentiometer, diode bridge | Experiment 7 passes |
@@ -76,21 +95,21 @@ Use the app's Wisdom theme (Day, Night, Transparent), respect display size and r
 | P9 | Gates (2 and 4 input), NOT, logic in/out, D/JK/T flip-flops, latch, counter, SIPO, PISO, mux, demux, adder, 7-segment + decoder, LED bar | Experiment 11 passes |
 | P10 | VCVS, VCCS, CCVS, CCCS, transformers, relay, other switches, rail, DC motor | Tests per part |
 | P11 | ADC, DAC, Schmitt triggers, 78xx, AMS1117, TL431, AD633, monostable, 7400 and 4000 ICs (verify each pinout with the manufacturer datasheet) | Tests per family |
-| P12 | Remaining: noise, AM, FM, wobbulator, solar cell, thermistor, photoresistor, varistor, memristor, special diodes/thyristors, triode, darlingtons, optocoupler, crystal, antenna, spark gap, extra displays | Tests per part |
-| P13 | Phone sensors, microphone, buzzer/audio, script block. **Ask owner first** (permissions, Play policy). | Owner approves |
+| P12 | Noise, AM, FM, wobbulator, solar cell, thermistor, photoresistor, varistor, memristor, special diodes/thyristors, triode, darlingtons, optocoupler, crystal, antenna, spark gap, extra displays | Tests per part |
+| P13 | Phone sensors, microphone, buzzer/audio, script block. **Stop and ask owner** (permissions, Play policy). | Owner approves |
 
 Unit tests live in `app/src/test/java/com/wisdomtower/academy/lab/`. If JUnit is missing, adding it as `testImplementation` only is allowed. Allow 1% tolerance for transient results.
 
 ## 7. Quality bar
 - Smooth on a 2 GB RAM phone with 50 parts; no allocation inside the per-step solve loop.
-- Touch targets at least 48 dp. No work on the main thread. Rotation keeps the circuit.
+- Touch targets at least 48 dp. No simulation on the main thread.
 
 ## 8. Owner's manual jobs
-1. Give the agent the latest repo and the start instruction; export/push its commits to GitHub.
+1. Give the agent the latest repo and the start instruction; make sure its commits reach GitHub.
 2. GitHub > Actions > Lab check. If red, send the agent the first error line or the log.
-3. From P4: download the APK from the green Lab check run and install it over the current app (same app, same signature). Try the listed experiment; send screenshots of problems.
-4. Before students get it: bump version, run "Build Release APK" (it publishes to GitHub Releases, and replaces the APK if the version was not bumped). Check whether the in-app update table `app_versions` needs a row.
-5. Decide: keep free or make paid; optional card artwork (your own or licensed).
+3. Download the APK from the green run and install it over the current app. Try: an account with an ECE package (opens) and one without (locked). Send screenshots of problems.
+4. Before students get it: bump version, run "Build Release APK" (publishes to GitHub Releases; replaces the APK if the version was not bumped). Check whether `app_versions` needs a row.
+5. Optional: card artwork (your own or licensed).
 
 ## Progress log
 Agent: after each phase add one line: phase, date, commit, build result, what is next.
