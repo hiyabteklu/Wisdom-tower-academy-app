@@ -27,7 +27,12 @@ object ManualInstruments {
                 ManualCallout(4, 0.72f, 0.76f, "Trigger & Mode Controls", "Level, Rising/Falling edge, Auto/Normal/Single mode, plus Run/Stop and Single arm."),
                 ManualCallout(5, 0.25f, 0.85f, "Measurement Readout Strip", "Live whole-cycle RMS, Peak-to-Peak, Min, Max, Average, and Frequency for the active channel.")
             ),
-            formulas = listOf("V_pp = V_max - V_min", "V_rms(sine) = V_pk / √2 ≈ 0.707 V_pk", "f = 1 / T", "Δt = (squares) × (T/div)"),
+            formulas = listOf(
+                "\$\$V_{\\text{pp}} = V_{\\max} - V_{\\min}\$\$",
+                "\$\$V_{\\text{rms}}(\\text{sine}) = \\frac{V_{\\text{pk}}}{\\sqrt{2}} \\approx 0.707\\,V_{\\text{pk}}\$\$",
+                "\$\$f = \\frac{1}{T}\$\$",
+                "\$\$\\Delta t = (\\text{divisions}) \\times (T/\\text{div})\$\$"
+            ),
             workedExample = "On a 2 V peak, 1 kHz sine wave: set 2 V/div and 500 µs/div. Height spans 2 squares = 4 V_pp. One cycle spans 2 squares = 1 ms = 1 kHz. Readout confirms RMS = 1.41 V, Avg = 0 V.",
             mistakes = listOf("Leaving ground disconnected (flat 0 V line).", "Setting T/div far too wide so cycles blur into a solid band.", "Using Auto mode when trying to capture a one-shot transient (use Single)."),
             tryExampleId = "rc_lowpass"
@@ -51,7 +56,12 @@ object ManualInstruments {
                 ManualCallout(2, 0.25f, 0.56f, "Negative Peak (−2 V)", "1 square below center → total height is 4 V peak-to-peak."),
                 ManualCallout(3, 0.45f, 0.40f, "One Full Period (1 ms)", "2 horizontal squares × 500 µs/div = 1 ms → f = 1 kHz.")
             ),
-            formulas = listOf("V_pp = 2 × V_pk = 4.00 V", "V_rms = V_pk / 1.414 = 1.41 V", "f = 1 / 0.001 s = 1.00 kHz", "V_avg = 0.00 V"),
+            formulas = listOf(
+                "\$\$V_{\\text{pp}} = 2\\,V_{\\text{pk}} = 4.00\\,\\text{V}\$\$",
+                "\$\$V_{\\text{rms}} = \\frac{V_{\\text{pk}}}{\\sqrt{2}} = 1.41\\,\\text{V}\$\$",
+                "\$\$f = \\frac{1}{0.001\\,\\text{s}} = 1.00\\,\\text{kHz}\$\$",
+                "\$\$V_{\\text{avg}} = 0.00\\,\\text{V}\$\$"
+            ),
             workedExample = "If flat at 0 V: check that ground and resistor pins are connected. If clipped off top/bottom: raise V/div. If squeezed tight: lower T/div.",
             mistakes = listOf("Reading peak-to-peak (4 V) as peak (2 V).", "Mistaking RMS (1.41 V) for amplitude (2 V)."),
             tryExampleId = "rc_lowpass"
@@ -74,7 +84,10 @@ object ManualInstruments {
                 ManualCallout(3, 0.32f, 0.72f, "Amplitude & Freq Knobs", "Tap to step or drag to adjust smoothly without stopping simulation."),
                 ManualCallout(4, 0.76f, 0.76f, "Output ON/OFF", "Disconnects or enables the generator drive cleanly.")
             ),
-            formulas = listOf("T = 1 / f", "ω = 2πf (rad/s)"),
+            formulas = listOf(
+                "\$\$T = \\frac{1}{f}\$\$",
+                "\$\$\\omega = 2\\pi f\\;(\\text{rad/s})\$\$"
+            ),
             workedExample = "On the RC low-pass circuit (1 kΩ, 100 nF), sweeping from 100 Hz to 1.59 kHz drops output amplitude to 70.7% (−3 dB).",
             mistakes = listOf("Leaving Output OFF while wondering why the circuit reads zero."),
             tryExampleId = "rc_lowpass"
@@ -94,7 +107,11 @@ object ManualInstruments {
                 ManualCallout(1, 0.50f, 0.26f, "Digital Readout", "Auto-ranged SI display (mV, V, µA, mA, Ω, kΩ)."),
                 ManualCallout(2, 0.50f, 0.66f, "Mode Dial (V / A / Ω)", "Tap any mode button to switch measurement function.")
             ),
-            formulas = listOf("V = V(+) - V(-)", "I = (V(+) - V(-)) / R", "R = |V / I|"),
+            formulas = listOf(
+                "\$\$V = V_{(+)} - V_{(-)}\$\$",
+                "\$\$I = \\frac{V_{(+)} - V_{(-)}}{R}\$\$",
+                "\$\$R = \\left|\\frac{V}{I}\\right|\$\$"
+            ),
             workedExample = "On the 10 V voltage divider, selecting the lower 1 kΩ resistor reads V = 5.00 V, I = 5.00 mA, R = 1.00 kΩ.",
             mistakes = listOf("Reading Ω on a nonlinear diode or active source expecting a fixed resistance."),
             tryExampleId = "voltage_divider"
@@ -117,7 +134,10 @@ object ManualInstruments {
                 ManualCallout(2, 0.58f, 0.45f, "Junction Node", "Solid dot renders only where 3 or more wires join."),
                 ManualCallout(3, 0.78f, 0.68f, "Hop Arc Crossing", "Two wires passing without a junction hop cleanly without shorting.")
             ),
-            formulas = listOf("Σ I_node = 0 (KCL)", "V_GND = 0 V reference"),
+            formulas = listOf(
+                "\$\$\\sum I_{\\text{node}} = 0\\;(\\text{KCL})\$\$",
+                "\$\$V_{\\text{GND}} = 0\\,\\text{V}\$\$"
+            ),
             workedExample = "Always place at least one Ground symbol on your negative return before running the simulator.",
             mistakes = listOf("Assuming crossing wires join automatically without placing a junction dot."),
             tryExampleId = "parallel_currents"

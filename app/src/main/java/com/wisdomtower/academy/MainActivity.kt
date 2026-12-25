@@ -183,7 +183,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -1039,7 +1039,7 @@ class MainActivity : ComponentActivity() {
 sealed class BottomNavItem(val title: String, val icon: ImageVector, val url: String) {
     object Home : BottomNavItem("Home", Icons.Filled.Home, "https://www.wisdom-tower-academy.live/")
     object Learning : BottomNavItem("Learning", Icons.AutoMirrored.Filled.MenuBook, "https://www.wisdom-tower-academy.live/learning")
-    object Packages : BottomNavItem("Lab", Icons.Filled.Science, "https://www.wisdom-tower-academy.live/packages")
+    object Packages : BottomNavItem("Lab", Icons.Filled.Lightbulb, "https://www.wisdom-tower-academy.live/packages")
     object Account : BottomNavItem("Profile", Icons.Filled.Person, "https://www.wisdom-tower-academy.live/account")
     object Settings : BottomNavItem("Settings", Icons.Filled.Settings, "https://www.wisdom-tower-academy.live/settings")
 }

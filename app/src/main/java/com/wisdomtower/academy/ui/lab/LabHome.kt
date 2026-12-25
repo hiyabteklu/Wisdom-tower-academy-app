@@ -4,21 +4,33 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,10 +44,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.lab.LabJsonCodec
@@ -44,15 +56,19 @@ import com.wisdomtower.academy.data.lab.manual.InstrumentManual
 import com.wisdomtower.academy.data.lab.manual.LabManualCatalog
 import com.wisdomtower.academy.data.lab.manual.ManualEntry
 import com.wisdomtower.academy.data.lab.model.LabCircuit
-import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.OutfitFontFamily
+import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
-import com.wisdomtower.academy.ui.theme.WisdomInk
-import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomPillBar
+import com.wisdomtower.academy.ui.theme.WisdomPillItem
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 
-private val tabs = listOf("Instruments", "Components", "Simulate", "Examples")
-
-/** Lab home screen: Instruments & Components manuals (with real drawn symbols), Simulate (saved files), and 18 worked Examples. */
+/**
+ * Lab Library screen (V3):
+ * Uses the same floating WisdomPillBar with Instruments, Parts, My circuits, Examples.
+ * Back returns to the board. Example cards show ONLY title, goal, Read, and Open circuit.
+ */
 @Composable
 fun LabHome(
     vm: LabViewModel,
@@ -60,6 +76,7 @@ fun LabHome(
     onExit: () -> Unit,
     onOpenComponentManual: (ManualEntry) -> Unit = {},
     onOpenInstrumentManual: (InstrumentManual) -> Unit = {},
+    onOpenExampleDoc: (LabExperiment) -> Unit = {},
     initialTab: Int = 2
 ) {
     val context = LocalContext.current
@@ -68,9 +85,8 @@ fun LabHome(
     val circuit by vm.circuit.collectAsState()
     val palette = currentLabPalette()
 
-    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var compQuery by rememberSaveable { mutableStateOf("") }
-    var expandedExample by remember { mutableStateOf<String?>(null) }
     var sortByName by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var pendingOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -82,7 +98,6 @@ fun LabHome(
         val list = LabStore.list(context)
         if (sortByName) list.sortedBy { it.name.lowercase() } else list
     }
-
     val filteredManuals = remember(compQuery) {
         LabManualCatalog.searchComponents(compQuery)
     }
@@ -97,27 +112,44 @@ fun LabHome(
 
     BackHandler(onBack = onExit)
 
+    val pillItems = listOf(
+        WisdomPillItem("Instruments", Icons.Filled.Tune),
+        WisdomPillItem("Parts", Icons.Filled.Build),
+        WisdomPillItem("My circuits", Icons.Filled.FolderOpen),
+        WisdomPillItem("Examples", Icons.AutoMirrored.Filled.MenuBook)
+    )
+
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .displayCutoutPadding()
+            .windowInsetsPadding(WindowInsets.statusBars)
     ) {
+        // Academy-style top bar
         Row(
-            Modifier.fillMaxWidth().background(WisdomPopupFill).padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .height(52.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(WisdomPopupFill)
+                .border(1.dp, WisdomGlassBorder, RoundedCornerShape(16.dp))
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onExit) { Text("\u2190", color = WisdomCyan, fontSize = 22.sp) }
+            IconButton(onClick = onExit) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LabColors.title)
+            }
             Text(
-                "Wisdom Tower Lab",
-                color = WisdomInk,
+                text = "Lab Library",
+                color = LabColors.title,
+                fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
             )
             if (tab == 2) {
                 TextButton(onClick = { sortByName = !sortByName }) {
-                    Text(if (sortByName) "A-Z" else "Sort", color = WisdomCyan)
+                    Text(if (sortByName) "A-Z" else "Sort", color = LabColors.blue, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -126,7 +158,8 @@ fun LabHome(
             OutlinedTextField(
                 value = compQuery,
                 onValueChange = { compQuery = it },
-                placeholder = { Text("Search component manuals...", color = WisdomMuted, fontSize = 13.sp) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = LabColors.secondary) },
+                placeholder = { Text("Search part manuals", color = LabColors.secondary, fontSize = 13.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
             )
@@ -139,10 +172,11 @@ fun LabHome(
             item { Spacer(Modifier.height(2.dp)) }
             when (tab) {
                 0 -> items(LabManualCatalog.allInstruments, key = { it.id }) { manual ->
-                    InfoCard(manual.title, manual.summary) {
+                    LibraryInfoCard(manual.title, manual.summary) {
                         onOpenInstrumentManual(manual)
                     }
                 }
+
                 1 -> items(filteredManuals, key = { it.partType }) { entry ->
                     val def = PartCatalog.get(entry.partType)
                     WisdomGlassCard(
@@ -154,42 +188,52 @@ fun LabHome(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Canvas(modifier = Modifier.size(width = 58.dp, height = 38.dp)) {
+                            Canvas(modifier = Modifier.size(width = 56.dp, height = 36.dp)) {
                                 val unit = minOf(
                                     size.width / maxOf(def?.widthCells ?: 4, 4).toFloat(),
                                     size.height / maxOf(def?.heightCells ?: 3, 3).toFloat()
-                                ).coerceIn(7f, 14f)
+                                ).coerceIn(7f, 13f)
                                 withTransform({ translate(size.width * 0.5f, size.height * 0.5f) }) {
                                     drawPartSymbol(
                                         type = entry.partType,
                                         unit = unit,
                                         strokeColor = palette.symbolStroke,
                                         fillColor = palette.symbolFill,
-                                        accentColor = palette.selectionAccent,
+                                        accentColor = palette.primaryGold,
                                         iec = circuit.settings.iecSymbols
                                     )
                                 }
                             }
                             Column(Modifier.weight(1f)) {
-                                Text(entry.title, color = WisdomInk, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Text(entry.family + " \u2022 " + entry.definition, color = WisdomMuted, fontSize = 12.sp, maxLines = 2)
+                                Text(
+                                    entry.title,
+                                    color = LabColors.title,
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    "${entry.family}  -  ${entry.definition}",
+                                    color = LabColors.secondary,
+                                    fontFamily = PlusJakartaSansFontFamily,
+                                    fontSize = 12.sp,
+                                    maxLines = 2
+                                )
                             }
                         }
                     }
                 }
+
                 2 -> {
                     item {
-                        InfoCard("+ New circuit", "Start with an empty board and live instruments.") {
-                            if (!canEdit) {
-                                vm.requestEditLocked()
-                            } else {
-                                open(LabCircuit(name = "Untitled circuit"), null)
-                            }
+                        LibraryInfoCard("New circuit", "Start with an empty board.") {
+                            if (!canEdit) vm.requestEditLocked()
+                            else open(LabCircuit(name = "Untitled circuit"), null)
                         }
                     }
                     if (unsaved) {
                         item {
-                            InfoCard("Continue current circuit", "It has changes you have not saved.", onClick = onOpenBoard)
+                            LibraryInfoCard("Continue current circuit", "You have unsaved changes.", onClick = onOpenBoard)
                         }
                     }
                     items(saved, key = { it.fileName }) { entry ->
@@ -198,16 +242,17 @@ fun LabHome(
                             Column(Modifier.padding(12.dp)) {
                                 Text(
                                     entry.name,
-                                    color = WisdomCyan,
+                                    color = LabColors.blue,
+                                    fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
+                                    fontSize = 16.sp,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { load()?.let { open(it, entry.fileName) } }
-                                        .padding(vertical = 10.dp)
+                                        .padding(vertical = 8.dp)
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Action("Share") {
+                                    TextAction("Share") {
                                         load()?.let {
                                             val send = Intent(Intent.ACTION_SEND)
                                                 .setType("text/plain")
@@ -215,88 +260,84 @@ fun LabHome(
                                             context.startActivity(Intent.createChooser(send, "Share circuit"))
                                         }
                                     }
-                                    Action("Copy") {
-                                        if (!canEdit) {
-                                            vm.requestEditLocked()
-                                        } else {
-                                            load()?.let {
-                                                LabStore.save(context, it.copy(name = it.name + " copy"), null)
-                                                refresh++
-                                            }
+                                    TextAction("Copy") {
+                                        if (!canEdit) vm.requestEditLocked()
+                                        else load()?.let {
+                                            LabStore.save(context, it.copy(name = it.name + " copy"), null)
+                                            refresh++
                                         }
                                     }
-                                    Action("Rename") {
-                                        if (!canEdit) {
-                                            vm.requestEditLocked()
-                                        } else {
+                                    TextAction("Rename") {
+                                        if (!canEdit) vm.requestEditLocked()
+                                        else {
                                             newName = entry.name
                                             renaming = entry.fileName
                                         }
                                     }
-                                    Action("Delete") {
-                                        if (!canEdit) {
-                                            vm.requestEditLocked()
-                                        } else {
-                                            deleting = entry.fileName
-                                        }
+                                    TextAction("Delete", color = LabColors.error) {
+                                        if (!canEdit) vm.requestEditLocked()
+                                        else deleting = entry.fileName
                                     }
                                 }
                             }
                         }
                     }
                 }
+
+                // Example cards show ONLY title, goal, Read, and Open circuit (theory & Q/A live in LabDocScreen)
                 else -> items(LabExperiments.all, key = { it.id }) { example ->
-                    val expanded = expandedExample == example.id
                     WisdomGlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(example.title, color = WisdomInk, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(example.goal, color = WisdomMuted, fontSize = 12.sp)
-                            Text("Expected: ${example.expected}", color = WisdomCyan, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            if (expanded) {
-                                Spacer(Modifier.height(4.dp))
-                                Text("Theory: ${example.theory}", color = WisdomInk, fontSize = 12.sp)
-                                Text("Readings: ${example.instrumentReadings}", color = WisdomMuted, fontSize = 12.sp)
-                                Text("Check Q: ${example.question}", color = WisdomInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("A: ${example.answer}", color = WisdomMuted, fontSize = 12.sp)
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Action(if (expanded) "Hide details" else "Details & Q/A") {
-                                    expandedExample = if (expanded) null else example.id
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                example.title,
+                                color = LabColors.title,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                            Text(
+                                example.goal,
+                                color = LabColors.secondary,
+                                fontFamily = PlusJakartaSansFontFamily,
+                                fontSize = 13.sp
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(onClick = { onOpenExampleDoc(example) }) {
+                                    Text("Read", color = LabColors.blue, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 }
                                 TextButton(onClick = { open(example.build(), null, example) }) {
-                                    Text("Open circuit", color = WisdomCyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Open circuit", color = LabColors.gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                             }
                         }
                     }
                 }
             }
-            item { Spacer(Modifier.height(4.dp)) }
+            item { Spacer(Modifier.height(8.dp)) }
         }
 
-        Row(Modifier.fillMaxWidth().background(WisdomPopupFill)) {
-            tabs.forEachIndexed { index, label ->
-                Text(
-                    label,
-                    color = if (tab == index) WisdomCyan else WisdomMuted,
-                    fontWeight = if (tab == index) FontWeight.Bold else FontWeight.Normal,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f).clickable { tab = index }.padding(vertical = 18.dp)
-                )
-            }
-        }
+        WisdomPillBar(
+            items = pillItems,
+            selectedIndex = tab,
+            onItemSelected = { tab = it },
+            selectionAccent = LabColors.blue,
+            primaryFill = LabColors.gold,
+            primaryContentColor = LabColors.onGold
+        )
     }
 
     pendingOpen?.let { action ->
-        Confirm("Discard unsaved changes?", "Discard", onDismiss = { pendingOpen = null }) {
+        ConfirmDialog("Discard unsaved changes?", "Discard", onDismiss = { pendingOpen = null }) {
             pendingOpen = null
             action()
         }
     }
     deleting?.let { file ->
-        Confirm("Delete this circuit?", "Delete", onDismiss = { deleting = null }) {
+        ConfirmDialog("Delete this circuit?", "Delete", onDismiss = { deleting = null }) {
             LabStore.delete(context, file)
             deleting = null
             refresh++
@@ -305,42 +346,47 @@ fun LabHome(
     renaming?.let { file ->
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Rename circuit") },
+            title = { Text("Rename circuit", color = LabColors.title, fontFamily = OutfitFontFamily) },
             text = { OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     if (newName.isNotBlank()) LabStore.rename(context, file, newName.trim())
                     renaming = null
                     refresh++
-                }) { Text("Save") }
+                }) { Text("Save", color = LabColors.gold, fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(onClick = { renaming = null }) { Text("Cancel", color = LabColors.secondary) }
+            }
         )
     }
 }
 
 @Composable
-private fun InfoCard(title: String, body: String, onClick: (() -> Unit)? = null) {
-    val base = Modifier.fillMaxWidth()
-    WisdomGlassCard(modifier = if (onClick != null) base.clickable(onClick = onClick) else base) {
+private fun LibraryInfoCard(title: String, body: String, onClick: (() -> Unit)? = null) {
+    WisdomGlassCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
         Column(Modifier.padding(14.dp)) {
-            Text(title, color = WisdomInk, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text(body, color = WisdomMuted, fontSize = 13.sp)
+            Text(title, color = LabColors.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(body, color = LabColors.secondary, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp)
         }
     }
 }
 
 @Composable
-private fun Action(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) { Text(label, color = WisdomInk, fontSize = 13.sp) }
+private fun TextAction(
+    label: String,
+    color: androidx.compose.ui.graphics.Color = LabColors.body,
+    onClick: () -> Unit
+) {
+    TextButton(onClick = onClick) { Text(label, color = color, fontSize = 13.sp) }
 }
 
 @Composable
-private fun Confirm(title: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) {
+private fun ConfirmDialog(title: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        confirmButton = { TextButton(onClick = onYes) { Text(yes) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        title = { Text(title, color = LabColors.title, fontFamily = OutfitFontFamily) },
+        confirmButton = { TextButton(onClick = onYes) { Text(yes, color = LabColors.error) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = LabColors.secondary) } }
     )
 }

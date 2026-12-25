@@ -13,53 +13,88 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.wisdomtower.academy.data.lab.LabEditorOps
+import com.wisdomtower.academy.data.lab.LabNet
+import com.wisdomtower.academy.data.lab.LabNets
 import com.wisdomtower.academy.data.lab.NodeBuilder
 import com.wisdomtower.academy.data.lab.PartCatalog
 import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.model.LabPart
 import com.wisdomtower.academy.data.lab.model.PinRef
+import com.wisdomtower.academy.data.lab.model.Wire
 import com.wisdomtower.academy.data.lab.model.formatEngineering
 import com.wisdomtower.academy.data.lab.model.pinGridPos
+import com.wisdomtower.academy.data.lab.route.GridPoint
 import com.wisdomtower.academy.data.lab.route.WireRouter
-import com.wisdomtower.academy.data.lab.scope.LabScopeEngine
 import com.wisdomtower.academy.data.lab.scope.ScopeConfig
 import com.wisdomtower.academy.data.lab.sim.LabSnapshot
-import com.wisdomtower.academy.ui.theme.LocalReduceMotion
+import com.wisdomtower.academy.data.lab.view.BoardViewport
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.roundToInt
 
+private sealed class GestureTarget {
+    data class Pin(val ref: PinRef) : GestureTarget()
+    data class WireEnd(val wireId: String, val isFromEnd: Boolean) : GestureTarget()
+    data class Part(val partId: String) : GestureTarget()
+    data class WireHit(val wireId: String, val gx: Int, val gy: Int) : GestureTarget()
+    data object Empty : GestureTarget()
+}
+
+private data class LiveWireDrag(
+    val fromPin: PinRef,
+    val curScreenX: Float,
+    val curScreenY: Float,
+    val snapPin: PinRef?
+)
+
+private data class LiveWireEndDrag(
+    val wireId: String,
+    val isFromEnd: Boolean,
+    val fixedPin: PinRef,
+    val curScreenX: Float,
+    val curScreenY: Float,
+    val snapPin: PinRef?
+)
+
+private const val LONG_PRESS_MS = 450L
+private const val DOUBLE_TAP_MS = 320L
+
 /**
- * Pure top-view interactive Virtual Lab schematic canvas (zero 3D skew/tilt):
- *  - Smooth pinch zoom around fingers midpoint, 2-finger pan, single-finger pan & fling.
- *  - On-board benchtop Oscilloscope (with draggable rotary knobs & dual-end coaxial probes),
- *    Function Generator, and Multimeter live ABOVE the circuit.
- *  - Realistic 3D-shaded cylindrical insulated jumper wires with PVC colors, drop shadows,
- *    specular highlight sheen, stripped metallic end ferrules, and hop-arc crossings.
- *  - Symbol-only highlight when a component is selected (NO box drawn around it!).
- *  - Solid junction dot rendered ONLY where 3+ wires meet.
+ * Pure top-down Virtual Lab canvas (V3):
+ *  - Plain bounded board with rounded edge & quiet dot grid (zero decorative PCB traces/vias).
+ *  - Zero on-board instruments (scope, generator, meter live in sheets). Probes stay as small channel tags.
+ *  - All camera math owned by [BoardViewport]. Zero fling / glide.
+ *  - Single gesture handler in priority order: Pin -> Selected wire end -> Part body -> Wire -> Empty.
+ *  - Flat 2.5 dp round-corner wires routed via [WireRouter], junction dots at degree >= 3, hop arcs on crossings.
+ *  - Net highlighting via [LabNets] with blue focus and dimmed background.
  */
 @Composable
 fun LabCanvas(
@@ -67,714 +102,961 @@ fun LabCanvas(
     snapshot: LabSnapshot,
     selectedPartId: String?,
     selectedWireId: String?,
+    selectedPin: PinRef?,
+    highlightedNet: LabNet?,
     pendingWirePin: PinRef?,
-    powerPulseTick: Int,
+    activeProbeHandle: ProbeHandle?,
+    scopeConfig: ScopeConfig,
+    runAttempted: Boolean,
+    defaultWireColorHex: Long?,
+    safeTopDp: Float,
+    safeBottomDp: Float,
+    cameraJump: CameraJumpEvent?,
+    onCameraJumpConsumed: (Long) -> Unit,
     onSelectPart: (String?) -> Unit,
+    onSelectWire: (String?) -> Unit,
+    onClearSelection: () -> Unit,
     onTapPin: (PinRef) -> Unit,
+    onConnectPins: (PinRef, PinRef) -> Unit,
+    onConnectPinToWire: (PinRef, String, Int, Int) -> Unit,
+    onAddWiringCorner: (PinRef, Int, Int) -> Unit,
+    onMoveWireEnd: (String, Boolean, PinRef) -> Unit,
+    onDeleteWire: (String, Boolean) -> Unit,
     onTapWire: (String, Int, Int) -> Unit,
+    onTapEmptyDot: (Int, Int) -> Unit,
     onBeginDrag: () -> Unit,
-    onEndDrag: () -> Unit,
+    onEndDrag: (Boolean) -> Unit,
     onMovePart: (String, Int, Int) -> Unit,
     onTogglePart: (String) -> Unit,
-    onViewportChanged: (Int, Int) -> Unit,
-    modifier: Modifier = Modifier,
-    scopeEngine: LabScopeEngine? = null,
-    scopeConfig: ScopeConfig? = null,
-    scopeTick: Long = 0L,
-    dmmMode: DmmMode = DmmMode.VOLT,
-    funcGenEnabled: Boolean = true,
-    activeProbeHandle: ProbeHandle? = null,
-    defaultWireColorHex: Long? = null,
-    cameraJump: CameraJumpEvent? = null,
-    onCameraJumpConsumed: (Long) -> Unit = {},
-    onTapEmptyDot: (Int, Int) -> Unit = { _, _ -> },
-    onInstrumentHit: (InstrumentHit) -> Unit = {},
-    onScopeKnobDelta: (ScopeKnob, Int) -> Unit = { _, _ -> },
-    onTapProbeHandle: (ProbeHandle) -> Unit = {},
-    onAttachProbeToPin: (ProbeHandle, PinRef) -> Unit = { _, _ -> }
+    onViewportChanged: (BoardViewport) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val view = LocalView.current
     val palette = currentLabPalette()
-    val reduceMotion = LocalReduceMotion.current
+    val density = LocalDensity.current.density
+    val view = LocalView.current
 
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    var panX by remember { mutableFloatStateOf(0f) }
-    var panY by remember { mutableFloatStateOf(0f) }
-    var cellPx by remember { mutableFloatStateOf(40f) }
+    val pinHitPx = with(LocalDensity.current) { 22.dp.toPx() }
+    val snapPinPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val wireHitPx = with(LocalDensity.current) { 14.dp.toPx() }
+    val wireStrokePx = with(LocalDensity.current) { 2.5.dp.toPx() }
+    val dragSlopPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val safeTopPx = with(LocalDensity.current) { safeTopDp.dp.toPx() }
+    val safeBottomPx = with(LocalDensity.current) { safeBottomDp.dp.toPx() }
+
+    val viewport = remember { BoardViewport() }
+    var cameraRev by remember { mutableIntStateOf(0) }
     var initialized by remember { mutableStateOf(false) }
 
-    // Smooth camera glide state
-    var velX by remember { mutableFloatStateOf(0f) }
-    var velY by remember { mutableFloatStateOf(0f) }
+    // Live transient interaction states (not pushed to undo until released)
+    var liveWireDrag by remember { mutableStateOf<LiveWireDrag?>(null) }
+    var liveEndDrag by remember { mutableStateOf<LiveWireEndDrag?>(null) }
+    var livePointerScreen by remember { mutableStateOf<Offset?>(null) }
+    var overlappingPartId by remember { mutableStateOf<String?>(null) }
+    var dragOriginPos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var lastPartTapId by remember { mutableStateOf<String?>(null) }
+    var lastPartTapMs by remember { mutableStateOf(0L) }
+    var lastSnapPin by remember { mutableStateOf<PinRef?>(null) }
+    var currentFlowPhase by remember { mutableFloatStateOf(0f) }
 
-    // Live dot-wiring or probe preview point in grid coords
-    var hoverGridX by remember { mutableFloatStateOf(0f) }
-    var hoverGridY by remember { mutableFloatStateOf(0f) }
-    var hasHover by remember { mutableStateOf(false) }
+    val latestCircuit by rememberUpdatedState(circuit)
+    val latestSelectedPart by rememberUpdatedState(selectedPartId)
+    val latestSelectedWire by rememberUpdatedState(selectedWireId)
+    val latestPendingWire by rememberUpdatedState(pendingWirePin)
+    val latestProbe by rememberUpdatedState(activeProbeHandle)
 
-    // Preallocated scratch objects reused every frame
-    val boardTracePath = remember { Path() }
-    val wirePath = remember { Path() }
-    val symbolPath = remember { Path() }
-    val scopeScratch = remember { ScopeDrawScratch(640) }
-    val labelPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.SANS_SERIF } }
-    val valuePaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE } }
-
-    // Cached topology analysis recomputed ONLY when circuit changes
-    val routedData = remember(circuit) { WireRouter.routeAll(circuit) }
-    val junctionDegrees = remember(circuit) { LabEditorOps.junctionDegrees(circuit) }
-    val unconnectedPins = remember(circuit) { LabEditorOps.unconnectedPins(circuit) }
-    val partById = remember(circuit.parts) { circuit.parts.associateBy { it.id } }
-
-    // Animation phase for flowing current dots
-    var animPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(snapshot.running, circuit.settings.currentSpeed, reduceMotion) {
-        if (!snapshot.running || reduceMotion) return@LaunchedEffect
-        var lastNs = 0L
-        while (true) {
-            withFrameNanos { ns ->
-                if (lastNs != 0L) {
-                    val dtSec = ((ns - lastNs) / 1e9).toFloat().coerceIn(0f, 0.05f)
-                    animPhase = (animPhase + dtSec * 1.4f * circuit.settings.currentSpeed.toFloat()) % 1f
-                }
-                lastNs = ns
-            }
+    // Pre-allocated drawing objects
+    val sharedPath = remember { Path() }
+    val textPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+    }
+    val smallPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.MONOSPACE
         }
     }
 
-    // Center circuit on initial layout
-    LaunchedEffect(canvasSize) {
-        if (!initialized && canvasSize.width > 0 && canvasSize.height > 0) {
-            panX = canvasSize.width * 0.5f
-            panY = canvasSize.height * 0.58f
-            cellPx = (canvasSize.width / 22f).coerceIn(26f, 52f)
-            initialized = true
+    // Routed wires cached per circuit geometry
+    val routedResult = remember(circuit.parts, circuit.wires) {
+        WireRouter.routeAll(circuit)
+    }
+    val routedWirePaths = routedResult.first
+    val routedHops = routedResult.second
+    val junctionDegrees = remember(circuit.parts, circuit.wires) {
+        LabEditorOps.junctionDegrees(circuit)
+    }
+    val unconnectedPins = remember(circuit.parts, circuit.wires) {
+        LabEditorOps.unconnectedPins(circuit)
+    }
+    val partById = remember(circuit.parts) {
+        circuit.parts.associateBy { it.id }
+    }
+    val attachedWiresForSelectedPart = remember(circuit.wires, selectedPartId) {
+        selectedPartId?.let { LabNets.attachedWiresForPart(circuit, it) } ?: emptySet()
+    }
+
+    // Fit camera when circuit opens/loads/rotates or Fit pill tapped
+    LaunchedEffect(cameraJump) {
+        val jump = cameraJump ?: return@LaunchedEffect
+        if (viewport.viewWidthPx > 0f && viewport.viewHeightPx > 0f) {
+            viewport.fitCircuit(circuit)
+            cameraRev++
+            onViewportChanged(viewport)
+        }
+        onCameraJumpConsumed(jump.token)
+    }
+
+    // Recompute board bounds when circuit changes outside active dragging
+    LaunchedEffect(circuit.parts.size, safeTopPx, safeBottomPx) {
+        if (initialized) {
+            viewport.setViewport(
+                viewport.viewWidthPx,
+                viewport.viewHeightPx,
+                safeTopPx,
+                safeBottomPx,
+                density,
+                refit = false
+            )
+            viewport.recomputeBoardBounds(circuit)
+            cameraRev++
+            onViewportChanged(viewport)
         }
     }
 
-    // Fling deceleration loop
-    LaunchedEffect(velX, velY) {
-        if (abs(velX) < 12f && abs(velY) < 12f) return@LaunchedEffect
-        var lastNs = 0L
-        while (abs(velX) >= 12f || abs(velY) >= 12f) {
-            withFrameNanos { ns ->
-                if (lastNs != 0L) {
-                    val dt = ((ns - lastNs) / 1e9f).coerceIn(0f, 0.04f)
-                    panX += velX * dt
-                    panY += velY * dt
-                    val damp = kotlin.math.exp((-6f * dt).toDouble()).toFloat()
-                    velX *= damp
-                    velY *= damp
-                }
-                lastNs = ns
-            }
+    // Current dot drift when running
+    LaunchedEffect(snapshot.running, snapshot.timeSec) {
+        if (snapshot.running && circuit.settings.showCurrentDots) {
+            currentFlowPhase = ((currentFlowPhase + 0.04f * circuit.settings.currentSpeed.toFloat()) % 1f)
         }
-        velX = 0f
-        velY = 0f
     }
 
-    // One-shot smooth top-view camera jumps: Scope / Circuit / Fit
-    LaunchedEffect(cameraJump?.token) {
-        val ev = cameraJump ?: return@LaunchedEffect
-        if (canvasSize.width == 0 || canvasSize.height == 0) return@LaunchedEffect
-        val w = canvasSize.width.toFloat()
-        val h = canvasSize.height.toFloat()
-
-        val (targetCell, targetPanX, targetPanY) = when (ev.target) {
-            CameraJumpTarget.SCOPE -> {
-                val c = minOf(w / 40f, h / 17f).coerceIn(18f, 64f)
-                Triple(c, w * 0.5f - (-0.2f) * c, h * 0.48f - (-15.2f) * c)
-            }
-            CameraJumpTarget.CIRCUIT -> {
-                val c = (w / 22f).coerceIn(26f, 52f)
-                Triple(c, w * 0.5f, h * 0.58f)
-            }
-            CameraJumpTarget.FIT -> {
-                val c = minOf(w / 42f, h / 34f).coerceIn(12f, 44f)
-                Triple(c, w * 0.5f, h * 0.65f)
-            }
-        }
-        val startCell = cellPx
-        val startX = panX
-        val startY = panY
-        val startTime = withFrameNanos { it }
-        val durNs = if (reduceMotion) 1L else 280_000_000L
-        while (true) {
-            val now = withFrameNanos { it }
-            val u = ((now - startTime).toFloat() / durNs).coerceIn(0f, 1f)
-            val ease = 1f - (1f - u) * (1f - u) * (1f - u)
-            cellPx = startCell + (targetCell - startCell) * ease
-            panX = startX + (targetPanX - startX) * ease
-            panY = startY + (targetPanY - startY) * ease
-            if (u >= 1f) break
-        }
-        onCameraJumpConsumed(ev.token)
-    }
-
-    // Keep latest callbacks/state readable inside single long-lived pointerInput(Unit)
-    val circuitRef = rememberUpdatedState(circuit)
-    val routedRef = rememberUpdatedState(routedData.first)
-    val pendingRef = rememberUpdatedState(pendingWirePin)
-    val scopeConfigRef = rememberUpdatedState(scopeConfig)
-    val activeProbeRef = rememberUpdatedState(activeProbeHandle)
-    val onSelectPartRef = rememberUpdatedState(onSelectPart)
-    val onTapPinRef = rememberUpdatedState(onTapPin)
-    val onTapWireRef = rememberUpdatedState(onTapWire)
-    val onBeginDragRef = rememberUpdatedState(onBeginDrag)
-    val onEndDragRef = rememberUpdatedState(onEndDrag)
-    val onMovePartRef = rememberUpdatedState(onMovePart)
-    val onTogglePartRef = rememberUpdatedState(onTogglePart)
-    val onViewportRef = rememberUpdatedState(onViewportChanged)
-    val onTapDotRef = rememberUpdatedState(onTapEmptyDot)
-    val onInstrumentHitRef = rememberUpdatedState(onInstrumentHit)
-    val onKnobDeltaRef = rememberUpdatedState(onScopeKnobDelta)
-    val onTapProbeRef = rememberUpdatedState(onTapProbeHandle)
-    val onAttachProbeRef = rememberUpdatedState(onAttachProbeToPin)
-    val hasScope = scopeEngine != null
-
-    fun findPinAt(bx: Float, by: Float): PinRef? {
-        val snapR = maxOf(cellPx * 0.68f, 36f)
+    fun findNearestPin(sx: Float, sy: Float, maxDistPx: Float, exclude: PinRef? = null): PinRef? {
+        val c = latestCircuit
         var best: PinRef? = null
-        var bestD = snapR
-        for (part in circuitRef.value.parts) {
-            if (part.type == "text_label") continue
-            val def = PartCatalog.get(part.type) ?: continue
+        var bestDist = maxDistPx
+        for (p in c.parts) {
+            val def = PartCatalog.get(p.type) ?: continue
             for (pin in def.pins) {
-                val (px, py) = pinGridPos(part, pin)
-                val sx = panX + px * cellPx
-                val sy = panY + py * cellPx
-                val d = hypot(bx - sx, by - sy)
-                if (d < bestD) {
-                    bestD = d
-                    best = PinRef(part.id, pin.index)
+                val ref = PinRef(p.id, pin.index)
+                if (ref == exclude) continue
+                val (gx, gy) = pinGridPos(p, pin)
+                val px = viewport.gridToScreenX(gx.toFloat())
+                val py = viewport.gridToScreenY(gy.toFloat())
+                val d = hypot(sx - px, sy - py)
+                if (d < bestDist) {
+                    bestDist = d
+                    best = ref
                 }
             }
         }
         return best
     }
 
-    fun findPartAt(bx: Float, by: Float): LabPart? {
-        for (i in circuitRef.value.parts.lastIndex downTo 0) {
-            val part = circuitRef.value.parts[i]
-            val def = PartCatalog.get(part.type) ?: continue
-            val hw = maxOf(def.widthCells * 0.55f, 1.3f) * cellPx
-            val hh = maxOf(def.heightCells * 0.55f, 1.3f) * cellPx
-            val (rx, ry) = if (part.rotation % 180 == 90) hh to hw else hw to hh
-            val sx = panX + part.x * cellPx
-            val sy = panY + part.y * cellPx
-            if (bx in (sx - rx)..(sx + rx) && by in (sy - ry)..(sy + ry)) {
-                return part
-            }
-        }
-        return null
-    }
-
-    fun findWireAt(bx: Float, by: Float): String? {
-        val tol = maxOf(cellPx * 0.36f, 24f)
-        val routed = routedRef.value
-        for ((wireId, pts) in routed) {
-            for (i in 0 until pts.lastIndex) {
-                val x1 = panX + pts[i].x * cellPx
-                val y1 = panY + pts[i].y * cellPx
-                val x2 = panX + pts[i + 1].x * cellPx
-                val y2 = panY + pts[i + 1].y * cellPx
-                if (pointToSegDist(bx, by, x1, y1, x2, y2) <= tol) return wireId
-            }
-        }
-        return null
-    }
-
-    // Single unified pure top-view gesture detector (never restarts on circuit changes).
-    val gestureMod = Modifier.pointerInput(Unit) {
-        val touchSlop = viewConfiguration.touchSlop
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            velX = 0f
-            velY = 0f
-            val downPos = down.position
-            val downGridX = (downPos.x - panX) / cellPx
-            val downGridY = (downPos.y - panY) / cellPx
-
-            val draggedKnob = if (hasScope) hitTestScopeKnob(downGridX, downGridY) else null
-            val draggedProbe = if (hasScope && scopeConfigRef.value != null && draggedKnob == null && pendingRef.value == null) {
-                hitTestProbeHandle(circuitRef.value, scopeConfigRef.value!!, downGridX, downGridY)
-            } else null
-            val draggedPart = if (draggedKnob == null && draggedProbe == null) findPartAt(downPos.x, downPos.y) else null
-
-            var isPinching = false
-            var isDraggingPart = false
-            var isTurningKnob = false
-            var isDraggingProbe = false
-            var isPanning = false
-            var lastPos = downPos
-            var lastMoveNs = System.nanoTime()
-            var movedDist = 0f
-            var knobAccumPx = 0f
-            var lastSentGx = draggedPart?.x ?: 0
-            var lastSentGy = draggedPart?.y ?: 0
-
-            while (true) {
-                val event = awaitPointerEvent()
-                val pressed = event.changes.filter { it.pressed }
-                if (pressed.isEmpty()) break
-
-                if (pressed.size >= 2) {
-                    if (isDraggingPart) {
-                        isDraggingPart = false
-                        onEndDragRef.value()
-                    }
-                    isTurningKnob = false
-                    isDraggingProbe = false
-                    isPinching = true
-                    val zoom = event.calculateZoom()
-                    val pan = event.calculatePan()
-                    val centroid = event.calculateCentroid(useCurrent = true)
-                    val newCell = (cellPx * zoom).coerceIn(10f, 108f)
-                    val ratio = newCell / cellPx
-                    panX = centroid.x - (centroid.x - panX) * ratio + pan.x
-                    panY = centroid.y - (centroid.y - panY) * ratio + pan.y
-                    cellPx = newCell
-                    pressed.forEach { it.consume() }
-                    continue
-                }
-
-                val cur = pressed[0]
-                val delta = cur.position - lastPos
-                lastPos = cur.position
-                val dLen = hypot(delta.x, delta.y)
-                movedDist += dLen
-
-                val nowNs = System.nanoTime()
-                val dtSec = ((nowNs - lastMoveNs) / 1e9f).coerceAtLeast(0.004f)
-                lastMoveNs = nowNs
-
-                if (pendingRef.value != null || activeProbeRef.value != null || isDraggingProbe) {
-                    hoverGridX = ((cur.position.x - panX) / cellPx).roundToInt().toFloat()
-                    hoverGridY = ((cur.position.y - panY) / cellPx).roundToInt().toFloat()
-                    hasHover = true
-                }
-
-                if (!isPinching && movedDist > touchSlop) {
-                    when {
-                        draggedKnob != null -> {
-                            isTurningKnob = true
-                            // Turn knob smoothly by vertical/horizontal swipe (up/right = +step)
-                            knobAccumPx += (-delta.y + delta.x * 0.7f)
-                            val stepPx = 22f
-                            if (abs(knobAccumPx) >= stepPx) {
-                                val steps = (knobAccumPx / stepPx).toInt()
-                                knobAccumPx -= steps * stepPx
-                                performWisdomHaptic(view, WisdomHaptic.Tick)
-                                onKnobDeltaRef.value(draggedKnob, steps)
-                            }
-                            cur.consume()
-                        }
-                        draggedProbe != null -> {
-                            if (!isDraggingProbe) {
-                                isDraggingProbe = true
-                                performWisdomHaptic(view, WisdomHaptic.Tick)
-                            }
-                            hoverGridX = ((cur.position.x - panX) / cellPx).roundToInt().toFloat()
-                            hoverGridY = ((cur.position.y - panY) / cellPx).roundToInt().toFloat()
-                            hasHover = true
-                            cur.consume()
-                        }
-                        draggedPart != null && pendingRef.value == null && activeProbeRef.value == null -> {
-                            if (!isDraggingPart) {
-                                isDraggingPart = true
-                                onBeginDragRef.value()
-                                onSelectPartRef.value(draggedPart.id)
-                                performWisdomHaptic(view, WisdomHaptic.Tick)
-                            }
-                            val gx = ((cur.position.x - panX) / cellPx).roundToInt()
-                            val gy = ((cur.position.y - panY) / cellPx).roundToInt()
-                            if (gx != lastSentGx || gy != lastSentGy) {
-                                lastSentGx = gx
-                                lastSentGy = gy
-                                onMovePartRef.value(draggedPart.id, gx, gy)
-                            }
-                            cur.consume()
-                        }
-                        else -> {
-                            isPanning = true
-                            panX += delta.x
-                            panY += delta.y
-                            velX = 0.7f * velX + 0.3f * (delta.x / dtSec)
-                            velY = 0.7f * velY + 0.3f * (delta.y / dtSec)
-                            cur.consume()
-                        }
-                    }
-                }
-            }
-
-            hasHover = false
-            if (isDraggingPart) {
-                onEndDragRef.value()
-            } else if (isDraggingProbe && draggedProbe != null) {
-                // Clip the dropped probe end onto the nearest pin
-                val dropPin = findPinAt(lastPos.x, lastPos.y)
-                if (dropPin != null) {
-                    performWisdomHaptic(view, WisdomHaptic.Confirm)
-                    onAttachProbeRef.value(draggedProbe, dropPin)
-                }
-            } else if (!isTurningKnob && !isPinching && !isPanning && movedDist <= touchSlop) {
-                // Clean tap — check instruments, probe handles, pins, parts, wires, or dot-wiring!
-                if (hasScope) {
-                    val instHit = hitTestInstruments(downGridX, downGridY)
-                    if (instHit != null) {
-                        performWisdomHaptic(view, WisdomHaptic.Tick)
-                        onInstrumentHitRef.value(instHit)
-                        return@awaitEachGesture
-                    }
-                }
-
-                // If user is currently placing a probe end, prioritize snapping to pins
-                if (activeProbeRef.value != null) {
-                    val pinHit = findPinAt(downPos.x, downPos.y)
-                    if (pinHit != null) {
-                        performWisdomHaptic(view, WisdomHaptic.Confirm)
-                        onTapPinRef.value(pinHit)
-                    } else {
-                        onTapDotRef.value(downGridX.roundToInt(), downGridY.roundToInt())
-                    }
-                    return@awaitEachGesture
-                }
-
-                if (draggedProbe != null && pendingRef.value == null) {
-                    performWisdomHaptic(view, WisdomHaptic.Tick)
-                    onTapProbeRef.value(draggedProbe)
-                    return@awaitEachGesture
-                }
-
-                val pinHit = findPinAt(downPos.x, downPos.y)
-                if (pinHit != null) {
-                    performWisdomHaptic(view, WisdomHaptic.Tick)
-                    onTapPinRef.value(pinHit)
-                    return@awaitEachGesture
-                }
-
-                val partHit = findPartAt(downPos.x, downPos.y)
-                if (partHit != null) {
-                    val def = PartCatalog.get(partHit.type)
-                    if (pendingRef.value == null && def?.isToggleable == true) {
-                        performWisdomHaptic(view, WisdomHaptic.Confirm)
-                        onTogglePartRef.value(partHit.id)
-                    } else if (pendingRef.value == null) {
-                        performWisdomHaptic(view, WisdomHaptic.Tick)
-                        onSelectPartRef.value(partHit.id)
-                    }
-                    return@awaitEachGesture
-                }
-
-                val wireHit = findWireAt(downPos.x, downPos.y)
-                if (wireHit != null) {
-                    performWisdomHaptic(view, WisdomHaptic.Tick)
-                    onTapWireRef.value(wireHit, downGridX.roundToInt(), downGridY.roundToInt())
-                    return@awaitEachGesture
-                }
-
-                // Dot-wiring on empty board dot
-                performWisdomHaptic(view, WisdomHaptic.Tick)
-                onTapDotRef.value(downGridX.roundToInt(), downGridY.roundToInt())
-            }
-
-            if (canvasSize.width > 0 && canvasSize.height > 0) {
-                val cgx = ((canvasSize.width * 0.5f - panX) / cellPx).roundToInt()
-                val cgy = ((canvasSize.height * 0.5f - panY) / cellPx).roundToInt()
-                onViewportRef.value(cgx, cgy)
-            }
+    fun findWireEndHandle(sx: Float, sy: Float, wireId: String?): GestureTarget.WireEnd? {
+        if (wireId == null) return null
+        val c = latestCircuit
+        val w = c.wires.firstOrNull { it.id == wireId } ?: return null
+        val fromPart = c.parts.firstOrNull { it.id == w.from.partId } ?: return null
+        val toPart = c.parts.firstOrNull { it.id == w.to.partId } ?: return null
+        val fDef = PartCatalog.get(fromPart.type) ?: return null
+        val tDef = PartCatalog.get(toPart.type) ?: return null
+        val fPin = fDef.pins.firstOrNull { it.index == w.from.pin } ?: fDef.pins.firstOrNull() ?: return null
+        val tPin = tDef.pins.firstOrNull { it.index == w.to.pin } ?: tDef.pins.firstOrNull() ?: return null
+        val (fx, fy) = pinGridPos(fromPart, fPin)
+        val (tx, ty) = pinGridPos(toPart, tPin)
+        val dFrom = hypot(sx - viewport.gridToScreenX(fx.toFloat()), sy - viewport.gridToScreenY(fy.toFloat()))
+        val dTo = hypot(sx - viewport.gridToScreenX(tx.toFloat()), sy - viewport.gridToScreenY(ty.toFloat()))
+        return when {
+            dFrom <= pinHitPx && dFrom <= dTo -> GestureTarget.WireEnd(wireId, true)
+            dTo <= pinHitPx -> GestureTarget.WireEnd(wireId, false)
+            else -> null
         }
     }
 
-    // Read scopeTick to invalidate only Canvas draw pass when new waveform samples arrive
-    val drawTick = scopeTick
+    fun findPartBody(sx: Float, sy: Float): String? {
+        val c = latestCircuit
+        val gx = viewport.screenToGridX(sx)
+        val gy = viewport.screenToGridY(sy)
+        var bestId: String? = null
+        var bestDist = Float.POSITIVE_INFINITY
+        for (p in c.parts.asReversed()) {
+            if (p.type == NodeBuilder.JUNCTION_TYPE) continue
+            val def = PartCatalog.get(p.type) ?: continue
+            val rot90 = ((p.rotation % 180) + 180) % 180 == 90
+            // Tightened hitbox: matches drawn symbol body, does not swallow nearby wires
+            val halfW = max(0.55f, (if (rot90) def.heightCells else def.widthCells) * 0.44f)
+            val halfH = max(0.55f, (if (rot90) def.widthCells else def.heightCells) * 0.44f)
+            if (abs(gx - p.x) <= halfW && abs(gy - p.y) <= halfH) {
+                val d = hypot(gx - p.x, gy - p.y)
+                if (d < bestDist) {
+                    bestDist = d
+                    bestId = p.id
+                }
+            }
+        }
+        return bestId
+    }
+
+    fun findWireHit(sx: Float, sy: Float, maxDistPx: Float): GestureTarget.WireHit? {
+        var best: GestureTarget.WireHit? = null
+        var bestDist = maxDistPx
+        for ((wireId, pts) in routedWirePaths) {
+            for (i in 0 until pts.size - 1) {
+                val x1 = viewport.gridToScreenX(pts[i].x.toFloat())
+                val y1 = viewport.gridToScreenY(pts[i].y.toFloat())
+                val x2 = viewport.gridToScreenX(pts[i + 1].x.toFloat())
+                val y2 = viewport.gridToScreenY(pts[i + 1].y.toFloat())
+                val d = pointToSegmentDist(sx, sy, x1, y1, x2, y2)
+                if (d < bestDist) {
+                    bestDist = d
+                    best = GestureTarget.WireHit(
+                        wireId,
+                        viewport.screenToGridX(sx).roundToInt(),
+                        viewport.screenToGridY(sy).roundToInt()
+                    )
+                }
+            }
+        }
+        return best
+    }
+
+    fun hitTest(sx: Float, sy: Float): GestureTarget {
+        // Priority 1: selected wire end handle (if a wire is selected, allow dragging either end off a pin!)
+        findWireEndHandle(sx, sy, latestSelectedWire)?.let { return it }
+        // Priority 2: pin (22 dp)
+        findNearestPin(sx, sy, pinHitPx)?.let { return GestureTarget.Pin(it) }
+        // Priority 3: part body (tightened)
+        findPartBody(sx, sy)?.let { return GestureTarget.Part(it) }
+        // Priority 4: wire (14 dp)
+        findWireHit(sx, sy, wireHitPx)?.let { return it }
+        // Priority 5: empty board
+        return GestureTarget.Empty
+    }
+
+    fun maybeHapticSnap(pin: PinRef?) {
+        if (pin != lastSnapPin) {
+            lastSnapPin = pin
+            if (pin != null) performWisdomHaptic(view, WisdomHaptic.Tick)
+        }
+    }
 
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .onSizeChanged { canvasSize = it }
-            .then(gestureMod)
-    ) {
-        @Suppress("UNUSED_EXPRESSION")
-        drawTick
-
-        // Layer 1: Workbench PCB grid background (pure top-down)
-        drawLabBoard(palette, panX, panY, cellPx, boardTracePath)
-
-        // Layer 2: Realistic 3D-shaded insulated jumper wires + hop-arc crossings + current dots
-        val routed = routedData.first
-        val hops = routedData.second
-        val hopsByWire = hops.groupBy { it.wireId }
-        val wireSw = (cellPx * 0.14f).coerceIn(2.6f, 6.4f)
-        val dotR = (cellPx * 0.085f).coerceIn(1.8f, 3.8f)
-
-        for (w in circuit.wires) {
-            val pts = routed[w.id] ?: continue
-            if (pts.size < 2) continue
-            val v = snapshot.wireVoltages[w.id] ?: 0.0
-            val baseColor = when {
-                w.colorHex != null -> Color(w.colorHex)
-                !circuit.settings.showVoltages -> palette.wireDefault
-                v > 0.2 -> palette.wirePos
-                v < -0.2 -> palette.wireNeg
-                else -> palette.wireZero
+            .onSizeChanged { sz ->
+                if (sz.width > 0 && sz.height > 0) {
+                    val wasInit = initialized
+                    viewport.setViewport(
+                        widthPx = sz.width.toFloat(),
+                        heightPx = sz.height.toFloat(),
+                        safeTopPx = safeTopPx,
+                        safeBottomPx = safeBottomPx,
+                        density = density,
+                        refit = !wasInit
+                    )
+                    if (!wasInit) {
+                        viewport.fitCircuit(circuit)
+                        initialized = true
+                    }
+                    cameraRev++
+                    onViewportChanged(viewport)
+                }
             }
-            val isSel = w.id == selectedWireId
-            val effW = if (isSel) wireSw * 1.38f else wireSw
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val downPos = down.position
+                    val downTime = System.currentTimeMillis()
+                    var multiTouch = false
+                    var moved = false
+                    var dragStarted = false
+                    var longPressTriggered = false
+                    val target = hitTest(downPos.x, downPos.y)
+                    var activePartId: String? = null
+                    var lastPos = downPos
+                    livePointerScreen = downPos
 
-            wirePath.reset()
-            wirePath.moveTo(panX + pts[0].x * cellPx, panY + pts[0].y * cellPx)
-            for (i in 1 until pts.size) {
-                wirePath.lineTo(panX + pts[i].x * cellPx, panY + pts[i].y * cellPx)
-            }
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
 
-            // Pass 1: Soft cast shadow onto the bench
-            drawPath(
-                path = wirePath,
-                color = Color(0x44000000),
-                style = Stroke(width = effW + 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-            // Pass 2: Dark rubber sheath rim (gives real insulated thickness!)
-            drawPath(
-                path = wirePath,
-                color = if (isSel) palette.selectionAccent else Color(0xCC11161A),
-                style = Stroke(width = effW + (if (isSel) 4.2f else 1.6f), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-            // Pass 3: Main colored PVC jacket body
-            drawPath(
-                path = wirePath,
-                color = baseColor,
-                style = Stroke(width = effW, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-            // Pass 4: Specular cylindrical highlight sheen along the top of the wire (3D-wire realism!)
-            drawPath(
-                path = wirePath,
-                color = Color(0x52FFFFFF),
-                style = Stroke(width = (effW * 0.24f).coerceAtLeast(0.9f), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
+                        if (pressed.size >= 2) {
+                            // Two fingers ALWAYS pan and zoom — cancel any single-finger drag
+                            if (!multiTouch) {
+                                multiTouch = true
+                                if (dragStarted && activePartId != null) {
+                                    dragOriginPos?.let { (ox, oy) -> onMovePart(activePartId!!, ox, oy) }
+                                    overlappingPartId = null
+                                    dragOriginPos = null
+                                    onEndDrag(false)
+                                    dragStarted = false
+                                }
+                                liveWireDrag = null
+                                liveEndDrag = null
+                                lastSnapPin = null
+                            }
+                            val zoom = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            val centroid = event.calculateCentroid(useCurrent = true)
+                            viewport.zoomAt(centroid.x, centroid.y, zoom, pan.x, pan.y)
+                            cameraRev++
+                            onViewportChanged(viewport)
+                            event.changes.forEach { it.consume() }
+                            continue
+                        }
 
-            // Stripped metallic tinned ferrules at both ends
-            val pStart = Offset(panX + pts.first().x * cellPx, panY + pts.first().y * cellPx)
-            val pEnd = Offset(panX + pts.last().x * cellPx, panY + pts.last().y * cellPx)
-            drawCircle(Color(0xFFC8D0D5), radius = (effW * 0.42f).coerceIn(2f, 4.5f), center = pStart)
-            drawCircle(Color(0xFFC8D0D5), radius = (effW * 0.42f).coerceIn(2f, 4.5f), center = pEnd)
+                        if (pressed.isEmpty()) break
 
-            // Insulated hop arcs where wires cross without a junction
-            hopsByWire[w.id]?.forEach { hop ->
-                val hx = panX + hop.x * cellPx
-                val hy = panY + hop.y * cellPx
-                val r = (cellPx * 0.30f).coerceIn(6f, 13f)
-                drawCircle(palette.boardFill, radius = r * 1.15f, center = Offset(hx, hy))
-                val sa = if (hop.horizontal) 180f else 270f
-                drawArc(Color(0x44000000), sa, 180f, false, Offset(hx - r, hy - r + 1.5f), Size(r * 2f, r * 2f), style = Stroke(effW + 1.4f, cap = StrokeCap.Round))
-                drawArc(baseColor, sa, 180f, false, Offset(hx - r, hy - r), Size(r * 2f, r * 2f), style = Stroke(effW, cap = StrokeCap.Round))
-                drawArc(Color(0x52FFFFFF), sa, 180f, false, Offset(hx - r, hy - r), Size(r * 2f, r * 2f), style = Stroke((effW * 0.24f).coerceAtLeast(0.9f), cap = StrokeCap.Round))
-            }
+                        val change: PointerInputChange = pressed.first()
+                        val cur = change.position
+                        livePointerScreen = cur
+                        val distFromDown = hypot(cur.x - downPos.x, cur.y - downPos.y)
+                        if (distFromDown > dragSlopPx) moved = true
 
-            // Flowing current dots traveling smoothly inside the wire
-            if (circuit.settings.showCurrentDots && snapshot.running) {
-                val cur = snapshot.partCurrents[w.from.partId] ?: snapshot.partCurrents[w.to.partId] ?: 0.0
-                if (abs(cur) > 1e-5) {
-                    val dir = if (cur >= 0) 1f else -1f
-                    for (si in 0 until pts.lastIndex) {
-                        val a = pts[si]; val b = pts[si + 1]
-                        val ax = panX + a.x * cellPx; val ay = panY + a.y * cellPx
-                        val bx = panX + b.x * cellPx; val by = panY + b.y * cellPx
-                        val segLen = hypot(bx - ax, by - ay)
-                        val spacing = maxOf(cellPx * 2.2f, 38f)
-                        val count = (segLen / spacing).toInt().coerceAtLeast(1)
-                        for (k in 0 until count) {
-                            val raw = (k + (if (dir > 0) animPhase else 1f - animPhase)) / count
-                            val t = raw.coerceIn(0f, 1f)
-                            drawCircle(Color(0xFFFFF59D), radius = dotR, center = Offset(ax + (bx - ax) * t, ay + (by - ay) * t))
+                        if (multiTouch) {
+                            change.consume()
+                            continue
+                        }
+
+                        // Long-press on a wire cuts it at once with Undo notice
+                        if (!moved && !longPressTriggered && target is GestureTarget.WireHit) {
+                            if (System.currentTimeMillis() - downTime >= LONG_PRESS_MS) {
+                                longPressTriggered = true
+                                performWisdomHaptic(view, WisdomHaptic.Confirm)
+                                onDeleteWire(target.wireId, true)
+                                change.consume()
+                                break
+                            }
+                        }
+
+                        when (target) {
+                            is GestureTarget.Pin -> {
+                                if (moved && latestProbe == null) {
+                                    val snap = findNearestPin(cur.x, cur.y, snapPinPx, exclude = target.ref)
+                                    maybeHapticSnap(snap)
+                                    liveWireDrag = LiveWireDrag(target.ref, cur.x, cur.y, snap)
+                                    change.consume()
+                                }
+                            }
+
+                            is GestureTarget.WireEnd -> {
+                                if (moved) {
+                                    val w = latestCircuit.wires.firstOrNull { it.id == target.wireId }
+                                    if (w != null) {
+                                        val fixed = if (target.isFromEnd) w.to else w.from
+                                        val snap = findNearestPin(cur.x, cur.y, snapPinPx, exclude = fixed)
+                                        maybeHapticSnap(snap)
+                                        liveEndDrag = LiveWireEndDrag(
+                                            wireId = target.wireId,
+                                            isFromEnd = target.isFromEnd,
+                                            fixedPin = fixed,
+                                            curScreenX = cur.x,
+                                            curScreenY = cur.y,
+                                            snapPin = snap
+                                        )
+                                    }
+                                    change.consume()
+                                }
+                            }
+
+                            is GestureTarget.Part -> {
+                                if (moved) {
+                                    if (!dragStarted) {
+                                        dragStarted = true
+                                        activePartId = target.partId
+                                        val p = latestCircuit.parts.firstOrNull { it.id == target.partId }
+                                        dragOriginPos = p?.let { Pair(it.x, it.y) }
+                                        onSelectPart(target.partId)
+                                        onBeginDrag()
+                                    }
+                                    val gx = viewport.screenToGridX(cur.x).roundToInt()
+                                    val gy = viewport.screenToGridY(cur.y).roundToInt()
+                                    overlappingPartId = if (LabEditorOps.wouldOverlap(latestCircuit, target.partId, gx, gy)) {
+                                        target.partId
+                                    } else {
+                                        null
+                                    }
+                                    onMovePart(target.partId, gx, gy)
+                                    change.consume()
+                                }
+                            }
+
+                            is GestureTarget.WireHit, GestureTarget.Empty -> {
+                                if (moved) {
+                                    val dx = cur.x - lastPos.x
+                                    val dy = cur.y - lastPos.y
+                                    viewport.panBy(dx, dy)
+                                    cameraRev++
+                                    onViewportChanged(viewport)
+                                    change.consume()
+                                }
+                            }
+                        }
+                        lastPos = cur
+                    }
+
+                    // Pointer up: finalize tap or drag
+                    if (!multiTouch && !longPressTriggered) {
+                        val up = lastPos
+                        when (target) {
+                            is GestureTarget.Pin -> {
+                                val wireDrag = liveWireDrag
+                                if (wireDrag != null) {
+                                    liveWireDrag = null
+                                    lastSnapPin = null
+                                    val snap = findNearestPin(up.x, up.y, snapPinPx, exclude = wireDrag.fromPin)
+                                    val wireHit = if (snap == null) findWireHit(up.x, up.y, wireHitPx) else null
+                                    when {
+                                        snap != null -> {
+                                            performWisdomHaptic(view, WisdomHaptic.Confirm)
+                                            onConnectPins(wireDrag.fromPin, snap)
+                                        }
+                                        wireHit != null -> {
+                                            performWisdomHaptic(view, WisdomHaptic.Confirm)
+                                            onConnectPinToWire(wireDrag.fromPin, wireHit.wireId, wireHit.gx, wireHit.gy)
+                                        }
+                                        else -> {
+                                            val gx = viewport.screenToGridX(up.x).roundToInt()
+                                            val gy = viewport.screenToGridY(up.y).roundToInt()
+                                            onAddWiringCorner(wireDrag.fromPin, gx, gy)
+                                        }
+                                    }
+                                } else {
+                                    performWisdomHaptic(view, WisdomHaptic.Tick)
+                                    onTapPin(target.ref)
+                                }
+                            }
+
+                            is GestureTarget.WireEnd -> {
+                                val endDrag = liveEndDrag
+                                liveEndDrag = null
+                                lastSnapPin = null
+                                if (endDrag != null) {
+                                    val snap = findNearestPin(up.x, up.y, snapPinPx, exclude = endDrag.fixedPin)
+                                    if (snap != null) {
+                                        performWisdomHaptic(view, WisdomHaptic.Confirm)
+                                        onMoveWireEnd(endDrag.wireId, endDrag.isFromEnd, snap)
+                                    } else {
+                                        // Dragging a wire end onto empty board deletes the wire
+                                        performWisdomHaptic(view, WisdomHaptic.Confirm)
+                                        onDeleteWire(endDrag.wireId, true)
+                                    }
+                                }
+                            }
+
+                            is GestureTarget.Part -> {
+                                if (dragStarted) {
+                                    val dropPart = activePartId ?: target.partId
+                                    val curPart = latestCircuit.parts.firstOrNull { it.id == dropPart }
+                                    val bad = curPart != null && LabEditorOps.wouldOverlap(latestCircuit, dropPart, curPart.x, curPart.y)
+                                    if (bad) {
+                                        dragOriginPos?.let { (ox, oy) -> onMovePart(dropPart, ox, oy) }
+                                        performWisdomHaptic(view, WisdomHaptic.Reject)
+                                    }
+                                    overlappingPartId = null
+                                    dragOriginPos = null
+                                    viewport.recomputeBoardBounds(latestCircuit)
+                                    cameraRev++
+                                    onViewportChanged(viewport)
+                                    onEndDrag(true)
+                                } else {
+                                    val now = System.currentTimeMillis()
+                                    val isDoubleTap = lastPartTapId == target.partId && (now - lastPartTapMs) <= DOUBLE_TAP_MS
+                                    lastPartTapId = target.partId
+                                    lastPartTapMs = now
+                                    val part = latestCircuit.parts.firstOrNull { it.id == target.partId }
+                                    val isSwitch = part != null && (
+                                        part.type == "spst_switch" || part.type == "push_switch" ||
+                                            part.type == "spdt_switch" || part.type == "dpdt_switch" ||
+                                            part.type == "logic_in"
+                                        )
+                                    if (isDoubleTap && isSwitch) {
+                                        performWisdomHaptic(view, WisdomHaptic.Confirm)
+                                        onTogglePart(target.partId)
+                                    } else {
+                                        onSelectPart(target.partId)
+                                    }
+                                }
+                            }
+
+                            is GestureTarget.WireHit -> {
+                                if (!moved) {
+                                    if (latestPendingWire != null) {
+                                        onTapWire(target.wireId, target.gx, target.gy)
+                                    } else {
+                                        onSelectWire(target.wireId)
+                                    }
+                                }
+                            }
+
+                            GestureTarget.Empty -> {
+                                if (!moved) {
+                                    val gx = viewport.screenToGridX(up.x).roundToInt()
+                                    val gy = viewport.screenToGridY(up.y).roundToInt()
+                                    if (latestPendingWire != null || latestProbe != null) {
+                                        onTapEmptyDot(gx, gy)
+                                    } else {
+                                        onClearSelection()
+                                    }
+                                }
+                            }
                         }
                     }
+                    livePointerScreen = null
                 }
             }
+    ) {
+        // Touch cameraRev so Compose redraws on every pan/zoom
+        val rev = cameraRev
+        if (rev < 0) return@Canvas
+
+        val panX = viewport.panX
+        val panY = viewport.panY
+        val cellPx = viewport.cellPx
+
+        // 1. Plain bounded board with rounded edge & quiet dot grid
+        drawLabBoard(palette, viewport.boardBounds, panX, panY, cellPx)
+
+        val hasNetHighlight = highlightedNet != null
+        val hasPartHighlight = selectedPartId != null && !hasNetHighlight
+        val partDimAlpha = when {
+            hasNetHighlight -> 0.35f
+            hasPartHighlight -> 0.55f
+            else -> 1f
         }
 
-        // Live dot-wiring preview segment (shown in selected wire color)
-        if (pendingWirePin != null && hasHover) {
-            val sp = partById[pendingWirePin.partId]
-            val sd = sp?.let { PartCatalog.get(it.type) }
-            val pinDef = sd?.pins?.firstOrNull { it.index == pendingWirePin.pin } ?: sd?.pins?.firstOrNull()
-            if (sp != null && pinDef != null) {
-                val (sx, sy) = pinGridPos(sp, pinDef)
-                val p1 = Offset(panX + sx * cellPx, panY + sy * cellPx)
-                val p2 = Offset(panX + hoverGridX * cellPx, panY + hoverGridY * cellPx)
-                val prevCol = defaultWireColorHex?.let { Color(it) } ?: palette.selectionAccent
-                drawLine(prevCol.copy(alpha = 0.85f), p1, Offset(p2.x, p1.y), wireSw, StrokeCap.Round)
-                drawLine(prevCol.copy(alpha = 0.85f), Offset(p2.x, p1.y), p2, wireSw, StrokeCap.Round)
-                drawCircle(prevCol, radius = cellPx * 0.2f, center = p2)
+        // 2. Flat 2.5 dp round-corner wires with hop arcs where crossings occur
+        val wireById = circuit.wires.associateBy { it.id }
+        val hopsByWire = routedHops.groupBy { it.wireId }
+
+        for ((wireId, pts) in routedWirePaths) {
+            // Skip wire currently having an end dragged (preview drawn separately)
+            if (liveEndDrag?.wireId == wireId) continue
+            val wire = wireById[wireId] ?: continue
+            val isNetHit = highlightedNet?.wireIds?.contains(wireId) == true
+            val isPartWire = hasPartHighlight && wireId in attachedWiresForSelectedPart
+            val isSelectedWire = wireId == selectedWireId
+
+            val baseColor = resolveWireColor(
+                wire = wire,
+                palette = palette,
+                showVoltages = circuit.settings.showVoltages,
+                snapshot = snapshot
+            )
+            val color = when {
+                isNetHit || isSelectedWire || isPartWire -> palette.selectionAccent
+                hasNetHighlight -> baseColor.copy(alpha = 0.35f)
+                hasPartHighlight -> baseColor.copy(alpha = 0.55f)
+                else -> baseColor
             }
-        }
+            if (pts.size < 2) continue
 
-        // Layer 3: Component symbols (SYMBOL-ONLY highlight, NO box!), pins, junction dot rule (>=3 only), labels
-        labelPaint.textSize = (cellPx * 0.34f).coerceIn(10f, 16f)
-        valuePaint.textSize = (cellPx * 0.30f).coerceIn(9f, 14f)
-
-        for (part in circuit.parts) {
-            val def = PartCatalog.get(part.type) ?: continue
-            val cx = panX + part.x * cellPx
-            val cy = panY + part.y * cellPx
-
-            // Junction dot rule: solid dot ONLY where 3 or more wires meet (or when selected/wiring)
-            if (part.type == NodeBuilder.JUNCTION_TYPE) {
-                val deg = junctionDegrees[part.id] ?: 0
-                if (deg >= 3 || part.id == selectedPartId || pendingWirePin?.partId == part.id) {
-                    drawCircle(
-                        color = if (part.id == selectedPartId || pendingWirePin?.partId == part.id) palette.selectionAccent else palette.symbolStroke,
-                        radius = (cellPx * 0.19f).coerceIn(3.5f, 7f),
-                        center = Offset(cx, cy)
-                    )
-                } else if (deg == 1) {
-                    // Open stripped wire end left behind when a component was deleted!
-                    drawCircle(Color(0xFFC8D0D5), radius = (cellPx * 0.16f).coerceIn(3f, 6f), center = Offset(cx, cy))
-                    drawCircle(Color(0xFF424A52), radius = (cellPx * 0.16f).coerceIn(3f, 6f), center = Offset(cx, cy), style = Stroke(1.2f))
+            // Soft flat halo for selected net / wire (no glow shader)
+            if (isNetHit || isSelectedWire) {
+                sharedPath.reset()
+                sharedPath.moveTo(viewport.gridToScreenX(pts[0].x.toFloat()), viewport.gridToScreenY(pts[0].y.toFloat()))
+                for (i in 1 until pts.size) {
+                    sharedPath.lineTo(viewport.gridToScreenX(pts[i].x.toFloat()), viewport.gridToScreenY(pts[i].y.toFloat()))
                 }
-                continue
-            }
-
-            val isSelected = part.id == selectedPartId
-            val isOverloaded = part.id in snapshot.overloadedParts
-            val current = snapshot.partCurrents[part.id] ?: 0.0
-            val active = when (part.type) {
-                "led" -> abs(current) > 0.0005
-                "bulb" -> (snapshot.partReadouts[part.id]?.removeSuffix("%")?.toIntOrNull() ?: 0) > 5
-                "spst_switch", "push_switch" -> part.param("closed", 0.0) >= 0.5
-                "spdt_switch", "dpdt_switch" -> part.param("pos", 0.0) >= 0.5
-                "logic_in" -> part.param("state", 0.0) >= 0.5
-                else -> false
-            }
-
-            // Soft glow behind illuminated LED/bulb scaled by real current
-            if ((part.type == "led" || part.type == "bulb") && active) {
-                val intensity = if (part.type == "led") (abs(current) / 0.015).coerceIn(0.15, 1.0).toFloat() else 0.7f
-                val glowColor = if (part.type == "led") Color(0xFF42C98A) else Color(0xFFE0A458)
-                drawCircle(glowColor.copy(alpha = 0.30f * intensity), radius = cellPx * 1.15f, center = Offset(cx, cy))
-            }
-
-            // NO rectangular selection box! Highlight ONLY the component symbol strokes itself!
-            withTransform({
-                translate(cx, cy)
-                rotate(part.rotation.toFloat(), Offset.Zero)
-            }) {
-                if (isSelected) {
-                    // Subtle luminous aura drawn purely with the symbol's own shape
-                    drawPartSymbol(
-                        type = part.type,
-                        unit = cellPx * 1.04f,
-                        strokeColor = palette.selectionAccent.copy(alpha = 0.42f),
-                        fillColor = palette.selectionAccent.copy(alpha = 0.14f),
-                        accentColor = palette.selectionAccent.copy(alpha = 0.55f),
-                        iec = circuit.settings.iecSymbols,
-                        active = active,
-                        scratchPath = symbolPath
-                    )
-                }
-                drawPartSymbol(
-                    type = part.type,
-                    unit = cellPx,
-                    strokeColor = if (isOverloaded) Color(0xFFD96D6B) else if (isSelected) palette.selectionAccent else palette.symbolStroke,
-                    fillColor = palette.symbolFill,
-                    accentColor = if (isSelected) palette.selectionAccent else Color(0xFF39C98E),
-                    iec = circuit.settings.iecSymbols,
-                    active = active,
-                    scratchPath = symbolPath
+                drawPath(
+                    path = sharedPath,
+                    color = palette.selectionAccent.copy(alpha = 0.25f),
+                    style = Stroke(width = wireStrokePx * 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
             }
 
-            // Metallic pin pads (highlight unconnected pins with subtle ring)
+            // Build path with WireRouter hop arcs where non-connected orthogonal segments cross
+            val hopR = (cellPx * 0.22f).coerceIn(4f, 8f)
+            val wireHops = hopsByWire[wireId]
+            sharedPath.reset()
+            for (i in 0 until pts.size - 1) {
+                val a = Offset(viewport.gridToScreenX(pts[i].x.toFloat()), viewport.gridToScreenY(pts[i].y.toFloat()))
+                val b = Offset(viewport.gridToScreenX(pts[i + 1].x.toFloat()), viewport.gridToScreenY(pts[i + 1].y.toFloat()))
+                if (i == 0) sharedPath.moveTo(a.x, a.y)
+                val segHops = wireHops?.filter { it.segmentIndex == i && it.horizontal }
+                if (!segHops.isNullOrEmpty() && abs(b.x - a.x) > hopR * 2.5f) {
+                    val dir = if (b.x > a.x) 1f else -1f
+                    val sorted = if (dir > 0f) segHops.sortedBy { it.x } else segHops.sortedByDescending { it.x }
+                    for (hop in sorted) {
+                        val cx = viewport.gridToScreenX(hop.x.toFloat())
+                        sharedPath.lineTo(cx - dir * hopR, a.y)
+                        sharedPath.quadraticBezierTo(cx, a.y - hopR * 1.4f, cx + dir * hopR, a.y)
+                    }
+                    sharedPath.lineTo(b.x, b.y)
+                } else {
+                    sharedPath.lineTo(b.x, b.y)
+                }
+            }
+
+            drawPath(
+                path = sharedPath,
+                color = color,
+                style = Stroke(width = wireStrokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+
+            // Current dots (only when running & enabled & not heavily dimmed)
+            if (snapshot.running && circuit.settings.showCurrentDots && !hasNetHighlight) {
+                val iAmp = snapshot.partCurrents[wire.from.partId]
+                    ?: snapshot.partCurrents[wire.to.partId]
+                    ?: 0.0
+                if (abs(iAmp) > 1e-6) {
+                    val dotColor = if (isPartWire) palette.selectionAccent else palette.primaryGold
+                    drawWireFlowDots(pts, viewport, currentFlowPhase, iAmp > 0.0, dotColor, (wireStrokePx * 0.9f).coerceIn(2f, 3.5f))
+                }
+            }
+        }
+
+        // 3. Live preview wire using WireRouter (matches final wire exactly — nothing jumps on release)
+        liveWireDrag?.let { drag ->
+            drawLiveWirePreview(
+                circuit = circuit,
+                fromPin = drag.fromPin,
+                targetPin = drag.snapPin,
+                curScreenX = drag.curScreenX,
+                curScreenY = drag.curScreenY,
+                color = defaultWireColorHex?.let { Color(it.toInt()) } ?: palette.selectionAccent,
+                strokePx = wireStrokePx,
+                viewport = viewport,
+                path = sharedPath
+            )
+        }
+        liveEndDrag?.let { drag ->
+            drawLiveWirePreview(
+                circuit = circuit,
+                fromPin = drag.fixedPin,
+                targetPin = drag.snapPin,
+                curScreenX = drag.curScreenX,
+                curScreenY = drag.curScreenY,
+                color = palette.selectionAccent,
+                strokePx = wireStrokePx,
+                viewport = viewport,
+                path = sharedPath
+            )
+        }
+        // Tap-tap wiring live guide from pending pin to last touched position
+        if (pendingWirePin != null && liveWireDrag == null) {
+            val fromPart = partById[pendingWirePin.partId]
+            val fPin = fromPart?.let { p -> PartCatalog.get(p.type)?.pins?.firstOrNull { it.index == pendingWirePin.pin } }
+            if (fromPart != null && fPin != null) {
+                val (gx, gy) = pinGridPos(fromPart, fPin)
+                val sx = viewport.gridToScreenX(gx.toFloat())
+                val sy = viewport.gridToScreenY(gy.toFloat())
+                drawCircle(
+                    color = palette.selectionAccent.copy(alpha = 0.30f),
+                    radius = (cellPx * 0.48f).coerceIn(10f, 18f),
+                    center = Offset(sx, sy)
+                )
+                drawCircle(
+                    color = palette.selectionAccent,
+                    radius = (cellPx * 0.22f).coerceIn(4f, 8f),
+                    center = Offset(sx, sy)
+                )
+            }
+        }
+
+        // 4. Junction dots ONLY where 3 or more wires meet
+        for (p in circuit.parts) {
+            if (p.type != NodeBuilder.JUNCTION_TYPE) continue
+            val deg = junctionDegrees[p.id] ?: 0
+            if (deg < 3 && p.id != pendingWirePin?.partId) continue
+            val sx = viewport.gridToScreenX(p.x.toFloat())
+            val sy = viewport.gridToScreenY(p.y.toFloat())
+            val isNetJ = highlightedNet?.junctionIds?.contains(p.id) == true
+            val col = when {
+                isNetJ || p.id == pendingWirePin?.partId -> palette.selectionAccent
+                hasNetHighlight -> palette.wireDefault.copy(alpha = 0.35f)
+                hasPartHighlight -> palette.wireDefault.copy(alpha = 0.55f)
+                else -> palette.wireDefault
+            }
+            if (isNetJ) {
+                drawCircle(palette.selectionAccent.copy(alpha = 0.25f), radius = (wireStrokePx * 2.6f), center = Offset(sx, sy))
+            }
+            drawCircle(col, radius = (wireStrokePx * 1.45f).coerceIn(3.5f, 6.5f), center = Offset(sx, sy))
+        }
+
+        // 5. Components (symbol highlight ONLY, no bounding box around selected component)
+        val nc = drawContext.canvas.nativeCanvas
+        for (part in circuit.parts) {
+            if (part.type == NodeBuilder.JUNCTION_TYPE) continue
+            val def = PartCatalog.get(part.type) ?: continue
+            val cx = viewport.gridToScreenX(part.x.toFloat())
+            val cy = viewport.gridToScreenY(part.y.toFloat())
+            val isSelected = part.id == selectedPartId
+            val isOverlap = part.id == overlappingPartId
+            val isOverloaded = part.id in snapshot.overloadedParts
+
+            val alpha = when {
+                isSelected || isOverlap -> 1f
+                hasNetHighlight -> {
+                    val touchesNet = def.pins.any { highlightedNet?.pins?.contains(PinRef(part.id, it.index)) == true }
+                    if (touchesNet) 0.9f else partDimAlpha
+                }
+                hasPartHighlight -> partDimAlpha
+                else -> 1f
+            }
+
+            val stroke = when {
+                isOverlap || isOverloaded -> LabColors.error
+                isSelected -> palette.selectionAccent
+                else -> palette.symbolStroke.copy(alpha = alpha)
+            }
+            val fill = palette.symbolFill.copy(alpha = alpha)
+            val accent = if (isSelected) palette.selectionAccent else palette.primaryGold.copy(alpha = alpha)
+
+            if (isOverlap) {
+                val rot90 = ((part.rotation % 180) + 180) % 180 == 90
+                val w = (if (rot90) def.heightCells else def.widthCells) * cellPx
+                val h = (if (rot90) def.widthCells else def.heightCells) * cellPx
+                drawRoundRect(
+                    color = LabColors.error,
+                    topLeft = Offset(cx - w * 0.5f, cy - h * 0.5f),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(6f),
+                    style = Stroke(width = 2.5f)
+                )
+            }
+
+            withTransform({
+                translate(cx, cy)
+                rotate(part.rotation.toFloat(), pivot = Offset.Zero)
+            }) {
+                drawPartSymbol(
+                    type = part.type,
+                    unit = cellPx,
+                    strokeColor = stroke,
+                    fillColor = fill,
+                    accentColor = accent,
+                    iec = circuit.settings.iecSymbols,
+                    active = part.param("closed", part.param("state", 0.0)) >= 0.5,
+                    scratchPath = sharedPath
+                )
+            }
+
+            // Pins: hollow ring if unconnected (amber only after Run), blue if on net or selected part
             for (pin in def.pins) {
                 val ref = PinRef(part.id, pin.index)
                 val (pgx, pgy) = pinGridPos(part, pin)
-                val px = panX + pgx * cellPx
-                val py = panY + pgy * cellPx
-                val isPending = pendingWirePin == ref
-                val isMissing = ref in unconnectedPins
+                val px = viewport.gridToScreenX(pgx.toFloat())
+                val py = viewport.gridToScreenY(pgy.toFloat())
+                val isOpen = ref in unconnectedPins
+                val isNetPin = highlightedNet?.pins?.contains(ref) == true
+                val isSnapTarget = liveWireDrag?.snapPin == ref || liveEndDrag?.snapPin == ref
+                val pinR = (cellPx * 0.14f).coerceIn(3f, 5.5f)
+
+                if (isSnapTarget) {
+                    drawCircle(
+                        color = palette.selectionAccent,
+                        radius = (cellPx * 0.46f).coerceIn(10f, 18f),
+                        center = Offset(px, py),
+                        style = Stroke(width = 2.2f)
+                    )
+                }
+
                 when {
-                    isPending || activeProbeHandle != null -> {
-                        val ringCol = if (isPending) palette.selectionAccent else Color(0xFF4CC9FF)
-                        drawCircle(ringCol.copy(alpha = if (isPending) 0.38f else 0.18f), radius = cellPx * (if (isPending) 0.42f else 0.30f), center = Offset(px, py))
-                        drawCircle(ringCol, radius = cellPx * 0.16f, center = Offset(px, py), style = Stroke(if (isPending) 2.2f else 1.4f))
+                    isNetPin || isSelected || ref == selectedPin -> {
+                        if (isNetPin) {
+                            drawCircle(palette.selectionAccent.copy(alpha = 0.25f), radius = pinR * 2.1f, center = Offset(px, py))
+                        }
+                        drawCircle(palette.selectionAccent, radius = pinR, center = Offset(px, py))
                     }
-                    isMissing -> {
-                        drawCircle(Color(0xFFE0A458).copy(alpha = 0.25f), radius = cellPx * 0.26f, center = Offset(px, py))
-                        drawCircle(Color(0xFFE0A458), radius = cellPx * 0.15f, center = Offset(px, py), style = Stroke(1.5f))
+                    isOpen -> {
+                        val ringColor = if (runAttempted) LabColors.warning else palette.mutedText.copy(alpha = alpha)
+                        drawCircle(palette.boardFill, radius = pinR * 1.1f, center = Offset(px, py))
+                        drawCircle(ringColor, radius = pinR * 1.15f, center = Offset(px, py), style = Stroke(width = 1.8f))
                     }
                     else -> {
-                        drawCircle(Color(0xFFC8D0D5), radius = (cellPx * 0.12f).coerceIn(2.2f, 4.8f), center = Offset(px, py))
-                        drawCircle(Color(0xFF2B3238), radius = (cellPx * 0.055f).coerceIn(1f, 2.2f), center = Offset(px, py))
+                        drawCircle(palette.pinFill.copy(alpha = alpha), radius = pinR * 0.72f, center = Offset(px, py))
                     }
                 }
             }
 
-            // Overload warning badge
-            if (isOverloaded) {
-                val bx = cx + cellPx * 1.1f
-                val by = cy - cellPx * 1.1f
-                drawCircle(Color(0xFFD96D6B), radius = (cellPx * 0.28f).coerceIn(7f, 12f), center = Offset(bx, by))
-                labelPaint.color = 0xFFFFFFFF.toInt()
-                drawContext.canvas.nativeCanvas.drawText("!", bx - labelPaint.measureText("!") * 0.5f, by + labelPaint.textSize * 0.35f, labelPaint)
-            }
-
-            // Non-overlapping calm labels & engineering values
-            val nc = drawContext.canvas.nativeCanvas
-            val yOffset = if (part.rotation % 180 == 90) cellPx * 0.9f else cellPx * (def.heightCells * 0.5f + 0.42f)
-            val xOffset = if (part.rotation % 180 == 90) cellPx * 1.05f else 0f
-            val readout = snapshot.partReadouts[part.id]
-            if (circuit.settings.showLabels) {
-                val txt = part.label.ifEmpty { part.id }
-                labelPaint.color = if (isSelected) 0xFF4CC9D6.toInt() else 0xFFDDE7E9.toInt()
-                if (!isDarkColor(palette.boardFill)) labelPaint.color = 0xFF152630.toInt()
-                val tx = if (part.rotation % 180 == 90) cx + xOffset else cx - labelPaint.measureText(txt) * 0.5f
-                val ty = if (part.rotation % 180 == 90) cy - cellPx * 0.1f else cy - yOffset
-                nc.drawText(txt, tx, ty, labelPaint)
-            }
-            if (circuit.settings.showValues || readout != null) {
-                val valStr = readout ?: def.primaryParamKey?.let { key ->
-                    val pd = def.paramDef(key) ?: return@let null
-                    if (pd.isBoolean) null else formatEngineering(part.param(key, pd.defaultValue), pd.unit)
+            // Quiet part label & value
+            if (circuit.settings.showLabels || circuit.settings.showValues) {
+                val labelParts = ArrayList<String>(2)
+                if (circuit.settings.showLabels) {
+                    labelParts.add(part.label.ifBlank { part.id })
                 }
-                if (!valStr.isNullOrEmpty()) {
-                    valuePaint.color = 0xFF9BB2B8.toInt()
-                    if (!isDarkColor(palette.boardFill)) valuePaint.color = 0xFF4D636E.toInt()
-                    val vx = if (part.rotation % 180 == 90) cx + xOffset else cx - valuePaint.measureText(valStr) * 0.5f
-                    val vy = if (part.rotation % 180 == 90) cy + cellPx * 0.35f else cy + yOffset + valuePaint.textSize * 0.45f
-                    nc.drawText(valStr, vx, vy, valuePaint)
+                if (circuit.settings.showValues) {
+                    val primary = def.params.firstOrNull { !it.isBoolean && it.unit.isNotEmpty() }
+                    if (primary != null) {
+                        labelParts.add(formatEngineering(part.param(primary.key, primary.defaultValue), primary.unit))
+                    }
+                }
+                val text = labelParts.joinToString(" ")
+                if (text.isNotEmpty() && cellPx >= 15f) {
+                    textPaint.textSize = (cellPx * 0.34f).coerceIn(10f, 14f)
+                    textPaint.color = (if (isSelected) palette.selectionAccent else palette.labelText.copy(alpha = alpha)).toArgb()
+                    val rot90 = ((part.rotation % 180) + 180) % 180 == 90
+                    val yOff = ((if (rot90) def.widthCells else def.heightCells) * 0.5f + 0.55f) * cellPx
+                    nc.drawText(text, cx - textPaint.measureText(text) * 0.5f, cy + yOff, textPaint)
                 }
             }
         }
 
-        // Layer 4: On-board realistic CRO, Function Generator, Multimeter, and coaxial dual-end probe cables
-        if (scopeEngine != null && scopeConfig != null) {
-            drawBoardInstruments(
-                circuit = circuit,
-                snapshot = snapshot,
-                scopeEngine = scopeEngine,
-                scopeConfig = scopeConfig,
-                dmmMode = dmmMode,
-                funcGenEnabled = funcGenEnabled,
-                selectedPartId = selectedPartId,
-                activeProbeHandle = activeProbeHandle,
-                panX = panX,
-                panY = panY,
-                cellPx = cellPx,
-                scratch = scopeScratch
+        // 6. Selected wire end handles (drag to move end or drag to empty to remove)
+        if (selectedWireId != null && liveEndDrag == null) {
+            val w = wireById[selectedWireId]
+            if (w != null) {
+                listOf(w.from, w.to).forEach { endRef ->
+                    val p = partById[endRef.partId]
+                    val pd = p?.let { PartCatalog.get(it.type)?.pins?.firstOrNull { pin -> pin.index == endRef.pin } }
+                    if (p != null && pd != null) {
+                        val (gx, gy) = pinGridPos(p, pd)
+                        val px = viewport.gridToScreenX(gx.toFloat())
+                        val py = viewport.gridToScreenY(gy.toFloat())
+                        drawCircle(palette.boardFill, radius = 9f, center = Offset(px, py))
+                        drawCircle(palette.selectionAccent, radius = 9f, center = Offset(px, py), style = Stroke(width = 2.8f))
+                    }
+                }
+            }
+        }
+
+        // 7. Compact probe tags in fixed scope channel colors (CH1 gold, CH2 blue, CH3 white, CH4 rose)
+        scopeConfig.channels.forEachIndexed { chIdx, ch ->
+            if (!ch.enabled) return@forEachIndexed
+            val part = ch.partId?.let { partById[it] } ?: return@forEachIndexed
+            val pinDef = PartCatalog.get(part.type)?.pins?.firstOrNull { it.index == ch.pin } ?: return@forEachIndexed
+            val (pgx, pgy) = pinGridPos(part, pinDef)
+            val px = viewport.gridToScreenX(pgx.toFloat())
+            val py = viewport.gridToScreenY(pgy.toFloat())
+            val tagColor = LabColors.scopeTraces[chIdx]
+            val tagW = 36f
+            val tagH = 18f
+            val tx = px - tagW * 0.5f
+            val ty = py - tagH - 12f
+            drawLine(tagColor, Offset(px, py), Offset(px, ty + tagH), 1.8f, StrokeCap.Round)
+            drawRoundRect(
+                color = LabColors.scopeScreenBg,
+                topLeft = Offset(tx, ty),
+                size = Size(tagW, tagH),
+                cornerRadius = CornerRadius(5f)
             )
-        }
-
-        // Live preview dot when attaching a probe tip/clip
-        if (activeProbeHandle != null && hasHover) {
-            val col = if (activeProbeHandle.isGroundClip) Color(0xFFFFB74D) else BoardInstrumentsLayout.CH_COLORS[activeProbeHandle.channel.coerceIn(0, 3)]
-            drawCircle(col.copy(alpha = 0.45f), radius = cellPx * 0.38f, center = Offset(panX + hoverGridX * cellPx, panY + hoverGridY * cellPx))
+            drawRoundRect(
+                color = tagColor,
+                topLeft = Offset(tx, ty),
+                size = Size(tagW, tagH),
+                cornerRadius = CornerRadius(5f),
+                style = Stroke(1.6f)
+            )
+            smallPaint.textSize = 11f
+            smallPaint.color = tagColor.toArgb()
+            val lbl = "CH${chIdx + 1}"
+            nc.drawText(lbl, tx + (tagW - smallPaint.measureText(lbl)) * 0.5f, ty + 13f, smallPaint)
         }
     }
 }
 
-private fun isDarkColor(c: Color): Boolean = (c.red * 0.299f + c.green * 0.587f + c.blue * 0.114f) < 0.5f
+private fun resolveWireColor(
+    wire: Wire,
+    palette: LabBoardPalette,
+    showVoltages: Boolean,
+    snapshot: LabSnapshot
+): Color {
+    wire.colorHex?.let { return Color(it.toInt()) }
+    if (!showVoltages) return palette.wireDefault
+    val v = snapshot.wireVoltages[wire.id] ?: return palette.wireDefault
+    return when {
+        v > 0.5 -> Color(0xFF10B981)
+        v < -0.5 -> LabColors.error
+        else -> palette.wireDefault
+    }
+}
 
-private fun pointToSegDist(px: Float, py: Float, x1: Float, y1: Float, x2: Float, y2: Float): Float {
+private fun DrawScope.drawLiveWirePreview(
+    circuit: LabCircuit,
+    fromPin: PinRef,
+    targetPin: PinRef?,
+    curScreenX: Float,
+    curScreenY: Float,
+    color: Color,
+    strokePx: Float,
+    viewport: BoardViewport,
+    path: Path
+) {
+    val fromPart = circuit.parts.firstOrNull { it.id == fromPin.partId } ?: return
+    val fromDef = PartCatalog.get(fromPart.type) ?: return
+    val fromPinDef = fromDef.pins.firstOrNull { it.index == fromPin.pin } ?: return
+    val (fgx, fgy) = pinGridPos(fromPart, fromPinDef)
+
+    val endGx: Int
+    val endGy: Int
+    if (targetPin != null) {
+        val tPart = circuit.parts.firstOrNull { it.id == targetPin.partId } ?: return
+        val tDef = PartCatalog.get(tPart.type) ?: return
+        val tPinDef = tDef.pins.firstOrNull { it.index == targetPin.pin } ?: return
+        val pair = pinGridPos(tPart, tPinDef)
+        endGx = pair.first
+        endGy = pair.second
+    } else {
+        endGx = viewport.screenToGridX(curScreenX).roundToInt()
+        endGy = viewport.screenToGridY(curScreenY).roundToInt()
+    }
+
+    // Route through the same WireRouter logic so nothing jumps on release
+    val tempCircuit = if (targetPin != null) {
+        circuit.copy(wires = listOf(Wire("_preview", fromPin, targetPin)))
+    } else {
+        val ghost = LabPart("_ghost", NodeBuilder.JUNCTION_TYPE, endGx, endGy)
+        circuit.copy(
+            parts = circuit.parts + ghost,
+            wires = listOf(Wire("_preview", fromPin, PinRef("_ghost", 0)))
+        )
+    }
+    val routedPts = WireRouter.routeAll(tempCircuit).first["_preview"]
+    path.reset()
+    if (routedPts != null && routedPts.size >= 2) {
+        path.moveTo(
+            viewport.gridToScreenX(routedPts[0].x.toFloat()),
+            viewport.gridToScreenY(routedPts[0].y.toFloat())
+        )
+        for (i in 1 until routedPts.size) {
+            path.lineTo(
+                viewport.gridToScreenX(routedPts[i].x.toFloat()),
+                viewport.gridToScreenY(routedPts[i].y.toFloat())
+            )
+        }
+    } else {
+        path.moveTo(viewport.gridToScreenX(fgx.toFloat()), viewport.gridToScreenY(fgy.toFloat()))
+        path.lineTo(viewport.gridToScreenX(endGx.toFloat()), viewport.gridToScreenY(endGy.toFloat()))
+    }
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+}
+
+private fun DrawScope.drawWireFlowDots(
+    pts: List<GridPoint>,
+    viewport: BoardViewport,
+    phase: Float,
+    forward: Boolean,
+    color: Color,
+    radius: Float
+) {
+    val spacing = viewport.cellPx * 1.4f
+    if (spacing < 16f) return
+    val p = if (forward) phase else 1f - phase
+    for (i in 0 until pts.size - 1) {
+        val ax = viewport.gridToScreenX(pts[i].x.toFloat())
+        val ay = viewport.gridToScreenY(pts[i].y.toFloat())
+        val bx = viewport.gridToScreenX(pts[i + 1].x.toFloat())
+        val by = viewport.gridToScreenY(pts[i + 1].y.toFloat())
+        val dx = bx - ax
+        val dy = by - ay
+        val len = hypot(dx, dy)
+        if (len < spacing * 0.6f) continue
+        var d = p * spacing
+        while (d < len) {
+            val f = d / len
+            drawCircle(color = color, radius = radius, center = Offset(ax + dx * f, ay + dy * f))
+            d += spacing
+        }
+    }
+}
+
+private fun pointToSegmentDist(px: Float, py: Float, x1: Float, y1: Float, x2: Float, y2: Float): Float {
     val dx = x2 - x1
     val dy = y2 - y1
     val lenSq = dx * dx + dy * dy

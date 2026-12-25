@@ -3,6 +3,8 @@ package com.wisdomtower.academy.ui.lab
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wisdomtower.academy.data.lab.LabEditorOps
+import com.wisdomtower.academy.data.lab.LabNet
+import com.wisdomtower.academy.data.lab.LabNets
 import com.wisdomtower.academy.data.lab.LabUndoStack
 import com.wisdomtower.academy.data.lab.NodeBuilder
 import com.wisdomtower.academy.data.lab.PartCatalog
@@ -11,6 +13,7 @@ import com.wisdomtower.academy.data.lab.model.LabSettings
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.scope.LabScopeEngine
 import com.wisdomtower.academy.data.lab.scope.ScopeConfig
+import com.wisdomtower.academy.data.lab.scope.SweepRecorder
 import com.wisdomtower.academy.data.lab.scope.TriggerEdge
 import com.wisdomtower.academy.data.lab.scope.TriggerMode
 import com.wisdomtower.academy.data.lab.sim.LabSnapshot
@@ -23,25 +26,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-data class ScopeSample(
-    val timeSec: Double,
-    val value: Double
-)
-
-data class ScopeTrace(
-    val targetPartId: String? = null,
-    val targetPin: Int = 0,
-    val voltDiv: Double = 2.0,
-    val samples: List<ScopeSample> = emptyList()
-)
-
-data class LabScopeState(
-    val visible: Boolean = false,
-    val activeChannel: Int = 0,
-    val timeDivMs: Double = 0.5,
-    val traces: List<ScopeTrace> = List(4) { ScopeTrace() }
-)
 
 /** Identifies one draggable end of a coaxial oscilloscope probe cable. */
 data class ProbeHandle(
@@ -63,7 +47,6 @@ enum class FuncGenWave(val label: String, val partType: String) {
 }
 
 enum class CameraJumpTarget {
-    SCOPE,
     CIRCUIT,
     FIT
 }
@@ -89,10 +72,9 @@ val LAB_WIRE_COLORS: List<Pair<String, Long?>> = listOf(
 )
 
 /**
- * Holds the active Virtual Lab circuit across rotation and drives [Simulator] off the main thread
- * with a 20 ms frame budget, preallocated 4-channel [LabScopeEngine] ring buffers, dual-ended
- * coaxial CRO probes (Signal Hook Tip + Ground Alligator Clip), on-board Function Generator and
- * Multimeter, dot-wiring trail, wire color selection, and pure top-view camera jumps.
+ * Holds the active Virtual Lab circuit across rotation and drives [Simulator] off the main thread.
+ * Uses [SweepRecorder] for real left-to-right beam sweeps paced by the wall clock.
+ * Enforces ECE package edit locking via [requireEdit] on every mutating operation.
  */
 class LabViewModel : ViewModel() {
     private val undoStack = LabUndoStack(60)
@@ -101,8 +83,8 @@ class LabViewModel : ViewModel() {
     private var dragWasRunning = false
     private val simLock = Any()
 
-    /** Preallocated zero-alloc 4-channel ring-buffer scope engine rendered live on the board. */
-    val scopeEngine = LabScopeEngine(capacityPerChannel = 8192)
+    /** Authoritative 4-channel sweep recorder painted left to right in time. */
+    val sweepRecorder = SweepRecorder(channelCount = 4)
 
     private val _circuit = MutableStateFlow(LabExperiments.all[0].build())
     val circuit: StateFlow<LabCircuit> = _circuit.asStateFlow()
@@ -119,19 +101,39 @@ class LabViewModel : ViewModel() {
     private val _selectedWireId = MutableStateFlow<String?>(null)
     val selectedWireId: StateFlow<String?> = _selectedWireId.asStateFlow()
 
+    private val _selectedPin = MutableStateFlow<PinRef?>(null)
+    val selectedPin: StateFlow<PinRef?> = _selectedPin.asStateFlow()
+
+    private val _highlightedNet = MutableStateFlow<LabNet?>(null)
+    val highlightedNet: StateFlow<LabNet?> = _highlightedNet.asStateFlow()
+
     private val _pendingWirePin = MutableStateFlow<PinRef?>(null)
     val pendingWirePin: StateFlow<PinRef?> = _pendingWirePin.asStateFlow()
 
-    /** When non-null, tapping any pin attaches the chosen CRO probe end (+tip or -clip) there. */
+    /** True while the user explicitly activated the Wire pill tool. */
+    private val _wireMode = MutableStateFlow(false)
+    val wireMode: StateFlow<Boolean> = _wireMode.asStateFlow()
+
+    /** When non-null, tapping any pin attaches the chosen scope probe end (+tip or -clip) there. */
     private val _activeProbeHandle = MutableStateFlow<ProbeHandle?>(null)
     val activeProbeHandle: StateFlow<ProbeHandle?> = _activeProbeHandle.asStateFlow()
 
-    /** Default PVC color for newly drawn jumper wires (null = automatic voltage color). */
+    /** Default wire color (null = auto soft white / navy). */
     private val _defaultWireColorHex = MutableStateFlow<Long?>(null)
     val defaultWireColorHex: StateFlow<Long?> = _defaultWireColorHex.asStateFlow()
 
-    /** Tracks junction parts created in the active dot-wiring chain so Undo removes 1 point cleanly. */
+    /** Tracks junction parts created in the active dot-wiring chain so "Back one point" removes 1 point cleanly. */
     private val wiringJunctions = ArrayList<String>()
+
+    /** True after Run has been pressed on the current circuit; drives amber open-pin warnings. */
+    private val _runAttempted = MutableStateFlow(false)
+    val runAttempted: StateFlow<Boolean> = _runAttempted.asStateFlow()
+
+    private val _openPinWarning = MutableStateFlow<String?>(null)
+    val openPinWarning: StateFlow<String?> = _openPinWarning.asStateFlow()
+
+    private val _undoNotice = MutableStateFlow<String?>(null)
+    val undoNotice: StateFlow<String?> = _undoNotice.asStateFlow()
 
     private val _unsaved = MutableStateFlow(false)
     val unsaved: StateFlow<Boolean> = _unsaved.asStateFlow()
@@ -145,13 +147,10 @@ class LabViewModel : ViewModel() {
     private val _canRedo = MutableStateFlow(false)
     val canRedo: StateFlow<Boolean> = _canRedo.asStateFlow()
 
-    private val _scopeState = MutableStateFlow(LabScopeState())
-    val scopeState: StateFlow<LabScopeState> = _scopeState.asStateFlow()
-
     private val _scopeConfig = MutableStateFlow(ScopeConfig())
     val scopeConfig: StateFlow<ScopeConfig> = _scopeConfig.asStateFlow()
 
-    /** Tick bumped when new scope samples arrive so the scope canvas layer redraws without recomposing the screen. */
+    /** Tick bumped when new scope samples arrive so the scope canvas redraws cheaply. */
     private val _scopeTick = MutableStateFlow(0L)
     val scopeTick: StateFlow<Long> = _scopeTick.asStateFlow()
 
@@ -188,6 +187,10 @@ class LabViewModel : ViewModel() {
         _editLocked.value = false
     }
 
+    fun dismissUndoNotice() {
+        _undoNotice.value = null
+    }
+
     private fun requireEdit(): Boolean {
         if (_canEdit.value) return true
         _editLocked.value = true
@@ -197,6 +200,13 @@ class LabViewModel : ViewModel() {
     init {
         applyExperimentPresets(LabExperiments.all[0])
         rebuildSimulator(resetScope = true, carryState = false)
+    }
+
+    private fun clearHighlights() {
+        _selectedPartId.value = null
+        _selectedWireId.value = null
+        _selectedPin.value = null
+        _highlightedNet.value = null
     }
 
     private fun applyExperimentPresets(exp: LabExperiment) {
@@ -237,31 +247,35 @@ class LabViewModel : ViewModel() {
                 )
             }
         }
-        _scopeConfig.value = current.copy(
+        val nextCfg = current.copy(
             timeDivSec = exp.defaultTimeDivSec,
             hOffsetDiv = 0f,
             activeChannel = 0,
             triggerChannel = 0,
             channels = channels,
-            singleTriggered = false
+            singleTriggered = false,
+            running = true
         )
-        syncLegacyScopeState()
+        _scopeConfig.value = nextCfg
+        syncSweepConfig(nextCfg, reset = true)
     }
 
-    private fun syncLegacyScopeState() {
-        val cfg = _scopeConfig.value
-        _scopeState.value = _scopeState.value.copy(
-            activeChannel = cfg.activeChannel,
-            timeDivMs = cfg.timeDivSec * 1000.0,
-            traces = cfg.channels.mapIndexed { idx, ch ->
-                ScopeTrace(
-                    targetPartId = ch.partId,
-                    targetPin = ch.pin,
-                    voltDiv = ch.voltDiv,
-                    samples = _scopeState.value.traces.getOrNull(idx)?.samples ?: emptyList()
-                )
+    private fun syncSweepConfig(cfg: ScopeConfig, reset: Boolean = false) {
+        synchronized(simLock) {
+            sweepRecorder.configureTrigger(
+                channel = cfg.triggerChannel,
+                levelV = cfg.triggerLevelV,
+                edge = cfg.triggerEdge,
+                mode = cfg.triggerMode
+            )
+            sweepRecorder.setHorizontalDelayDiv(cfg.hOffsetDiv.coerceIn(0f, 10f))
+            if (reset) {
+                sweepRecorder.setTimeDiv(cfg.timeDivSec)
+                sweepRecorder.reset(startImmediately = true)
+            } else {
+                sweepRecorder.setTimeDiv(cfg.timeDivSec)
             }
-        )
+        }
     }
 
     private fun commitEdit(next: LabCircuit, recordUndo: Boolean = true, carryState: Boolean = true) {
@@ -271,7 +285,27 @@ class LabViewModel : ViewModel() {
         _unsaved.value = true
         _canUndo.value = undoStack.canUndo
         _canRedo.value = undoStack.canRedo
+        if (_runAttempted.value) updateOpenPinWarning(next)
         rebuildSimulator(resetScope = !carryState, carryState = carryState)
+    }
+
+    private fun updateOpenPinWarning(circuit: LabCircuit) {
+        val open = LabEditorOps.unconnectedPins(circuit)
+        if (open.isEmpty()) {
+            _openPinWarning.value = null
+            return
+        }
+        val partNames = open.map { ref ->
+            val p = circuit.parts.firstOrNull { it.id == ref.partId }
+            val name = p?.label?.takeIf { it.isNotBlank() } ?: ref.partId
+            name
+        }.distinct()
+        _openPinWarning.value = if (partNames.size == 1) {
+            "Open pin on ${partNames[0]}"
+        } else {
+            "Open pins on ${partNames.take(3).joinToString(", ")}" +
+                if (partNames.size > 3) " +${partNames.size - 3} more" else ""
+        }
     }
 
     private fun rebuildSimulator(resetScope: Boolean, carryState: Boolean) {
@@ -283,12 +317,12 @@ class LabViewModel : ViewModel() {
                 sim.carryStateFrom(prev)
             }
             val cfg = _scopeConfig.value
-            val idealDt = LabScopeEngine.recommendedDtSec(cfg.timeDivSec, sim.shortestSourcePeriodSec())
+            val idealDt = SweepRecorder.recommendedDtSec(cfg.timeDivSec, sim.shortestSourcePeriodSec())
             val userDt = _circuit.value.settings.timeStepSec
-            sim.setTimeStep(minOf(userDt, idealDt).coerceIn(1e-9, 0.05))
+            sim.setTimeStep(minOf(userDt, idealDt).coerceIn(1e-9, 0.01))
             simulator = sim
             if (resetScope) {
-                scopeEngine.clearAll()
+                sweepRecorder.reset(startImmediately = true)
             }
             _snapshot.value = sim.snapshot(running = wasRunning)
         }
@@ -302,58 +336,66 @@ class LabViewModel : ViewModel() {
     fun start() {
         if (_running.value) return
         if (simulator == null) rebuildSimulator(resetScope = false, carryState = false)
+        _runAttempted.value = true
+        updateOpenPinWarning(_circuit.value)
         _running.value = true
         _powerPulseTick.value += 1
         simJob?.cancel()
         simJob = viewModelScope.launch(Dispatchers.Default) {
-            val frameTargetMs = 33L
-            val stepBudgetNs = 20_000_000L // 20 ms wall-clock cap per frame for 2 GB phones
+            val frameTargetMs = 16L
+            val stepBudgetNs = 14_000_000L
+            val sampleBuf = DoubleArray(4)
+            var lastWallNs = System.nanoTime()
+            var simTimeDebt = 0.0
+
             while (isActive && _running.value) {
                 val frameStartNs = System.nanoTime()
+                val frameSeconds = ((frameStartNs - lastWallNs) / 1_000_000_000.0).coerceIn(0.001, 0.05)
+                lastWallNs = frameStartNs
                 var ok = true
                 var snap: LabSnapshot? = null
 
                 synchronized(simLock) {
                     val sim = simulator ?: return@synchronized
-                    val settings = _circuit.value.settings
                     val cfg = _scopeConfig.value
-                    val recommended = LabScopeEngine.recommendedDtSec(cfg.timeDivSec, sim.shortestSourcePeriodSec())
-                    val dt = minOf(settings.timeStepSec, recommended).coerceIn(1e-9, 0.05)
+                    val dt = SweepRecorder.recommendedDtSec(cfg.timeDivSec, sim.shortestSourcePeriodSec())
                     sim.setTimeStep(dt)
 
-                    val speedMul = settings.simSpeed.coerceIn(0.1, 10.0)
-                    val targetAdvance = (cfg.timeDivSec * 0.6) * speedMul * 0.25
-                    val maxSteps = (targetAdvance / dt).toInt().coerceIn(8, 2000)
+                    // Wall-clock pacing: screenSec * frameSeconds / max(screenSec, 1.5). Never skip samples.
+                    val speedMul = _circuit.value.settings.simSpeed.coerceIn(0.1, 10.0)
+                    val targetAdvance = SweepRecorder.frameAdvanceSec(frameSeconds, sweepRecorder.screenSec) * speedMul
+                    simTimeDebt += targetAdvance
 
-                    val recordScope = cfg.running && !(cfg.triggerMode == TriggerMode.SINGLE && cfg.singleTriggered)
-                    val chConfigs = cfg.channels
-                    var done = 0
-                    while (ok && done < maxSteps) {
+                    val recordScope = cfg.running
+                    var stepped = 0
+                    while (ok && simTimeDebt >= dt) {
                         ok = sim.stepSingle()
+                        simTimeDebt -= dt
                         if (ok && recordScope) {
                             val t = sim.timeSec
                             for (c in 0..3) {
-                                val ch = chConfigs[c]
-                                if (!ch.enabled) continue
-                                val pid = ch.partId ?: continue
-                                // True differential coaxial reading: V(signal tip) - V(ground alligator clip)
-                                val vTip = sim.pinVoltage(pid, ch.pin)
-                                val vRef = if (ch.refPartId != null) sim.pinVoltage(ch.refPartId, ch.refPin) else 0.0
-                                val vDiff = vTip - vRef
-                                if (vDiff.isFinite()) scopeEngine.record(c, t, vDiff)
+                                val ch = cfg.channels[c]
+                                if (!ch.enabled || ch.partId == null) {
+                                    sampleBuf[c] = Double.NaN
+                                } else {
+                                    val vTip = sim.pinVoltage(ch.partId, ch.pin)
+                                    val vRef = if (ch.refPartId != null) sim.pinVoltage(ch.refPartId, ch.refPin) else 0.0
+                                    sampleBuf[c] = vTip - vRef
+                                }
                             }
+                            sweepRecorder.pushSample(t, sampleBuf)
                         }
-                        done++
-                        if ((done and 31) == 0 && (System.nanoTime() - frameStartNs) >= stepBudgetNs) {
+                        stepped++
+                        // If phone cannot keep up, slow the sweep rather than skipping samples
+                        if ((stepped and 31) == 0 && (System.nanoTime() - frameStartNs) >= stepBudgetNs) {
+                            simTimeDebt = 0.0
                             break
                         }
                     }
 
-                    if (cfg.triggerMode == TriggerMode.SINGLE && cfg.singleArmed && !cfg.singleTriggered) {
-                        val trigStart = scopeEngine.computeWindowStart(cfg)
-                        if (trigStart != null) {
-                            _scopeConfig.value = cfg.copy(singleTriggered = true, singleArmed = false, running = false)
-                        }
+                    // Sync SINGLE auto-stop back into scope config
+                    if (cfg.triggerMode == TriggerMode.SINGLE && sweepRecorder.state == com.wisdomtower.academy.data.lab.scope.SweepState.STOPPED && cfg.running) {
+                        _scopeConfig.value = cfg.copy(running = false, singleTriggered = true, singleArmed = false)
                     }
                     snap = sim.snapshot(running = ok && _running.value)
                 }
@@ -366,7 +408,7 @@ class LabViewModel : ViewModel() {
                     break
                 }
                 val elapsedMs = (System.nanoTime() - frameStartNs) / 1_000_000L
-                val sleepMs = (frameTargetMs - elapsedMs).coerceAtLeast(8L)
+                val sleepMs = (frameTargetMs - elapsedMs).coerceAtLeast(4L)
                 delay(sleepMs)
             }
         }
@@ -379,18 +421,28 @@ class LabViewModel : ViewModel() {
         synchronized(simLock) {
             simulator?.let { _snapshot.value = it.snapshot(running = false) }
         }
+        _scopeTick.value += 1L
     }
 
     fun reset() {
         pause()
+        _runAttempted.value = false
+        _openPinWarning.value = null
         synchronized(simLock) {
-            scopeEngine.clearAll()
+            sweepRecorder.reset(startImmediately = true)
             simulator?.reset()
             simulator?.let { _snapshot.value = it.snapshot(running = false) }
         }
         val cfg = _scopeConfig.value
-        _scopeConfig.value = cfg.copy(singleTriggered = false)
+        _scopeConfig.value = cfg.copy(singleTriggered = false, running = true)
         _scopeTick.value += 1L
+    }
+
+    fun toggleWireMode() {
+        if (!requireEdit()) return
+        val next = !_wireMode.value
+        _wireMode.value = next
+        if (!next) cancelWiring() else clearHighlights()
     }
 
     fun addPart(type: String, gridX: Int, gridY: Int) {
@@ -399,7 +451,10 @@ class LabViewModel : ViewModel() {
         commitEdit(next)
         _selectedPartId.value = added.id
         _selectedWireId.value = null
+        _selectedPin.value = null
+        _highlightedNet.value = null
         _activeProbeHandle.value = null
+        _wireMode.value = false
         cancelWiring()
     }
 
@@ -425,7 +480,10 @@ class LabViewModel : ViewModel() {
         _canRedo.value = undoStack.canRedo
     }
 
-    fun endDrag() {
+    fun endDrag(commitRebuild: Boolean = true) {
+        if (commitRebuild) {
+            rebuildSimulator(resetScope = false, carryState = true)
+        }
         if (dragWasRunning) {
             dragWasRunning = false
             start()
@@ -445,10 +503,13 @@ class LabViewModel : ViewModel() {
         if (copy != null) {
             commitEdit(next)
             _selectedPartId.value = copy.id
+            _selectedWireId.value = null
+            _selectedPin.value = null
+            _highlightedNet.value = null
         }
     }
 
-    /** Deletes ONLY the selected component (wires remain anchored at their pin dots) or selected wire. */
+    /** Deletes ONLY the selected component (wires remain anchored at pin dots) or selected wire (+ orphan junctions). */
     fun deleteSelected() {
         if (!requireEdit()) return
         val partId = _selectedPartId.value
@@ -461,7 +522,6 @@ class LabViewModel : ViewModel() {
                 } else {
                     LabEditorOps.deletePart(_circuit.value, partId)
                 }
-                // Detach any probe handle that pointed to the deleted part cleanly
                 val cfg = _scopeConfig.value
                 var changedScope = false
                 val updatedCh = cfg.channels.map { ch ->
@@ -478,15 +538,32 @@ class LabViewModel : ViewModel() {
                 }
                 if (changedScope) {
                     _scopeConfig.value = cfg.copy(channels = updatedCh)
-                    syncLegacyScopeState()
                 }
                 commitEdit(next)
-                _selectedPartId.value = null
+                clearHighlights()
             }
             wireId != null -> {
                 commitEdit(LabEditorOps.deleteWire(_circuit.value, wireId))
-                _selectedWireId.value = null
+                clearHighlights()
             }
+        }
+    }
+
+    fun deleteWire(wireId: String, showUndoNotice: Boolean = false) {
+        if (!requireEdit()) return
+        commitEdit(LabEditorOps.deleteWire(_circuit.value, wireId))
+        clearHighlights()
+        if (showUndoNotice) {
+            _undoNotice.value = "Wire removed"
+        }
+    }
+
+    fun moveWireEnd(wireId: String, moveFromEnd: Boolean, newPin: PinRef) {
+        if (!requireEdit()) return
+        val next = LabEditorOps.moveWireEnd(_circuit.value, wireId, moveFromEnd, newPin)
+        if (next != _circuit.value) {
+            commitEdit(next)
+            _highlightedNet.value = LabNets.netForWire(next, wireId)
         }
     }
 
@@ -526,25 +603,62 @@ class LabViewModel : ViewModel() {
 
     fun selectPart(partId: String?) {
         _selectedPartId.value = partId
+        _selectedWireId.value = null
+        _selectedPin.value = null
+        _highlightedNet.value = null
         if (partId != null) {
-            _selectedWireId.value = null
             _activeProbeHandle.value = null
-        }
-        if (partId != null && _pendingWirePin.value != null) {
-            cancelWiring()
+            if (_pendingWirePin.value != null) cancelWiring()
         }
     }
 
     fun selectWire(wireId: String?) {
         _selectedWireId.value = wireId
-        if (wireId != null) {
-            _selectedPartId.value = null
-            _activeProbeHandle.value = null
+        _selectedPartId.value = null
+        _selectedPin.value = null
+        _activeProbeHandle.value = null
+        _highlightedNet.value = if (wireId != null) LabNets.netForWire(_circuit.value, wireId) else null
+    }
+
+    fun clearSelection() {
+        clearHighlights()
+    }
+
+    /** Connects [fromPin] directly to [toPin] in a single undo step (used by drag-to-wire). */
+    fun connectPins(fromPin: PinRef, toPin: PinRef) {
+        if (!requireEdit()) return
+        if (fromPin == toPin) return
+        commitEdit(LabEditorOps.addWire(_circuit.value, fromPin, toPin, colorHex = _defaultWireColorHex.value))
+        finishWiring()
+    }
+
+    /** Connects [fromPin] to an existing wire by splitting it with a junction dot. */
+    fun connectPinToWire(fromPin: PinRef, wireId: String, gx: Int, gy: Int) {
+        if (!requireEdit()) return
+        val (next, jPart) = LabEditorOps.addJunctionOnWire(_circuit.value, wireId, gx, gy, fromPin)
+        if (jPart != null) commitEdit(next)
+        finishWiring()
+    }
+
+    /** Drops a junction corner at ([gx], [gy]) while dragging/drawing a wire and keeps wiring active. */
+    fun addWiringCorner(fromPin: PinRef, gx: Int, gy: Int) {
+        if (!requireEdit()) return
+        val curPart = _circuit.value.parts.firstOrNull { it.id == fromPin.partId }
+        if (curPart != null && curPart.type == NodeBuilder.JUNCTION_TYPE && curPart.x == gx && curPart.y == gy) {
+            finishWiring()
+            return
         }
+        val (next, jPart) = LabEditorOps.addJunctionAt(_circuit.value, gx, gy, fromPin)
+        val colored = _defaultWireColorHex.value?.let { hex ->
+            val newest = next.wires.lastOrNull()
+            if (newest != null && newest.colorHex == null) LabEditorOps.updateWireColor(next, newest.id, hex) else next
+        } ?: next
+        commitEdit(colored)
+        _pendingWirePin.value = PinRef(jPart.id, 0)
+        wiringJunctions.add(jPart.id)
     }
 
     fun tapPin(ref: PinRef) {
-        // If user is moving a CRO coaxial probe end (+tip or -ground alligator clip), attach it here!
         val handle = _activeProbeHandle.value
         if (handle != null) {
             if (handle.isGroundClip) {
@@ -560,18 +674,18 @@ class LabViewModel : ViewModel() {
         val start = _pendingWirePin.value
         if (start == null) {
             _pendingWirePin.value = ref
-            wiringJunctions.clear()
+            _selectedPin.value = ref
             _selectedPartId.value = null
             _selectedWireId.value = null
+            _highlightedNet.value = LabNets.netForPin(_circuit.value, ref)
+            wiringJunctions.clear()
         } else if (start == ref) {
             finishWiring()
         } else {
-            commitEdit(LabEditorOps.addWire(_circuit.value, start, ref, colorHex = _defaultWireColorHex.value))
-            finishWiring()
+            connectPins(start, ref)
         }
     }
 
-    /** Dot-wiring: start on an empty grid dot OR drop a junction dot and continue chaining. */
     fun tapEmptyDot(gridX: Int, gridY: Int) {
         if (_activeProbeHandle.value != null) {
             _activeProbeHandle.value = null
@@ -579,11 +693,11 @@ class LabViewModel : ViewModel() {
         }
         val start = _pendingWirePin.value
         if (start == null) {
-            if (_selectedPartId.value != null || _selectedWireId.value != null) {
-                _selectedPartId.value = null
-                _selectedWireId.value = null
+            if (_selectedPartId.value != null || _selectedWireId.value != null || _selectedPin.value != null) {
+                clearHighlights()
                 return
             }
+            if (!_wireMode.value) return
             if (!requireEdit()) return
             val (next, jPart) = LabEditorOps.addJunctionAt(_circuit.value, gridX, gridY, null)
             commitEdit(next)
@@ -591,52 +705,33 @@ class LabViewModel : ViewModel() {
             wiringJunctions.clear()
             wiringJunctions.add(jPart.id)
         } else {
-            if (!requireEdit()) return
-            val curPart = _circuit.value.parts.firstOrNull { it.id == start.partId }
-            if (curPart != null && curPart.type == NodeBuilder.JUNCTION_TYPE && curPart.x == gridX && curPart.y == gridY) {
-                finishWiring()
-                return
-            }
-            val (next, jPart) = LabEditorOps.addJunctionAt(_circuit.value, gridX, gridY, start)
-            val colored = _defaultWireColorHex.value?.let { hex ->
-                val newest = next.wires.lastOrNull()
-                if (newest != null && newest.colorHex == null) LabEditorOps.updateWireColor(next, newest.id, hex) else next
-            } ?: next
-            commitEdit(colored)
-            _pendingWirePin.value = PinRef(jPart.id, 0)
-            wiringJunctions.add(jPart.id)
+            addWiringCorner(start, gridX, gridY)
         }
     }
 
     fun tapWire(wireId: String, gridX: Int, gridY: Int) {
         val pending = _pendingWirePin.value
         if (pending != null) {
-            if (!requireEdit()) return
-            val (next, jPart) = LabEditorOps.addJunctionOnWire(_circuit.value, wireId, gridX, gridY, pending)
-            if (jPart != null) commitEdit(next)
-            finishWiring()
+            connectPinToWire(pending, wireId, gridX, gridY)
         } else {
             selectWire(wireId)
         }
     }
 
-    /** Undo one dot/point while wiring, or fall back to full undo stack. */
+    /** Back one point while wiring, or fall back to full undo stack. */
     fun undoWiringPointOrEdit() {
         if (!requireEdit()) return
         if (_pendingWirePin.value != null) {
             if (wiringJunctions.isNotEmpty()) {
-                val lastJ = wiringJunctions.removeAt(wiringJunctions.lastIndex)
+                wiringJunctions.removeAt(wiringJunctions.lastIndex)
                 val prev = undoStack.undo(_circuit.value)
                 if (prev != null) {
                     _circuit.value = prev
                     _canUndo.value = undoStack.canUndo
                     _canRedo.value = undoStack.canRedo
                     rebuildSimulator(resetScope = false, carryState = true)
-                } else {
-                    commitEdit(LabEditorOps.deletePart(_circuit.value, lastJ), recordUndo = false)
                 }
-                val nextStart = wiringJunctions.lastOrNull()?.let { PinRef(it, 0) }
-                _pendingWirePin.value = nextStart
+                _pendingWirePin.value = wiringJunctions.lastOrNull()?.let { PinRef(it, 0) }
             } else {
                 cancelWiring()
             }
@@ -647,12 +742,18 @@ class LabViewModel : ViewModel() {
 
     fun finishWiring() {
         _pendingWirePin.value = null
+        _selectedPin.value = null
+        _highlightedNet.value = null
         wiringJunctions.clear()
+        _wireMode.value = false
     }
 
     fun cancelWiring() {
         _pendingWirePin.value = null
+        _selectedPin.value = null
+        _highlightedNet.value = null
         wiringJunctions.clear()
+        _wireMode.value = false
     }
 
     fun undo() {
@@ -662,8 +763,9 @@ class LabViewModel : ViewModel() {
         _unsaved.value = true
         _canUndo.value = undoStack.canUndo
         _canRedo.value = undoStack.canRedo
-        _selectedPartId.value = null
-        _selectedWireId.value = null
+        _undoNotice.value = null
+        clearHighlights()
+        if (_runAttempted.value) updateOpenPinWarning(prev)
         rebuildSimulator(resetScope = false, carryState = true)
     }
 
@@ -674,8 +776,8 @@ class LabViewModel : ViewModel() {
         _unsaved.value = true
         _canUndo.value = undoStack.canUndo
         _canRedo.value = undoStack.canRedo
-        _selectedPartId.value = null
-        _selectedWireId.value = null
+        clearHighlights()
+        if (_runAttempted.value) updateOpenPinWarning(next)
         rebuildSimulator(resetScope = false, carryState = true)
     }
 
@@ -687,8 +789,10 @@ class LabViewModel : ViewModel() {
         _unsaved.value = false
         _canUndo.value = false
         _canRedo.value = false
-        _selectedPartId.value = null
-        _selectedWireId.value = null
+        _runAttempted.value = false
+        _openPinWarning.value = null
+        _undoNotice.value = null
+        clearHighlights()
         _activeProbeHandle.value = null
         cancelWiring()
         if (experiment != null) {
@@ -707,11 +811,12 @@ class LabViewModel : ViewModel() {
                 enabled = defaultProbe != null
             )
             for (i in 1..3) channels[i] = channels[i].copy(partId = null, refPartId = gndId, refPin = 0, enabled = false)
-            _scopeConfig.value = cfg.copy(channels = channels, singleTriggered = false, hOffsetDiv = 0f)
-            syncLegacyScopeState()
+            val nextCfg = cfg.copy(channels = channels, singleTriggered = false, hOffsetDiv = 0f, running = true)
+            _scopeConfig.value = nextCfg
+            syncSweepConfig(nextCfg, reset = true)
         }
         rebuildSimulator(resetScope = true, carryState = false)
-        requestJump(CameraJumpTarget.CIRCUIT)
+        requestJump(CameraJumpTarget.FIT)
     }
 
     fun markSaved(fileName: String, name: String) {
@@ -720,7 +825,7 @@ class LabViewModel : ViewModel() {
         _unsaved.value = false
     }
 
-    // ---------- Dual-ended CRO Coaxial Probe controls ----------
+    // ---------- Scope Probe & Sweep Controls ----------
 
     fun beginAttachProbe(channel: Int, isGroundClip: Boolean) {
         val idx = channel.coerceIn(0, 3)
@@ -728,8 +833,7 @@ class LabViewModel : ViewModel() {
         if (cur != null && cur.channel == idx && cur.isGroundClip == isGroundClip) {
             _activeProbeHandle.value = null
         } else {
-            _selectedPartId.value = null
-            _selectedWireId.value = null
+            clearHighlights()
             cancelWiring()
             _activeProbeHandle.value = ProbeHandle(idx, isGroundClip)
         }
@@ -737,19 +841,6 @@ class LabViewModel : ViewModel() {
 
     fun cancelAttachProbe() {
         _activeProbeHandle.value = null
-    }
-
-    fun toggleScope() {
-        val cur = _scopeState.value
-        val defaultTarget = _scopeConfig.value.channels.firstOrNull()?.partId
-            ?: _selectedPartId.value
-            ?: _circuit.value.parts.firstOrNull { it.type == "probe" || it.type == "voltmeter" }?.id
-            ?: _circuit.value.parts.firstOrNull { it.type != "ground" && it.type != "junction" }?.id
-        if (_scopeConfig.value.channels[0].partId == null && defaultTarget != null) {
-            setScopeTarget(defaultTarget, 0, 0)
-        }
-        _scopeState.value = cur.copy(visible = !cur.visible)
-        requestJump(CameraJumpTarget.SCOPE)
     }
 
     fun selectScopeChannel(channel: Int) {
@@ -761,91 +852,28 @@ class LabViewModel : ViewModel() {
             list[idx] = list[idx].copy(enabled = true, refPartId = list[idx].refPartId ?: gndId)
         }
         _scopeConfig.value = cfg.copy(activeChannel = idx, channels = list)
-        syncLegacyScopeState()
         _scopeTick.value += 1L
     }
 
     fun setScopeTarget(partId: String, pin: Int = 0, channel: Int = _scopeConfig.value.activeChannel) {
         val idx = channel.coerceIn(0, 3)
-        scopeEngine.clearChannel(idx)
+        synchronized(simLock) { sweepRecorder.channels[idx].clearAll() }
         val cfg = _scopeConfig.value
         val gndId = _circuit.value.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }?.id
         val list = cfg.channels.toMutableList()
         val existingRef = list[idx].refPartId?.takeIf { rid -> _circuit.value.parts.any { it.id == rid } } ?: gndId
         list[idx] = list[idx].copy(partId = partId, pin = pin, refPartId = existingRef, enabled = true)
         _scopeConfig.value = cfg.copy(channels = list, activeChannel = idx)
-        syncLegacyScopeState()
         _scopeTick.value += 1L
     }
 
     fun setScopeGroundRef(partId: String, pin: Int = 0, channel: Int = _scopeConfig.value.activeChannel) {
         val idx = channel.coerceIn(0, 3)
-        scopeEngine.clearChannel(idx)
+        synchronized(simLock) { sweepRecorder.channels[idx].clearAll() }
         val cfg = _scopeConfig.value
         val list = cfg.channels.toMutableList()
         list[idx] = list[idx].copy(refPartId = partId, refPin = pin, enabled = true)
         _scopeConfig.value = cfg.copy(channels = list, activeChannel = idx)
-        syncLegacyScopeState()
-        _scopeTick.value += 1L
-    }
-
-    fun cycleScopePin(channel: Int = _scopeConfig.value.activeChannel) {
-        val idx = channel.coerceIn(0, 3)
-        val ch = _scopeConfig.value.channels[idx]
-        val part = _circuit.value.parts.firstOrNull { it.id == ch.partId } ?: return
-        val pinCount = PartCatalog.get(part.type)?.pins?.size ?: return
-        if (pinCount <= 1) return
-        setScopeTarget(part.id, (ch.pin + 1) % pinCount, idx)
-    }
-
-    fun stepScopeVoltDiv(delta: Int, channel: Int = _scopeConfig.value.activeChannel) {
-        val idx = channel.coerceIn(0, 3)
-        val cfg = _scopeConfig.value
-        val ch = cfg.channels[idx]
-        val next = LabScopeEngine.stepValue(LabScopeEngine.VOLT_DIV_STEPS, ch.voltDiv, delta)
-        val list = cfg.channels.toMutableList()
-        list[idx] = ch.copy(voltDiv = next)
-        _scopeConfig.value = cfg.copy(channels = list)
-        syncLegacyScopeState()
-        _scopeTick.value += 1L
-    }
-
-    fun stepScopeOffset(deltaDiv: Float, channel: Int = _scopeConfig.value.activeChannel) {
-        val idx = channel.coerceIn(0, 3)
-        val cfg = _scopeConfig.value
-        val ch = cfg.channels[idx]
-        val list = cfg.channels.toMutableList()
-        list[idx] = ch.copy(offsetDiv = (ch.offsetDiv + deltaDiv).coerceIn(-3.5f, 3.5f))
-        _scopeConfig.value = cfg.copy(channels = list)
-        _scopeTick.value += 1L
-    }
-
-    fun stepScopeHOffset(deltaDiv: Float) {
-        val cfg = _scopeConfig.value
-        _scopeConfig.value = cfg.copy(hOffsetDiv = (cfg.hOffsetDiv + deltaDiv).coerceIn(-5f, 5f))
-        _scopeTick.value += 1L
-    }
-
-    fun stepScopeTimeDiv(delta: Int) {
-        val cfg = _scopeConfig.value
-        val next = LabScopeEngine.stepValue(LabScopeEngine.TIME_DIV_STEPS, cfg.timeDivSec, delta)
-        _scopeConfig.value = cfg.copy(timeDivSec = next)
-        syncLegacyScopeState()
-        _scopeTick.value += 1L
-    }
-
-    fun setScopeScale(timeDivMs: Double? = null, voltDiv: Double? = null) {
-        val cfg = _scopeConfig.value
-        val list = cfg.channels.toMutableList()
-        if (voltDiv != null) {
-            val idx = cfg.activeChannel.coerceIn(0, 3)
-            list[idx] = list[idx].copy(voltDiv = voltDiv.coerceIn(0.05, 50.0))
-        }
-        _scopeConfig.value = cfg.copy(
-            timeDivSec = (timeDivMs?.div(1000.0) ?: cfg.timeDivSec).coerceIn(1e-6, 0.5),
-            channels = list
-        )
-        syncLegacyScopeState()
         _scopeTick.value += 1L
     }
 
@@ -859,15 +887,56 @@ class LabViewModel : ViewModel() {
         _scopeTick.value += 1L
     }
 
+    /** Changing volts/div ONLY redraws; never clears the sweep. */
+    fun stepScopeVoltDiv(delta: Int, channel: Int = _scopeConfig.value.activeChannel) {
+        val idx = channel.coerceIn(0, 3)
+        val cfg = _scopeConfig.value
+        val ch = cfg.channels[idx]
+        val next = LabScopeEngine.stepValue(LabScopeEngine.VOLT_DIV_STEPS, ch.voltDiv, delta)
+        val list = cfg.channels.toMutableList()
+        list[idx] = ch.copy(voltDiv = next)
+        _scopeConfig.value = cfg.copy(channels = list)
+        _scopeTick.value += 1L
+    }
+
+    fun stepScopeOffset(deltaDiv: Float, channel: Int = _scopeConfig.value.activeChannel) {
+        val idx = channel.coerceIn(0, 3)
+        val cfg = _scopeConfig.value
+        val ch = cfg.channels[idx]
+        val list = cfg.channels.toMutableList()
+        list[idx] = ch.copy(offsetDiv = (ch.offsetDiv + deltaDiv).coerceIn(-3.5f, 3.5f))
+        _scopeConfig.value = cfg.copy(channels = list)
+        _scopeTick.value += 1L
+    }
+
+    /** Horizontal position = delay after trigger, 0..10 divisions. */
+    fun setScopeHDelayDiv(delayDiv: Float) {
+        val clamped = delayDiv.coerceIn(0f, 10f)
+        val cfg = _scopeConfig.value
+        _scopeConfig.value = cfg.copy(hOffsetDiv = clamped)
+        synchronized(simLock) { sweepRecorder.setHorizontalDelayDiv(clamped) }
+        _scopeTick.value += 1L
+    }
+
+    /** Changing time/div clears and restarts the sweep cleanly. */
+    fun stepScopeTimeDiv(delta: Int) {
+        val cfg = _scopeConfig.value
+        val next = LabScopeEngine.stepValue(LabScopeEngine.TIME_DIV_STEPS, cfg.timeDivSec, delta)
+        _scopeConfig.value = cfg.copy(timeDivSec = next)
+        synchronized(simLock) { sweepRecorder.setTimeDiv(next) }
+        _scopeTick.value += 1L
+    }
+
     fun toggleScopeRunStop() {
         val cfg = _scopeConfig.value
-        _scopeConfig.value = cfg.copy(running = !cfg.running, singleTriggered = false)
+        val nextRun = !cfg.running
+        _scopeConfig.value = cfg.copy(running = nextRun, singleTriggered = false)
         _scopeTick.value += 1L
     }
 
     fun armScopeSingle() {
         val cfg = _scopeConfig.value
-        scopeEngine.clearAll()
+        synchronized(simLock) { sweepRecorder.armSingle() }
         _scopeConfig.value = cfg.copy(
             triggerMode = TriggerMode.SINGLE,
             singleArmed = true,
@@ -885,36 +954,57 @@ class LabViewModel : ViewModel() {
             TriggerMode.NORMAL -> TriggerMode.SINGLE
             TriggerMode.SINGLE -> TriggerMode.AUTO
         }
-        _scopeConfig.value = cfg.copy(triggerMode = next, singleArmed = next == TriggerMode.SINGLE, singleTriggered = false)
+        val nextCfg = cfg.copy(triggerMode = next, singleArmed = next == TriggerMode.SINGLE, singleTriggered = false)
+        _scopeConfig.value = nextCfg
+        syncSweepConfig(nextCfg, reset = false)
         _scopeTick.value += 1L
     }
 
     fun toggleTriggerEdge() {
         val cfg = _scopeConfig.value
         val next = if (cfg.triggerEdge == TriggerEdge.RISING) TriggerEdge.FALLING else TriggerEdge.RISING
-        _scopeConfig.value = cfg.copy(triggerEdge = next)
+        val nextCfg = cfg.copy(triggerEdge = next)
+        _scopeConfig.value = nextCfg
+        syncSweepConfig(nextCfg, reset = false)
         _scopeTick.value += 1L
     }
 
     fun stepTriggerLevel(deltaV: Double) {
         val cfg = _scopeConfig.value
-        _scopeConfig.value = cfg.copy(triggerLevelV = (cfg.triggerLevelV + deltaV).coerceIn(-50.0, 50.0))
+        val nextCfg = cfg.copy(triggerLevelV = (cfg.triggerLevelV + deltaV).coerceIn(-50.0, 50.0))
+        _scopeConfig.value = nextCfg
+        syncSweepConfig(nextCfg, reset = false)
         _scopeTick.value += 1L
     }
 
-    fun setTriggerTo50Percent() {
+    fun setTriggerChannel(ch: Int) {
         val cfg = _scopeConfig.value
-        val start = scopeEngine.computeWindowStart(cfg) ?: return
-        val m = scopeEngine.measureChannel(cfg.triggerChannel, start, cfg.windowSec)
-        if (m.sampleCount >= 2) {
-            _scopeConfig.value = cfg.copy(triggerLevelV = 0.5 * (m.vMin + m.vMax))
-            _scopeTick.value += 1L
-        }
+        val nextCfg = cfg.copy(triggerChannel = ch.coerceIn(0, 3))
+        _scopeConfig.value = nextCfg
+        syncSweepConfig(nextCfg, reset = false)
+        _scopeTick.value += 1L
     }
 
     fun forceTrigger() {
         val cfg = _scopeConfig.value
+        synchronized(simLock) { sweepRecorder.forceTrigger() }
         _scopeConfig.value = cfg.copy(running = true, singleTriggered = false)
+        _scopeTick.value += 1L
+    }
+
+    fun autoScaleScope() {
+        val cfg = _scopeConfig.value
+        val list = cfg.channels.toMutableList()
+        synchronized(simLock) {
+            for (i in 0..3) {
+                if (!list[i].enabled || list[i].partId == null) continue
+                val m = sweepRecorder.measurements(i)
+                if (m != null && m.vpp > 1e-4) {
+                    list[i] = list[i].copy(voltDiv = LabScopeEngine.autoScaleVoltDiv(m.vpp), offsetDiv = 0f)
+                }
+            }
+        }
+        _scopeConfig.value = cfg.copy(channels = list)
         _scopeTick.value += 1L
     }
 
@@ -924,62 +1014,13 @@ class LabViewModel : ViewModel() {
         _scopeTick.value += 1L
     }
 
-    fun toggleScopeMenu() {
-        val cfg = _scopeConfig.value
-        _scopeConfig.value = cfg.copy(showMenu = !cfg.showMenu)
-        _scopeTick.value += 1L
-    }
-
-    fun toggleScopeMeasure() {
-        val cfg = _scopeConfig.value
-        _scopeConfig.value = cfg.copy(showMeasure = !cfg.showMeasure)
-        _scopeTick.value += 1L
-    }
-
     fun toggleScopeMath() {
         val cfg = _scopeConfig.value
         _scopeConfig.value = cfg.copy(mathEnabled = !cfg.mathEnabled)
         _scopeTick.value += 1L
     }
 
-    fun defaultScopeSetup() {
-        val cfg = _scopeConfig.value
-        val list = cfg.channels.map { it.copy(voltDiv = 2.0, offsetDiv = 0f) }
-        _scopeConfig.value = cfg.copy(
-            timeDivSec = 1e-3,
-            hOffsetDiv = 0f,
-            triggerLevelV = 0.0,
-            triggerEdge = TriggerEdge.RISING,
-            triggerMode = TriggerMode.AUTO,
-            showCursors = false,
-            showMeasure = true,
-            mathEnabled = false,
-            channels = list,
-            running = true,
-            singleArmed = false,
-            singleTriggered = false
-        )
-        syncLegacyScopeState()
-        _scopeTick.value += 1L
-    }
-
-    fun autoScaleScope() {
-        val cfg = _scopeConfig.value
-        val start = scopeEngine.computeWindowStart(cfg) ?: return
-        val list = cfg.channels.toMutableList()
-        for (i in 0..3) {
-            if (!list[i].enabled || list[i].partId == null) continue
-            val m = scopeEngine.measureChannel(i, start, cfg.windowSec)
-            if (m.sampleCount >= 2 && m.vpp > 1e-4) {
-                list[i] = list[i].copy(voltDiv = LabScopeEngine.autoScaleVoltDiv(m.vpp), offsetDiv = 0f)
-            }
-        }
-        _scopeConfig.value = cfg.copy(channels = list, hOffsetDiv = 0f)
-        syncLegacyScopeState()
-        _scopeTick.value += 1L
-    }
-
-    // ---------- On-board Multimeter & Function Generator ----------
+    // ---------- Multimeter & Function Generator ----------
 
     fun setDmmMode(mode: DmmMode) {
         _dmmMode.value = mode
@@ -1034,7 +1075,7 @@ class LabViewModel : ViewModel() {
         updateParam(src.id, key, (src.param(key, 5.0) + delta).coerceIn(0.1, 100.0))
     }
 
-    // ---------- Top-View Camera Jumps (no 3D skew) ----------
+    // ---------- Camera Fit ----------
 
     fun requestJump(target: CameraJumpTarget) {
         jumpToken++

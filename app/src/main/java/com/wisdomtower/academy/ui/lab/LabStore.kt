@@ -61,4 +61,25 @@ object LabStore {
         val file = File(dir(context), fileName)
         return file.exists() && file.delete()
     }
+
+    private const val PREFS_NAME = "virtual_lab_prefs"
+    private const val KEY_RECENT_PARTS = "recent_parts_csv"
+    private const val MAX_RECENT = 8
+
+    fun getRecentParts(context: Context): List<String> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_RECENT_PARTS, "") ?: ""
+        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(MAX_RECENT)
+    }
+
+    fun recordRecentPart(context: Context, partType: String) {
+        val current = getRecentParts(context).toMutableList()
+        current.remove(partType)
+        current.add(0, partType)
+        val joined = current.take(MAX_RECENT).joinToString(",")
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_RECENT_PARTS, joined)
+            .apply()
+    }
 }

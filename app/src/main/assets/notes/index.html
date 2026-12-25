@@ -60,6 +60,27 @@
     .tutorbrand { font-size:1rem; }
     .clearbtn { padding:9px 10px; }
   }
+
+  /* Virtual Lab V3 document theme (section 7): gold headings, blue selection/callout bars, no cyan, no gradients. */
+  html.wt-lab #tutorwrap { display: none !important; }
+  html.wt-lab #root { padding-top: 8px; padding-bottom: 48px; }
+  html.wt-lab .study-h1 { color: #f4f7fb; }
+  html.wt-lab .study-h2 { color: #fcd34d; }
+  html.wt-lab .study-h2-bar { background: #38bdf8; }
+  html.wt-lab .study-h3 { color: #fcd34d; }
+  html.wt-lab .study-callout { border-left-color: #38bdf8; background: rgba(56,189,248,.10); color: #e2e8f0; }
+  html.wt-lab em { color: #e2e8f0; }
+  html.wt-lab mark.key-term { background: rgba(252,211,77,.16); color: #fde68a; }
+  html.wt-lab mark.hl-term { background: rgba(56,189,248,.18); color: #f4f7fb; }
+  html.wt-lab pre { color: #f4f7fb; }
+  html.wt-lab.wt-day .study-h1 { color: #0b1b33 !important; }
+  html.wt-lab.wt-day .study-h2 { color: #92400e !important; }
+  html.wt-lab.wt-day .study-h2-bar { background: #0369a1 !important; }
+  html.wt-lab.wt-day .study-h3 { color: #92400e !important; }
+  html.wt-lab.wt-day .study-callout { color: #0b1b33 !important; border-left-color: #0369a1 !important; background: rgba(3,105,161,.10) !important; }
+  html.wt-lab.wt-day em { color: #1e293b !important; }
+  html.wt-lab.wt-day mark.key-term { background: rgba(146,64,14,.14) !important; color: #78350f !important; }
+  html.wt-lab.wt-day mark.hl-term { background: rgba(3,105,161,.14) !important; color: #0b1b33 !important; }
 </style>
 </head>
 <body>
@@ -482,6 +503,47 @@ document.getElementById("tutorwrap").addEventListener("click", function (e) {
   var q = t.getAttribute && t.getAttribute("data-q");
   if (q) tutorSend(q);
 });
+
+window.setLabDoc = function (markdown) {
+  var note = document.getElementById("note");
+  var root = document.getElementById("root");
+  var tw = document.getElementById("tutorwrap");
+  document.documentElement.classList.add("wt-lab");
+  if (root) root.classList.remove("ready");
+  noteText = "";
+  canSavePos = false;
+  userTouched = true;
+  tutorBusy = false;
+  tutorBuilt = false;
+  tutorReqId = "";
+  if (progTimer) { window.clearTimeout(progTimer); progTimer = 0; }
+  if (posTimer) { window.clearTimeout(posTimer); posTimer = 0; }
+  if (tutorSaveTimer) { window.clearTimeout(tutorSaveTimer); tutorSaveTimer = 0; }
+  if (tw) { tw.innerHTML = ""; tw.style.display = "none"; }
+  try {
+    note.innerHTML = window.WTRich.render(String(markdown == null ? "" : markdown));
+  } catch (e) {
+    note.innerHTML = '<p class="msg">Could not display this chapter.</p>';
+  }
+  window.scrollTo(0, 0);
+
+  function notifyLabReady() {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (root) root.classList.add("ready");
+        if (window.WTBridge && window.WTBridge.onReady) {
+          try { window.WTBridge.onReady(); } catch (e) { /* ignore */ }
+        }
+      });
+    });
+  }
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(notifyLabReady).catch(notifyLabReady);
+  } else {
+    notifyLabReady();
+  }
+};
 
 </script>
 </body>

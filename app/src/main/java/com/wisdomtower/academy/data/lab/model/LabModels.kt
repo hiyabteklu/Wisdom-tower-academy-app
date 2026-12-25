@@ -72,7 +72,7 @@ enum class IntegrationMethod {
 }
 
 data class LabSettings(
-    val showVoltages: Boolean = true,
+    val showVoltages: Boolean = false,
     val showCurrentDots: Boolean = true,
     val showLabels: Boolean = true,
     val showValues: Boolean = true,

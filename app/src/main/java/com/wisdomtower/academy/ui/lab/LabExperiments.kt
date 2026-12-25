@@ -49,7 +49,7 @@ object LabExperiments {
                 "Scroll up to the on-board scope to confirm CH1 stays flat at 5.0 V.",
                 "Switch the multimeter to A to verify series current is 5.0 mA."
             ),
-            theory = "V_out = V_in × R2 / (R1 + R2) = 10 × 1000 / 2000 = 5.0 V. Current I = 10 / 2000 = 5.0 mA.",
+            theory = "\$\$V_{\\text{out}} = V_{\\text{in}} \\frac{R_2}{R_1 + R_2} = 10 \\times \\frac{1000}{2000} = 5.0\\,\\text{V}, \\qquad I = \\frac{10}{2000} = 5.0\\,\\text{mA}\$\$",
             instrumentReadings = "CH1: 5.00 V DC (Avg 5.00 V, P-P 0 V). Current: 5.00 mA.",
             expected = "Vmid = 5.00 V, I = 5.00 mA",
             question = "What happens to Vmid if R2 is doubled to 2 kΩ?",
@@ -80,7 +80,7 @@ object LabExperiments {
                 "Select R1 and R2 to inspect each branch current in the multimeter.",
                 "Confirm I_R1 + I_R2 = I_total."
             ),
-            theory = "I1 = 12 V / 1 kΩ = 12 mA. I2 = 12 V / 2 kΩ = 6 mA. Total = 12 + 6 = 18 mA (R_eq = 666.7 Ω).",
+            theory = "\$\$I_1 = \\frac{12}{1000} = 12\\,\\text{mA}, \\quad I_2 = \\frac{12}{2000} = 6\\,\\text{mA}, \\quad I_{\\text{total}} = 18\\,\\text{mA}, \\quad R_{\\text{eq}} = 666.7\\,\\Omega\$\$",
             instrumentReadings = "AM1: 18.0 mA. Branch R1: 12.0 mA. Branch R2: 6.00 mA.",
             expected = "12 mA + 6 mA = 18 mA total",
             question = "Why is the equivalent resistance smaller than 1 kΩ?",
@@ -112,7 +112,7 @@ object LabExperiments {
                 "Delete the wire to RL temporarily to observe open-circuit V_th = 9.0 V.",
                 "Verify loaded voltage matches 9 V × 6 kΩ / (3 kΩ + 6 kΩ) = 6.0 V."
             ),
-            theory = "V_th = 12 × 12/(4+12) = 9.0 V. R_th = 4k || 12k = 3.0 kΩ. With RL = 6 kΩ, V_load = 9 × 6/(3+6) = 6.0 V.",
+            theory = "\$\$V_{\\text{th}} = 12 \\times \\frac{12}{4 + 12} = 9.0\\,\\text{V}, \\quad R_{\\text{th}} = 4\\,\\text{k}\\Omega \\parallel 12\\,\\text{k}\\Omega = 3.0\\,\\text{k}\\Omega, \\quad V_{\\text{load}} = 9 \\times \\frac{6}{3 + 6} = 6.0\\,\\text{V}\$\$",
             instrumentReadings = "Vload: 6.00 V. Load current: 1.00 mA. Open-circuit V_th: 9.00 V.",
             expected = "Vth = 9 V, Rth = 3 kΩ, Vload = 6.00 V",
             question = "What load resistance extracts maximum power from this network?",
@@ -146,7 +146,7 @@ object LabExperiments {
                 "Use cursors or read CH1 at t = 0.1 s to see Vc reach 63.2% of 5 V (3.16 V).",
                 "Wait to 0.5 s (5τ) to see Vc settle near 4.97 V."
             ),
-            theory = "τ = R × C = 1000 × 100e-6 = 0.1 s. Vc(t) = 5 × (1 − e^(−t/0.1)). At t = 0.1 s, Vc = 3.16 V. Start current = 5 mA.",
+            theory = "\$\$\\tau = RC = 1000 \\times 100\\times 10^{-6} = 0.1\\,\\text{s}, \\quad v_C(t) = 5\\left(1 - e^{-t/0.1}\\right)\$\$ At \$t = 0.1\\,\\text{s}\$, \$v_C = 3.16\\,\\text{V}\$. Start current is \$5\\,\\text{mA}\$.",
             instrumentReadings = "CH1: ramps exponentially from 0 V toward 5.00 V; passes 3.16 V at 100 ms.",
             expected = "3.16 V at 0.1 s (τ = 0.1 s)",
             question = "What is the capacitor voltage after 2 time constants (0.2 s)?",
@@ -177,7 +177,7 @@ object LabExperiments {
                 "Since V_R1 = I × 100 Ω, 6.32 V across R1 corresponds to 63.2 mA at t = 1 ms.",
                 "At steady state (t ≥ 5 ms), I = 100 mA and V_R1 = 10.0 V."
             ),
-            theory = "τ = L / R = 0.1 / 100 = 1 ms. I(t) = 0.1 × (1 − e^(−t/0.001)). At 1 ms, I = 63.2 mA. Final I = 100 mA.",
+            theory = "\$\$\\tau = \\frac{L}{R} = \\frac{0.1}{100} = 1\\,\\text{ms}, \\quad i(t) = 0.1\\left(1 - e^{-t/0.001}\\right)\$\$ At \$1\\,\\text{ms}\$, \$i = 63.2\\,\\text{mA}\$. Final current is \$100\\,\\text{mA}\$.",
             instrumentReadings = "AM1 climbs from 0 toward 100 mA. CH1 (L1 voltage) decays from 10 V to 0 V.",
             expected = "63.2 mA at 1 ms, final 100 mA",
             question = "What is the voltage across the inductor just at t = 0+?",
@@ -211,7 +211,7 @@ object LabExperiments {
                 "At f = 1.59 kHz, Vout peak equals 0.707 × Vin peak (1.41 V for 2 V input).",
                 "Lower frequency on the Function Generator to see gain approach 1.0."
             ),
-            theory = "f_c = 1 / (2π × 1000 × 100e-9) = 1591.5 Hz. At f_c, |H| = 1/√2 = 0.707 and phase shift is −45°.",
+            theory = "\$\$f_c = \\frac{1}{2\\pi \\times 1000 \\times 100\\times 10^{-9}} = 1591.5\\,\\text{Hz}\$\$ At \$f_c\$, \$|H| = \\frac{1}{\\sqrt{2}} = 0.707\$ and phase shift is \$-45^\\circ\$.",
             instrumentReadings = "CH2 (Vin): 2.00 V pk (4.00 Vpp, 1.41 V RMS). CH1 (Vout): 1.41 V pk at 1.59 kHz.",
             expected = "Cutoff 1.59 kHz (gain 0.707)",
             question = "If you double the capacitor to 200 nF, what is the new cutoff frequency?",
@@ -242,7 +242,7 @@ object LabExperiments {
                 "At 3.98 kHz, Vout peak drops to 0.707 × 5 V ≈ 3.54 V.",
                 "Phase of Vout leads Vin by +45°."
             ),
-            theory = "f_c = 1 / (2π × 100 × 400e-9) = 3978.9 Hz (3.98 kHz).",
+            theory = "\$\$f_c = \\frac{1}{2\\pi \\times 100 \\times 400\\times 10^{-9}} = 3978.9\\,\\text{Hz} = 3.98\\,\\text{kHz}\$\$",
             instrumentReadings = "CH2 (Vin): 5.00 V pk. CH1 (Vout): 3.54 V pk at 3.98 kHz.",
             expected = "Cutoff 3.98 kHz (gain 0.707)",
             question = "What happens to a pure DC input through this filter?",
@@ -272,7 +272,7 @@ object LabExperiments {
                 "Tap Run and watch CH1 (Vc) ring up well above CH2 (Vin = 1 V pk).",
                 "At resonance, X_L = X_C = 100 Ω, so Q = 100 / 10 = 10."
             ),
-            theory = "f_0 = 1 / (2π√(LC)) = 1 / (2π√(10e-3 × 1e-6)) = 1591.5 Hz. Q = (1/R)√(L/C) = 10.",
+            theory = "\$\$f_0 = \\frac{1}{2\\pi\\sqrt{LC}} = \\frac{1}{2\\pi\\sqrt{10\\times 10^{-3} \\times 10^{-6}}} = 1591.5\\,\\text{Hz}, \\qquad Q = \\frac{1}{R}\\sqrt{\\frac{L}{C}} = 10\$\$",
             instrumentReadings = "At 1.59 kHz with 1 V pk input: Vc approaches 10 V pk (Q × Vin) after settling.",
             expected = "f_0 = 1.59 kHz, Q = 10",
             question = "At resonance, what is the total impedance of an ideal series RLC?",
@@ -304,7 +304,7 @@ object LabExperiments {
                 "Tap Run and view CH1 (Vout) overlaid on CH2 (Vin).",
                 "Verify negative half-cycles are clipped flat at 0 V and peaks sit near 4.3 V."
             ),
-            theory = "V_out,pk ≈ V_in,pk − V_d = 5.0 − 0.7 = 4.3 V. Negative half-cycles reverse-bias D1 so I ≈ 0.",
+            theory = "\$\$V_{\\text{out,pk}} \\approx V_{\\text{in,pk}} - V_d = 5.0 - 0.7 = 4.3\\,\\text{V}\$\$ Negative half-cycles reverse-bias \$D_1\$ so \$I \\approx 0\$.",
             instrumentReadings = "CH2 (Vin): ±5.0 V. CH1 (Vout): 0 V to ~4.3 V pulsating DC.",
             expected = "Peak output about 4.3 V",
             question = "Why is the output peak lower than 5.0 V?",
@@ -335,7 +335,7 @@ object LabExperiments {
                 "Count two output humps for every one AC cycle (ripple frequency = 2 × f_in).",
                 "Notice output peak ≈ 10 − 1.4 = 8.6 V."
             ),
-            theory = "Two diodes conduct on each half-cycle so V_out,pk ≈ V_in,pk − 2 × 0.7 V = 8.6 V.",
+            theory = "Two diodes conduct on each half-cycle so \$\$V_{\\text{out,pk}} \\approx V_{\\text{in,pk}} - 2 \\times 0.7\\,\\text{V} = 8.6\\,\\text{V}\$\$",
             instrumentReadings = "CH1: 0 V to ~8.6 V positive humps at 100 Hz (double the 50 Hz input).",
             expected = "Peak about 8.6 V",
             question = "Why must we NOT connect ground to both AC− and DC− simultaneously?",
@@ -371,7 +371,7 @@ object LabExperiments {
                 "Read AM1 to verify total current ≈ 14.7 mA.",
                 "Select RL to check load current ≈ 5.1 mA (leaving ~9.6 mA in the Zener)."
             ),
-            theory = "I_total = (12 − 5.1)/470 = 14.68 mA. I_load = 5.1/1000 = 5.1 mA. I_zener = 14.68 − 5.1 = 9.58 mA.",
+            theory = "\$\$I_{\\text{total}} = \\frac{12 - 5.1}{470} = 14.68\\,\\text{mA}, \\quad I_{\\text{load}} = \\frac{5.1}{1000} = 5.1\\,\\text{mA}, \\quad I_Z = 9.58\\,\\text{mA}\$\$",
             instrumentReadings = "AM1: ~14.7 mA. Vout probe: ~5.1 V. Load current: ~5.1 mA.",
             expected = "14.7 mA total, 5.1 mA load",
             question = "Why is the Zener's cathode connected to +5.1 V instead of ground?",
@@ -408,7 +408,7 @@ object LabExperiments {
                 "Read AM1 to confirm current is around 9 mA.",
                 "Try lowering R1 to 47 Ω to trigger the LED overload warning!"
             ),
-            theory = "I_led = (V_s − V_f) / R = (5.0 − 2.0) / 330 ≈ 9.1 mA.",
+            theory = "\$\$I_{\\text{LED}} = \\frac{V_s - V_f}{R} = \\frac{5.0 - 2.0}{330} \\approx 9.1\\,\\text{mA}\$\$",
             instrumentReadings = "AM1: ~9.1 mA. LED glows cleanly on the board.",
             expected = "About 9.1 mA",
             question = "What resistor value limits a 2 V LED to 10 mA on a 9 V battery?",
@@ -441,7 +441,7 @@ object LabExperiments {
                 "Tap Run and confirm Vout (collector) is near 0.1 V (ON / saturated).",
                 "Tap switch SW1 to open the base drive and watch Vout jump to 5.0 V (OFF)."
             ),
-            theory = "With SW1 closed: I_b ≈ (5 − 0.7)/10k = 0.43 mA. With β = 100, β I_b = 43 mA > I_c,sat (5 mA), so Q1 saturates (V_ce ≈ 0.05–0.2 V).",
+            theory = "With SW1 closed: \$\$I_B \\approx \\frac{5 - 0.7}{10\\,\\text{k}\\Omega} = 0.43\\,\\text{mA}\$\$ With \$\\beta = 100\$, \$\\beta I_B = 43\\,\\text{mA} > I_{C,\\text{sat}} = 5\\,\\text{mA}\$, so \$Q_1\$ saturates (\$V_{CE} \\approx 0.05\\text{–}0.2\\,\\text{V}\$).",
             instrumentReadings = "Closed: Vout ≈ 0.05–0.2 V. Open: Vout = 5.00 V.",
             expected = "Saturated, output near 0 V",
             question = "Why is a 10 kΩ base resistor needed instead of connecting the base directly to +5 V?",
@@ -478,7 +478,7 @@ object LabExperiments {
                 "Verify Vout = −10 × 0.5 V = −5.00 V.",
                 "Notice the inverting input (−) sits at virtual ground (0 V)."
             ),
-            theory = "V_out = −(R_f / R_in) × V_in = −(10k / 1k) × 0.5 V = −5.00 V.",
+            theory = "\$\$V_{\\text{out}} = -\\frac{R_f}{R_{\\text{in}}}\\,V_{\\text{in}} = -\\frac{10\\,\\text{k}\\Omega}{1\\,\\text{k}\\Omega} \\times 0.5\\,\\text{V} = -5.00\\,\\text{V}\$\$",
             instrumentReadings = "Vout: −5.00 V. Inverting node: 0.00 V (virtual ground).",
             expected = "Gain −10 (−5.00 V output)",
             question = "Why does the inverting input stay near 0 V?",
@@ -511,7 +511,7 @@ object LabExperiments {
                 "Tap Run and read probe Vout.",
                 "Verify Vout = +11 × 0.5 V = +5.50 V."
             ),
-            theory = "V_out = (1 + R_f / R_g) × V_in = (1 + 10k / 1k) × 0.5 V = +5.50 V.",
+            theory = "\$\$V_{\\text{out}} = \\left(1 + \\frac{R_f}{R_g}\\right)V_{\\text{in}} = \\left(1 + \\frac{10\\,\\text{k}\\Omega}{1\\,\\text{k}\\Omega}\\right) \\times 0.5\\,\\text{V} = +5.50\\,\\text{V}\$\$",
             instrumentReadings = "Vout: +5.50 V. Both inputs sit at +0.50 V.",
             expected = "Gain +11 (+5.50 V output)",
             question = "What happens if Rf is replaced by a wire (0 Ω)?",
@@ -545,7 +545,7 @@ object LabExperiments {
                 "CH1 shows the square wave OUT; CH2 shows capacitor C1 charging between 3 V and 6 V (⅓ to ⅔ of 9 V).",
                 "Read Frequency on CH1 (~6.9 Hz)."
             ),
-            theory = "f = 1.44 / ((1000 + 2×10000) × 10e-6) = 1.44 / 0.21 ≈ 6.86 Hz (≈ 6.9 Hz). Duty = 11 / 21 ≈ 52.4%.",
+            theory = "\$\$f = \\frac{1.44}{(R_a + 2R_b)C} = \\frac{1.44}{(1000 + 2\\times 10000)\\times 10\\times 10^{-6}} \\approx 6.86\\,\\text{Hz}\$\$ Duty cycle is \$\\frac{11}{21} \\approx 52.4\\%\$.",
             instrumentReadings = "CH1: 0–9 V square wave at ~6.9 Hz. CH2: exponential triangle 3 V ↔ 6 V.",
             expected = "About 6.9 Hz",
             question = "Why can't a classic 555 astable reach an exact 50% duty cycle without a diode?",
@@ -584,7 +584,7 @@ object LabExperiments {
                 "Tap Run and toggle inputs A, B, and Cin directly on the board.",
                 "Verify Sum = 1 for odd number of HIGH inputs; Cout = 1 when ≥ 2 inputs are HIGH."
             ),
-            theory = "Sum = A ⊕ B ⊕ Cin. Cout = (A·B) + Cin·(A ⊕ B). 0+0+0→00, 1+1+0→Sum 0 Cout 1, 1+1+1→11.",
+            theory = "\$\$\\text{Sum} = A \\oplus B \\oplus C_{\\text{in}}, \\qquad C_{\\text{out}} = (A \\cdot B) + C_{\\text{in}}(A \\oplus B)\$\$",
             instrumentReadings = "Logic probes SUM and COUT display crisp 0 / 1 states live.",
             expected = "Complete 8-row truth table",
             question = "With A=1, B=1, Cin=1, what are Sum and Cout?",

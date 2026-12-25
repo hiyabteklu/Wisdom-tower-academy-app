@@ -1,404 +1,491 @@
 package com.wisdomtower.academy.ui.lab
 
+import android.content.Intent
+import android.graphics.Bitmap
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
-import com.wisdomtower.academy.ui.theme.WisdomCyan
+import androidx.core.content.FileProvider
+import androidx.core.view.drawToBitmap
+import com.wisdomtower.academy.data.lab.LabJsonCodec
+import com.wisdomtower.academy.data.lab.view.BoardViewport
+import com.wisdomtower.academy.ui.theme.OutfitFontFamily
+import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
-import com.wisdomtower.academy.ui.theme.WisdomHaptic
-import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomPillBar
+import com.wisdomtower.academy.ui.theme.WisdomPillItem
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
-import com.wisdomtower.academy.ui.theme.performWisdomHaptic
+import java.io.File
+import java.io.FileOutputStream
 
 /**
- * Pure top-view main lab cockpit:
- *  - Board fills the entire screen with benchtop CRO, Function Gen, and Multimeter live ABOVE the circuit.
- *  - Top left: round Components drawer button.
- *  - Top right: slim jump strip (Scope / Circuit / Fit) — zero 3D skew buttons.
- *  - Bottom left: large Run/Pause button with Reset above it.
- *  - Bottom right: round + button and Settings button beside it.
- *  - Interactive prompts for dot-wiring and clipping CRO coaxial probes (+ tip / - alligator clip).
+ * Main Virtual Lab V3 board screen:
+ *  - Top bar: [back]  Circuit Title   [undo] [redo] [more]
+ *  - Board fills the entire screen cleanly (zero instruments drawn on the board).
+ *  - Contextual floating selection pill only when selected.
+ *  - Bottom WisdomPillBar: Parts | Wire | RUN (gold primary) | Scope | Fit.
  */
 @Composable
 fun LabCockpit(
     vm: LabViewModel,
     onExit: () -> Unit,
-    onOpenLibrary: () -> Unit = onExit,
-    onMore: () -> Unit,
-    onOpenManuals: () -> Unit = {},
+    onOpenLibrary: (tab: Int) -> Unit,
+    onOpenPartDoc: (String) -> Unit,
+    onOpenBenchScope: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
+
     val circuit by vm.circuit.collectAsState()
     val snapshot by vm.snapshot.collectAsState()
     val running by vm.running.collectAsState()
+    val canUndo by vm.canUndo.collectAsState()
+    val canRedo by vm.canRedo.collectAsState()
+    val canEdit by vm.canEdit.collectAsState()
     val selectedPartId by vm.selectedPartId.collectAsState()
     val selectedWireId by vm.selectedWireId.collectAsState()
+    val selectedPin by vm.selectedPin.collectAsState()
+    val highlightedNet by vm.highlightedNet.collectAsState()
     val pendingWirePin by vm.pendingWirePin.collectAsState()
+    val wireMode by vm.wireMode.collectAsState()
     val activeProbeHandle by vm.activeProbeHandle.collectAsState()
     val defaultWireColorHex by vm.defaultWireColorHex.collectAsState()
-    val unsaved by vm.unsaved.collectAsState()
     val scopeConfig by vm.scopeConfig.collectAsState()
-    val scopeTick by vm.scopeTick.collectAsState()
-    val dmmMode by vm.dmmMode.collectAsState()
-    val funcGenEnabled by vm.funcGenEnabled.collectAsState()
+    val runAttempted by vm.runAttempted.collectAsState()
+    val openPinWarning by vm.openPinWarning.collectAsState()
+    val undoNotice by vm.undoNotice.collectAsState()
+    val unsaved by vm.unsaved.collectAsState()
+    val currentFileName by vm.currentFileName.collectAsState()
     val cameraJump by vm.cameraJump.collectAsState()
-    val pulseTick by vm.powerPulseTick.collectAsState()
 
-    var centerX by remember { mutableIntStateOf(0) }
-    var centerY by remember { mutableIntStateOf(0) }
-    var showPalette by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var showPartsSheet by remember { mutableStateOf(false) }
+    var showMoreSheet by remember { mutableStateOf(false) }
+    var showScopeSheet by remember { mutableStateOf(false) }
+    var showSaveDialog by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
+    var activeViewport by remember { mutableStateOf<BoardViewport?>(null) }
+
+    fun shareCircuitFile() {
+        val json = LabJsonCodec.encode(circuit)
+        val exportDir = File(context.cacheDir, "lab-exports").apply { mkdirs() }
+        val safeName = circuit.name.ifBlank { "Wisdom-Tower-circuit" }
+            .replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val file = File(exportDir, "$safeName.json")
+        file.writeText(json)
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".updatefiles", file)
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_SUBJECT, circuit.name.ifBlank { "Wisdom Tower circuit" })
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, json)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(share, "Share circuit file"))
+    }
+
+    fun exportPng() {
+        try {
+            val bitmap = view.drawToBitmap()
+            val exportDir = File(context.cacheDir, "lab-exports").apply { mkdirs() }
+            val safeName = circuit.name.ifBlank { "Wisdom-Tower-circuit" }
+                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+            val file = File(exportDir, "${safeName}_${System.currentTimeMillis()}.png")
+            FileOutputStream(file).use { out ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
+            }
+            bitmap.recycle()
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".updatefiles", file)
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(share, "Export circuit PNG"))
+        } catch (e: Exception) {
+            Toast.makeText(context, "Could not export image.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     BackHandler {
         when {
-            showPalette -> showPalette = false
-            showSettings -> showSettings = false
+            showPartsSheet -> showPartsSheet = false
+            showMoreSheet -> showMoreSheet = false
+            showScopeSheet -> showScopeSheet = false
+            showSaveDialog -> showSaveDialog = false
             activeProbeHandle != null -> vm.cancelAttachProbe()
-            pendingWirePin != null -> vm.cancelWiring()
+            pendingWirePin != null || wireMode -> vm.cancelWiring()
+            selectedPartId != null || selectedWireId != null -> vm.clearSelection()
             unsaved -> confirmExit = true
             else -> onExit()
         }
     }
 
+    val safeBottomDp = if (showScopeSheet) 340f else 84f
+
     Box(modifier = modifier.fillMaxSize()) {
+        // Full-area top-down board
         LabCanvas(
             circuit = circuit,
             snapshot = snapshot,
             selectedPartId = selectedPartId,
             selectedWireId = selectedWireId,
+            selectedPin = selectedPin,
+            highlightedNet = highlightedNet,
             pendingWirePin = pendingWirePin,
-            powerPulseTick = pulseTick,
-            onSelectPart = { vm.selectPart(it) },
-            onTapPin = { vm.tapPin(it) },
-            onTapWire = { id, gx, gy -> vm.tapWire(id, gx, gy) },
-            onBeginDrag = { vm.beginDragSnapshot() },
-            onEndDrag = { vm.endDrag() },
-            onMovePart = { id, gx, gy -> vm.movePart(id, gx, gy) },
-            onTogglePart = { vm.toggleSelectedOrPart(it) },
-            onViewportChanged = { gx, gy ->
-                centerX = gx
-                centerY = gy
-            },
-            scopeEngine = vm.scopeEngine,
-            scopeConfig = scopeConfig,
-            scopeTick = scopeTick,
-            dmmMode = dmmMode,
-            funcGenEnabled = funcGenEnabled,
             activeProbeHandle = activeProbeHandle,
+            scopeConfig = scopeConfig,
+            runAttempted = runAttempted,
             defaultWireColorHex = defaultWireColorHex,
+            safeTopDp = 64f,
+            safeBottomDp = safeBottomDp,
             cameraJump = cameraJump,
             onCameraJumpConsumed = { vm.consumeCameraJump(it) },
+            onSelectPart = { vm.selectPart(it) },
+            onSelectWire = { vm.selectWire(it) },
+            onClearSelection = { vm.clearSelection() },
+            onTapPin = { vm.tapPin(it) },
+            onConnectPins = { a, b -> vm.connectPins(a, b) },
+            onConnectPinToWire = { pin, wireId, gx, gy -> vm.connectPinToWire(pin, wireId, gx, gy) },
+            onAddWiringCorner = { pin, gx, gy -> vm.addWiringCorner(pin, gx, gy) },
+            onMoveWireEnd = { wireId, isFrom, pin -> vm.moveWireEnd(wireId, isFrom, pin) },
+            onDeleteWire = { wireId, showUndo -> vm.deleteWire(wireId, showUndo) },
+            onTapWire = { wireId, gx, gy -> vm.tapWire(wireId, gx, gy) },
             onTapEmptyDot = { gx, gy -> vm.tapEmptyDot(gx, gy) },
-            onScopeKnobDelta = { knob, steps ->
-                when (knob) {
-                    ScopeKnob.CH1_POS -> vm.stepScopeOffset(steps * 0.25f, 0)
-                    ScopeKnob.CH2_POS -> vm.stepScopeOffset(steps * 0.25f, 1)
-                    ScopeKnob.CH1_VOLT -> vm.stepScopeVoltDiv(steps, 0)
-                    ScopeKnob.CH2_VOLT -> vm.stepScopeVoltDiv(steps, 1)
-                    ScopeKnob.HORI_POS -> vm.stepScopeHOffset(steps * 0.25f)
-                    ScopeKnob.TIME_DIV -> vm.stepScopeTimeDiv(steps)
-                    ScopeKnob.TRIG_LEVEL -> vm.stepTriggerLevel(steps * 0.25)
-                }
-            },
-            onTapProbeHandle = { handle -> vm.beginAttachProbe(handle.channel, handle.isGroundClip) },
-            onAttachProbeToPin = { handle, pin ->
-                if (handle.isGroundClip) vm.setScopeGroundRef(pin.partId, pin.pin, handle.channel)
-                else vm.setScopeTarget(pin.partId, pin.pin, handle.channel)
-            },
-            onInstrumentHit = { hit ->
-                when (hit) {
-                    is InstrumentHit.ScopeChannel -> {
-                        if (scopeConfig.activeChannel == hit.channel) {
-                            vm.toggleScopeChannelEnabled(hit.channel)
-                        } else {
-                            vm.selectScopeChannel(hit.channel)
-                        }
-                    }
-                    is InstrumentHit.ScopeBncJack -> vm.beginAttachProbe(hit.channel, isGroundClip = false)
-                    is InstrumentHit.ScopeKnobTap -> when (hit.knob) {
-                        ScopeKnob.CH1_VOLT -> vm.stepScopeVoltDiv(1, 0)
-                        ScopeKnob.CH2_VOLT -> vm.stepScopeVoltDiv(1, 1)
-                        ScopeKnob.TIME_DIV -> vm.stepScopeTimeDiv(1)
-                        ScopeKnob.CH1_POS -> vm.stepScopeOffset(0.5f, 0)
-                        ScopeKnob.CH2_POS -> vm.stepScopeOffset(0.5f, 1)
-                        ScopeKnob.HORI_POS -> vm.stepScopeHOffset(0.5f)
-                        ScopeKnob.TRIG_LEVEL -> vm.stepTriggerLevel(0.5)
-                    }
-                    InstrumentHit.ScopeMenuToggle -> vm.toggleScopeMenu()
-                    InstrumentHit.ScopeCursors -> vm.toggleScopeCursors()
-                    InstrumentHit.ScopeMeasure -> vm.toggleScopeMeasure()
-                    InstrumentHit.ScopeDefault -> vm.defaultScopeSetup()
-                    InstrumentHit.ScopeMath -> vm.toggleScopeMath()
-                    InstrumentHit.ScopeVoltMinus -> vm.stepScopeVoltDiv(-1)
-                    InstrumentHit.ScopeVoltPlus -> vm.stepScopeVoltDiv(1)
-                    InstrumentHit.ScopeOffsetMinus -> vm.stepScopeOffset(-0.5f)
-                    InstrumentHit.ScopeOffsetPlus -> vm.stepScopeOffset(0.5f)
-                    InstrumentHit.ScopeTimeMinus -> vm.stepScopeTimeDiv(-1)
-                    InstrumentHit.ScopeTimePlus -> vm.stepScopeTimeDiv(1)
-                    InstrumentHit.ScopeTrigMinus -> vm.stepTriggerLevel(-0.5)
-                    InstrumentHit.ScopeTrigPlus -> vm.stepTriggerLevel(0.5)
-                    InstrumentHit.ScopeTrigEdge -> vm.toggleTriggerEdge()
-                    InstrumentHit.ScopeTrigMode -> vm.cycleTriggerMode()
-                    InstrumentHit.ScopeTrig50 -> vm.setTriggerTo50Percent()
-                    InstrumentHit.ScopeForce -> vm.forceTrigger()
-                    InstrumentHit.ScopeRunStop -> vm.toggleScopeRunStop()
-                    InstrumentHit.ScopeSingle -> vm.armScopeSingle()
-                    InstrumentHit.ScopeAuto -> vm.autoScaleScope()
-
-                    InstrumentHit.FgenWave -> vm.cycleFuncGenWave()
-                    InstrumentHit.FgenFreqMinus -> vm.stepFuncGenFreq(0.5)
-                    InstrumentHit.FgenFreqPlus -> vm.stepFuncGenFreq(2.0)
-                    InstrumentHit.FgenAmpMinus -> vm.stepFuncGenAmp(-0.5)
-                    InstrumentHit.FgenAmpPlus -> vm.stepFuncGenAmp(0.5)
-                    InstrumentHit.FgenToggle -> vm.toggleFuncGenEnabled()
-
-                    is InstrumentHit.DmmSelect -> vm.setDmmMode(hit.mode)
-                }
-            }
+            onBeginDrag = { vm.beginDragSnapshot() },
+            onEndDrag = { rebuild -> vm.endDrag(rebuild) },
+            onMovePart = { id, gx, gy -> vm.movePart(id, gx, gy) },
+            onTogglePart = { vm.toggleSelectedOrPart(it) },
+            onViewportChanged = { activeViewport = it },
+            modifier = Modifier.fillMaxSize()
         )
 
-        // Top floating row: left round drawer button + right slim top-view jump strip
+        // Top bar matching Wisdom Tower Academy screens
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .displayCutoutPadding()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(WisdomPopupFill)
+                    .border(1.dp, WisdomGlassBorder, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RoundButton("\u2630", "Library") { onOpenLibrary() }
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(WisdomPopupFill)
-                        .border(1.dp, WisdomGlassBorder, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    JumpChip("Scope", false) { vm.requestJump(CameraJumpTarget.SCOPE) }
-                    JumpChip("Circuit", false) { vm.requestJump(CameraJumpTarget.CIRCUIT) }
-                    JumpChip("Fit", false) { vm.requestJump(CameraJumpTarget.FIT) }
+                IconButton(onClick = { if (unsaved) confirmExit = true else onExit() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LabColors.title)
+                }
+                Text(
+                    text = circuit.name.ifBlank { "Untitled circuit" },
+                    color = LabColors.title,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+                )
+                IconButton(onClick = { vm.undo() }, enabled = canUndo) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Undo,
+                        contentDescription = "Undo",
+                        tint = if (canUndo) LabColors.title else LabColors.secondary.copy(alpha = 0.35f)
+                    )
+                }
+                IconButton(onClick = { vm.redo() }, enabled = canRedo) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.Redo,
+                        contentDescription = "Redo",
+                        tint = if (canRedo) LabColors.title else LabColors.secondary.copy(alpha = 0.35f)
+                    )
+                }
+                IconButton(onClick = { showMoreSheet = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = LabColors.title)
                 }
             }
 
-            val overloadCount = snapshot.overloadedParts.size
-            val message = snapshot.error?.message
-                ?: if (overloadCount > 0) "$overloadCount overloaded part${if (overloadCount == 1) "" else "s"} (!)" else null
-            if (message != null) {
-                Text(
-                    message,
-                    color = WisdomInk,
-                    fontSize = 12.sp,
+            // Simulation error or open-pin warning after Run
+            val bannerText = snapshot.error?.message ?: openPinWarning
+            if (bannerText != null) {
+                val isErr = snapshot.error != null
+                Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(WisdomPopupFill)
-                        .border(1.dp, WisdomGlassBorder, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .border(1.dp, if (isErr) LabColors.error else LabColors.warning, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = bannerText,
+                        color = if (isErr) LabColors.error else LabColors.warning,
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        // Bottom controls stack: prompts, undo notice, selection pill, WisdomPillBar
+        if (!showScopeSheet) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (undoNotice != null) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(WisdomPopupFill)
+                            .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
+                            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(undoNotice ?: "", color = LabColors.title, fontSize = 12.sp)
+                        TextButton(onClick = { vm.undo() }) {
+                            Text("Undo", color = LabColors.blue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        IconButton(onClick = { vm.dismissUndoNotice() }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = LabColors.secondary, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                } else if (pendingWirePin != null || wireMode) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(WisdomPopupFill)
+                            .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 12.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Tap a pin or dot", color = LabColors.title, fontSize = 12.sp)
+                        TextButton(onClick = { vm.undoWiringPointOrEdit() }) {
+                            Text("Back one point", color = LabColors.blue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(onClick = { vm.cancelWiring() }) {
+                            Text("Cancel", color = LabColors.secondary, fontSize = 12.sp)
+                        }
+                    }
+                } else if (activeProbeHandle != null) {
+                    val h = activeProbeHandle!!
+                    val lbl = if (h.isGroundClip) "CH${h.channel + 1} reference" else "CH${h.channel + 1} tip"
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(WisdomPopupFill)
+                            .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
+                            .padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Tap a pin for $lbl", color = LabColors.title, fontSize = 12.sp)
+                        TextButton(onClick = { vm.cancelAttachProbe() }) {
+                            Text("Cancel", color = LabColors.blue, fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                LabSelectionStrip(
+                    selectedPart = circuit.parts.firstOrNull { it.id == selectedPartId },
+                    selectedWireId = selectedWireId,
+                    selectedWireColorHex = circuit.wires.firstOrNull { it.id == selectedWireId }?.colorHex,
+                    highlightedNet = highlightedNet,
+                    snapshot = snapshot,
+                    onRotate = { vm.rotateSelected() },
+                    onDuplicate = { vm.duplicateSelected() },
+                    onDelete = { vm.deleteSelected() },
+                    onToggleSwitch = { vm.toggleSelectedOrPart(it) },
+                    onUpdateParam = { id, k, v -> vm.updateParam(id, k, v) },
+                    onUpdateLabel = { id, l -> vm.updateLabel(id, l) },
+                    onSetWireColor = { wId, hex -> vm.setWireColor(wId, hex) },
+                    onOpenChapter = onOpenPartDoc,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+
+                val pillItems = listOf(
+                    WisdomPillItem("Parts", Icons.Filled.AddCircleOutline, isActive = showPartsSheet),
+                    WisdomPillItem("Wire", Icons.Filled.Timeline, isActive = wireMode || pendingWirePin != null),
+                    WisdomPillItem(
+                        label = if (running) "Pause" else "RUN",
+                        icon = if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        isPrimary = true
+                    ),
+                    WisdomPillItem("Scope", Icons.Filled.ShowChart, isActive = showScopeSheet),
+                    WisdomPillItem("Fit", Icons.Filled.CenterFocusStrong)
+                )
+                val pillSelected = when {
+                    showPartsSheet -> 0
+                    wireMode || pendingWirePin != null -> 1
+                    showScopeSheet -> 3
+                    else -> -1
+                }
+                WisdomPillBar(
+                    items = pillItems,
+                    selectedIndex = pillSelected,
+                    onItemSelected = { idx ->
+                        when (idx) {
+                            0 -> showPartsSheet = true
+                            1 -> vm.toggleWireMode()
+                            2 -> vm.toggleRun()
+                            3 -> showScopeSheet = true
+                            4 -> vm.requestJump(CameraJumpTarget.FIT)
+                        }
+                    },
+                    selectionAccent = LabColors.blue,
+                    primaryFill = LabColors.gold,
+                    primaryContentColor = LabColors.onGold
                 )
             }
         }
 
-        // Bottom floating controls & compact selection bar
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .displayCutoutPadding()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val currentProbe = activeProbeHandle
-            if (currentProbe != null) {
-                val label = if (currentProbe.isGroundClip) "CH${currentProbe.channel + 1}\u2212 clip" else "CH${currentProbe.channel + 1}+ tip"
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(WisdomPopupFill)
-                        .border(1.dp, WisdomCyan, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Tap any pin to clip $label", color = WisdomInk, fontSize = 12.sp)
-                    JumpChip("Cancel", true) { vm.cancelAttachProbe() }
-                }
-            } else if (pendingWirePin != null) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(WisdomPopupFill)
-                        .border(1.dp, WisdomCyan, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Tap dot, wire, or pin", color = WisdomInk, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
-                    JumpChip("Undo pt", false) { vm.undoWiringPointOrEdit() }
-                    JumpChip("Done", true) { vm.finishWiring() }
-                }
-            }
-
-            LabInspectorBar(
-                selectedPart = circuit.parts.firstOrNull { it.id == selectedPartId },
-                selectedWireId = selectedWireId,
-                selectedWireColorHex = circuit.wires.firstOrNull { it.id == selectedWireId }?.colorHex,
-                onRotate = { vm.rotateSelected() },
-                onDuplicate = { vm.duplicateSelected() },
-                onDelete = { vm.deleteSelected() },
-                onToggle = { vm.toggleSelectedOrPart(it) },
-                onUpdateParam = { id, k, v -> vm.updateParam(id, k, v) },
-                onUpdateLabel = { id, l -> vm.updateLabel(id, l) },
-                onSetWireColor = { wireId, hex -> vm.setWireColor(wireId, hex) },
-                onScopeThis = { id ->
-                    vm.setScopeTarget(id, 0)
-                    vm.requestJump(CameraJumpTarget.SCOPE)
+        // Scope bottom sheet (~45% height so probes and waves show together)
+        if (showScopeSheet) {
+            LabScopeBottomSheet(
+                vm = vm,
+                onOpenFullScreen = {
+                    showScopeSheet = false
+                    onOpenBenchScope()
                 },
-                onClipGndHere = { id ->
-                    vm.setScopeGroundRef(id, 0)
-                }
+                onClose = { showScopeSheet = false },
+                modifier = Modifier.align(Alignment.BottomCenter)
             )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RoundButton("\u21BA", "Reset") { vm.reset() }
-                    RoundButton(
-                        symbol = if (running) "\u275A\u275A" else "\u25B6",
-                        label = if (running) "Pause" else "Run",
-                        size = 66.dp,
-                        accent = if (running) WisdomAccentEmerald else WisdomCyan
-                    ) {
-                        performWisdomHaptic(view, WisdomHaptic.Confirm)
-                        vm.toggleRun()
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-                    RoundButton("\u2699", "Settings") { showSettings = true }
-                    RoundButton("+", "Add component", 58.dp) { showPalette = true }
-                }
-            }
         }
 
-        if (showPalette) {
-            LabPaletteOverlay(
+        // Parts bottom sheet (~70% height)
+        if (showPartsSheet) {
+            LabPartsBottomSheet(
                 iecSymbols = circuit.settings.iecSymbols,
                 onPick = { def ->
-                    vm.addPart(def.type, centerX, centerY)
-                    showPalette = false
+                    val vp = activeViewport
+                    val (cx, cy) = vp?.centerGridCell() ?: Pair(0, 0)
+                    val (fx, fy) = vp?.findNearestFreeSpot(circuit, def.type, cx, cy) ?: Pair(cx, cy)
+                    vm.addPart(def.type, fx, fy)
+                    showPartsSheet = false
                 },
-                onClose = { showPalette = false }
+                onOpenChapter = { partType ->
+                    showPartsSheet = false
+                    onOpenPartDoc(partType)
+                },
+                onClose = { showPartsSheet = false }
             )
         }
-        if (showSettings) {
-            LabSettingsSheet(
-                settings = circuit.settings,
-                onUpdate = { vm.updateSettings(it) },
-                onClose = { showSettings = false },
+
+        // Single More bottom sheet
+        if (showMoreSheet) {
+            LabMoreBottomSheet(
                 circuitName = circuit.name,
+                settings = circuit.settings,
                 onRename = { vm.renameCircuit(it) },
-                onJumpScope = { vm.requestJump(CameraJumpTarget.SCOPE) },
-                onJumpCircuit = { vm.requestJump(CameraJumpTarget.CIRCUIT) },
-                onJumpFit = { vm.requestJump(CameraJumpTarget.FIT) },
-                onOpenManuals = onOpenManuals,
-                onOpenMore = onMore
+                onSave = {
+                    if (!canEdit) vm.requestEditLocked() else showSaveDialog = true
+                },
+                onOpen = { onOpenLibrary(2) },
+                onShareFile = { shareCircuitFile() },
+                onExportPng = { exportPng() },
+                onOpenManuals = { onOpenLibrary(0) },
+                onUpdateSettings = { vm.updateSettings(it) },
+                onClose = { showMoreSheet = false }
             )
         }
+
+        if (showSaveDialog) {
+            var name by remember(circuit.name) { mutableStateOf(circuit.name) }
+            AlertDialog(
+                onDismissRequest = { showSaveDialog = false },
+                title = { Text("Save circuit", color = LabColors.title, fontFamily = OutfitFontFamily) },
+                text = {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val clean = name.trim().ifEmpty { "Untitled circuit" }
+                        val savedFile = LabStore.save(context, circuit.copy(name = clean), currentFileName)
+                        vm.markSaved(savedFile, clean)
+                        showSaveDialog = false
+                        Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
+                    }) { Text("Save", color = LabColors.gold, fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showSaveDialog = false }) { Text("Cancel", color = LabColors.secondary) }
+                }
+            )
+        }
+
         if (confirmExit) {
             AlertDialog(
                 onDismissRequest = { confirmExit = false },
-                title = { Text("Leave without saving?") },
-                text = { Text("Open Settings \u2192 Actions \u2192 Files / Export to save first.") },
-                confirmButton = { TextButton(onClick = onExit) { Text("Leave") } },
-                dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Stay") } }
+                title = { Text("Leave without saving?", color = LabColors.title, fontFamily = OutfitFontFamily) },
+                text = { Text("Open More to save your circuit first.", color = LabColors.body) },
+                confirmButton = {
+                    TextButton(onClick = onExit) { Text("Leave", color = LabColors.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmExit = false }) { Text("Stay", color = LabColors.blue) }
+                }
             )
         }
-    }
-}
-
-@Composable
-private fun JumpChip(label: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .heightIn(min = 36.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (active) WisdomCyan.copy(alpha = 0.22f) else WisdomPopupFill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            label,
-            color = if (active) WisdomCyan else WisdomInk,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
-@Composable
-private fun RoundButton(
-    symbol: String,
-    label: String,
-    size: Dp = 52.dp,
-    accent: androidx.compose.ui.graphics.Color = WisdomCyan,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(WisdomPopupFill)
-            .border(1.5.dp, accent, CircleShape)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(symbol, color = accent, fontSize = 21.sp)
     }
 }

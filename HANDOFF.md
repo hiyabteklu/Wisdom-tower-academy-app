@@ -1,3 +1,3 @@
-done: Steps 0, 1, 2, 2B, 3, and 4 of docs/PLAN_2026-12-25_HUB_GAMES_LAB_NAV.md are applied (including scripts/patch_hub_games_lab_nav.py run on MainActivity.kt). Static delimiter check passed across all 10 edited/created Kotlin files; all 21 LabViewModel edit guards and canEdit=false default verified.
-next: Push changes to GitHub and run Actions -> Lab check to compile the APK and run unit tests, then run the phone checklist in docs/PLAN_2026-12-25_HUB_GAMES_LAB_NAV.md.
-blocked: This workspace has no .git and no JDK/kotlinc/Gradle, so changes are not committed/pushed, not compiled on JVM, and not tested on a device.
+done: Virtual Lab V3 Run A (sections 1–7) code, WebView LaTeX doc reader (`LabDocScreen` + `window.setLabDoc`), LaTeX formula conversion, obsolete file cleanup, unit tests, and static checks completed.
+next: Commit and push changes to `main`, verify in GitHub Actions > Lab check, then start Run B (5 instrument manuals + 17 remaining example chapters).
+blocked: This container has no `.git` repo and no JDK/Gradle toolchain, so Android compilation, JUnit execution, and git commit/push could not be run here.

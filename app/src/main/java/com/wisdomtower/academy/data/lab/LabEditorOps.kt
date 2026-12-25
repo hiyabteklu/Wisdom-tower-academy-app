@@ -210,8 +210,80 @@ object LabEditorOps {
         return next to jPart
     }
 
-    fun deleteWire(circuit: LabCircuit, wireId: String): LabCircuit =
-        circuit.copy(wires = circuit.wires.filterNot { it.id == wireId })
+    /**
+     * Deletes [wireId] and also removes any junction dots left with 1 or 0 connections.
+     */
+    fun deleteWire(circuit: LabCircuit, wireId: String): LabCircuit {
+        val removed = circuit.wires.firstOrNull { it.id == wireId } ?: return circuit
+        val remainingWires = circuit.wires.filterNot { it.id == wireId }
+        val touchedParts = setOf(removed.from.partId, removed.to.partId)
+        val junctionIds = circuit.parts
+            .filter { it.type == NodeBuilder.JUNCTION_TYPE && it.id in touchedParts }
+            .mapTo(HashSet()) { it.id }
+
+        if (junctionIds.isEmpty()) {
+            return circuit.copy(wires = remainingWires)
+        }
+
+        // Remove orphan junctions (degree <= 1) iteratively
+        var parts = circuit.parts
+        var wires = remainingWires
+        var changed = true
+        while (changed) {
+            changed = false
+            val deg = HashMap<String, Int>()
+            for (p in parts) if (p.type == NodeBuilder.JUNCTION_TYPE) deg[p.id] = 0
+            for (w in wires) {
+                if (w.from.partId in deg) deg[w.from.partId] = (deg[w.from.partId] ?: 0) + 1
+                if (w.to.partId in deg) deg[w.to.partId] = (deg[w.to.partId] ?: 0) + 1
+            }
+            val orphans = deg.filter { it.value <= 1 && it.key in junctionIds }.keys
+            if (orphans.isNotEmpty()) {
+                parts = parts.filterNot { it.id in orphans }
+                wires = wires.filterNot { it.from.partId in orphans || it.to.partId in orphans }
+                changed = true
+            }
+        }
+        return circuit.copy(parts = parts, wires = wires)
+    }
+
+    /** Moves either end of [wireId] to [newPin]. Returns unchanged circuit if it would create a self-loop or duplicate. */
+    fun moveWireEnd(circuit: LabCircuit, wireId: String, moveFromEnd: Boolean, newPin: PinRef): LabCircuit {
+        val wire = circuit.wires.firstOrNull { it.id == wireId } ?: return circuit
+        if (circuit.parts.none { it.id == newPin.partId }) return circuit
+        val nextFrom = if (moveFromEnd) newPin else wire.from
+        val nextTo = if (moveFromEnd) wire.to else newPin
+        if (nextFrom == nextTo) return circuit
+        val dup = circuit.wires.any {
+            it.id != wireId && ((it.from == nextFrom && it.to == nextTo) || (it.from == nextTo && it.to == nextFrom))
+        }
+        if (dup) return circuit
+        return circuit.copy(
+            wires = circuit.wires.map { if (it.id == wireId) it.copy(from = nextFrom, to = nextTo) else it }
+        )
+    }
+
+    /** True if placing [partId] at ([newX], [newY]) would overlap any other non-junction part. */
+    fun wouldOverlap(circuit: LabCircuit, partId: String, newX: Int, newY: Int): Boolean {
+        val target = circuit.parts.firstOrNull { it.id == partId } ?: return false
+        if (target.type == NodeBuilder.JUNCTION_TYPE) return false
+        val tDef = PartCatalog.get(target.type)
+        val tRot90 = ((target.rotation % 180) + 180) % 180 == 90
+        val tHalfW = ((if (tRot90) tDef?.heightCells else tDef?.widthCells) ?: 2) * 0.45f
+        val tHalfH = ((if (tRot90) tDef?.widthCells else tDef?.heightCells) ?: 2) * 0.45f
+
+        for (other in circuit.parts) {
+            if (other.id == partId || other.type == NodeBuilder.JUNCTION_TYPE) continue
+            val oDef = PartCatalog.get(other.type)
+            val oRot90 = ((other.rotation % 180) + 180) % 180 == 90
+            val oHalfW = ((if (oRot90) oDef?.heightCells else oDef?.widthCells) ?: 2) * 0.45f
+            val oHalfH = ((if (oRot90) oDef?.widthCells else oDef?.heightCells) ?: 2) * 0.45f
+            val overlapX = kotlin.math.abs(newX - other.x) < (tHalfW + oHalfW)
+            val overlapY = kotlin.math.abs(newY - other.y) < (tHalfH + oHalfH)
+            if (overlapX && overlapY) return true
+        }
+        return false
+    }
 
     fun updateSettings(circuit: LabCircuit, settings: LabSettings): LabCircuit =
         circuit.copy(settings = settings)
