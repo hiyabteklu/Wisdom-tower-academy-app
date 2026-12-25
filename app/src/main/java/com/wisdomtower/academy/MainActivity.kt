@@ -1188,7 +1188,7 @@ fun MainScreen(
     }
 
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
-    var labOpen by rememberSaveable { mutableStateOf(false) }
+    var labReturnTab by rememberSaveable { mutableIntStateOf(0) }
     var selectedPackage by remember { mutableStateOf<NativePackage?>(null) }
     // TAB-HIGHLIGHT-2026-10-23: the tab a package page was opened from (0 Home, 1 Learning; tab 2 opens Lab)
     var packageOriginTab by remember { mutableIntStateOf(0) }
@@ -1858,8 +1858,8 @@ fun MainScreen(
 
     val activity = context as? ComponentActivity
     BackHandler {
-        if (labOpen) {
-            labOpen = false
+        if (selectedIndex == 2) {
+            selectedIndex = labReturnTab
             return@BackHandler
         }
         if (showTimerControlDialog) {
@@ -2198,7 +2198,7 @@ fun MainScreen(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                if (!labOpen) {
+                if (selectedIndex != 2) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2407,14 +2407,18 @@ fun MainScreen(
                 }
             },
             bottomBar = {
-                if (!labOpen && !isKeyboardVisible && !com.wisdomtower.academy.ui.games.common.GameFullScreen.active) {
+                if (selectedIndex != 2 && !isKeyboardVisible && !com.wisdomtower.academy.ui.games.common.GameFullScreen.active) {
                     AliveBottomNav(
                         items = items,
                         selectedIndex = selectedIndex,
                         reselectable = selectedPackage != null,
                         onItemSelected = { index, _ ->
                             if (index == 2) {
-                                labOpen = true
+                                labReturnTab = selectedIndex
+                                packageOriginTab = 0
+                                resetOverlays()
+                                stopNavigationLoading(forceImmediate = true)
+                                selectedIndex = 2
                             } else {
                                 packageOriginTab = 0
                                 resetOverlays()
@@ -3496,6 +3500,22 @@ fun MainScreen(
                         },
                         onNavigateToUrl = handleGlobalNav
                     )
+                }
+
+                // Virtual Lab is a real native tab, using the same tab transition and Activity as Learning/Account.
+                WisdomTabLayer(tab = 2, selectedIndex = selectedIndex, recede = hasNativePush) {
+                    val labOwner = activity
+                    if (labOwner != null) {
+                        val labVm = remember(labOwner) {
+                            ViewModelProvider(labOwner)[LabViewModel::class.java]
+                        }
+                        LabHost(
+                            vm = labVm,
+                            activity = labOwner,
+                            onExit = { selectedIndex = labReturnTab },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
 
                 // Native Package Detail Screen (opened from Home, Learning, or deep links; tab 2 now opens Lab)
@@ -4580,40 +4600,7 @@ fun MainScreen(
             )
         }
 
-        val labMotionReduced = LocalReduceMotion.current
-        AnimatedVisibility(
-            visible = labOpen,
-            enter = if (labMotionReduced) {
-                fadeIn(snap())
-            } else {
-                slideInHorizontally(
-                    initialOffsetX = { it / 12 },
-                    animationSpec = tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)
-                ) + fadeIn(tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing))
-            },
-            exit = if (labMotionReduced) {
-                fadeOut(snap())
-            } else {
-                slideOutHorizontally(
-                    targetOffsetX = { it / 12 },
-                    animationSpec = tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing)
-                ) + fadeOut(tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing))
-            },
-            modifier = Modifier.fillMaxSize().zIndex(200f)
-        ) {
-            val labOwner = activity
-            if (labOwner != null) {
-                val labVm = remember(labOwner) {
-                    ViewModelProvider(labOwner)[LabViewModel::class.java]
-                }
-                LabHost(
-                    vm = labVm,
-                    activity = labOwner,
-                    onExit = { labOpen = false },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
+}
     }
 }
 
