@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -121,6 +122,7 @@ fun LabDocScreen(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     var activeTab by remember(request.key) { mutableIntStateOf(0) }
     var pageReady by remember(request.key) { mutableStateOf(false) }
@@ -158,7 +160,7 @@ fun LabDocScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = {
-                context.performWisdomHaptic(WisdomHaptic.Tick)
+                performWisdomHaptic(view, WisdomHaptic.Tick)
                 onBack()
             }) {
                 Icon(
@@ -170,7 +172,7 @@ fun LabDocScreen(
 
             if (request is LabDocRequest.Part) {
                 val def = remember(request.entry.partType) {
-                    PartCatalog.byType(request.entry.partType)
+                    PartCatalog.get(request.entry.partType)
                 }
                 if (def != null) {
                     val strokeColor = LabColors.symbolStroke
@@ -220,7 +222,7 @@ fun LabDocScreen(
                         .clip(RoundedCornerShape(10.dp))
                         .background(LabColors.gold)
                         .clickable {
-                            context.performWisdomHaptic(WisdomHaptic.Confirm)
+                            performWisdomHaptic(view, WisdomHaptic.Confirm)
                             onTryExample(exId)
                         }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -257,7 +259,7 @@ fun LabDocScreen(
                     label = "Chapter",
                     selected = activeTab == 0,
                     onClick = {
-                        context.performWisdomHaptic(WisdomHaptic.Tick)
+                        performWisdomHaptic(view, WisdomHaptic.Tick)
                         activeTab = 0
                     }
                 )
@@ -265,7 +267,7 @@ fun LabDocScreen(
                     label = "Graph",
                     selected = activeTab == 1,
                     onClick = {
-                        context.performWisdomHaptic(WisdomHaptic.Tick)
+                        performWisdomHaptic(view, WisdomHaptic.Tick)
                         activeTab = 1
                     }
                 )
@@ -330,73 +332,72 @@ private fun LabDocCurveView(
     curve: ManualCurve,
     modifier: Modifier = Modifier
 ) {
-    WisdomGlassCard(
-        modifier = modifier,
-        contentPadding = 16.dp
-    ) {
-        Text(
-            text = "Characteristic Curve",
-            fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
-            color = LabColors.gold
-        )
-        Spacer(Modifier.height(12.dp))
-        val axisColor = LabColors.secondary.copy(alpha = 0.65f)
-        val gridColor = LabColors.boardBorder.copy(alpha = 0.45f)
-        val traceColor = LabColors.blue
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(260.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(LabColors.scopeScreenBg)
-                .padding(16.dp)
-        ) {
-            val pts = curve.points
-            if (pts.size < 2) return@Canvas
-            val minX = pts.minOf { it.x }
-            val maxX = pts.maxOf { it.x }.let { if (it <= minX) minX + 1f else it }
-            val minY = pts.minOf { it.y }
-            val maxY = pts.maxOf { it.y }.let { if (it <= minY) minY + 1f else it }
-            val w = size.width
-            val h = size.height
-
-            for (i in 0..4) {
-                val gx = w * (i / 4f)
-                val gy = h * (i / 4f)
-                drawLine(gridColor, Offset(gx, 0f), Offset(gx, h), strokeWidth = 1f)
-                drawLine(gridColor, Offset(0f, gy), Offset(w, gy), strokeWidth = 1f)
-            }
-
-            if (minY <= 0f && maxY >= 0f) {
-                val y0 = h - ((0f - minY) / (maxY - minY)) * h
-                drawLine(axisColor, Offset(0f, y0), Offset(w, y0), strokeWidth = 1.6f)
-            }
-            if (minX <= 0f && maxX >= 0f) {
-                val x0 = ((0f - minX) / (maxX - minX)) * w
-                drawLine(axisColor, Offset(x0, 0f), Offset(x0, h), strokeWidth = 1.6f)
-            }
-
-            val path = Path()
-            pts.forEachIndexed { idx, pt ->
-                val sx = ((pt.x - minX) / (maxX - minX)) * w
-                val sy = h - ((pt.y - minY) / (maxY - minY)) * h
-                if (idx == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
-            }
-            drawPath(
-                path = path,
-                color = traceColor,
-                style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    WisdomGlassCard(modifier = modifier) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = "Characteristic Curve",
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                color = LabColors.gold
             )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(text = curve.yLabel, fontSize = 12.sp, color = LabColors.secondary)
-            Text(text = curve.xLabel, fontSize = 12.sp, color = LabColors.secondary)
+            Spacer(Modifier.height(12.dp))
+            val axisColor = LabColors.secondary.copy(alpha = 0.65f)
+            val gridColor = LabColors.boardBorder.copy(alpha = 0.45f)
+            val traceColor = LabColors.blue
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LabColors.scopeScreenBg)
+                    .padding(16.dp)
+            ) {
+                val pts = curve.points
+                if (pts.size < 2) return@Canvas
+                val minX = pts.minOf { it.x }
+                val maxX = pts.maxOf { it.x }.let { if (it <= minX) minX + 1f else it }
+                val minY = pts.minOf { it.y }
+                val maxY = pts.maxOf { it.y }.let { if (it <= minY) minY + 1f else it }
+                val w = size.width
+                val h = size.height
+
+                for (i in 0..4) {
+                    val gx = w * (i / 4f)
+                    val gy = h * (i / 4f)
+                    drawLine(gridColor, Offset(gx, 0f), Offset(gx, h), strokeWidth = 1f)
+                    drawLine(gridColor, Offset(0f, gy), Offset(w, gy), strokeWidth = 1f)
+                }
+
+                if (minY <= 0f && maxY >= 0f) {
+                    val y0 = h - ((0f - minY) / (maxY - minY)) * h
+                    drawLine(axisColor, Offset(0f, y0), Offset(w, y0), strokeWidth = 1.6f)
+                }
+                if (minX <= 0f && maxX >= 0f) {
+                    val x0 = ((0f - minX) / (maxX - minX)) * w
+                    drawLine(axisColor, Offset(x0, 0f), Offset(x0, h), strokeWidth = 1.6f)
+                }
+
+                val path = Path()
+                pts.forEachIndexed { idx, pt ->
+                    val sx = ((pt.x - minX) / (maxX - minX)) * w
+                    val sy = h - ((pt.y - minY) / (maxY - minY)) * h
+                    if (idx == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
+                }
+                drawPath(
+                    path = path,
+                    color = traceColor,
+                    style = Stroke(width = 3.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(text = curve.yLabel, fontSize = 12.sp, color = LabColors.secondary)
+                Text(text = curve.xLabel, fontSize = 12.sp, color = LabColors.secondary)
+            }
         }
     }
 }
