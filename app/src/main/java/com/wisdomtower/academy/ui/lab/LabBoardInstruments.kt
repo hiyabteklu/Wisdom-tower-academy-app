@@ -642,7 +642,6 @@ fun DrawScope.drawBoardInstruments(
     drawGridRect(BoardInstrumentsLayout.DMM_SCREEN, Color(0xFF9AA792), radiusDp = 0.25f, stroke = Color(0xFF4F574A), strokeW = 1.6f)
     if (cellPx >= 9f) {
         val target = circuit.parts.firstOrNull { it.id == selectedPartId }
-            ?: circuit.parts.firstOrNull { it.type == "resistor" || it.type == "probe" || it.type == "voltmeter" }
         val dmmTxt = when (dmmMode) {
             DmmMode.VOLT -> dmmVoltage?.takeIf { it.isFinite() }?.let { formatEngineering(it, "V") } ?: "---- V"
             DmmMode.AMP -> {
