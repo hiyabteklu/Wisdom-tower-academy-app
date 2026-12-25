@@ -40,6 +40,9 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.ViewModelProvider
+import com.wisdomtower.academy.ui.lab.LabHost
+import com.wisdomtower.academy.ui.lab.LabViewModel
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -1185,8 +1188,9 @@ fun MainScreen(
     }
 
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    var labOpen by rememberSaveable { mutableStateOf(false) }
     var selectedPackage by remember { mutableStateOf<NativePackage?>(null) }
-    // TAB-HIGHLIGHT-2026-10-23: the tab a package page was opened from (0 Home, 1 Learning; tab 2 launches Lab)
+    // TAB-HIGHLIGHT-2026-10-23: the tab a package page was opened from (0 Home, 1 Learning; tab 2 opens Lab)
     var packageOriginTab by remember { mutableIntStateOf(0) }
     fun markPackageOrigin() {
         if (selectedPackage == null && selectedIndex != 2) packageOriginTab = selectedIndex
@@ -1854,6 +1858,10 @@ fun MainScreen(
 
     val activity = context as? ComponentActivity
     BackHandler {
+        if (labOpen) {
+            labOpen = false
+            return@BackHandler
+        }
         if (showTimerControlDialog) {
             showTimerControlDialog = false
             return@BackHandler
@@ -2190,6 +2198,7 @@ fun MainScreen(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
+                if (!labOpen) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2395,16 +2404,17 @@ fun MainScreen(
                             .background(BarDivider)
                     )
                 }
+                }
             },
             bottomBar = {
-                if (!isKeyboardVisible && !com.wisdomtower.academy.ui.games.common.GameFullScreen.active) {
+                if (!labOpen && !isKeyboardVisible && !com.wisdomtower.academy.ui.games.common.GameFullScreen.active) {
                     AliveBottomNav(
                         items = items,
                         selectedIndex = selectedIndex,
                         reselectable = selectedPackage != null,
                         onItemSelected = { index, _ ->
                             if (index == 2) {
-                                context.startActivity(Intent(context, com.wisdomtower.academy.ui.lab.LabActivity::class.java))
+                                labOpen = true
                             } else {
                                 packageOriginTab = 0
                                 resetOverlays()
@@ -4568,6 +4578,41 @@ fun MainScreen(
                 statusLabel = if (isInitiallyOnline) "Preparing your academic workspace…" else "Loading offline academic vault…",
                 progress = liveLaunchProgress
             )
+        val labMotionReduced = LocalReduceMotion.current
+        AnimatedVisibility(
+            visible = labOpen,
+            enter = if (labMotionReduced) {
+                fadeIn(snap())
+            } else {
+                slideInHorizontally(
+                    initialOffsetX = { it / 12 },
+                    animationSpec = tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)
+                ) + fadeIn(tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing))
+            },
+            exit = if (labMotionReduced) {
+                fadeOut(snap())
+            } else {
+                slideOutHorizontally(
+                    targetOffsetX = { it / 12 },
+                    animationSpec = tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing)
+                ) + fadeOut(tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing))
+            },
+            modifier = Modifier.fillMaxSize().zIndex(200f)
+        ) {
+            val labOwner = activity
+            if (labOwner != null) {
+                val labVm = remember(labOwner) {
+                    ViewModelProvider(labOwner)[LabViewModel::class.java]
+                }
+                LabHost(
+                    vm = labVm,
+                    activity = labOwner,
+                    onExit = { labOpen = false },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
         }
     }
 }
