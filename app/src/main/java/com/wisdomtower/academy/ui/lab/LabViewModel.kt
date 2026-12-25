@@ -887,12 +887,14 @@ class LabViewModel : ViewModel() {
     }
 
     private fun updateDmmVoltage(sim: Simulator?) {
-        val positive = _dmmPositivePin.value
-        val negative = _dmmNegativePin.value
-        _dmmVoltage.value = if (sim != null && positive != null && negative != null) {
-            sim.pinVoltage(positive.partId, positive.pin) -
-                sim.pinVoltage(negative.partId, negative.pin)
-        } else null
+        synchronized(simLock) {
+            val positive = _dmmPositivePin.value
+            val negative = _dmmNegativePin.value
+            _dmmVoltage.value = if (sim != null && positive != null && negative != null) {
+                sim.pinVoltage(positive.partId, positive.pin) -
+                    sim.pinVoltage(negative.partId, negative.pin)
+            } else null
+        }
     }
 
     private fun clearDmmPinsForPart(partId: String) {
