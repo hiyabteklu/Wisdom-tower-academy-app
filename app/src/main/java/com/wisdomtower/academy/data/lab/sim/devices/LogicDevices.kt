@@ -400,7 +400,7 @@ class FourteenSegDisplayDevice(
 
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String {
         val names = arrayOf("A", "B", "C", "D", "E", "F", "G1", "G2", "H", "I", "J", "K", "L", "M")
-        return names.indices.filter { isHigh(sol, segmentPins[it]) }.joinToString("").ifEmpty { "-" }
+        return names.indices.filter { isHigh(sol, segmentPins[it]) }.joinToString("") { names[it] }.ifEmpty { "-" }
     }
 }
 

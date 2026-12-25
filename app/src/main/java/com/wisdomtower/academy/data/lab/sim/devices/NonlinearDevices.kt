@@ -101,7 +101,7 @@ class DiodeDevice(
 
     private fun eval(vd: Double): Pair<Double, Double> {
         val vClamped = vd.coerceIn(-120.0, 2.5)
-        val eFwd = safeExp(vClamped / nVt)
+        val eFwd = exp((vClamped / nVt).coerceIn(-40.0, 80.0))
         var id = isSat * (eFwd - 1.0) - photoCurrent
         var gd = (isSat * eFwd / nVt).coerceAtLeast(1e-12)
         if (zenerV > 0.0 && vClamped < -zenerV + 0.5) {
@@ -123,11 +123,20 @@ class DiodeDevice(
     override fun limitStep(nextGuess: DoubleArray, prevGuess: DoubleArray) {
         val vOld = (if (nAnode > 0) prevGuess[nAnode - 1] else 0.0) - (if (nCathode > 0) prevGuess[nCathode - 1] else 0.0)
         val vNew = (if (nAnode > 0) nextGuess[nAnode - 1] else 0.0) - (if (nCathode > 0) nextGuess[nCathode - 1] else 0.0)
-        val lim = limitPnVoltage(vNew, vOld, nVt, vCrit)
+        // Reverse breakdown needs its own limiter (mirrored about -zenerV) or Newton-Raphson oscillates.
+        val lim = if (zenerV > 0.0 && vNew < minOf(0.0, -zenerV + 0.5)) {
+            val nVz = vt * 1.4
+            val vZenerCrit = nVz * ln(nVz / (1.41421356 * isSat))
+            -(limitPnVoltage(-vNew - zenerV, -vOld - zenerV, nVz, vZenerCrit) + zenerV)
+        } else {
+            limitPnVoltage(vNew, vOld, nVt, vCrit)
+        }
         if (lim != vNew) {
             val delta = lim - vNew
-            if (nAnode > 0) nextGuess[nAnode - 1] += delta * 0.5
-            if (nCathode > 0) nextGuess[nCathode - 1] -= delta * 0.5
+            // Diode with one side grounded: the free node takes the whole correction.
+            val share = if (nAnode <= 0 || nCathode <= 0) 1.0 else 0.5
+            if (nAnode > 0) nextGuess[nAnode - 1] += delta * share
+            if (nCathode > 0) nextGuess[nCathode - 1] -= delta * share
         }
     }
 
