@@ -83,7 +83,11 @@ object WireRouter {
         // A* routes around component bodies with a one-cell safety margin. The older L/Z
         // candidates remain as a deterministic fallback for unusually crowded boards.
         if (useAStar) {
-            routeAroundObstacles(start, end, obstacles, setOf(pFrom.id, pTo.id))?.let { return it }
+            val endpointOpenCells = HashMap<String, Set<GridPoint>>()
+            endpointOpenCells[pFrom.id] = setOfNotNull(start, escapePoint(start, pFrom))
+            endpointOpenCells[pTo.id] = endpointOpenCells[pTo.id].orEmpty() +
+                setOfNotNull(end, escapePoint(end, pTo))
+            routeAroundObstacles(start, end, obstacles, endpointOpenCells)?.let { return it }
         }
 
         // Score two classic L-bends and a midpoint Z-bend; pick fewest obstacle hits deterministically.
@@ -108,6 +112,16 @@ object WireRouter {
         return simplify(best)
     }
 
+    private fun escapePoint(pin: GridPoint, part: com.wisdomtower.academy.data.lab.model.LabPart): GridPoint? {
+        val dx = pin.x - part.x
+        val dy = pin.y - part.y
+        return when {
+            dx == 0 && dy == 0 -> null
+            abs(dx) >= abs(dy) && dx != 0 -> GridPoint(pin.x + if (dx > 0) 1 else -1, pin.y)
+            else -> GridPoint(pin.x, pin.y + if (dy > 0) 1 else -1)
+        }
+    }
+
     private data class SearchKey(val x: Int, val y: Int, val direction: Int)
 
     private data class SearchNode(
@@ -124,7 +138,7 @@ object WireRouter {
         start: GridPoint,
         end: GridPoint,
         obstacles: List<RectI>,
-        endpointPartIds: Set<String>
+        endpointOpenCells: Map<String, Set<GridPoint>>
     ): List<GridPoint>? {
         // Stay inside BoardViewport's eight-cell safety margin so routed wires remain on-board.
         val margin = 7
@@ -135,7 +149,7 @@ object WireRouter {
 
         val blocked = HashSet<GridPoint>()
         for (rect in obstacles) {
-            if (rect.partId in endpointPartIds) continue
+            val openCells = endpointOpenCells[rect.partId].orEmpty()
             val left = maxOf(minX, rect.x0 - 1)
             val right = minOf(maxX, rect.x1 + 1)
             val top = maxOf(minY, rect.y0 - 1)
@@ -144,7 +158,7 @@ object WireRouter {
             for (x in left..right) {
                 for (y in top..bottom) {
                     val point = GridPoint(x, y)
-                    if (point != start && point != end) blocked.add(point)
+                    if (point !in openCells) blocked.add(point)
                 }
             }
         }
