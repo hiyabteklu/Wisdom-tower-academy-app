@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ class LabActivity : ComponentActivity() {
             MyApplicationTheme {
                 val user by AuthStateManager.currentUser.collectAsState()
                 var accessState by remember { mutableStateOf<Boolean?>(null) }
+                var showMore by rememberSaveable { mutableStateOf(false) }
 
                 LaunchedEffect(user) {
                     val allowed = ContentAccess.ownsAnyEce(user != null)
@@ -53,11 +55,20 @@ class LabActivity : ComponentActivity() {
                 }
 
                 when (accessState) {
-                    true -> LabScreen(
-                        vm = labViewModel,
-                        onExit = { finish() },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    true -> if (showMore) {
+                        LabScreen(
+                            vm = labViewModel,
+                            onExit = { showMore = false },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        LabCockpit(
+                            vm = labViewModel,
+                            onExit = { finish() },
+                            onMore = { showMore = true },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     false -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("Package required", color = WisdomMuted, fontSize = 14.sp)
                     }
