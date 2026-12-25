@@ -158,6 +158,18 @@ class LabViewModel : ViewModel() {
     private val _dmmMode = MutableStateFlow(DmmMode.VOLT)
     val dmmMode: StateFlow<DmmMode> = _dmmMode.asStateFlow()
 
+    private val _dmmPositivePin = MutableStateFlow<PinRef?>(null)
+    val dmmPositivePin: StateFlow<PinRef?> = _dmmPositivePin.asStateFlow()
+
+    private val _dmmNegativePin = MutableStateFlow<PinRef?>(null)
+    val dmmNegativePin: StateFlow<PinRef?> = _dmmNegativePin.asStateFlow()
+
+    private val _activeDmmProbe = MutableStateFlow<Boolean?>(null)
+    val activeDmmProbe: StateFlow<Boolean?> = _activeDmmProbe.asStateFlow()
+
+    private val _dmmVoltage = MutableStateFlow<Double?>(null)
+    val dmmVoltage: StateFlow<Double?> = _dmmVoltage.asStateFlow()
+
     private val _funcGenEnabled = MutableStateFlow(true)
     val funcGenEnabled: StateFlow<Boolean> = _funcGenEnabled.asStateFlow()
 
@@ -309,6 +321,7 @@ class LabViewModel : ViewModel() {
                 scopeEngine.clearAll()
             }
             _snapshot.value = sim.snapshot(running = wasRunning)
+            updateDmmVoltage(sim)
         }
         _scopeTick.value += 1L
     }
@@ -379,6 +392,7 @@ class LabViewModel : ViewModel() {
                         }
                     }
                     snap = sim.snapshot(running = ok && _running.value)
+                    updateDmmVoltage(sim)
                 }
 
                 snap?.let { _snapshot.value = it }
@@ -400,7 +414,10 @@ class LabViewModel : ViewModel() {
         simJob?.cancel()
         simJob = null
         synchronized(simLock) {
-            simulator?.let { _snapshot.value = it.snapshot(running = false) }
+            simulator?.let {
+                _snapshot.value = it.snapshot(running = false)
+                updateDmmVoltage(it)
+            }
         }
         _scopeTick.value += 1L
     }
@@ -520,6 +537,7 @@ class LabViewModel : ViewModel() {
                 if (changedScope) {
                     _scopeConfig.value = cfg.copy(channels = updatedCh)
                 }
+                clearDmmPinsForPart(partId)
                 commitEdit(next)
                 clearHighlights()
             }
@@ -652,6 +670,14 @@ class LabViewModel : ViewModel() {
     }
 
     fun tapPin(ref: PinRef) {
+        val dmmProbe = _activeDmmProbe.value
+        if (dmmProbe != null) {
+            if (dmmProbe) _dmmPositivePin.value = ref else _dmmNegativePin.value = ref
+            _activeDmmProbe.value = null
+            updateDmmVoltage(simulator)
+            return
+        }
+
         val handle = _activeProbeHandle.value
         if (handle != null) {
             if (handle.isGroundClip) {
@@ -796,6 +822,10 @@ class LabViewModel : ViewModel() {
         _undoNotice.value = null
         clearHighlights()
         _activeProbeHandle.value = null
+        _activeDmmProbe.value = null
+        _dmmPositivePin.value = null
+        _dmmNegativePin.value = null
+        _dmmVoltage.value = null
         cancelWiring()
         if (experiment != null) {
             applyExperimentPresets(experiment)
@@ -843,6 +873,32 @@ class LabViewModel : ViewModel() {
 
     fun cancelAttachProbe() {
         _activeProbeHandle.value = null
+    }
+
+    /** Select which physical DMM lead is being connected to the circuit. */
+    fun beginAttachDmmProbe(positive: Boolean) {
+        _activeProbeHandle.value = null
+        cancelWiring()
+        _activeDmmProbe.value = if (_activeDmmProbe.value == positive) null else positive
+    }
+
+    fun cancelAttachDmmProbe() {
+        _activeDmmProbe.value = null
+    }
+
+    private fun updateDmmVoltage(sim: Simulator?) {
+        val positive = _dmmPositivePin.value
+        val negative = _dmmNegativePin.value
+        _dmmVoltage.value = if (sim != null && positive != null && negative != null) {
+            sim.pinVoltage(positive.partId, positive.pin) -
+                sim.pinVoltage(negative.partId, negative.pin)
+        } else null
+    }
+
+    private fun clearDmmPinsForPart(partId: String) {
+        if (_dmmPositivePin.value?.partId == partId) _dmmPositivePin.value = null
+        if (_dmmNegativePin.value?.partId == partId) _dmmNegativePin.value = null
+        updateDmmVoltage(simulator)
     }
 
     fun selectScopeChannel(channel: Int) {
