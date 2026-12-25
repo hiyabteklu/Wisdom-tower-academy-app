@@ -222,7 +222,6 @@ fun LabScopeBottomSheet(
 
             else -> {
                 val target = circuit.parts.firstOrNull { it.id == selectedPartId }
-                    ?: circuit.parts.firstOrNull { it.type == "resistor" || it.type == "probe" || it.type == "voltmeter" }
                 val i = target?.let { snapshot.partCurrents[it.id] } ?: Double.NaN
                 val p = target?.let { snapshot.partPowers[it.id] } ?: Double.NaN
                 val readout = when (dmmMode) {
