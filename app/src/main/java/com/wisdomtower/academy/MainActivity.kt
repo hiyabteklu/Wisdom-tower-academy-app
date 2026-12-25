@@ -1081,8 +1081,8 @@ private fun isOnline(context: Context): Boolean {
  * Maps a site URL / path to the corresponding bottom nav tab index with 100% precision.
  * Tab 0: Home
  * Tab 1: Learning (/learning, /academy, courses, subjects, books)
- * Tab 2: Packages (/packages, /cart, /checkout, /orders)
- * Tab 3: Account (/account, /login, /signup, /auth, etc.)
+ * Tab 2: Lab
+ * Package routes (/packages, /cart, /checkout, /orders) open their native detail/checkout overlays over Home.
  * Tab 4: Settings (/settings)
  * /notifications: preserves currentTab (Architecture rule #6)
  */
@@ -1113,13 +1113,13 @@ private fun tabIndexForUrl(url: String?, currentTab: Int): Int {
         return 1
     }
 
-    // Tab 2: Packages
+    // Package pages are pushed over Home; index 2 is reserved for the native Virtual Lab tab.
     if (path == "/packages" || path.startsWith("/packages/") ||
         path == "/cart" || path.startsWith("/cart/") ||
         path == "/orders" || path.startsWith("/orders/") ||
         path.startsWith("/checkout") || path.contains("/checkout/")
     ) {
-        return 2
+        return 0
     }
 
     // Tab 3: Account
