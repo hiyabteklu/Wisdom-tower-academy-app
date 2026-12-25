@@ -83,6 +83,13 @@ private data class LiveProbeDrag(
     val snapPin: PinRef?
 )
 
+private data class LiveDmmProbeDrag(
+    val positive: Boolean,
+    val curScreenX: Float,
+    val curScreenY: Float,
+    val snapPin: PinRef?
+)
+
 private data class LiveWireDrag(
     val fromPin: PinRef,
     val curScreenX: Float,
@@ -156,6 +163,7 @@ fun LabCanvas(
     onKnobStep: (ScopeKnob, Int) -> Unit,
     onGrabProbe: (ProbeHandle) -> Unit,
     onDropProbe: (ProbeHandle, PinRef) -> Unit,
+    onDropDmmProbe: (Boolean, PinRef) -> Unit,
     onViewportChanged: (BoardViewport) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -181,6 +189,7 @@ fun LabCanvas(
     var liveWireDrag by remember { mutableStateOf<LiveWireDrag?>(null) }
     var liveEndDrag by remember { mutableStateOf<LiveWireEndDrag?>(null) }
     var liveProbeDrag by remember { mutableStateOf<LiveProbeDrag?>(null) }
+    var liveDmmProbeDrag by remember { mutableStateOf<LiveDmmProbeDrag?>(null) }
     var livePointerScreen by remember { mutableStateOf<Offset?>(null) }
     var overlappingPartId by remember { mutableStateOf<String?>(null) }
     var dragOriginPos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -199,6 +208,7 @@ fun LabCanvas(
     val latestOnKnobStep by rememberUpdatedState(onKnobStep)
     val latestOnGrabProbe by rememberUpdatedState(onGrabProbe)
     val latestOnDropProbe by rememberUpdatedState(onDropProbe)
+    val latestOnDropDmmProbe by rememberUpdatedState(onDropDmmProbe)
 
     // Pre-allocated drawing objects
     val sharedPath = remember { Path() }
@@ -483,6 +493,7 @@ fun LabCanvas(
                                 liveWireDrag = null
                                 liveEndDrag = null
                                 liveProbeDrag = null
+                                liveDmmProbeDrag = null
                                 lastSnapPin = null
                             }
                             val zoom = event.calculateZoom()
@@ -566,6 +577,11 @@ fun LabCanvas(
                                     val snap = findNearestPin(cur.x, cur.y, snapPinPx)
                                     maybeHapticSnap(snap)
                                     liveProbeDrag = LiveProbeDrag(handle, cur.x, cur.y, snap)
+                                    change.consume()
+                                } else if (target.hit is InstrumentHit.DmmGrabProbe && moved) {
+                                    val snap = findNearestPin(cur.x, cur.y, snapPinPx)
+                                    maybeHapticSnap(snap)
+                                    liveDmmProbeDrag = LiveDmmProbeDrag(target.hit.positive, cur.x, cur.y, snap)
                                     change.consume()
                                 }
                             }
@@ -657,9 +673,18 @@ fun LabCanvas(
 
                             is GestureTarget.Instrument -> {
                                 val pDrag = liveProbeDrag
+                                val dmmDrag = liveDmmProbeDrag
                                 liveProbeDrag = null
+                                liveDmmProbeDrag = null
                                 lastSnapPin = null
                                 when {
+                                    dmmDrag != null -> {
+                                        val snap = findNearestPin(up.x, up.y, snapPinPx)
+                                        if (snap != null) {
+                                            performWisdomHaptic(view, WisdomHaptic.Confirm)
+                                            latestOnDropDmmProbe(dmmDrag.positive, snap)
+                                        }
+                                    }
                                     pDrag != null -> {
                                         val snap = findNearestPin(up.x, up.y, snapPinPx)
                                         if (snap != null) {
@@ -1184,6 +1209,30 @@ fun LabCanvas(
         )
 
         // 8. Live orthogonal coaxial lead preview while dragging a +tip probe or -ground clip
+        liveDmmProbeDrag?.let { drag ->
+            val jackGrid = if (drag.positive) BoardInstrumentsLayout.DMM_POS_JACK else BoardInstrumentsLayout.DMM_COM_JACK
+            val start = Offset(viewport.gridToScreenX(jackGrid.first), viewport.gridToScreenY(jackGrid.second))
+            val end = drag.snapPin?.let { pin ->
+                val part = partById[pin.partId]
+                val def = part?.let { PartCatalog.get(it.type)?.pins?.firstOrNull { p -> p.index == pin.pin } }
+                if (part != null && def != null) {
+                    val (gx, gy) = pinGridPos(part, def)
+                    Offset(viewport.gridToScreenX(gx.toFloat()), viewport.gridToScreenY(gy.toFloat()))
+                } else null
+            } ?: Offset(drag.curScreenX, drag.curScreenY)
+            val laneY = start.y + if (drag.positive) 12f else 20f
+            sharedPath.reset()
+            sharedPath.moveTo(start.x, start.y)
+            sharedPath.lineTo(start.x, laneY)
+            sharedPath.lineTo(end.x, laneY)
+            sharedPath.lineTo(end.x, end.y)
+            val lead = if (drag.positive) Color(0xFFDC4545) else Color(0xFF303844)
+            drawPath(sharedPath, Color(0x66000000), style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(sharedPath, Color(0xFF171B22), style = Stroke(width = 4.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(sharedPath, lead, style = Stroke(width = 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawCircle(lead, radius = if (drag.snapPin != null) 13f else 8f, center = end, style = Stroke(width = 2.2f))
+        }
+
         liveProbeDrag?.let { pDrag ->
             val chIdx = pDrag.handle.channel.coerceIn(0, 3)
             val ch = scopeConfig.channels[chIdx]
