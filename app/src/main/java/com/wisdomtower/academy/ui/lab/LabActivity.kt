@@ -46,7 +46,7 @@ class LabActivity : ComponentActivity() {
             MyApplicationTheme {
                 val user by AuthStateManager.currentUser.collectAsState()
                 var accessState by remember { mutableStateOf<Boolean?>(null) }
-                var showMore by rememberSaveable { mutableStateOf(false) }
+                var page by rememberSaveable { mutableStateOf("home") }
 
                 LaunchedEffect(user) {
                     val allowed = ContentAccess.ownsAnyEce(user != null)
@@ -55,18 +55,25 @@ class LabActivity : ComponentActivity() {
                 }
 
                 when (accessState) {
-                    true -> if (showMore) {
-                        LabScreen(
+                    true -> when (page) {
+                        "more" -> LabScreen(
                             vm = labViewModel,
-                            onExit = { showMore = false },
+                            onExit = { page = "board" },
                             modifier = Modifier.fillMaxSize()
                         )
-                    } else {
-                        LabCockpit(
+                        "board" -> LabCockpit(
                             vm = labViewModel,
-                            onExit = { finish() },
-                            onMore = { showMore = true },
+                            onExit = {
+                                labViewModel.pause()
+                                page = "home"
+                            },
+                            onMore = { page = "more" },
                             modifier = Modifier.fillMaxSize()
+                        )
+                        else -> LabHome(
+                            vm = labViewModel,
+                            onOpenBoard = { page = "board" },
+                            onExit = { finish() }
                         )
                     }
                     false -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
