@@ -150,10 +150,13 @@ object WireRouter {
         val blocked = HashSet<GridPoint>()
         for (rect in obstacles) {
             val openCells = endpointOpenCells[rect.partId].orEmpty()
-            val left = maxOf(minX, rect.x0 - 1)
-            val right = minOf(maxX, rect.x1 + 1)
-            val top = maxOf(minY, rect.y0 - 1)
-            val bottom = minOf(maxY, rect.y1 + 1)
+            // Endpoint parts use their true body outline so a lead can leave a pin in any
+            // outward direction; all other components retain a one-cell clearance margin.
+            val clearance = if (rect.partId in endpointOpenCells) 0 else 1
+            val left = maxOf(minX, rect.x0 - clearance)
+            val right = minOf(maxX, rect.x1 + clearance)
+            val top = maxOf(minY, rect.y0 - clearance)
+            val bottom = minOf(maxY, rect.y1 + clearance)
             if (left > right || top > bottom) continue
             for (x in left..right) {
                 for (y in top..bottom) {
