@@ -886,6 +886,12 @@ class LabViewModel : ViewModel() {
         _activeDmmProbe.value = null
     }
 
+    fun setDmmProbe(positive: Boolean, pin: PinRef) {
+        if (positive) _dmmPositivePin.value = pin else _dmmNegativePin.value = pin
+        _activeDmmProbe.value = null
+        updateDmmVoltage(simulator)
+    }
+
     private fun updateDmmVoltage(sim: Simulator?) {
         synchronized(simLock) {
             val positive = _dmmPositivePin.value
