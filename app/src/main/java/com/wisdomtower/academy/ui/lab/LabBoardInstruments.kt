@@ -60,6 +60,7 @@ sealed class InstrumentHit {
     data object FgTogglePower : InstrumentHit()
     data object FgCycleWave : InstrumentHit()
     data class DmmSelectMode(val mode: DmmMode) : InstrumentHit()
+    data class DmmGrabProbe(val positive: Boolean) : InstrumentHit()
 }
 
 data class GridRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -140,8 +141,10 @@ object BoardInstrumentsLayout {
     val KNOB_FG_AMP = Triple(12.2f, -17.2f, 0.92f)
 
     // Middle-right bottom: Digital Multimeter
-    val DMM = GridRect(6.3f, -15.0f, 17.5f, -9.5f)
+    val DMM = GridRect(6.3f, -15.0f, 17.5f, -8.3f)
     val DMM_SCREEN = GridRect(7.1f, -14.2f, 16.7f, -12.1f)
+    val DMM_POS_JACK = 8.4f to -9.05f
+    val DMM_COM_JACK = 15.5f to -9.05f
     val DMM_MODES: List<Pair<DmmMode, GridRect>> = listOf(
         DmmMode.VOLT to GridRect(7.2f, -11.4f, 10.1f, -10.2f),
         DmmMode.AMP to GridRect(10.5f, -11.4f, 13.4f, -10.2f),
@@ -207,6 +210,12 @@ fun hitTestInstruments(gx: Float, gy: Float, scopeConfig: ScopeConfig): Instrume
     if (hitKnob(BoardInstrumentsLayout.KNOB_FG_FREQ)) return InstrumentHit.Knob(ScopeKnob.FG_FREQ)
     if (hitKnob(BoardInstrumentsLayout.KNOB_FG_AMP)) return InstrumentHit.Knob(ScopeKnob.FG_AMP)
 
+    if (hypot(gx - BoardInstrumentsLayout.DMM_POS_JACK.first, gy - BoardInstrumentsLayout.DMM_POS_JACK.second) <= 0.85f) {
+        return InstrumentHit.DmmGrabProbe(positive = true)
+    }
+    if (hypot(gx - BoardInstrumentsLayout.DMM_COM_JACK.first, gy - BoardInstrumentsLayout.DMM_COM_JACK.second) <= 0.85f) {
+        return InstrumentHit.DmmGrabProbe(positive = false)
+    }
     for ((mode, rect) in BoardInstrumentsLayout.DMM_MODES) {
         if (rect.contains(gx, gy)) return InstrumentHit.DmmSelectMode(mode)
     }
@@ -298,6 +307,10 @@ fun DrawScope.drawBoardInstruments(
     funcGenEnabled: Boolean,
     funcGenPart: LabPart?,
     selectedPartId: String?,
+    dmmPositivePin: com.wisdomtower.academy.data.lab.model.PinRef?,
+    dmmNegativePin: com.wisdomtower.academy.data.lab.model.PinRef?,
+    dmmVoltage: Double?,
+    activeDmmProbe: Boolean?,
     knobAngles: Map<ScopeKnob, Float>,
     scratch: ScopeDrawScratch,
     isDark: Boolean
@@ -630,34 +643,75 @@ fun DrawScope.drawBoardInstruments(
     if (cellPx >= 9f) {
         val target = circuit.parts.firstOrNull { it.id == selectedPartId }
             ?: circuit.parts.firstOrNull { it.type == "resistor" || it.type == "probe" || it.type == "voltmeter" }
-        val dmmTxt = if (target != null) {
-            val i = snapshot.partCurrents[target.id] ?: Double.NaN
-            val p = snapshot.partPowers[target.id] ?: Double.NaN
-            when (dmmMode) {
-                DmmMode.VOLT -> snapshot.partReadouts[target.id]?.takeIf { it.contains("V") }
-                    ?: target.param("r", Double.NaN).let { r -> if (r.isFinite() && i.isFinite()) formatEngineering(i * r, "V") else "0.00 V" }
-                DmmMode.AMP -> if (i.isFinite()) formatEngineering(i, "A") else "0.00 A"
-                DmmMode.OHM -> {
-                    val r = target.param("r", Double.NaN)
-                    when {
-                        r.isFinite() -> formatEngineering(r, "\u03A9")
-                        i.isFinite() && abs(i) > 1e-6 && p.isFinite() && p > 0.0 -> formatEngineering(p / (i * i), "\u03A9")
-                        else -> "-- \u03A9"
-                    }
+        val dmmTxt = when (dmmMode) {
+            DmmMode.VOLT -> dmmVoltage?.takeIf { it.isFinite() }?.let { formatEngineering(it, "V") } ?: "---- V"
+            DmmMode.AMP -> {
+                val i = target?.let { snapshot.partCurrents[it.id] } ?: Double.NaN
+                if (i.isFinite()) formatEngineering(i, "A") else "-- A"
+            }
+            DmmMode.OHM -> {
+                val i = target?.let { snapshot.partCurrents[it.id] } ?: Double.NaN
+                val p = target?.let { snapshot.partPowers[it.id] } ?: Double.NaN
+                val r = target?.param("r", Double.NaN) ?: Double.NaN
+                when {
+                    r.isFinite() -> formatEngineering(r, "\u03A9")
+                    i.isFinite() && abs(i) > 1e-6 && p.isFinite() && p > 0.0 -> formatEngineering(p / (i * i), "\u03A9")
+                    else -> "-- \u03A9"
                 }
             }
-        } else "--"
+        }
         scratch.monoPaint.textSize = (cellPx * 0.62f).coerceIn(10f, 26f)
         scratch.monoPaint.color = Color(0xFF1A2018).toArgb()
         nc.drawText(dmmTxt, gx(7.55f), gy(-12.75f), scratch.monoPaint)
         scratch.smallPaint.textSize = (cellPx * 0.24f).coerceIn(6f, 11f)
         scratch.smallPaint.color = Color(0xFF2D352A).toArgb()
-        nc.drawText("DIGITAL MULTIMETER  •  ${target?.id ?: "No part"}", gx(7.55f), gy(-13.78f), scratch.smallPaint)
+        val redName = dmmPositivePin?.let { "${it.partId}:${it.pin}" } ?: "OPEN"
+        val blackName = dmmNegativePin?.let { "${it.partId}:${it.pin}" } ?: "OPEN"
+        val status = when {
+            activeDmmProbe == true -> "RED LEAD  •  TAP A PIN"
+            activeDmmProbe == false -> "BLACK LEAD  •  TAP A PIN"
+            else -> "RED $redName   COM $blackName"
+        }
+        nc.drawText("DIGITAL MULTIMETER  •  $status", gx(7.55f), gy(-13.78f), scratch.smallPaint)
     }
     BoardInstrumentsLayout.DMM_MODES.forEach { (mode, rect) ->
         val active = dmmMode == mode
         drawBezelButton(rect, mode.label, if (active) Color(0xFF1F2937) else Color(0xFFE5DFCE), if (active) Color(0xFFFCD34D) else Color(0xFF1F2937))
     }
+
+    // Real bench-meter banana sockets and independent red / COM test leads.
+    val redJack = Offset(gx(BoardInstrumentsLayout.DMM_POS_JACK.first), gy(BoardInstrumentsLayout.DMM_POS_JACK.second))
+    val blackJack = Offset(gx(BoardInstrumentsLayout.DMM_COM_JACK.first), gy(BoardInstrumentsLayout.DMM_COM_JACK.second))
+    fun drawDmmJack(center: Offset, color: Color, active: Boolean) {
+        drawCircle(Color(0xFF514A3A), radius = 0.66f * cellPx, center = center)
+        drawCircle(Color(0xFF1D232B), radius = 0.48f * cellPx, center = center)
+        drawCircle(color, radius = 0.38f * cellPx, center = center, style = Stroke((cellPx * 0.11f).coerceAtLeast(1.4f)))
+        drawCircle(Color(0xFF0B1016), radius = 0.19f * cellPx, center = center)
+        if (active) drawCircle(color.copy(alpha = 0.28f), radius = 0.82f * cellPx, center = center)
+    }
+    drawDmmJack(redJack, Color(0xFFDC4545), activeDmmProbe == true)
+    drawDmmJack(blackJack, Color(0xFF333A44), activeDmmProbe == false)
+
+    val meterParts = circuit.parts.associateBy { it.id }
+    fun drawMeterLead(ref: com.wisdomtower.academy.data.lab.model.PinRef?, jack: Offset, leadColor: Color, positive: Boolean) {
+        if (ref == null) return
+        val part = meterParts[ref.partId] ?: return
+        val pin = PartCatalog.get(part.type)?.pins?.firstOrNull { it.index == ref.pin } ?: return
+        val (px, py) = pinGridPos(part, pin)
+        val tip = Offset(gx(px.toFloat()), gy(py.toFloat()))
+        val lane = jack.y + if (positive) cellPx * 0.65f else cellPx * 1.05f
+        val elbow = if (tip.x >= jack.x) jack.x + cellPx * 0.7f else jack.x - cellPx * 0.7f
+        val leadPts = listOf(jack, Offset(jack.x, lane), Offset(elbow, lane), Offset(elbow, tip.y), tip)
+        buildRoundedOrthoPath(scratch.cablePath, leadPts, (cellPx * 0.24f).coerceIn(2.5f, 7f))
+        drawPath(scratch.cablePath, Color(0x55000000), style = Stroke((cellPx * 0.25f).coerceIn(3f, 6f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(scratch.cablePath, Color(0xFF171B22), style = Stroke((cellPx * 0.18f).coerceIn(2.5f, 4.5f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(scratch.cablePath, leadColor, style = Stroke((cellPx * 0.095f).coerceIn(1.5f, 2.8f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(Color(0xFF1B2028), radius = 7.2f, center = tip)
+        drawCircle(leadColor, radius = 7.2f, center = tip, style = Stroke(2f))
+        drawLine(leadColor, tip + Offset(if (positive) -3f else 3f, -3f), tip + Offset(if (positive) 3f else -3f, 3f), 2f, StrokeCap.Round)
+    }
+    drawMeterLead(dmmPositivePin, redJack, Color(0xFFDC4545), positive = true)
+    drawMeterLead(dmmNegativePin, blackJack, Color(0xFF303844), positive = false)
 
     // 4. SHARP ORTHOGONAL (90° RECTANGULAR) COAXIAL BNC CABLES + DOCKED UNPLUGGED PROBES
     val partById = circuit.parts.associateBy { it.id }
