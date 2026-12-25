@@ -5,6 +5,7 @@ import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.model.Wire
 import com.wisdomtower.academy.data.lab.model.pinGridPos
+import java.util.PriorityQueue
 import kotlin.math.abs
 
 /**
@@ -73,8 +74,11 @@ object WireRouter {
         val (x2, y2) = pinGridPos(pTo, pinTo)
         val start = GridPoint(x1, y1)
         val end = GridPoint(x2, y2)
-        if (start == end) return listOf(start, end)
-        if (x1 == x2 || y1 == y2) return listOf(start, end)
+        if (start == end) return listOf(start)
+
+        // A* routes around component bodies with a one-cell safety margin. The older L/Z
+        // candidates remain as a deterministic fallback for unusually crowded boards.
+        routeAroundObstacles(start, end, obstacles)?.let { return it }
 
         // Score two classic L-bends and a midpoint Z-bend; pick fewest obstacle hits deterministically.
         val c1 = listOf(start, GridPoint(x2, y1), end)
@@ -96,6 +100,99 @@ object WireRouter {
             }
         }
         return simplify(best)
+    }
+
+    private data class SearchKey(val x: Int, val y: Int, val direction: Int)
+
+    private data class SearchNode(
+        val key: SearchKey,
+        val cost: Int,
+        val estimate: Int
+    )
+
+    /**
+     * Grid A* with turn penalties. Unlike the four-candidate router, this can find a clean
+     * orthogonal route around multiple adjacent components instead of drawing through them.
+     */
+    private fun routeAroundObstacles(
+        start: GridPoint,
+        end: GridPoint,
+        obstacles: List<RectI>
+    ): List<GridPoint>? {
+        val margin = 24
+        val minX = minOf(start.x, end.x) - margin
+        val maxX = maxOf(start.x, end.x) + margin
+        val minY = minOf(start.y, end.y) - margin
+        val maxY = maxOf(start.y, end.y) + margin
+
+        val blocked = HashSet<GridPoint>()
+        for (rect in obstacles) {
+            val left = maxOf(minX, rect.x0 - 1)
+            val right = minOf(maxX, rect.x1 + 1)
+            val top = maxOf(minY, rect.y0 - 1)
+            val bottom = minOf(maxY, rect.y1 + 1)
+            if (left > right || top > bottom) continue
+            for (x in left..right) {
+                for (y in top..bottom) {
+                    val point = GridPoint(x, y)
+                    if (point != start && point != end) blocked.add(point)
+                }
+            }
+        }
+
+        val startKey = SearchKey(start.x, start.y, 4)
+        val queue = PriorityQueue<SearchNode>(
+            compareBy<SearchNode> { it.estimate }
+                .thenBy { it.cost }
+                .thenBy { it.key.y }
+                .thenBy { it.key.x }
+                .thenBy { it.key.direction }
+        )
+        val bestCost = HashMap<SearchKey, Int>()
+        val parent = HashMap<SearchKey, SearchKey>()
+        bestCost[startKey] = 0
+        queue.add(SearchNode(startKey, 0, (abs(start.x - end.x) + abs(start.y - end.y)) * 10))
+
+        val dx = intArrayOf(1, 0, -1, 0)
+        val dy = intArrayOf(0, 1, 0, -1)
+        var finish: SearchKey? = null
+
+        while (queue.isNotEmpty()) {
+            val current = queue.remove()
+            if (current.cost != bestCost[current.key]) continue
+            if (current.key.x == end.x && current.key.y == end.y) {
+                finish = current.key
+                break
+            }
+
+            for (direction in 0..3) {
+                val nx = current.key.x + dx[direction]
+                val ny = current.key.y + dy[direction]
+                if (nx !in minX..maxX || ny !in minY..maxY) continue
+                val point = GridPoint(nx, ny)
+                if (point != end && point in blocked) continue
+
+                val turnCost = if (current.key.direction == 4 || current.key.direction == direction) 0 else 6
+                val nextCost = current.cost + 10 + turnCost
+                val nextKey = SearchKey(nx, ny, direction)
+                if (nextCost >= (bestCost[nextKey] ?: Int.MAX_VALUE)) continue
+
+                bestCost[nextKey] = nextCost
+                parent[nextKey] = current.key
+                val heuristic = (abs(nx - end.x) + abs(ny - end.y)) * 10
+                queue.add(SearchNode(nextKey, nextCost, nextCost + heuristic))
+            }
+        }
+
+        var cursor = finish ?: return null
+        val reversed = ArrayList<GridPoint>()
+        reversed.add(GridPoint(cursor.x, cursor.y))
+        while (cursor != startKey) {
+            cursor = parent[cursor] ?: return null
+            reversed.add(GridPoint(cursor.x, cursor.y))
+        }
+        reversed.reverse()
+        return simplify(reversed)
     }
 
     private fun obstacleHits(
