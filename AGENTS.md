@@ -4,7 +4,7 @@
 - The live website is a separate repo (hiyabteklu/Wisdom-tower-academy).
 - Production app, public repo: never break the build; never commit secrets, keys or student data.
 - Live plan: docs/ECE_STATUS.md (ECE Years 1, 2, 4, 5; Year 3 is LOCKED). Other plans are parked.
-- Live plan (ECE Virtual Lab): docs/VIRTUAL_LAB_SLICES.md (V2 was rejected; one slice at a time).
+- Live plan (ECE Virtual Lab): docs/VIRTUAL_LAB_V3_PLAN.md. For lab runs, that file's rules replace the slice rules below.
 - Live plan (UI/UX only, no behaviour change, KEEP the glass/transparent look): docs/UI_POLISH_PLAN.md. Read it, then only the spec section your slice names. Start with Phase D (docs/UI_POLISH_SPEC_DENSITY.md).
 - Website snapshot removed. The live site is hiyabteklu/Wisdom-tower-academy; don't copy it here.
 
@@ -19,7 +19,7 @@
 
 ## Index
 - Live plan: docs/ECE_STATUS.md
-- Virtual Lab: docs/VIRTUAL_LAB_SLICES.md
+- Virtual Lab: docs/VIRTUAL_LAB_V3_PLAN.md
 - UI/UX polish: docs/UI_POLISH_PLAN.md (specs: docs/UI_POLISH_SPEC_DENSITY.md, docs/UI_POLISH_SPEC_FOUNDATION.md, docs/UI_POLISH_SPEC_SCREENS.md)
 - Supabase work: docs/SUPABASE_NOTES.md
 - Build, CI or signing changes: docs/HISTORY.md section 0 (rules 12, 13) first
