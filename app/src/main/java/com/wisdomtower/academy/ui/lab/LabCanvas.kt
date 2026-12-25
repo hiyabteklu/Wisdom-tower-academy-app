@@ -236,6 +236,7 @@ fun LabCanvas(
     }
     val routedWirePaths = routedResult.first
     val routedHops = routedResult.second
+    val latestRoutedWirePaths by rememberUpdatedState(routedWirePaths)
     val junctionDegrees = remember(circuit.parts, circuit.wires) {
         LabEditorOps.junctionDegrees(circuit)
     }
@@ -366,7 +367,7 @@ fun LabCanvas(
     fun findWireHit(sx: Float, sy: Float, maxDistPx: Float): GestureTarget.WireHit? {
         var best: GestureTarget.WireHit? = null
         var bestDist = maxDistPx
-        for ((wireId, pts) in routedWirePaths) {
+        for ((wireId, pts) in latestRoutedWirePaths) {
             for (i in 0 until pts.size - 1) {
                 val x1 = viewport.gridToScreenX(pts[i].x.toFloat())
                 val y1 = viewport.gridToScreenY(pts[i].y.toFloat())
