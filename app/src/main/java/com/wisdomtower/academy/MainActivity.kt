@@ -4578,6 +4578,8 @@ fun MainScreen(
                 statusLabel = if (isInitiallyOnline) "Preparing your academic workspace…" else "Loading offline academic vault…",
                 progress = liveLaunchProgress
             )
+        }
+
         val labMotionReduced = LocalReduceMotion.current
         AnimatedVisibility(
             visible = labOpen,
@@ -4611,8 +4613,6 @@ fun MainScreen(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-        }
-
         }
     }
 }
