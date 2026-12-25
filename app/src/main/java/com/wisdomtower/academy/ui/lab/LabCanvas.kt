@@ -190,6 +190,7 @@ fun LabCanvas(
     var liveEndDrag by remember { mutableStateOf<LiveWireEndDrag?>(null) }
     var liveProbeDrag by remember { mutableStateOf<LiveProbeDrag?>(null) }
     var liveDmmProbeDrag by remember { mutableStateOf<LiveDmmProbeDrag?>(null) }
+    var isPartDragging by remember { mutableStateOf(false) }
     var livePointerScreen by remember { mutableStateOf<Offset?>(null) }
     var overlappingPartId by remember { mutableStateOf<String?>(null) }
     var dragOriginPos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -230,8 +231,8 @@ fun LabCanvas(
     }
 
     // Routed wires cached per circuit geometry
-    val routedResult = remember(circuit.parts, circuit.wires) {
-        WireRouter.routeAll(circuit)
+    val routedResult = remember(circuit.parts, circuit.wires, isPartDragging) {
+        WireRouter.routeAll(circuit, useAStar = !isPartDragging)
     }
     val routedWirePaths = routedResult.first
     val routedHops = routedResult.second
@@ -488,6 +489,7 @@ fun LabCanvas(
                                     overlappingPartId = null
                                     dragOriginPos = null
                                     onEndDrag(false)
+                                    isPartDragging = false
                                     dragStarted = false
                                 }
                                 liveWireDrag = null
@@ -619,6 +621,7 @@ fun LabCanvas(
                                 if (moved) {
                                     if (!dragStarted) {
                                         dragStarted = true
+                                        isPartDragging = true
                                         activePartId = target.partId
                                         val p = latestCircuit.parts.firstOrNull { it.id == target.partId }
                                         dragOriginPos = p?.let { Pair(it.x, it.y) }
@@ -769,6 +772,7 @@ fun LabCanvas(
                                     cameraRev++
                                     onViewportChanged(viewport)
                                     onEndDrag(true)
+                                    isPartDragging = false
                                 } else {
                                     val now = System.currentTimeMillis()
                                     val isDoubleTap = lastPartTapId == target.partId && (now - lastPartTapMs) <= DOUBLE_TAP_MS
