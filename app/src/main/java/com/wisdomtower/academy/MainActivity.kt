@@ -4599,8 +4599,6 @@ fun MainScreen(
                 progress = liveLaunchProgress
             )
         }
-
-}
     }
 }
 
