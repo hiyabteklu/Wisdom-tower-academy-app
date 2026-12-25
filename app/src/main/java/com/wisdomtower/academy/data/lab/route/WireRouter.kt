@@ -31,7 +31,7 @@ data class WireHop(
 )
 
 object WireRouter {
-    private data class RectI(val x0: Int, val y0: Int, val x1: Int, val y1: Int) {
+    private data class RectI(val partId: String, val x0: Int, val y0: Int, val x1: Int, val y1: Int) {
         fun contains(x: Int, y: Int): Boolean = x in x0..x1 && y in y0..y1
     }
 
@@ -48,7 +48,7 @@ object WireRouter {
             val hw = (maxOf(def.widthCells - 2, 1)) / 2
             val hh = (maxOf(def.heightCells - 1, 1)) / 2
             val (rx, ry) = if (p.rotation % 180 == 90) hh to hw else hw to hh
-            obstacles.add(RectI(p.x - rx, p.y - ry, p.x + rx, p.y + ry))
+            obstacles.add(RectI(p.id, p.x - rx, p.y - ry, p.x + rx, p.y + ry))
         }
 
         val routed = LinkedHashMap<String, List<GridPoint>>(circuit.wires.size)
@@ -82,7 +82,9 @@ object WireRouter {
 
         // A* routes around component bodies with a one-cell safety margin. The older L/Z
         // candidates remain as a deterministic fallback for unusually crowded boards.
-        if (useAStar) routeAroundObstacles(start, end, obstacles)?.let { return it }
+        if (useAStar) {
+            routeAroundObstacles(start, end, obstacles, setOf(pFrom.id, pTo.id))?.let { return it }
+        }
 
         // Score two classic L-bends and a midpoint Z-bend; pick fewest obstacle hits deterministically.
         val c1 = listOf(start, GridPoint(x2, y1), end)
@@ -121,7 +123,8 @@ object WireRouter {
     private fun routeAroundObstacles(
         start: GridPoint,
         end: GridPoint,
-        obstacles: List<RectI>
+        obstacles: List<RectI>,
+        endpointPartIds: Set<String>
     ): List<GridPoint>? {
         // Stay inside BoardViewport's eight-cell safety margin so routed wires remain on-board.
         val margin = 7
@@ -132,6 +135,7 @@ object WireRouter {
 
         val blocked = HashSet<GridPoint>()
         for (rect in obstacles) {
+            if (rect.partId in endpointPartIds) continue
             val left = maxOf(minX, rect.x0 - 1)
             val right = minOf(maxX, rect.x1 + 1)
             val top = maxOf(minY, rect.y0 - 1)
