@@ -4,11 +4,6 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.sqrt
 
-/**
- * Pure Kotlin 4-channel oscilloscope engine backed by preallocated FloatArray/DoubleArray ring buffers.
- * Zero heap allocation during sampling or peak-detect column extraction.
- * No `android.*` imports so it runs directly in JVM unit tests.
- */
 enum class TriggerEdge { RISING, FALLING }
 enum class TriggerMode { AUTO, NORMAL, SINGLE }
 enum class ScopeCoupling { DC, AC, GND }
@@ -85,15 +80,9 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
     fun push(timeSec: Double, value: Double) {
         if (!timeSec.isFinite() || !value.isFinite()) return
         val idx = (head + count) % capacity
-        if (count == capacity) {
-            head = (head + 1) % capacity
-            times[idx] = timeSec
-            values[idx] = value.toFloat()
-        } else {
-            times[idx] = timeSec
-            values[idx] = value.toFloat()
-            count++
-        }
+        times[idx] = timeSec
+        values[idx] = value.toFloat()
+        if (count == capacity) head = (head + 1) % capacity else count++
     }
 
     fun latestTime(): Double = if (count == 0) 0.0 else times[(head + count - 1) % capacity]
@@ -101,43 +90,42 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
     fun timeAt(logicalIndex: Int): Double = times[(head + logicalIndex) % capacity]
     fun valueAt(logicalIndex: Int): Double = values[(head + logicalIndex) % capacity].toDouble()
 
-    /**
-     * Find the most recent trigger crossing of [level] on [edge] strictly before [maxTime].
-     * Uses linear interpolation for crisp, jitter-free waveform lock.
-     */
+    private fun crossing(i: Int, level: Double, edge: TriggerEdge): Double? {
+        val v0 = valueAt(i - 1)
+        val v1 = valueAt(i)
+        val hit = if (edge == TriggerEdge.RISING) v0 < level && v1 >= level else v0 > level && v1 <= level
+        if (!hit) return null
+        val dv = v1 - v0
+        val frac = if (abs(dv) > 1e-12) ((level - v0) / dv).coerceIn(0.0, 1.0) else 0.0
+        return timeAt(i - 1) + frac * (timeAt(i) - timeAt(i - 1))
+    }
+
     fun findTriggerTime(level: Double, edge: TriggerEdge, maxTime: Double): Double? {
-        if (count < 2) return null
         for (i in count - 1 downTo 1) {
-            val t1 = timeAt(i)
-            if (t1 > maxTime) continue
-            val t0 = timeAt(i - 1)
-            val v0 = valueAt(i - 1)
-            val v1 = valueAt(i)
-            val hit = if (edge == TriggerEdge.RISING) {
-                v0 < level && v1 >= level
-            } else {
-                v0 > level && v1 <= level
-            }
-            if (hit) {
-                val dv = v1 - v0
-                val frac = if (abs(dv) > 1e-12) ((level - v0) / dv).coerceIn(0.0, 1.0) else 0.0
-                return t0 + frac * (t1 - t0)
-            }
+            if (timeAt(i) > maxTime) continue
+            return crossing(i, level, edge) ?: continue
         }
         return null
     }
 
-    /**
-     * Extract min/max peak envelopes into preallocated [outMin] and [outMax] of length [columns].
-     * Returns true for each column that received at least one sample via [outHas].
-     */
+    /** First trigger crossing at or after [minTime]. */
+    fun firstTriggerAfter(level: Double, edge: TriggerEdge, minTime: Double): Double? {
+        for (i in 1 until count) {
+            if (timeAt(i) < minTime) continue
+            return crossing(i, level, edge) ?: continue
+        }
+        return null
+    }
+
+    /** Min/max per column. Columns right of the beam keep the previous sweep ([prevStart] >= 0). */
     fun extractColumns(
         startTime: Double,
         windowSec: Double,
         columns: Int,
         outMin: FloatArray,
         outMax: FloatArray,
-        outHas: BooleanArray
+        outHas: BooleanArray,
+        prevStart: Double = -1.0
     ) {
         for (c in 0 until columns) {
             outHas[c] = false
@@ -145,25 +133,30 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
             outMax[c] = 0f
         }
         if (count == 0 || columns <= 0 || windowSec <= 0.0) return
-        val invWindow = columns.toDouble() / windowSec
-        for (i in 0 until count) {
-            val t = timeAt(i)
-            val x = (t - startTime) * invWindow
-            if (x < 0.0 || x >= columns.toDouble()) continue
-            val col = floor(x).toInt().coerceIn(0, columns - 1)
-            val v = values[(head + i) % capacity]
-            if (!outHas[col]) {
-                outHas[col] = true
-                outMin[col] = v
-                outMax[col] = v
-            } else {
-                if (v < outMin[col]) outMin[col] = v
-                if (v > outMax[col]) outMax[col] = v
+        val inv = columns.toDouble() / windowSec
+        var beam = -1
+        fun put(start: Double, after: Int) {
+            for (i in 0 until count) {
+                val x = (timeAt(i) - start) * inv
+                if (x < 0.0 || x >= columns.toDouble()) continue
+                val col = floor(x).toInt()
+                if (col <= after) continue
+                val v = values[(head + i) % capacity]
+                if (!outHas[col]) {
+                    outHas[col] = true
+                    outMin[col] = v
+                    outMax[col] = v
+                } else {
+                    if (v < outMin[col]) outMin[col] = v
+                    if (v > outMax[col]) outMax[col] = v
+                }
+                if (after < 0 && col > beam) beam = col
             }
         }
+        put(startTime, -1)
+        if (prevStart >= 0.0) put(prevStart, beam)
     }
 
-    /** Measure RMS, P-P, Min, Max, Avg, and Frequency over [startTime, startTime + windowSec]. */
     fun measure(startTime: Double, windowSec: Double): ScopeMeasurements {
         if (count < 2 || windowSec <= 0.0) return ScopeMeasurements()
         val endTime = startTime + windowSec
@@ -174,7 +167,6 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
         var n = 0
         var firstIdx = -1
         var lastIdx = -1
-
         for (i in 0 until count) {
             val t = timeAt(i)
             if (t < startTime || t > endTime) continue
@@ -188,12 +180,9 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
             n++
         }
         if (n < 2) return ScopeMeasurements(sampleCount = n)
-
         val avg = sum / n
         val mid = 0.5 * (vMin + vMax)
         val hyst = ((vMax - vMin) * 0.08).coerceAtLeast(1e-4)
-
-        // Whole-period frequency & duty cycle from rising/falling crossings through mid-point
         var armed = false
         var firstCross = Double.NaN
         var lastCross = Double.NaN
@@ -203,18 +192,14 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
         var prevV = valueAt(firstIdx)
         for (i in firstIdx + 1..lastIdx) {
             val ti = timeAt(i)
-            val v0 = prevV
             val v1 = valueAt(i)
-            if (v0 >= mid && v1 >= mid) {
-                highTime += (ti - prevT)
-            } else if (v0 >= mid || v1 >= mid) {
-                highTime += 0.5 * (ti - prevT)
-            }
+            if (prevV >= mid && v1 >= mid) highTime += ti - prevT
+            else if (prevV >= mid || v1 >= mid) highTime += 0.5 * (ti - prevT)
             if (!armed) {
-                if (v0 <= mid - hyst) armed = true
-            } else if (v0 < mid && v1 >= mid) {
-                val dv = v1 - v0
-                val frac = if (abs(dv) > 1e-12) ((mid - v0) / dv).coerceIn(0.0, 1.0) else 0.0
+                if (prevV <= mid - hyst) armed = true
+            } else if (prevV < mid && v1 >= mid) {
+                val dv = v1 - prevV
+                val frac = if (abs(dv) > 1e-12) ((mid - prevV) / dv).coerceIn(0.0, 1.0) else 0.0
                 val tc = prevT + frac * (ti - prevT)
                 if (firstCross.isNaN()) firstCross = tc else lastCross = tc
                 crosses++
@@ -223,48 +208,28 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
             prevT = ti
             prevV = v1
         }
-        val freq = if (crosses >= 2 && lastCross > firstCross) {
-            (crosses - 1).toDouble() / (lastCross - firstCross)
-        } else {
-            Double.NaN
-        }
+        val whole = crosses >= 2 && lastCross > firstCross
+        val freq = if (whole) (crosses - 1).toDouble() / (lastCross - firstCross) else Double.NaN
         val period = if (freq.isFinite() && freq > 0.0) 1.0 / freq else Double.NaN
-        val spanT = (timeAt(lastIdx) - timeAt(firstIdx)).coerceAtLeast(0.0)
-        val duty = if (spanT > 0.0 && (vMax - vMin) > 1e-3 && freq.isFinite()) {
-            (highTime / spanT * 100.0).coerceIn(0.0, 100.0)
-        } else {
-            Double.NaN
-        }
-
-        // Compute RMS over whole cycles when possible for rock-solid AC readings
-        var rmsSumSq = 0.0
-        var rmsN = 0
-        if (crosses >= 2 && lastCross > firstCross) {
+        val span = (timeAt(lastIdx) - timeAt(firstIdx)).coerceAtLeast(0.0)
+        val duty = if (span > 0.0 && (vMax - vMin) > 1e-3 && freq.isFinite()) {
+            (highTime / span * 100.0).coerceIn(0.0, 100.0)
+        } else Double.NaN
+        var rSum = 0.0
+        var rN = 0
+        if (whole) {
             for (i in firstIdx..lastIdx) {
-                val t = timeAt(i)
-                if (t in firstCross..lastCross) {
+                if (timeAt(i) in firstCross..lastCross) {
                     val v = valueAt(i)
-                    rmsSumSq += v * v
-                    rmsN++
+                    rSum += v * v
+                    rN++
                 }
             }
         }
-        val rms = if (rmsN >= 4) sqrt(rmsSumSq / rmsN) else sqrt(sumSq / n)
-
-        return ScopeMeasurements(
-            rms = rms,
-            vpp = vMax - vMin,
-            vMin = vMin,
-            vMax = vMax,
-            vAvg = avg,
-            freqHz = freq,
-            periodSec = period,
-            dutyPct = duty,
-            sampleCount = n
-        )
+        val rms = if (rN >= 4) sqrt(rSum / rN) else sqrt(sumSq / n)
+        return ScopeMeasurements(rms, vMax - vMin, vMin, vMax, avg, freq, period, duty, n)
     }
 
-    /** Mean value over [startTime, startTime + windowSec] for true AC-coupling DC removal. */
     fun meanInWindow(startTime: Double, windowSec: Double): Double {
         if (count == 0 || windowSec <= 0.0) return 0.0
         val endTime = startTime + windowSec
@@ -280,12 +245,14 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
     }
 }
 
-/**
- * Multi-channel oscilloscope engine holding 4 ring buffers and computing clean trigger-locked windows.
- */
+/** 4-channel scope that sweeps left to right like a bench instrument. */
 class LabScopeEngine(capacityPerChannel: Int = 8192) {
     val buffers = Array(4) { ChannelRingBuffer(capacityPerChannel) }
-    private var lock = Any()
+    private val lock = Any()
+    private var sweepStart = -1.0
+    private var prevStart = -1.0
+    private var sweepWindow = 0.0
+    private var lastSeen = 0.0
 
     companion object {
         val VOLT_DIV_STEPS = doubleArrayOf(0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0)
@@ -295,27 +262,17 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
             1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5
         )
 
-        /** Dynamic step size matching time/div and fastest active source period (floor 1 ns). */
         fun recommendedDtSec(timeDivSec: Double, shortestSourcePeriodSec: Double?): Double {
             val fromScope = timeDivSec / 200.0
             val fromSource = if (shortestSourcePeriodSec != null && shortestSourcePeriodSec > 0.0) {
                 shortestSourcePeriodSec / 200.0
-            } else {
-                fromScope
-            }
+            } else fromScope
             return minOf(fromScope, fromSource).coerceIn(1e-9, 0.01)
         }
 
         fun stepValue(steps: DoubleArray, current: Double, delta: Int): Double {
             var best = 0
-            var bestDist = Double.POSITIVE_INFINITY
-            for (i in steps.indices) {
-                val d = abs(steps[i] - current)
-                if (d < bestDist) {
-                    bestDist = d
-                    best = i
-                }
-            }
+            for (i in steps.indices) if (abs(steps[i] - current) < abs(steps[best] - current)) best = i
             return steps[(best + delta).coerceIn(0, steps.lastIndex)]
         }
 
@@ -327,6 +284,8 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
 
     fun clearAll() = synchronized(lock) {
         for (i in 0..3) buffers[i].clear()
+        sweepStart = -1.0
+        prevStart = -1.0
     }
 
     fun clearChannel(channel: Int) = synchronized(lock) {
@@ -337,57 +296,40 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         buffers[channel.coerceIn(0, 3)].push(timeSec, voltage)
     }
 
-    fun latestTime(): Double = synchronized(lock) {
-        var t = 0.0
-        for (i in 0..3) {
-            val lt = buffers[i].latestTime()
-            if (lt > t) t = lt
-        }
-        t
-    }
+    fun latestTime(): Double = synchronized(lock) { latestNoLock() }
 
-    /** Compute display window start time according to trigger settings & H-POS knob. Always prefers a FULL 10-div window. */
+    private fun latestNoLock(): Double = maxOf(
+        buffers[0].latestTime(), buffers[1].latestTime(),
+        buffers[2].latestTime(), buffers[3].latestTime()
+    )
+
+    /** Start time of the sweep being drawn. It stays fixed while the beam crosses the screen. */
     fun computeWindowStart(config: ScopeConfig): Double? = synchronized(lock) {
-        val window = config.windowSec
-        val hShiftSec = (config.hOffsetDiv.toDouble() * config.timeDivSec)
-        val latest = latestTimeNoLock()
+        val w = config.windowSec
+        val latest = latestNoLock()
         if (latest <= 0.0) return@synchronized null
-
-        val trigCh = config.triggerChannel.coerceIn(0, 3)
-        val buf = buffers[trigCh]
-        // Search ending 0.8 windows before latest so trigger sits at 20% from left and fills the full right 80%!
-        val fullWindowEnd = latest - window * 0.8
-        val trigTime = if (buf.size >= 2) {
-            val preferred = if (fullWindowEnd > buf.oldestTime()) {
-                buf.findTriggerTime(config.triggerLevelV, config.triggerEdge, fullWindowEnd)
-            } else null
-            preferred ?: buf.findTriggerTime(config.triggerLevelV, config.triggerEdge, latest)
-        } else null
-
-        val base = when (config.triggerMode) {
-            TriggerMode.AUTO -> {
-                if (trigTime != null && (latest - trigTime) >= window * 0.65) {
-                    (trigTime - window * 0.2).coerceAtLeast(buf.oldestTime())
-                } else {
-                    (latest - window).coerceAtLeast(0.0)
-                }
+        if (sweepStart < 0.0 || w != sweepWindow || latest < lastSeen) {
+            sweepWindow = w
+            sweepStart = if (latest <= w) 0.0 else latest
+            prevStart = -1.0
+        }
+        lastSeen = latest
+        val end = sweepStart + w
+        if (latest >= end && config.triggerMode != TriggerMode.SINGLE) {
+            val delay = config.hOffsetDiv * config.timeDivSec
+            val trig = buffers[config.triggerChannel.coerceIn(0, 3)]
+                .firstTriggerAfter(config.triggerLevelV, config.triggerEdge, maxOf(end, latest - w) - delay)
+            val next = when {
+                trig != null -> (trig + delay).coerceAtLeast(0.0)
+                config.triggerMode == TriggerMode.AUTO && latest >= end + w * 0.5 -> latest
+                else -> null
             }
-            TriggerMode.NORMAL, TriggerMode.SINGLE -> {
-                if (trigTime != null) {
-                    (trigTime - window * 0.2).coerceAtLeast(buf.oldestTime())
-                } else null
+            if (next != null) {
+                prevStart = sweepStart
+                sweepStart = next
             }
         }
-        base?.let { (it - hShiftSec).coerceAtLeast(0.0) }
-    }
-
-    private fun latestTimeNoLock(): Double {
-        var t = 0.0
-        for (i in 0..3) {
-            val lt = buffers[i].latestTime()
-            if (lt > t) t = lt
-        }
-        return t
+        sweepStart
     }
 
     fun extractChannelColumns(
@@ -410,24 +352,23 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
             }
             return@synchronized
         }
-        buf.extractColumns(startTime, windowSec, columns, outMin, outMax, outHas)
-        val dcBias = if (coupling == ScopeCoupling.AC) buf.meanInWindow(startTime, windowSec).toFloat() else 0f
-        if (dcBias != 0f || inverted) {
+        val prev = if (startTime == sweepStart) prevStart else -1.0
+        buf.extractColumns(startTime, windowSec, columns, outMin, outMax, outHas, prev)
+        val bias = if (coupling == ScopeCoupling.AC) {
+            buf.meanInWindow(if (prev >= 0.0) prev else startTime, windowSec).toFloat()
+        } else 0f
+        if (bias != 0f || inverted) {
             for (c in 0 until columns) {
                 if (!outHas[c]) continue
-                val a = outMin[c] - dcBias
-                val b = outMax[c] - dcBias
-                if (inverted) {
-                    outMin[c] = -b
-                    outMax[c] = -a
-                } else {
-                    outMin[c] = a
-                    outMax[c] = b
-                }
+                val a = outMin[c] - bias
+                val b = outMax[c] - bias
+                outMin[c] = if (inverted) -b else a
+                outMax[c] = if (inverted) -a else b
             }
         }
     }
 
+    /** Measures the last completed sweep when one exists, so readouts do not jitter. */
     fun measureChannel(
         channel: Int,
         startTime: Double,
@@ -435,29 +376,24 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         coupling: ScopeCoupling = ScopeCoupling.DC,
         inverted: Boolean = false
     ): ScopeMeasurements = synchronized(lock) {
-        if (coupling == ScopeCoupling.GND) {
-            return@synchronized ScopeMeasurements(sampleCount = buffers[channel.coerceIn(0, 3)].size)
-        }
-        val m = buffers[channel.coerceIn(0, 3)].measure(startTime, windowSec)
+        val buf = buffers[channel.coerceIn(0, 3)]
+        if (coupling == ScopeCoupling.GND) return@synchronized ScopeMeasurements(sampleCount = buf.size)
+        val from = if (startTime == sweepStart && prevStart >= 0.0) prevStart else startTime
+        val m = buf.measure(from, windowSec)
         if (m.sampleCount < 2) return@synchronized m
         if (coupling == ScopeCoupling.AC) {
-            val newMin = m.vMin - m.vAvg
-            val newMax = m.vMax - m.vAvg
-            val acRmsSq = (m.rms * m.rms - m.vAvg * m.vAvg).coerceAtLeast(0.0)
+            val lo = m.vMin - m.vAvg
+            val hi = m.vMax - m.vAvg
             return@synchronized m.copy(
-                rms = sqrt(acRmsSq),
-                vMin = if (inverted) -newMax else newMin,
-                vMax = if (inverted) -newMin else newMax,
+                rms = sqrt((m.rms * m.rms - m.vAvg * m.vAvg).coerceAtLeast(0.0)),
+                vMin = if (inverted) -hi else lo,
+                vMax = if (inverted) -lo else hi,
                 vAvg = 0.0
             )
         }
-        if (inverted) {
-            return@synchronized m.copy(vMin = -m.vMax, vMax = -m.vMin, vAvg = -m.vAvg)
-        }
-        m
+        if (inverted) m.copy(vMin = -m.vMax, vMax = -m.vMin, vAvg = -m.vAvg) else m
     }
 
-    /** Sample voltage at normalized horizontal fraction [frac] in [0..1]. */
     fun valueAtFraction(
         channel: Int,
         startTime: Double,
@@ -469,20 +405,13 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         if (coupling == ScopeCoupling.GND) return@synchronized 0.0
         val buf = buffers[channel.coerceIn(0, 3)]
         if (buf.size == 0) return@synchronized null
-        val targetT = startTime + frac.coerceIn(0f, 1f) * windowSec
-        var bestIdx = -1
-        var bestDist = Double.POSITIVE_INFINITY
-        for (i in 0 until buf.size) {
-            val d = abs(buf.timeAt(i) - targetT)
-            if (d < bestDist) {
-                bestDist = d
-                bestIdx = i
-            }
+        val target = startTime + frac.coerceIn(0f, 1f) * windowSec
+        var best = 0
+        for (i in 1 until buf.size) {
+            if (abs(buf.timeAt(i) - target) < abs(buf.timeAt(best) - target)) best = i
         }
-        if (bestIdx >= 0) {
-            val bias = if (coupling == ScopeCoupling.AC) buf.meanInWindow(startTime, windowSec) else 0.0
-            val v = buf.valueAt(bestIdx) - bias
-            if (inverted) -v else v
-        } else null
+        val bias = if (coupling == ScopeCoupling.AC) buf.meanInWindow(startTime, windowSec) else 0.0
+        val v = buf.valueAt(best) - bias
+        if (inverted) -v else v
     }
 }
