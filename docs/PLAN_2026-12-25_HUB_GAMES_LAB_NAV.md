@@ -1,18 +1,24 @@
 # PLAN 2026-12-25: games inside course hubs, Lab in bottom navigation
 
-Owner request. Do the slices **in order**, one commit each. The app must build after every slice.
+Owner request. **Finish all steps in one run. Do not stop or wait for approval between steps.**
+
+## How to run this plan
+- This overrides the "one slice" rule in AGENTS.md for this plan only.
+- Do steps 0, 1, 2, 2B, 3, 4 in that order. Commit and push after each step (so nothing is lost if the session ends), then continue at once.
+- Phone testing happens once, at the end.
+- If you cannot run Python or a build, do not claim you did. Say so in HANDOFF.md.
+- Only if you are forced to stop: write done / next / blocked in HANDOFF.md.
 
 ## Ground rules
-- Follow AGENTS.md (free tier). This plan is the permission for the changes below, including a patch to MainActivity.kt and game cards on ECE Year 3 courses (no other Year 3 change).
+- Follow the rest of AGENTS.md (free tier). This plan is the permission for the changes below, including a patch to MainActivity.kt and game cards on ECE Year 3 courses (no other Year 3 change).
 - **No database change.** `game_sets` already allows reading published rows and is keyed by `scope_path`. No SQL, no policy change.
-- The only access change is the Lab (Slice 2B): anyone can open and view it, editing needs an ECE package. Do not change other access rules, payments, prices, game logic or the lab simulator. No new dependencies or image files.
-- Large files (MainActivity.kt, LabCockpit.kt): never resend them. Use a patch script in `scripts/` that stops without writing unless every anchor matches exactly once. Run it with the "Apply pending patches" workflow (see docs/EDITING_LARGE_FILES.md).
+- The only access change is the Lab (step 2B): anyone can open and view it, editing needs an ECE package. Do not change other access rules, payments, prices, game logic or the lab simulator. No new dependencies or image files.
+- Large files (MainActivity.kt, LabCockpit.kt): never resend them. Use a patch script in `scripts/` that stops without writing unless every anchor matches exactly once. If you can run Python, run it and commit the result. If you cannot, put ALL large-file edits in one script, `scripts/patch_hub_games_lab_nav.py`, so the owner runs it once with the "Apply pending patches" workflow. That script must be the last thing left, and the app must still build before it is run.
 
-## Slice 0: green build first
-`LabMasterTests` had 1 failing test. If `scripts/fix_junction_delete.py` is not yet applied and merged, do that first. Run "Lab check" and confirm it passes.
+## Step 0: green build first
+`LabMasterTests` had 1 failing test. If `scripts/fix_junction_delete.py` is not yet applied, apply it (it is safe to run twice).
 
-## Slice 1: two game cards in every eligible course (6 cards become 8)
-Keep the Game tab as it is in this slice.
+## Step 1: two game cards in every eligible course (6 cards become 8)
 
 Eligible: `contentScope` starts with `freshman/`, `grade/`, `remedial/` or `ece/` (ECE Years 1-5). Nothing else (no COC, UAT, GAT, Exit Exam, entrance).
 
@@ -30,7 +36,7 @@ Eligible: `contentScope` starts with `freshman/`, `grade/`, `remedial/` or `ece/
    - Under the button: number of chapters with a set for that game, or "Coming soon" when none.
 5. Games must stay full screen: check `GameFullScreen.active` still hides the bottom bar when a game starts from a course.
 
-## Slice 2: Lab opens straight on the workspace
+## Step 2: Lab opens straight on the workspace
 Today the lab opens on the list screen (`LabHome`). It must open on the board with scope, generator and multimeter (`LabCockpit`).
 
 1. `ui/lab/LabActivity.kt`: initial `page` is `"board"` instead of `"home"`.
@@ -40,7 +46,7 @@ Today the lab opens on the list screen (`LabHome`). It must open on the board wi
 
 Nothing in `LabHome` is removed.
 
-## Slice 2B: everyone can view the Lab, only ECE owners can edit
+## Step 2B: everyone can view the Lab, only ECE owners can edit
 The Lab is not tied to a grade or year. **Anyone** can open it, including signed-out users. **Editing** needs at least one ECE package (Year 1-5, either semester): `ContentAccess.ownsAnyEce(signedIn)`, already correct, do not change it.
 
 1. `ui/lab/LabActivity.kt`: remove `if (!allowed) finish()` and the "Package required" screen. Show the lab at once and pass the answer to `labViewModel.canEdit`. Re-check when the user changes and on resume (after a purchase).
@@ -52,23 +58,23 @@ The Lab is not tied to a grade or year. **Anyone** can open it, including signed
 5. Locked message: "Enroll in any ECE package (Year 1-5) to build and edit circuits." For an ECE student add a button that opens the purchase screen for their year; others just close it.
 6. `ui/games/GameTabScreen.kt`: the existing Virtual Lab card must now open the lab for anyone (no purchase screen).
 
-## Slice 3: bottom navigation "Game" becomes "Lab" (only after Slices 1 and 2B work on a phone)
+## Step 3: bottom navigation "Game" becomes "Lab"
 Patch `MainActivity.kt`. Anchors:
 - `object Packages : BottomNavItem("Game", Icons.Filled.SportsEsports, ...)`: change label to "Lab" and use a lab icon from the icons already available.
-- The bottom bar's click handling (`AliveBottomNav`): tapping this item must NOT change `selectedIndex`. It starts `LabActivity` for every user. No access check here (Slice 2B handles editing).
+- The bottom bar's click handling (`AliveBottomNav`): tapping this item must NOT change `selectedIndex`. It starts `LabActivity` for every user. No access check here (step 2B handles editing).
 - `WisdomTabLayer(tab = 2, ...)` hosts `GameTabScreen` under native package pages. First find every place that sets `selectedIndex = 2`, navigates to tab 2 or reads the package origin tab, and send each to Home (0) with its package page still working. Only then remove `GameTabScreen` from that layer.
 - Search for `GameLaunch.kind` and remove or redirect any shortcut that relied on the Game tab.
 - Keep the other four tabs' indexes unchanged.
 
-## Slice 4: cleanup
-Remove the now unused course / semester / subject steps and the Virtual Lab card from `GameHubScreen.kt`, keeping `ChapterStep`. Only if nothing references them.
+## Step 4: cleanup
+Remove the now unused course / semester / subject steps and the Virtual Lab card from `GameHubScreen.kt`, keeping `ChapterStep`. Only if nothing references them. If step 3 is waiting in an unrun script, skip this step.
 
-## Phone test (after each slice, "Lab check" workflow builds the APK)
+## Final phone test (owner: run "Lab check" to build the APK)
 - [ ] Freshman, Grade 9-12, Remedial, ECE course: 8 cards. COC, UAT, GAT, Exit: unchanged.
 - [ ] ECE: both games list chapters and play; Back goes game > chapters > course.
 - [ ] Locked chapter shows the purchase screen. Course with no sets shows "Coming soon".
 - [ ] Offline download of a game and saved stars still work.
-- [ ] Lab tab: opens on the board for every user; menu opens the library; Back behaves as in Slice 2.
+- [ ] Lab tab: opens on the board for every user; menu opens the library; Back behaves as in step 2.
 - [ ] No ECE package (and signed out): can view and run, cannot add, move, wire, delete, change values or save.
 - [ ] Any ECE package, Year 1-5: can edit everything. Editing unlocks after buying, without reinstalling.
 - [ ] Home, Learning, Profile, Settings and package pages open as before.
