@@ -74,6 +74,7 @@ object LabEditorOps {
      */
     fun deletePart(circuit: LabCircuit, partId: String): LabCircuit {
         val target = circuit.parts.firstOrNull { it.id == partId } ?: return circuit
+        if (target.type == NodeBuilder.JUNCTION_TYPE) return deleteJunction(circuit, partId)
         val def = PartCatalog.get(target.type)
         val hasAttachedWire = circuit.wires.any { it.from.partId == partId || it.to.partId == partId }
         if (!hasAttachedWire || def == null || target.type == NodeBuilder.JUNCTION_TYPE) {
@@ -287,12 +288,18 @@ object LabEditorOps {
     fun deleteJunction(circuit: LabCircuit, junctionId: String): LabCircuit {
         val part = circuit.parts.firstOrNull { it.id == junctionId && it.type == NodeBuilder.JUNCTION_TYPE }
             ?: return deletePart(circuit, junctionId)
-        val attached = circuit.wires.filter { it.from.partId == part.id || it.to.partId == part.id }
-        var next = deletePart(circuit, part.id)
+        val (attached, others) = circuit.wires.partition {
+            it.from.partId == part.id || it.to.partId == part.id
+        }
+        var next = circuit.copy(
+            parts = circuit.parts.filterNot { it.id == part.id },
+            wires = others
+        )
         if (attached.size == 2) {
-            val endA = if (attached[0].from.partId == part.id) attached[0].to else attached[0].from
-            val endB = if (attached[1].from.partId == part.id) attached[1].to else attached[1].from
-            next = addWire(next, endA, endB)
+            val (a, b) = attached
+            val endA = if (a.from.partId == part.id) a.to else a.from
+            val endB = if (b.from.partId == part.id) b.to else b.from
+            next = addWire(next, endA, endB, colorHex = a.colorHex ?: b.colorHex)
         }
         return next
     }
