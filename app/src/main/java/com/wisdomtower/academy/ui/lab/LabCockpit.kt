@@ -271,6 +271,7 @@ fun LabCockpit(
                 if (handle.isGroundClip) vm.setScopeGroundRef(pin.partId, pin.pin, handle.channel)
                 else vm.setScopeTarget(pin.partId, pin.pin, handle.channel)
             },
+            onDropDmmProbe = { positive, pin -> vm.setDmmProbe(positive, pin) },
             onViewportChanged = { activeViewport = it },
             modifier = Modifier.fillMaxSize()
         )
