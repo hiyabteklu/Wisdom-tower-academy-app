@@ -173,6 +173,7 @@ fun LabCanvas(
 
     val pinHitPx = with(LocalDensity.current) { 22.dp.toPx() }
     val snapPinPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val instrumentTouchSlopPx = with(LocalDensity.current) { 20.dp.toPx() }
     val probeHitPx = with(LocalDensity.current) { 24.dp.toPx() }
     val wireHitPx = with(LocalDensity.current) { 14.dp.toPx() }
     val wireStrokePx = with(LocalDensity.current) { 3.5.dp.toPx() }
@@ -393,7 +394,7 @@ fun LabCanvas(
         // Priority 2: on-board bench instrument controls (knobs, buttons, BNC jacks)
         val gx = viewport.screenToGridX(sx)
         val gy = viewport.screenToGridY(sy)
-        val instrumentHitSlop = maxOf(0.4f, with(LocalDensity.current) { 20.dp.toPx() } / viewport.cellPx.coerceAtLeast(1f))
+        val instrumentHitSlop = maxOf(0.4f, instrumentTouchSlopPx / viewport.cellPx.coerceAtLeast(1f))
         hitTestInstruments(gx, gy, latestScopeConfig, instrumentHitSlop)?.let {
             return GestureTarget.Instrument(it)
         }
