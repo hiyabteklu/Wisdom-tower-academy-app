@@ -1,11 +1,11 @@
 # PLAN 2026-12-25: games inside course hubs, Lab in bottom navigation
 
-Owner request. This is UI and navigation only. Do the slices **in order**, one commit each. The app must build after every slice.
+Owner request. Do the slices **in order**, one commit each. The app must build after every slice.
 
 ## Ground rules
 - Follow AGENTS.md (free tier). This plan is the permission for the changes below, including a patch to MainActivity.kt and game cards on ECE Year 3 courses (no other Year 3 change).
 - **No database change.** `game_sets` already allows reading published rows and is keyed by `scope_path`. No SQL, no policy change.
-- Do not change access rules, payments, prices, game logic or the lab simulator. No new dependencies or image files.
+- The only access change is the Lab (Slice 2B): anyone can open and view it, editing needs an ECE package. Do not change other access rules, payments, prices, game logic or the lab simulator. No new dependencies or image files.
 - Large files (MainActivity.kt, LabCockpit.kt): never resend them. Use a patch script in `scripts/` that stops without writing unless every anchor matches exactly once. Run it with the "Apply pending patches" workflow (see docs/EDITING_LARGE_FILES.md).
 
 ## Slice 0: green build first
@@ -40,12 +40,22 @@ Today the lab opens on the list screen (`LabHome`). It must open on the board wi
 
 Nothing in `LabHome` is removed.
 
-## Slice 3: bottom navigation "Game" becomes "Lab" (only after Slice 1 works on a phone)
+## Slice 2B: everyone can view the Lab, only ECE owners can edit
+The Lab is not tied to a grade or year. **Anyone** can open it, including signed-out users. **Editing** needs at least one ECE package (Year 1-5, either semester): `ContentAccess.ownsAnyEce(signedIn)`, already correct, do not change it.
+
+1. `ui/lab/LabActivity.kt`: remove `if (!allowed) finish()` and the "Package required" screen. Show the lab at once and pass the answer to `labViewModel.canEdit`. Re-check when the user changes and on resume (after a purchase).
+2. `ui/lab/LabViewModel.kt`: add `canEdit` (StateFlow, **default false**). When false, these return without changing anything and raise one "editLocked" event:
+   `addPart`, `movePart`, `beginDragSnapshot`, `rotateSelected`, `duplicateSelected`, `deleteSelected`, `setWireColor`, `toggleSelectedOrPart`, `updateParam`, `updateLabel`, `renameCircuit`, `tapPin` (wiring only), `tapEmptyDot` (wiring only), `tapWire` (splitting only), `undo`, `redo`, `undoWiringPointOrEdit`, `toggleFuncGenEnabled`, `cycleFuncGenWave`, `stepFuncGenFreq`, `stepFuncGenAmp`.
+   Put the check at the TOP of each function (several change state before they commit). `endDrag` must still be safe.
+3. Still allowed without a package: run / pause / reset, zoom and pan, all oscilloscope controls and probe placement, multimeter mode, selecting a part to read its values, simulation settings, opening examples and manuals.
+4. `LabHome.kt` and `LabScreen.kt`: "+ New circuit", save, import, rename, copy and delete show the same locked message. Opening and sharing stay.
+5. Locked message: "Enroll in any ECE package (Year 1-5) to build and edit circuits." For an ECE student add a button that opens the purchase screen for their year; others just close it.
+6. `ui/games/GameTabScreen.kt`: the existing Virtual Lab card must now open the lab for anyone (no purchase screen).
+
+## Slice 3: bottom navigation "Game" becomes "Lab" (only after Slices 1 and 2B work on a phone)
 Patch `MainActivity.kt`. Anchors:
 - `object Packages : BottomNavItem("Game", Icons.Filled.SportsEsports, ...)`: change label to "Lab" and use a lab icon from the icons already available.
-- The bottom bar's click handling (`AliveBottomNav`): tapping this item must NOT change `selectedIndex`. It runs the lab access check instead.
-- Access check: same as `onOpenLab` in `GameTabScreen.kt` (`ContentAccess.ownsAnyEce`; open `LabActivity`, else the purchase screen for the ECE year, else the "Package required" message). Move it into one shared function.
-- Student who is not ECE: show "Virtual Lab is for ECE students." and do not open a purchase screen. (Owner: change this if you want something else.)
+- The bottom bar's click handling (`AliveBottomNav`): tapping this item must NOT change `selectedIndex`. It starts `LabActivity` for every user. No access check here (Slice 2B handles editing).
 - `WisdomTabLayer(tab = 2, ...)` hosts `GameTabScreen` under native package pages. First find every place that sets `selectedIndex = 2`, navigates to tab 2 or reads the package origin tab, and send each to Home (0) with its package page still working. Only then remove `GameTabScreen` from that layer.
 - Search for `GameLaunch.kind` and remove or redirect any shortcut that relied on the Game tab.
 - Keep the other four tabs' indexes unchanged.
@@ -58,8 +68,9 @@ Remove the now unused course / semester / subject steps and the Virtual Lab card
 - [ ] ECE: both games list chapters and play; Back goes game > chapters > course.
 - [ ] Locked chapter shows the purchase screen. Course with no sets shows "Coming soon".
 - [ ] Offline download of a game and saved stars still work.
-- [ ] Lab tab: ECE owner lands on the board; menu opens the library; Back behaves as in Slice 2.
-- [ ] Lab tab: non-owner cannot get in.
+- [ ] Lab tab: opens on the board for every user; menu opens the library; Back behaves as in Slice 2.
+- [ ] No ECE package (and signed out): can view and run, cannot add, move, wire, delete, change values or save.
+- [ ] Any ECE package, Year 1-5: can edit everything. Editing unlocks after buying, without reinstalling.
 - [ ] Home, Learning, Profile, Settings and package pages open as before.
 
 ## Content note (live database, 2026-12-25)
