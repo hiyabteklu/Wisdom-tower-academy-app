@@ -123,7 +123,8 @@ object WireRouter {
         end: GridPoint,
         obstacles: List<RectI>
     ): List<GridPoint>? {
-        val margin = 24
+        // Stay inside BoardViewport's eight-cell safety margin so routed wires remain on-board.
+        val margin = 7
         val minX = minOf(start.x, end.x) - margin
         val maxX = maxOf(start.x, end.x) + margin
         val minY = minOf(start.y, end.y) - margin
