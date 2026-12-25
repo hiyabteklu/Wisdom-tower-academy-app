@@ -27,6 +27,13 @@ class ResistorDevice(
         val v2 = if (n2 > 0) sol[n2 - 1] else 0.0
         return (v1 - v2) * g
     }
+
+    override fun powerWatts(sol: DoubleArray, time: Double, dt: Double): Double {
+        val v1 = if (n1 > 0) sol[n1 - 1] else 0.0
+        val v2 = if (n2 > 0) sol[n2 - 1] else 0.0
+        val dv = v1 - v2
+        return dv * dv * g
+    }
 }
 
 /** 3-terminal potentiometer: pin 0 = top, pin 1 = wiper, pin 2 = bottom. */
@@ -99,6 +106,15 @@ class CapacitorDevice(
     }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = prevI
+
+    override fun exportState(): DoubleArray = doubleArrayOf(prevV, prevI)
+
+    override fun importState(state: DoubleArray) {
+        if (state.size >= 2 && state[0].isFinite() && state[1].isFinite()) {
+            prevV = state[0]
+            prevI = state[1]
+        }
+    }
 }
 
 /** Inductor companion model with exact branch current unknown for accuracy and stability. */
@@ -155,6 +171,15 @@ class InductorDevice(
     }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = prevI
+
+    override fun exportState(): DoubleArray = doubleArrayOf(prevV, prevI)
+
+    override fun importState(state: DoubleArray) {
+        if (state.size >= 2 && state[0].isFinite() && state[1].isFinite()) {
+            prevV = state[0]
+            prevI = state[1]
+        }
+    }
 }
 
 /** Incandescent bulb: resistive load with thermal glow readout. */
@@ -192,6 +217,20 @@ class BulbDevice(
 
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String =
         "${(brightness * 100.0).toInt()}%"
+
+    override fun powerWatts(sol: DoubleArray, time: Double, dt: Double): Double {
+        val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
+        return v * v / rEff
+    }
+
+    override fun exportState(): DoubleArray = doubleArrayOf(rEff, brightness)
+
+    override fun importState(state: DoubleArray) {
+        if (state.size >= 2 && state[0].isFinite() && state[1].isFinite()) {
+            rEff = state[0].coerceAtLeast(1.0)
+            brightness = state[1].coerceIn(0.0, 1.0)
+        }
+    }
 }
 
 /** Electrical buzzer load with a visible ON/OFF readout above its drive threshold. */
@@ -258,6 +297,15 @@ class FuseDevice(
     }
 
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String = if (blown) "BLOWN" else "OK"
+
+    override fun exportState(): DoubleArray = doubleArrayOf(if (blown) 1.0 else 0.0, overheatSec)
+
+    override fun importState(state: DoubleArray) {
+        if (state.size >= 2 && state[1].isFinite()) {
+            blown = state[0] >= 0.5
+            overheatSec = state[1].coerceAtLeast(0.0)
+        }
+    }
 }
 
 /** Variable resistive sensors (Thermistor NTC, Photoresistor LDR). */
@@ -327,6 +375,14 @@ class MemristorDevice(
     }
 
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String = formatEngineering(rNow(), "\u03A9")
+
+    override fun exportState(): DoubleArray = doubleArrayOf(x)
+
+    override fun importState(state: DoubleArray) {
+        if (state.isNotEmpty() && state[0].isFinite()) {
+            x = state[0].coerceIn(0.0, 1.0)
+        }
+    }
 }
 
 /** Quartz crystal modeled as a high-Q series RLC equivalent (simplified motional resonance). */
@@ -357,6 +413,14 @@ class CrystalDevice(
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
         return v / rEff
+    }
+
+    override fun exportState(): DoubleArray = doubleArrayOf(phase)
+
+    override fun importState(state: DoubleArray) {
+        if (state.isNotEmpty() && state[0].isFinite()) {
+            phase = state[0]
+        }
     }
 }
 

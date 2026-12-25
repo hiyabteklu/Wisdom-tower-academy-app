@@ -236,6 +236,14 @@ class Timer555Device(
     }
 
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String = if (outputHigh) "HIGH" else "LOW"
+
+    override fun exportState(): DoubleArray = doubleArrayOf(if (outputHigh) 1.0 else 0.0)
+
+    override fun importState(state: DoubleArray) {
+        if (state.isNotEmpty() && state[0].isFinite()) {
+            outputHigh = state[0] >= 0.5
+        }
+    }
 }
 
 /** Simple optocoupler: LED input (0,1) drives photo-transistor conductance (2,3). */
@@ -264,6 +272,14 @@ class OptocouplerDevice(
     override fun reset() {
         led.reset()
         ledCurrent = 0.0
+    }
+
+    override fun exportState(): DoubleArray = doubleArrayOf(ledCurrent)
+
+    override fun importState(state: DoubleArray) {
+        if (state.isNotEmpty() && state[0].isFinite()) {
+            ledCurrent = state[0].coerceAtLeast(0.0)
+        }
     }
 }
 

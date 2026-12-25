@@ -38,7 +38,9 @@ class Simulator(private val circuit: LabCircuit) {
     private var solution: DoubleArray
     private var guess: DoubleArray
     private var nextGuess: DoubleArray
-    private val dt: Double = circuit.settings.timeStepSec.coerceIn(1e-9, 0.1)
+    private var dt: Double = circuit.settings.timeStepSec.coerceIn(1e-9, 0.1)
+
+    val currentTimeStepSec: Double get() = dt
 
     var timeSec: Double = 0.0
         private set
@@ -70,10 +72,69 @@ class Simulator(private val circuit: LabCircuit) {
         lastError = validateCircuit()
     }
 
+    /** Adjust simulation step size smoothly without discarding reactive state. */
+    fun setTimeStep(newDtSec: Double) {
+        if (newDtSec.isFinite()) {
+            dt = newDtSec.coerceIn(1e-9, 0.05)
+        }
+    }
+
+    /** Shortest periodic waveform period in seconds across all sources, or null if purely DC. */
+    fun shortestSourcePeriodSec(): Double? {
+        var minPeriod = Double.POSITIVE_INFINITY
+        for (part in circuit.parts) {
+            val f = when (part.type) {
+                "ac_source", "square_source", "triangle_source", "sawtooth_source",
+                "pulse_source", "audio_input", "microphone", "antenna" -> part.param("f", 0.0)
+                "am_source", "fm_source" -> part.param("fc", 0.0)
+                "wobbulator" -> maxOf(part.param("fStart", 0.0), part.param("fStop", 0.0))
+                else -> 0.0
+            }
+            if (f > 0.0 && f.isFinite()) {
+                val p = 1.0 / f
+                if (p < minPeriod) minPeriod = p
+            }
+        }
+        return if (minPeriod.isFinite()) minPeriod else null
+    }
+
+    /** Carry reactive state (capacitor charge, inductor flux, 555 latch, clock) from [prev] when topology allows. */
+    fun carryStateFrom(prev: Simulator) {
+        timeSec = prev.timeSec
+        stepCount = prev.stepCount
+        val prevById = HashMap<String, SimDevice>(prev.devices.size)
+        for (i in 0 until prev.devices.size) {
+            val d = prev.devices[i]
+            prevById[d.partId] = d
+        }
+        for (i in 0 until devices.size) {
+            val cur = devices[i]
+            val old = prevById[cur.partId] ?: continue
+            if (old::class == cur::class) {
+                val exported = old.exportState()
+                if (exported != null) cur.importState(exported)
+            }
+        }
+        // Seed NR initial guess from previous node voltages where part pin nodes still align
+        for (part in circuit.parts) {
+            val def = com.wisdomtower.academy.data.lab.PartCatalog.get(part.type) ?: continue
+            for (pin in def.pins) {
+                val newN = netList.nodeOf(part.id, pin.index)
+                val oldN = prev.netList.nodeOf(part.id, pin.index)
+                if (newN in 1..netList.nodeCount && oldN in 1..prev.netList.nodeCount) {
+                    val v = prev.solution[oldN - 1]
+                    if (v.isFinite()) {
+                        solution[newN - 1] = v
+                        guess[newN - 1] = v
+                    }
+                }
+            }
+        }
+    }
+
     private fun validateCircuit(): LabError? {
         if (circuit.parts.isEmpty()) return LabError.NoParts
         if (!netList.hasGround) return LabError.MissingGround
-        // Detect direct short-circuit on an ideal voltage source (pos == neg).
         for (part in circuit.parts) {
             if (part.type == "dc_source" || part.type == "ac_source" ||
                 part.type == "square_source" || part.type == "triangle_source" ||
@@ -115,6 +176,22 @@ class Simulator(private val circuit: LabCircuit) {
         if (lastError != null) return false
         for (s in 0 until steps) {
             if (!stepOnce()) return false
+        }
+        return true
+    }
+
+    /** Advance exactly one step; returns false on solver error. */
+    fun stepSingle(): Boolean {
+        if (lastError != null) return false
+        return stepOnce()
+    }
+
+    /** Advance up to [steps] time steps, invoking [onStep] after every committed step (zero extra allocations). */
+    fun stepWithCallback(steps: Int, onStep: (Simulator) -> Unit): Boolean {
+        if (lastError != null) return false
+        for (s in 0 until steps) {
+            if (!stepOnce()) return false
+            onStep(this)
         }
         return true
     }
@@ -169,7 +246,6 @@ class Simulator(private val circuit: LabCircuit) {
                 }
             }
             if (!converged) {
-                // Accept damped last guess only if finite, else report error.
                 for (k in 0 until totalSize) {
                     if (!guess[k].isFinite()) {
                         lastError = LabError.Unsolvable
@@ -180,7 +256,6 @@ class Simulator(private val circuit: LabCircuit) {
             System.arraycopy(guess, 0, solution, 0, totalSize)
         }
 
-        // Guard against any NaN/Inf escaping to UI.
         for (k in 0 until totalSize) {
             if (!solution[k].isFinite()) {
                 lastError = LabError.Unsolvable
@@ -229,11 +304,34 @@ class Simulator(private val circuit: LabCircuit) {
 
         val currents = HashMap<String, Double>(devices.size)
         val readouts = HashMap<String, String>()
+        val powers = HashMap<String, Double>(devices.size)
+        val overloaded = HashSet<String>()
+        val partById = HashMap<String, LabPart>(circuit.parts.size)
+        for (p in circuit.parts) partById[p.id] = p
+
         for (i in 0 until devices.size) {
             val d = devices[i]
             val c = d.current(solution, timeSec, dt)
             if (c.isFinite()) currents[d.partId] = c
+            val pw = d.powerWatts(solution, timeSec, dt)
+            if (pw.isFinite() && pw > 0.0) powers[d.partId] = pw
             d.readout(solution, timeSec, dt)?.let { readouts[d.partId] = it }
+
+            val part = partById[d.partId] ?: continue
+            val magI = kotlin.math.abs(c)
+            val v0 = pinVoltage(part.id, 0)
+            val v1 = pinVoltage(part.id, 1)
+            val dv = kotlin.math.abs(v0 - v1)
+            val isOverloaded = when (part.type) {
+                "resistor" -> pw > 0.5
+                "led" -> magI > 0.04 || (v1 - v0) > 6.0
+                "diode", "schottky" -> magI > 1.0
+                "zener" -> (magI * dv) > 0.5
+                "bulb" -> dv > part.param("v", 5.0) * 1.45
+                "fuse" -> readouts[part.id] == "BLOWN"
+                else -> false
+            }
+            if (isOverloaded) overloaded.add(part.id)
         }
         return LabSnapshot(
             timeSec = timeSec,
@@ -242,6 +340,8 @@ class Simulator(private val circuit: LabCircuit) {
             wireVoltages = wireV,
             partCurrents = currents,
             partReadouts = readouts,
+            partPowers = powers,
+            overloadedParts = overloaded,
             error = lastError,
             stepCount = stepCount
         )

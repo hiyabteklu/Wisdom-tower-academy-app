@@ -147,6 +147,88 @@ object LabEditorOps {
 
     fun updateSettings(circuit: LabCircuit, settings: LabSettings): LabCircuit =
         circuit.copy(settings = settings)
+
+    fun renameCircuit(circuit: LabCircuit, name: String): LabCircuit =
+        circuit.copy(name = name.trim().ifBlank { "Untitled circuit" }.take(60))
+
+    /** Adds an explicit junction dot at ([gx], [gy]) and optionally connects [connectFrom] to it. */
+    fun addJunctionAt(
+        circuit: LabCircuit,
+        gx: Int,
+        gy: Int,
+        connectFrom: PinRef? = null
+    ): Pair<LabCircuit, LabPart> {
+        val existing = circuit.parts.firstOrNull {
+            it.type == NodeBuilder.JUNCTION_TYPE && it.x == gx && it.y == gy
+        }
+        if (existing != null) {
+            val wired = if (connectFrom != null) addWire(circuit, connectFrom, PinRef(existing.id, 0)) else circuit
+            return wired to existing
+        }
+        val (withJ, jPart) = addPart(circuit, NodeBuilder.JUNCTION_TYPE, gx, gy)
+        val finalCircuit = if (connectFrom != null) {
+            addWire(withJ, connectFrom, PinRef(jPart.id, 0))
+        } else {
+            withJ
+        }
+        return finalCircuit to jPart
+    }
+
+    /** Number of wires connected to a junction part (or any part pin 0). Solid dot shows ONLY when >= 3. */
+    fun junctionDegree(circuit: LabCircuit, junctionId: String): Int {
+        var count = 0
+        for (w in circuit.wires) {
+            if (w.from.partId == junctionId || w.to.partId == junctionId) count++
+        }
+        return count
+    }
+
+    /** Map of junction part id -> wire degree for rendering solid dots only where 3+ wires meet. */
+    fun junctionDegrees(circuit: LabCircuit): Map<String, Int> {
+        val jIds = HashSet<String>()
+        for (p in circuit.parts) if (p.type == NodeBuilder.JUNCTION_TYPE) jIds.add(p.id)
+        if (jIds.isEmpty()) return emptyMap()
+        val deg = HashMap<String, Int>(jIds.size)
+        for (id in jIds) deg[id] = 0
+        for (w in circuit.wires) {
+            if (w.from.partId in jIds) deg[w.from.partId] = (deg[w.from.partId] ?: 0) + 1
+            if (w.to.partId in jIds) deg[w.to.partId] = (deg[w.to.partId] ?: 0) + 1
+        }
+        return deg
+    }
+
+    /** Returns every pin that has zero attached wires (for highlighting unconnected pins on the board). */
+    fun unconnectedPins(circuit: LabCircuit): Set<PinRef> {
+        val connected = HashSet<PinRef>(circuit.wires.size * 2)
+        for (w in circuit.wires) {
+            connected.add(w.from)
+            connected.add(w.to)
+        }
+        val missing = HashSet<PinRef>()
+        for (p in circuit.parts) {
+            if (p.type == NodeBuilder.JUNCTION_TYPE || p.type == "text_label" || p.type == "probe") continue
+            val def = PartCatalog.get(p.type) ?: continue
+            for (pin in def.pins) {
+                val ref = PinRef(p.id, pin.index)
+                if (ref !in connected) missing.add(ref)
+            }
+        }
+        return missing
+    }
+
+    /** Removes a junction part; if it joined exactly 2 wires, stitches them back into one clean wire. */
+    fun deleteJunction(circuit: LabCircuit, junctionId: String): LabCircuit {
+        val part = circuit.parts.firstOrNull { it.id == junctionId && it.type == NodeBuilder.JUNCTION_TYPE }
+            ?: return deletePart(circuit, junctionId)
+        val attached = circuit.wires.filter { it.from.partId == part.id || it.to.partId == part.id }
+        var next = deletePart(circuit, part.id)
+        if (attached.size == 2) {
+            val endA = if (attached[0].from.partId == part.id) attached[0].to else attached[0].from
+            val endB = if (attached[1].from.partId == part.id) attached[1].to else attached[1].from
+            next = addWire(next, endA, endB)
+        }
+        return next
+    }
 }
 
 /** Bounded undo/redo stack for circuit edits (pure Kotlin). */

@@ -122,6 +122,15 @@ interface SimDevice {
 
     /** Optional readout string for meters/probes/displays (e.g. "5.00 V", "30.0 mA", "1"). */
     fun readout(sol: DoubleArray, time: Double, dt: Double): String? = null
+
+    /** Instantaneous power dissipation (W) for overload warnings; negative for active sources. */
+    fun powerWatts(sol: DoubleArray, time: Double, dt: Double): Double = 0.0
+
+    /** Export reactive/internal state so edits can carry charge, flux, and timer state across rebuilds. */
+    fun exportState(): DoubleArray? = null
+
+    /** Restore reactive/internal state exported by the same device type. */
+    fun importState(state: DoubleArray) {}
 }
 
 /** Snapshot published from the background simulation thread to the Compose UI (~30 fps). */
@@ -132,6 +141,8 @@ data class LabSnapshot(
     val wireVoltages: Map<String, Double> = emptyMap(),
     val partCurrents: Map<String, Double> = emptyMap(),
     val partReadouts: Map<String, String> = emptyMap(),
+    val partPowers: Map<String, Double> = emptyMap(),
+    val overloadedParts: Set<String> = emptySet(),
     val logicOutputs: Map<String, Int> = emptyMap(),
     val error: LabError? = null,
     val stepCount: Long = 0L

@@ -23,14 +23,14 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.data.content.ContentAccess
+import com.wisdomtower.academy.data.lab.manual.LabManualCatalog
 import com.wisdomtower.academy.ui.theme.MyApplicationTheme
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 
 /**
  * Full-screen host for the ECE Virtual Lab inside the existing Wisdom Tower Academy app.
- *  - Edge-to-edge with transient immersive system bars (swipe to show).
- *  - Re-checks ECE ownership on entry and finishes immediately if not owned.
- *  - Preserves circuit state across rotation via [LabViewModel].
+ * Routes cleanly between Home (manuals, saved circuits, 18 examples), Board (LabCockpit),
+ * full offline Manual pages, and More (LabScreen export/files).
  */
 class LabActivity : ComponentActivity() {
     private val labViewModel: LabViewModel by lazy {
@@ -45,13 +45,25 @@ class LabActivity : ComponentActivity() {
         setContent {
             MyApplicationTheme {
                 val user by AuthStateManager.currentUser.collectAsState()
+                val circuit by labViewModel.circuit.collectAsState()
                 var accessState by remember { mutableStateOf<Boolean?>(null) }
                 var page by rememberSaveable { mutableStateOf("home") }
+                var homeTab by rememberSaveable { mutableStateOf(2) }
+                var manualComponentType by rememberSaveable { mutableStateOf<String?>(null) }
+                var manualInstrumentId by rememberSaveable { mutableStateOf<String?>(null) }
 
                 LaunchedEffect(user) {
                     val allowed = ContentAccess.ownsAnyEce(user != null)
                     accessState = allowed
                     if (!allowed) finish()
+                }
+
+                fun tryExample(exId: String) {
+                    val ex = LabExperiments.byId(exId)
+                    if (ex != null) {
+                        labViewModel.loadCircuit(ex.build(), null, ex)
+                        page = "board"
+                    }
                 }
 
                 when (accessState) {
@@ -61,6 +73,31 @@ class LabActivity : ComponentActivity() {
                             onExit = { page = "board" },
                             modifier = Modifier.fillMaxSize()
                         )
+                        "manual_comp" -> {
+                            val entry = manualComponentType?.let { LabManualCatalog.component(it) }
+                            if (entry != null) {
+                                LabComponentManualScreen(
+                                    entry = entry,
+                                    iecSymbols = circuit.settings.iecSymbols,
+                                    onTryExample = { tryExample(it) },
+                                    onBack = { page = "home" }
+                                )
+                            } else {
+                                page = "home"
+                            }
+                        }
+                        "manual_inst" -> {
+                            val inst = manualInstrumentId?.let { LabManualCatalog.instrument(it) }
+                            if (inst != null) {
+                                LabInstrumentManualScreen(
+                                    manual = inst,
+                                    onTryExample = { tryExample(it) },
+                                    onBack = { page = "home" }
+                                )
+                            } else {
+                                page = "home"
+                            }
+                        }
                         "board" -> LabCockpit(
                             vm = labViewModel,
                             onExit = {
@@ -68,12 +105,28 @@ class LabActivity : ComponentActivity() {
                                 page = "home"
                             },
                             onMore = { page = "more" },
+                            onOpenManuals = {
+                                labViewModel.pause()
+                                homeTab = 1
+                                page = "home"
+                            },
                             modifier = Modifier.fillMaxSize()
                         )
                         else -> LabHome(
                             vm = labViewModel,
                             onOpenBoard = { page = "board" },
-                            onExit = { finish() }
+                            onExit = { finish() },
+                            initialTab = homeTab,
+                            onOpenComponentManual = { entry ->
+                                manualComponentType = entry.partType
+                                manualInstrumentId = null
+                                page = "manual_comp"
+                            },
+                            onOpenInstrumentManual = { inst ->
+                                manualInstrumentId = inst.id
+                                manualComponentType = null
+                                page = "manual_inst"
+                            }
                         )
                     }
                     false -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
