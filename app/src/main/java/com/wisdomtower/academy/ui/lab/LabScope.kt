@@ -85,6 +85,10 @@ fun LabScopeBottomSheet(
     val snapshot by vm.snapshot.collectAsState()
     val selectedPartId by vm.selectedPartId.collectAsState()
     val dmmMode by vm.dmmMode.collectAsState()
+    val dmmPositivePin by vm.dmmPositivePin.collectAsState()
+    val dmmNegativePin by vm.dmmNegativePin.collectAsState()
+    val activeDmmProbe by vm.activeDmmProbe.collectAsState()
+    val dmmVoltage by vm.dmmVoltage.collectAsState()
     val funcGenEnabled by vm.funcGenEnabled.collectAsState()
     var activeTab by remember { mutableIntStateOf(0) }
 
@@ -219,28 +223,20 @@ fun LabScopeBottomSheet(
             else -> {
                 val target = circuit.parts.firstOrNull { it.id == selectedPartId }
                     ?: circuit.parts.firstOrNull { it.type == "resistor" || it.type == "probe" || it.type == "voltmeter" }
-                val readout = if (target != null) {
-                    val i = snapshot.partCurrents[target.id] ?: Double.NaN
-                    val p = snapshot.partPowers[target.id] ?: Double.NaN
-                    when (dmmMode) {
-                        DmmMode.VOLT -> snapshot.partReadouts[target.id]?.takeIf { it.contains("V") }
-                            ?: run {
-                                val r = target.param("r", Double.NaN)
-                                if (r.isFinite() && i.isFinite()) formatEngineering(i * r, "V") else "-- V"
-                            }
-                        DmmMode.AMP -> if (i.isFinite()) formatEngineering(i, "A") else "-- A"
-                        DmmMode.OHM -> {
-                            val r = target.param("r", Double.NaN)
-                            when {
-                                r.isFinite() -> formatEngineering(r, "\u03A9")
-                                i.isFinite() && abs(i) > 1e-6 && p.isFinite() && p > 0.0 ->
-                                    formatEngineering(p / (i * i), "\u03A9")
-                                else -> "-- \u03A9"
-                            }
+                val i = target?.let { snapshot.partCurrents[it.id] } ?: Double.NaN
+                val p = target?.let { snapshot.partPowers[it.id] } ?: Double.NaN
+                val readout = when (dmmMode) {
+                    DmmMode.VOLT -> dmmVoltage?.takeIf { it.isFinite() }?.let { formatEngineering(it, "V") } ?: "---- V"
+                    DmmMode.AMP -> if (i.isFinite()) formatEngineering(i, "A") else "-- A"
+                    DmmMode.OHM -> {
+                        val r = target?.param("r", Double.NaN) ?: Double.NaN
+                        when {
+                            r.isFinite() -> formatEngineering(r, "\u03A9")
+                            i.isFinite() && abs(i) > 1e-6 && p.isFinite() && p > 0.0 ->
+                                formatEngineering(p / (i * i), "\u03A9")
+                            else -> "-- \u03A9"
                         }
                     }
-                } else {
-                    "--"
                 }
 
                 Column(
@@ -249,7 +245,11 @@ fun LabScopeBottomSheet(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = target?.let { "${it.id} (${it.label.ifBlank { it.type }})" } ?: "Select a part",
+                        text = if (dmmMode == DmmMode.VOLT) {
+                            "RED: ${dmmPositivePin?.let { "${it.partId}:${it.pin}" } ?: "OPEN"}   COM: ${dmmNegativePin?.let { "${it.partId}:${it.pin}" } ?: "OPEN"}"
+                        } else {
+                            target?.let { "${it.id} (${it.label.ifBlank { it.type }})" } ?: "Select a component for current / resistance"
+                        },
                         color = LabColors.secondary,
                         fontFamily = PlusJakartaSansFontFamily,
                         fontSize = 13.sp
@@ -261,10 +261,18 @@ fun LabScopeBottomSheet(
                         fontWeight = FontWeight.Bold,
                         fontSize = 36.sp
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DmmMode.entries.forEach { mode ->
                             ScopeChip(mode.label, dmmMode == mode) { vm.setDmmMode(mode) }
                         }
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ScopeChip("RED +", activeDmmProbe == true) { vm.beginAttachDmmProbe(true) }
+                        ScopeChip("BLACK COM", activeDmmProbe == false) { vm.beginAttachDmmProbe(false) }
+                        if (activeDmmProbe != null) ScopeChip("Cancel", false) { vm.cancelAttachDmmProbe() }
                     }
                 }
             }
