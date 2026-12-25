@@ -15,8 +15,6 @@ import com.wisdomtower.academy.data.lab.scope.TriggerEdge
 import com.wisdomtower.academy.data.lab.scope.TriggerMode
 import com.wisdomtower.academy.data.lab.sim.LabSnapshot
 import com.wisdomtower.academy.data.lab.sim.Simulator
-import com.wisdomtower.academy.data.lab.view.LabTiltMath
-import com.wisdomtower.academy.data.lab.view.LabTiltState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -45,6 +43,12 @@ data class LabScopeState(
     val traces: List<ScopeTrace> = List(4) { ScopeTrace() }
 )
 
+/** Identifies one draggable end of a coaxial oscilloscope probe cable. */
+data class ProbeHandle(
+    val channel: Int,
+    val isGroundClip: Boolean
+)
+
 enum class DmmMode(val label: String, val unit: String) {
     VOLT("V", "V"),
     AMP("A", "A"),
@@ -61,8 +65,7 @@ enum class FuncGenWave(val label: String, val partType: String) {
 enum class CameraJumpTarget {
     SCOPE,
     CIRCUIT,
-    FIT,
-    TOP
+    FIT
 }
 
 data class CameraJumpEvent(
@@ -70,10 +73,26 @@ data class CameraJumpEvent(
     val token: Long
 )
 
+/** Standard real-world electronics insulated hookup wire colors (ARGB hex). */
+val LAB_WIRE_COLORS: List<Pair<String, Long?>> = listOf(
+    "Auto" to null,
+    "Red" to 0xFFD93B3B,
+    "Black" to 0xFF23282E,
+    "Yellow" to 0xFFE6B82E,
+    "Green" to 0xFF2FA85A,
+    "Blue" to 0xFF2E79D6,
+    "Orange" to 0xFFE6782E,
+    "Purple" to 0xFF8C52CC,
+    "White" to 0xFFEAECEF,
+    "Brown" to 0xFF8A5532,
+    "Gray" to 0xFF8A949E
+)
+
 /**
  * Holds the active Virtual Lab circuit across rotation and drives [Simulator] off the main thread
- * with a 20 ms frame budget, preallocated 4-channel [LabScopeEngine] ring buffers, on-board
- * instrument state (Scope, Function Generator, Multimeter), dot-wiring trail, and 2.5D tilt camera.
+ * with a 20 ms frame budget, preallocated 4-channel [LabScopeEngine] ring buffers, dual-ended
+ * coaxial CRO probes (Signal Hook Tip + Ground Alligator Clip), on-board Function Generator and
+ * Multimeter, dot-wiring trail, wire color selection, and pure top-view camera jumps.
  */
 class LabViewModel : ViewModel() {
     private val undoStack = LabUndoStack(60)
@@ -102,6 +121,14 @@ class LabViewModel : ViewModel() {
 
     private val _pendingWirePin = MutableStateFlow<PinRef?>(null)
     val pendingWirePin: StateFlow<PinRef?> = _pendingWirePin.asStateFlow()
+
+    /** When non-null, tapping any pin attaches the chosen CRO probe end (+tip or -clip) there. */
+    private val _activeProbeHandle = MutableStateFlow<ProbeHandle?>(null)
+    val activeProbeHandle: StateFlow<ProbeHandle?> = _activeProbeHandle.asStateFlow()
+
+    /** Default PVC color for newly drawn jumper wires (null = automatic voltage color). */
+    private val _defaultWireColorHex = MutableStateFlow<Long?>(null)
+    val defaultWireColorHex: StateFlow<Long?> = _defaultWireColorHex.asStateFlow()
 
     /** Tracks junction parts created in the active dot-wiring chain so Undo removes 1 point cleanly. */
     private val wiringJunctions = ArrayList<String>()
@@ -134,9 +161,6 @@ class LabViewModel : ViewModel() {
     private val _funcGenEnabled = MutableStateFlow(true)
     val funcGenEnabled: StateFlow<Boolean> = _funcGenEnabled.asStateFlow()
 
-    private val _tiltState = MutableStateFlow(LabTiltMath.flat(enabled = false))
-    val tiltState: StateFlow<LabTiltState> = _tiltState.asStateFlow()
-
     private val _cameraJump = MutableStateFlow<CameraJumpEvent?>(null)
     val cameraJump: StateFlow<CameraJumpEvent?> = _cameraJump.asStateFlow()
     private var jumpToken = 0L
@@ -152,14 +176,24 @@ class LabViewModel : ViewModel() {
     private fun applyExperimentPresets(exp: LabExperiment) {
         val current = _scopeConfig.value
         val channels = current.channels.toMutableList()
+        val gndPartId = _circuit.value.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }?.id
         for (i in 0..3) {
-            channels[i] = channels[i].copy(partId = null, pin = 0, enabled = false)
+            channels[i] = channels[i].copy(
+                partId = null,
+                pin = 0,
+                refPartId = gndPartId,
+                refPin = 0,
+                enabled = false
+            )
         }
         exp.defaultProbes.forEach { preset ->
             val idx = preset.channel.coerceIn(0, 3)
+            val resolvedRef = preset.refPartId?.takeIf { rid -> _circuit.value.parts.any { it.id == rid } } ?: gndPartId
             channels[idx] = channels[idx].copy(
                 partId = preset.partId,
                 pin = preset.pin,
+                refPartId = resolvedRef,
+                refPin = preset.refPin,
                 voltDiv = preset.voltDiv,
                 enabled = true
             )
@@ -168,11 +202,18 @@ class LabViewModel : ViewModel() {
             val first = _circuit.value.parts.firstOrNull { it.type == "probe" || it.type == "voltmeter" }
                 ?: _circuit.value.parts.firstOrNull { it.type != "ground" && it.type != "junction" }
             if (first != null) {
-                channels[0] = channels[0].copy(partId = first.id, pin = 0, enabled = true)
+                channels[0] = channels[0].copy(
+                    partId = first.id,
+                    pin = 0,
+                    refPartId = gndPartId,
+                    refPin = 0,
+                    enabled = true
+                )
             }
         }
         _scopeConfig.value = current.copy(
             timeDivSec = exp.defaultTimeDivSec,
+            hOffsetDiv = 0f,
             activeChannel = 0,
             triggerChannel = 0,
             channels = channels,
@@ -269,8 +310,11 @@ class LabViewModel : ViewModel() {
                                 val ch = chConfigs[c]
                                 if (!ch.enabled) continue
                                 val pid = ch.partId ?: continue
-                                val v = sim.pinVoltage(pid, ch.pin)
-                                if (v.isFinite()) scopeEngine.record(c, t, v)
+                                // True differential coaxial reading: V(signal tip) - V(ground alligator clip)
+                                val vTip = sim.pinVoltage(pid, ch.pin)
+                                val vRef = if (ch.refPartId != null) sim.pinVoltage(ch.refPartId, ch.refPin) else 0.0
+                                val vDiff = vTip - vRef
+                                if (vDiff.isFinite()) scopeEngine.record(c, t, vDiff)
                             }
                         }
                         done++
@@ -328,6 +372,7 @@ class LabViewModel : ViewModel() {
         commitEdit(next)
         _selectedPartId.value = added.id
         _selectedWireId.value = null
+        _activeProbeHandle.value = null
         cancelWiring()
     }
 
@@ -372,6 +417,7 @@ class LabViewModel : ViewModel() {
         }
     }
 
+    /** Deletes ONLY the selected component (wires remain anchored at their pin dots) or selected wire. */
     fun deleteSelected() {
         val partId = _selectedPartId.value
         val wireId = _selectedWireId.value
@@ -383,6 +429,25 @@ class LabViewModel : ViewModel() {
                 } else {
                     LabEditorOps.deletePart(_circuit.value, partId)
                 }
+                // Detach any probe handle that pointed to the deleted part cleanly
+                val cfg = _scopeConfig.value
+                var changedScope = false
+                val updatedCh = cfg.channels.map { ch ->
+                    var c = ch
+                    if (c.partId == partId) {
+                        c = c.copy(partId = null)
+                        changedScope = true
+                    }
+                    if (c.refPartId == partId) {
+                        c = c.copy(refPartId = null)
+                        changedScope = true
+                    }
+                    c
+                }
+                if (changedScope) {
+                    _scopeConfig.value = cfg.copy(channels = updatedCh)
+                    syncLegacyScopeState()
+                }
                 commitEdit(next)
                 _selectedPartId.value = null
             }
@@ -391,6 +456,15 @@ class LabViewModel : ViewModel() {
                 _selectedWireId.value = null
             }
         }
+    }
+
+    fun setWireColor(wireId: String, colorHex: Long?) {
+        _defaultWireColorHex.value = colorHex
+        commitEdit(LabEditorOps.updateWireColor(_circuit.value, wireId, colorHex), carryState = true)
+    }
+
+    fun setDefaultWireColor(colorHex: Long?) {
+        _defaultWireColorHex.value = colorHex
     }
 
     fun toggleSelectedOrPart(partId: String) {
@@ -415,19 +489,36 @@ class LabViewModel : ViewModel() {
 
     fun selectPart(partId: String?) {
         _selectedPartId.value = partId
-        if (partId != null) _selectedWireId.value = null
+        if (partId != null) {
+            _selectedWireId.value = null
+            _activeProbeHandle.value = null
+        }
         if (partId != null && _pendingWirePin.value != null) {
-            // Keep wiring cancelled only on explicit selection, not while chaining
             cancelWiring()
         }
     }
 
     fun selectWire(wireId: String?) {
         _selectedWireId.value = wireId
-        if (wireId != null) _selectedPartId.value = null
+        if (wireId != null) {
+            _selectedPartId.value = null
+            _activeProbeHandle.value = null
+        }
     }
 
     fun tapPin(ref: PinRef) {
+        // If user is moving a CRO coaxial probe end (+tip or -ground alligator clip), attach it here!
+        val handle = _activeProbeHandle.value
+        if (handle != null) {
+            if (handle.isGroundClip) {
+                setScopeGroundRef(ref.partId, ref.pin, handle.channel)
+            } else {
+                setScopeTarget(ref.partId, ref.pin, handle.channel)
+            }
+            _activeProbeHandle.value = null
+            return
+        }
+
         val start = _pendingWirePin.value
         if (start == null) {
             _pendingWirePin.value = ref
@@ -437,16 +528,19 @@ class LabViewModel : ViewModel() {
         } else if (start == ref) {
             finishWiring()
         } else {
-            commitEdit(LabEditorOps.addWire(_circuit.value, start, ref))
+            commitEdit(LabEditorOps.addWire(_circuit.value, start, ref, colorHex = _defaultWireColorHex.value))
             finishWiring()
         }
     }
 
-    /** Dot-wiring (§A): start on an empty grid dot OR drop a junction dot and continue chaining. */
+    /** Dot-wiring: start on an empty grid dot OR drop a junction dot and continue chaining. */
     fun tapEmptyDot(gridX: Int, gridY: Int) {
+        if (_activeProbeHandle.value != null) {
+            _activeProbeHandle.value = null
+            return
+        }
         val start = _pendingWirePin.value
         if (start == null) {
-            // Deselect if a part/wire was selected; otherwise start a wire right from this grid dot!
             if (_selectedPartId.value != null || _selectedWireId.value != null) {
                 _selectedPartId.value = null
                 _selectedWireId.value = null
@@ -458,14 +552,17 @@ class LabViewModel : ViewModel() {
             wiringJunctions.clear()
             wiringJunctions.add(jPart.id)
         } else {
-            // Tapping the last dot again finishes the chain cleanly
             val curPart = _circuit.value.parts.firstOrNull { it.id == start.partId }
             if (curPart != null && curPart.type == NodeBuilder.JUNCTION_TYPE && curPart.x == gridX && curPart.y == gridY) {
                 finishWiring()
                 return
             }
             val (next, jPart) = LabEditorOps.addJunctionAt(_circuit.value, gridX, gridY, start)
-            commitEdit(next)
+            val colored = _defaultWireColorHex.value?.let { hex ->
+                val newest = next.wires.lastOrNull()
+                if (newest != null && newest.colorHex == null) LabEditorOps.updateWireColor(next, newest.id, hex) else next
+            } ?: next
+            commitEdit(colored)
             _pendingWirePin.value = PinRef(jPart.id, 0)
             wiringJunctions.add(jPart.id)
         }
@@ -548,17 +645,25 @@ class LabViewModel : ViewModel() {
         _canRedo.value = false
         _selectedPartId.value = null
         _selectedWireId.value = null
+        _activeProbeHandle.value = null
         cancelWiring()
         if (experiment != null) {
             applyExperimentPresets(experiment)
         } else {
             val defaultProbe = newCircuit.parts.firstOrNull { it.type == "probe" || it.type == "voltmeter" }
                 ?: newCircuit.parts.firstOrNull { it.type != "ground" && it.type != "junction" }
+            val gndId = newCircuit.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }?.id
             val cfg = _scopeConfig.value
             val channels = cfg.channels.toMutableList()
-            channels[0] = channels[0].copy(partId = defaultProbe?.id, pin = 0, enabled = defaultProbe != null)
-            for (i in 1..3) channels[i] = channels[i].copy(partId = null, enabled = false)
-            _scopeConfig.value = cfg.copy(channels = channels, singleTriggered = false)
+            channels[0] = channels[0].copy(
+                partId = defaultProbe?.id,
+                pin = 0,
+                refPartId = gndId,
+                refPin = 0,
+                enabled = defaultProbe != null
+            )
+            for (i in 1..3) channels[i] = channels[i].copy(partId = null, refPartId = gndId, refPin = 0, enabled = false)
+            _scopeConfig.value = cfg.copy(channels = channels, singleTriggered = false, hOffsetDiv = 0f)
             syncLegacyScopeState()
         }
         rebuildSimulator(resetScope = true, carryState = false)
@@ -571,7 +676,24 @@ class LabViewModel : ViewModel() {
         _unsaved.value = false
     }
 
-    // ---------- On-board Oscilloscope controls ----------
+    // ---------- Dual-ended CRO Coaxial Probe controls ----------
+
+    fun beginAttachProbe(channel: Int, isGroundClip: Boolean) {
+        val idx = channel.coerceIn(0, 3)
+        val cur = _activeProbeHandle.value
+        if (cur != null && cur.channel == idx && cur.isGroundClip == isGroundClip) {
+            _activeProbeHandle.value = null
+        } else {
+            _selectedPartId.value = null
+            _selectedWireId.value = null
+            cancelWiring()
+            _activeProbeHandle.value = ProbeHandle(idx, isGroundClip)
+        }
+    }
+
+    fun cancelAttachProbe() {
+        _activeProbeHandle.value = null
+    }
 
     fun toggleScope() {
         val cur = _scopeState.value
@@ -588,7 +710,13 @@ class LabViewModel : ViewModel() {
 
     fun selectScopeChannel(channel: Int) {
         val idx = channel.coerceIn(0, 3)
-        _scopeConfig.value = _scopeConfig.value.copy(activeChannel = idx)
+        val cfg = _scopeConfig.value
+        val list = cfg.channels.toMutableList()
+        if (!list[idx].enabled) {
+            val gndId = _circuit.value.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }?.id
+            list[idx] = list[idx].copy(enabled = true, refPartId = list[idx].refPartId ?: gndId)
+        }
+        _scopeConfig.value = cfg.copy(activeChannel = idx, channels = list)
         syncLegacyScopeState()
         _scopeTick.value += 1L
     }
@@ -597,8 +725,21 @@ class LabViewModel : ViewModel() {
         val idx = channel.coerceIn(0, 3)
         scopeEngine.clearChannel(idx)
         val cfg = _scopeConfig.value
+        val gndId = _circuit.value.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }?.id
         val list = cfg.channels.toMutableList()
-        list[idx] = list[idx].copy(partId = partId, pin = pin, enabled = true)
+        val existingRef = list[idx].refPartId?.takeIf { rid -> _circuit.value.parts.any { it.id == rid } } ?: gndId
+        list[idx] = list[idx].copy(partId = partId, pin = pin, refPartId = existingRef, enabled = true)
+        _scopeConfig.value = cfg.copy(channels = list, activeChannel = idx)
+        syncLegacyScopeState()
+        _scopeTick.value += 1L
+    }
+
+    fun setScopeGroundRef(partId: String, pin: Int = 0, channel: Int = _scopeConfig.value.activeChannel) {
+        val idx = channel.coerceIn(0, 3)
+        scopeEngine.clearChannel(idx)
+        val cfg = _scopeConfig.value
+        val list = cfg.channels.toMutableList()
+        list[idx] = list[idx].copy(refPartId = partId, refPin = pin, enabled = true)
         _scopeConfig.value = cfg.copy(channels = list, activeChannel = idx)
         syncLegacyScopeState()
         _scopeTick.value += 1L
@@ -632,6 +773,12 @@ class LabViewModel : ViewModel() {
         val list = cfg.channels.toMutableList()
         list[idx] = ch.copy(offsetDiv = (ch.offsetDiv + deltaDiv).coerceIn(-3.5f, 3.5f))
         _scopeConfig.value = cfg.copy(channels = list)
+        _scopeTick.value += 1L
+    }
+
+    fun stepScopeHOffset(deltaDiv: Float) {
+        val cfg = _scopeConfig.value
+        _scopeConfig.value = cfg.copy(hOffsetDiv = (cfg.hOffsetDiv + deltaDiv).coerceIn(-5f, 5f))
         _scopeTick.value += 1L
     }
 
@@ -711,9 +858,64 @@ class LabViewModel : ViewModel() {
         _scopeTick.value += 1L
     }
 
+    fun setTriggerTo50Percent() {
+        val cfg = _scopeConfig.value
+        val start = scopeEngine.computeWindowStart(cfg) ?: return
+        val m = scopeEngine.measureChannel(cfg.triggerChannel, start, cfg.windowSec)
+        if (m.sampleCount >= 2) {
+            _scopeConfig.value = cfg.copy(triggerLevelV = 0.5 * (m.vMin + m.vMax))
+            _scopeTick.value += 1L
+        }
+    }
+
+    fun forceTrigger() {
+        val cfg = _scopeConfig.value
+        _scopeConfig.value = cfg.copy(running = true, singleTriggered = false)
+        _scopeTick.value += 1L
+    }
+
     fun toggleScopeCursors() {
         val cfg = _scopeConfig.value
         _scopeConfig.value = cfg.copy(showCursors = !cfg.showCursors)
+        _scopeTick.value += 1L
+    }
+
+    fun toggleScopeMenu() {
+        val cfg = _scopeConfig.value
+        _scopeConfig.value = cfg.copy(showMenu = !cfg.showMenu)
+        _scopeTick.value += 1L
+    }
+
+    fun toggleScopeMeasure() {
+        val cfg = _scopeConfig.value
+        _scopeConfig.value = cfg.copy(showMeasure = !cfg.showMeasure)
+        _scopeTick.value += 1L
+    }
+
+    fun toggleScopeMath() {
+        val cfg = _scopeConfig.value
+        _scopeConfig.value = cfg.copy(mathEnabled = !cfg.mathEnabled)
+        _scopeTick.value += 1L
+    }
+
+    fun defaultScopeSetup() {
+        val cfg = _scopeConfig.value
+        val list = cfg.channels.map { it.copy(voltDiv = 2.0, offsetDiv = 0f) }
+        _scopeConfig.value = cfg.copy(
+            timeDivSec = 1e-3,
+            hOffsetDiv = 0f,
+            triggerLevelV = 0.0,
+            triggerEdge = TriggerEdge.RISING,
+            triggerMode = TriggerMode.AUTO,
+            showCursors = false,
+            showMeasure = true,
+            mathEnabled = false,
+            channels = list,
+            running = true,
+            singleArmed = false,
+            singleTriggered = false
+        )
+        syncLegacyScopeState()
         _scopeTick.value += 1L
     }
 
@@ -728,7 +930,7 @@ class LabViewModel : ViewModel() {
                 list[i] = list[i].copy(voltDiv = LabScopeEngine.autoScaleVoltDiv(m.vpp), offsetDiv = 0f)
             }
         }
-        _scopeConfig.value = cfg.copy(channels = list)
+        _scopeConfig.value = cfg.copy(channels = list, hOffsetDiv = 0f)
         syncLegacyScopeState()
         _scopeTick.value += 1L
     }
@@ -784,29 +986,7 @@ class LabViewModel : ViewModel() {
         updateParam(src.id, key, (src.param(key, 5.0) + delta).coerceIn(0.1, 100.0))
     }
 
-    // ---------- 2.5D Tilt & Camera Jumps ----------
-
-    fun toggle3d() {
-        val cur = _tiltState.value
-        _tiltState.value = if (cur.enabled) {
-            LabTiltMath.flat(enabled = false)
-        } else {
-            cur.copy(enabled = true)
-        }
-    }
-
-    fun updateTilt(next: LabTiltState) {
-        _tiltState.value = next
-    }
-
-    fun snapTiltFlat() {
-        _tiltState.value = LabTiltMath.snapFlatIfNear(_tiltState.value)
-    }
-
-    fun resetTopView() {
-        _tiltState.value = LabTiltMath.flat(enabled = _tiltState.value.enabled)
-        requestJump(CameraJumpTarget.TOP)
-    }
+    // ---------- Top-View Camera Jumps (no 3D skew) ----------
 
     fun requestJump(target: CameraJumpTarget) {
         jumpToken++

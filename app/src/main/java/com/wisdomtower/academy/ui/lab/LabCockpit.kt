@@ -45,12 +45,13 @@ import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 
 /**
- * Clean Proto-style main lab screen (`docs/VIRTUAL_LAB_UI.md` & `VIRTUAL_LAB_MASTER.md`):
- *  - Board fills the entire screen with Scope, Function Gen, and Multimeter LIVE ABOVE the circuit.
+ * Pure top-view main lab cockpit:
+ *  - Board fills the entire screen with benchtop CRO, Function Gen, and Multimeter live ABOVE the circuit.
  *  - Top left: round Components drawer button.
- *  - Top right: slim jump strip (Scope / Circuit / Fit / 3D / Top).
+ *  - Top right: slim jump strip (Scope / Circuit / Fit) — zero 3D skew buttons.
  *  - Bottom left: large Run/Pause button with Reset above it.
  *  - Bottom right: round + button and Settings button beside it.
+ *  - Interactive prompts for dot-wiring and clipping CRO coaxial probes (+ tip / - alligator clip).
  */
 @Composable
 fun LabCockpit(
@@ -67,12 +68,13 @@ fun LabCockpit(
     val selectedPartId by vm.selectedPartId.collectAsState()
     val selectedWireId by vm.selectedWireId.collectAsState()
     val pendingWirePin by vm.pendingWirePin.collectAsState()
+    val activeProbeHandle by vm.activeProbeHandle.collectAsState()
+    val defaultWireColorHex by vm.defaultWireColorHex.collectAsState()
     val unsaved by vm.unsaved.collectAsState()
     val scopeConfig by vm.scopeConfig.collectAsState()
     val scopeTick by vm.scopeTick.collectAsState()
     val dmmMode by vm.dmmMode.collectAsState()
     val funcGenEnabled by vm.funcGenEnabled.collectAsState()
-    val tiltState by vm.tiltState.collectAsState()
     val cameraJump by vm.cameraJump.collectAsState()
     val pulseTick by vm.powerPulseTick.collectAsState()
 
@@ -86,6 +88,7 @@ fun LabCockpit(
         when {
             showPalette -> showPalette = false
             showSettings -> showSettings = false
+            activeProbeHandle != null -> vm.cancelAttachProbe()
             pendingWirePin != null -> vm.cancelWiring()
             unsaved -> confirmExit = true
             else -> onExit()
@@ -116,13 +119,27 @@ fun LabCockpit(
             scopeTick = scopeTick,
             dmmMode = dmmMode,
             funcGenEnabled = funcGenEnabled,
-            tiltState = tiltState,
+            activeProbeHandle = activeProbeHandle,
+            defaultWireColorHex = defaultWireColorHex,
             cameraJump = cameraJump,
             onCameraJumpConsumed = { vm.consumeCameraJump(it) },
-            onTiltChanged = { vm.updateTilt(it) },
-            onTiltEnd = { vm.snapTiltFlat() },
-            onResetTopView = { vm.resetTopView() },
             onTapEmptyDot = { gx, gy -> vm.tapEmptyDot(gx, gy) },
+            onScopeKnobDelta = { knob, steps ->
+                when (knob) {
+                    ScopeKnob.CH1_POS -> vm.stepScopeOffset(steps * 0.25f, 0)
+                    ScopeKnob.CH2_POS -> vm.stepScopeOffset(steps * 0.25f, 1)
+                    ScopeKnob.CH1_VOLT -> vm.stepScopeVoltDiv(steps, 0)
+                    ScopeKnob.CH2_VOLT -> vm.stepScopeVoltDiv(steps, 1)
+                    ScopeKnob.HORI_POS -> vm.stepScopeHOffset(steps * 0.25f)
+                    ScopeKnob.TIME_DIV -> vm.stepScopeTimeDiv(steps)
+                    ScopeKnob.TRIG_LEVEL -> vm.stepTriggerLevel(steps * 0.25)
+                }
+            },
+            onTapProbeHandle = { handle -> vm.beginAttachProbe(handle.channel, handle.isGroundClip) },
+            onAttachProbeToPin = { handle, pin ->
+                if (handle.isGroundClip) vm.setScopeGroundRef(pin.partId, pin.pin, handle.channel)
+                else vm.setScopeTarget(pin.partId, pin.pin, handle.channel)
+            },
             onInstrumentHit = { hit ->
                 when (hit) {
                     is InstrumentHit.ScopeChannel -> {
@@ -132,6 +149,21 @@ fun LabCockpit(
                             vm.selectScopeChannel(hit.channel)
                         }
                     }
+                    is InstrumentHit.ScopeBncJack -> vm.beginAttachProbe(hit.channel, isGroundClip = false)
+                    is InstrumentHit.ScopeKnobTap -> when (hit.knob) {
+                        ScopeKnob.CH1_VOLT -> vm.stepScopeVoltDiv(1, 0)
+                        ScopeKnob.CH2_VOLT -> vm.stepScopeVoltDiv(1, 1)
+                        ScopeKnob.TIME_DIV -> vm.stepScopeTimeDiv(1)
+                        ScopeKnob.CH1_POS -> vm.stepScopeOffset(0.5f, 0)
+                        ScopeKnob.CH2_POS -> vm.stepScopeOffset(0.5f, 1)
+                        ScopeKnob.HORI_POS -> vm.stepScopeHOffset(0.5f)
+                        ScopeKnob.TRIG_LEVEL -> vm.stepTriggerLevel(0.5)
+                    }
+                    InstrumentHit.ScopeMenuToggle -> vm.toggleScopeMenu()
+                    InstrumentHit.ScopeCursors -> vm.toggleScopeCursors()
+                    InstrumentHit.ScopeMeasure -> vm.toggleScopeMeasure()
+                    InstrumentHit.ScopeDefault -> vm.defaultScopeSetup()
+                    InstrumentHit.ScopeMath -> vm.toggleScopeMath()
                     InstrumentHit.ScopeVoltMinus -> vm.stepScopeVoltDiv(-1)
                     InstrumentHit.ScopeVoltPlus -> vm.stepScopeVoltDiv(1)
                     InstrumentHit.ScopeOffsetMinus -> vm.stepScopeOffset(-0.5f)
@@ -142,9 +174,10 @@ fun LabCockpit(
                     InstrumentHit.ScopeTrigPlus -> vm.stepTriggerLevel(0.5)
                     InstrumentHit.ScopeTrigEdge -> vm.toggleTriggerEdge()
                     InstrumentHit.ScopeTrigMode -> vm.cycleTriggerMode()
+                    InstrumentHit.ScopeTrig50 -> vm.setTriggerTo50Percent()
+                    InstrumentHit.ScopeForce -> vm.forceTrigger()
                     InstrumentHit.ScopeRunStop -> vm.toggleScopeRunStop()
                     InstrumentHit.ScopeSingle -> vm.armScopeSingle()
-                    InstrumentHit.ScopeCursors -> vm.toggleScopeCursors()
                     InstrumentHit.ScopeAuto -> vm.autoScaleScope()
 
                     InstrumentHit.FgenWave -> vm.cycleFuncGenWave()
@@ -159,7 +192,7 @@ fun LabCockpit(
             }
         )
 
-        // Top floating row: left round drawer button + right slim camera jump strip
+        // Top floating row: left round drawer button + right slim top-view jump strip
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -185,10 +218,6 @@ fun LabCockpit(
                     JumpChip("Scope", false) { vm.requestJump(CameraJumpTarget.SCOPE) }
                     JumpChip("Circuit", false) { vm.requestJump(CameraJumpTarget.CIRCUIT) }
                     JumpChip("Fit", false) { vm.requestJump(CameraJumpTarget.FIT) }
-                    JumpChip("3D", tiltState.enabled) { vm.toggle3d() }
-                    if (!tiltState.isFlat) {
-                        JumpChip("Top", false) { vm.resetTopView() }
-                    }
                 }
             }
 
@@ -218,7 +247,23 @@ fun LabCockpit(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (pendingWirePin != null) {
+            val currentProbe = activeProbeHandle
+            if (currentProbe != null) {
+                val label = if (currentProbe.isGroundClip) "CH${currentProbe.channel + 1}\u2212 clip" else "CH${currentProbe.channel + 1}+ tip"
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(WisdomPopupFill)
+                        .border(1.dp, WisdomCyan, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Tap any pin to clip $label", color = WisdomInk, fontSize = 12.sp)
+                    JumpChip("Cancel", true) { vm.cancelAttachProbe() }
+                }
+            } else if (pendingWirePin != null) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
@@ -238,15 +283,20 @@ fun LabCockpit(
             LabInspectorBar(
                 selectedPart = circuit.parts.firstOrNull { it.id == selectedPartId },
                 selectedWireId = selectedWireId,
+                selectedWireColorHex = circuit.wires.firstOrNull { it.id == selectedWireId }?.colorHex,
                 onRotate = { vm.rotateSelected() },
                 onDuplicate = { vm.duplicateSelected() },
                 onDelete = { vm.deleteSelected() },
                 onToggle = { vm.toggleSelectedOrPart(it) },
                 onUpdateParam = { id, k, v -> vm.updateParam(id, k, v) },
                 onUpdateLabel = { id, l -> vm.updateLabel(id, l) },
+                onSetWireColor = { wireId, hex -> vm.setWireColor(wireId, hex) },
                 onScopeThis = { id ->
                     vm.setScopeTarget(id, 0)
                     vm.requestJump(CameraJumpTarget.SCOPE)
+                },
+                onClipGndHere = { id ->
+                    vm.setScopeGroundRef(id, 0)
                 }
             )
 

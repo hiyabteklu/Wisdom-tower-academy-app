@@ -13,7 +13,6 @@ import com.wisdomtower.academy.data.lab.scope.ScopeConfig
 import com.wisdomtower.academy.data.lab.scope.TriggerEdge
 import com.wisdomtower.academy.data.lab.scope.TriggerMode
 import com.wisdomtower.academy.data.lab.sim.Simulator
-import com.wisdomtower.academy.data.lab.view.LabTiltMath
 import com.wisdomtower.academy.ui.lab.LabExperiments
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -93,39 +92,39 @@ class LabMasterTests {
     }
 
     @Test
-    fun tiltMathDeadzoneLimitsSnapAndInverseProjection() {
-        val flat = LabTiltMath.flat(enabled = true)
-        // Inside 15% deadzone: spin must stay 0
-        val centerDrag = LabTiltMath.applyOrbitDrag(flat, 505f, 505f, 20f, -20f, 500f, 500f, 400f)
-        assertEquals(0f, centerDrag.spinDeg, 1e-4f)
-        assertTrue(centerDrag.tiltXDeg != 0f || centerDrag.tiltYDeg != 0f)
-
-        // Bottom-left swipe up turns clockwise (+spin); bottom-right opposite (-spin)
-        val bl = LabTiltMath.applyOrbitDrag(flat, 300f, 700f, 0f, -40f, 500f, 500f, 400f)
-        val br = LabTiltMath.applyOrbitDrag(flat, 700f, 700f, 0f, -40f, 500f, 500f, 400f)
-        assertTrue(bl.spinDeg > 0f)
-        assertTrue(br.spinDeg < 0f)
-
-        // Soft stop limits
-        var extreme = flat
-        repeat(80) {
-            extreme = LabTiltMath.applyOrbitDrag(extreme, 800f, 500f, 50f, 80f, 500f, 500f, 400f)
+    fun deletePartPreservesWiresAtPinJunctions() {
+        var c = LabExperiments.byId("voltage_divider")!!.build()
+        val wiresBefore = c.wires.size
+        c = LabEditorOps.deletePart(c, "R1")
+        assertTrue("R1 must be removed", c.parts.none { it.id == "R1" })
+        assertEquals("Deleting a component must NOT delete surrounding wires", wiresBefore, c.wires.size)
+        // Confirm every wire still points to an existing part/junction anchor
+        val partIds = c.parts.mapTo(HashSet()) { it.id }
+        for (w in c.wires) {
+            assertTrue("Wire from endpoint missing: ${w.from}", w.from.partId in partIds)
+            assertTrue("Wire to endpoint missing: ${w.to}", w.to.partId in partIds)
         }
-        assertTrue(abs(extreme.tiltXDeg) <= LabTiltMath.MAX_TILT_DEG + 1e-3f)
-        assertTrue(abs(extreme.tiltYDeg) <= LabTiltMath.MAX_TILT_DEG + 1e-3f)
-        assertTrue(abs(extreme.spinDeg) <= LabTiltMath.MAX_SPIN_DEG + 1e-3f)
+    }
 
-        // Snap flat within 4 deg
-        val nearFlat = flat.copy(tiltXDeg = 3.5f, tiltYDeg = -2.0f, spinDeg = 3.9f)
-        val snapped = LabTiltMath.snapFlatIfNear(nearFlat)
-        assertTrue(snapped.isFlat)
+    @Test
+    fun wireColorsRoundTripAndBackwardCompatible() {
+        var c = LabCircuit(name = "Color Wire Test")
+        c = LabEditorOps.addPart(c, "dc_source", -4, 0, id = "V1").first
+        c = LabEditorOps.addPart(c, "resistor", 4, 0, id = "R1").first
+        c = LabEditorOps.addWire(c, PinRef("V1", 0), PinRef("R1", 0), id = "W1", colorHex = 0xFFD93B3B)
+        c = LabEditorOps.addWire(c, PinRef("R1", 1), PinRef("V1", 1), id = "W2", colorHex = null)
+        c = LabEditorOps.updateWireColor(c, "W2", 0xFF23282E)
 
-        // Inverse projection round-trip
-        val tilted = flat.copy(tiltXDeg = 18f, tiltYDeg = -14f, spinDeg = 22f)
-        val p = LabTiltMath.project(120f, -85f, tilted, 500f, 500f)
-        val back = LabTiltMath.unproject(p.x, p.y, tilted, 500f, 500f)
-        assertEquals(120f, back.x, 0.5f)
-        assertEquals(-85f, back.y, 0.5f)
+        val decoded = LabJsonCodec.decode(LabJsonCodec.encode(c))
+        assertNotNull(decoded)
+        assertEquals(0xFFD93B3BL, decoded!!.wires.first { it.id == "W1" }.colorHex)
+        assertEquals(0xFF23282EL, decoded.wires.first { it.id == "W2" }.colorHex)
+
+        // Legacy v1 JSON without colorHex stays valid
+        val legacyJson = """{"version":1,"name":"Old","parts":[{"id":"V1","type":"dc_source","x":0,"y":0,"rotation":0,"label":"","params":{"v":5}}],"wires":[{"id":"W1","fromPart":"V1","fromPin":0,"toPart":"V1","toPin":1}]}"""
+        val legacy = LabJsonCodec.decode(legacyJson)
+        assertNotNull(legacy)
+        assertNull(legacy!!.wires.first().colorHex)
     }
 
     @Test
@@ -175,7 +174,15 @@ class LabMasterTests {
     fun all18WorkedExamplesSolveWithoutError() {
         assertEquals(18, LabExperiments.all.size)
         for (exp in LabExperiments.all) {
-            val sim = Simulator(exp.build())
+            val built = exp.build()
+            val partIds = built.parts.mapTo(HashSet()) { it.id }
+            for (preset in exp.defaultProbes) {
+                assertTrue("${exp.id} probe partId missing: ${preset.partId}", preset.partId in partIds)
+                if (preset.refPartId != null) {
+                    assertTrue("${exp.id} probe refPartId missing: ${preset.refPartId}", preset.refPartId in partIds)
+                }
+            }
+            val sim = Simulator(built)
             assertNull("${exp.id} failed validation", sim.lastError)
             assertTrue("${exp.id} failed stepping", sim.step(10))
         }

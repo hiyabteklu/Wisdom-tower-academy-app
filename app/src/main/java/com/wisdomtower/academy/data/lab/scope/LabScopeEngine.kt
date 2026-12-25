@@ -25,6 +25,8 @@ data class ScopeMeasurements(
 data class ScopeChannelConfig(
     val partId: String? = null,
     val pin: Int = 0,
+    val refPartId: String? = null,
+    val refPin: Int = 0,
     val enabled: Boolean = true,
     val voltDiv: Double = 2.0,
     val offsetDiv: Float = 0f
@@ -32,6 +34,7 @@ data class ScopeChannelConfig(
 
 data class ScopeConfig(
     val timeDivSec: Double = 5e-4,
+    val hOffsetDiv: Float = 0f,
     val triggerChannel: Int = 0,
     val triggerLevelV: Double = 0.0,
     val triggerEdge: TriggerEdge = TriggerEdge.RISING,
@@ -40,6 +43,9 @@ data class ScopeConfig(
     val singleArmed: Boolean = false,
     val singleTriggered: Boolean = false,
     val showCursors: Boolean = false,
+    val showMenu: Boolean = true,
+    val showMeasure: Boolean = true,
+    val mathEnabled: Boolean = false,
     val cursorA: Float = 0.25f,
     val cursorB: Float = 0.75f,
     val activeChannel: Int = 0,
@@ -299,9 +305,10 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         t
     }
 
-    /** Compute display window start time according to trigger settings. Returns null if NORMAL/SINGLE waits. */
+    /** Compute display window start time according to trigger settings & H-POS knob. Returns null if NORMAL/SINGLE waits. */
     fun computeWindowStart(config: ScopeConfig): Double? = synchronized(lock) {
         val window = config.windowSec
+        val hShiftSec = (config.hOffsetDiv.toDouble() * config.timeDivSec)
         val latest = latestTimeNoLock()
         if (latest <= 0.0) return@synchronized null
 
@@ -312,7 +319,7 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
             buf.findTriggerTime(config.triggerLevelV, config.triggerEdge, maxOf(trigSearchEnd, latest))
         } else null
 
-        when (config.triggerMode) {
+        val base = when (config.triggerMode) {
             TriggerMode.AUTO -> {
                 if (trigTime != null && (latest - trigTime) >= window * 0.5) {
                     (trigTime - window * 0.2).coerceAtLeast(buf.oldestTime())
@@ -326,6 +333,7 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
                 } else null
             }
         }
+        base?.let { (it - hShiftSec).coerceAtLeast(0.0) }
     }
 
     private fun latestTimeNoLock(): Double {

@@ -66,11 +66,73 @@ object LabEditorOps {
             }
         )
 
-    fun deletePart(circuit: LabCircuit, partId: String): LabCircuit =
-        circuit.copy(
-            parts = circuit.parts.filterNot { it.id == partId },
-            wires = circuit.wires.filterNot { it.from.partId == partId || it.to.partId == partId }
-        )
+    /**
+     * Deletes ONLY the specified component and preserves every wire around it.
+     * Any wire endpoint that sat on a pin of the deleted component is anchored to a
+     * junction dot at that exact pin grid coordinate so jumper wires stay in place
+     * on the board just like pulling a real component out of a breadboard.
+     */
+    fun deletePart(circuit: LabCircuit, partId: String): LabCircuit {
+        val target = circuit.parts.firstOrNull { it.id == partId } ?: return circuit
+        val def = PartCatalog.get(target.type)
+        val hasAttachedWire = circuit.wires.any { it.from.partId == partId || it.to.partId == partId }
+        if (!hasAttachedWire || def == null || target.type == NodeBuilder.JUNCTION_TYPE) {
+            return circuit.copy(parts = circuit.parts.filterNot { it.id == partId })
+        }
+
+        val pinToAnchor = HashMap<Int, PinRef>()
+        val parts = circuit.parts.filterNot { it.id == partId }.toMutableList()
+        val existingIds = parts.mapTo(HashSet()) { it.id }
+
+        fun allocJunctionId(): String {
+            var n = 1
+            while ("J$n" in existingIds) n++
+            val id = "J$n"
+            existingIds.add(id)
+            return id
+        }
+
+        for (w in circuit.wires) {
+            if (w.from.partId == partId && w.from.pin !in pinToAnchor) {
+                val pinDef = def.pins.firstOrNull { it.index == w.from.pin } ?: def.pins.firstOrNull()
+                if (pinDef != null) {
+                    val (gx, gy) = com.wisdomtower.academy.data.lab.model.pinGridPos(target, pinDef)
+                    val existingJ = parts.firstOrNull { it.type == NodeBuilder.JUNCTION_TYPE && it.x == gx && it.y == gy }
+                    if (existingJ != null) {
+                        pinToAnchor[w.from.pin] = PinRef(existingJ.id, 0)
+                    } else {
+                        val jId = allocJunctionId()
+                        val jPart = PartCatalog.createPart(id = jId, type = NodeBuilder.JUNCTION_TYPE, x = gx, y = gy)
+                        parts.add(jPart)
+                        pinToAnchor[w.from.pin] = PinRef(jId, 0)
+                    }
+                }
+            }
+            if (w.to.partId == partId && w.to.pin !in pinToAnchor) {
+                val pinDef = def.pins.firstOrNull { it.index == w.to.pin } ?: def.pins.firstOrNull()
+                if (pinDef != null) {
+                    val (gx, gy) = com.wisdomtower.academy.data.lab.model.pinGridPos(target, pinDef)
+                    val existingJ = parts.firstOrNull { it.type == NodeBuilder.JUNCTION_TYPE && it.x == gx && it.y == gy }
+                    if (existingJ != null) {
+                        pinToAnchor[w.to.pin] = PinRef(existingJ.id, 0)
+                    } else {
+                        val jId = allocJunctionId()
+                        val jPart = PartCatalog.createPart(id = jId, type = NodeBuilder.JUNCTION_TYPE, x = gx, y = gy)
+                        parts.add(jPart)
+                        pinToAnchor[w.to.pin] = PinRef(jId, 0)
+                    }
+                }
+            }
+        }
+
+        val wires = circuit.wires.map { w ->
+            val newFrom = if (w.from.partId == partId) pinToAnchor[w.from.pin] ?: w.from else w.from
+            val newTo = if (w.to.partId == partId) pinToAnchor[w.to.pin] ?: w.to else w.to
+            if (newFrom != w.from || newTo != w.to) w.copy(from = newFrom, to = newTo) else w
+        }.filterNot { it.from == it.to }
+
+        return circuit.copy(parts = parts, wires = wires)
+    }
 
     fun duplicatePart(circuit: LabCircuit, partId: String, offsetX: Int = 2, offsetY: Int = 2): Pair<LabCircuit, LabPart?> {
         val src = circuit.parts.firstOrNull { it.id == partId } ?: return circuit to null
@@ -109,16 +171,21 @@ object LabEditorOps {
         return updateParam(circuit, partId, key, next)
     }
 
-    fun addWire(circuit: LabCircuit, from: PinRef, to: PinRef, id: String? = null): LabCircuit {
+    fun addWire(circuit: LabCircuit, from: PinRef, to: PinRef, id: String? = null, colorHex: Long? = null): LabCircuit {
         if (from == to) return circuit
         val hasFrom = circuit.parts.any { it.id == from.partId }
         val hasTo = circuit.parts.any { it.id == to.partId }
         if (!hasFrom || !hasTo) return circuit
         val dup = circuit.wires.any { (it.from == from && it.to == to) || (it.from == to && it.to == from) }
         if (dup) return circuit
-        val wire = Wire(id ?: nextWireId(circuit), from, to)
+        val wire = Wire(id ?: nextWireId(circuit), from, to, colorHex = colorHex)
         return circuit.copy(wires = circuit.wires + wire)
     }
+
+    fun updateWireColor(circuit: LabCircuit, wireId: String, colorHex: Long?): LabCircuit =
+        circuit.copy(
+            wires = circuit.wires.map { if (it.id == wireId) it.copy(colorHex = colorHex) else it }
+        )
 
     /**
      * Taps an existing wire to split it at a new junction node at ([jx], [jy]) and connects [fromPin] to it.
@@ -134,8 +201,8 @@ object LabEditorOps {
         val (withJ, jPart) = addPart(circuit, NodeBuilder.JUNCTION_TYPE, jx, jy)
         val jRef = PinRef(jPart.id, 0)
         var next = withJ.copy(wires = withJ.wires.filterNot { it.id == wireId })
-        next = addWire(next, wire.from, jRef)
-        next = addWire(next, jRef, wire.to)
+        next = addWire(next, wire.from, jRef, colorHex = wire.colorHex)
+        next = addWire(next, jRef, wire.to, colorHex = wire.colorHex)
         if (connectPin != null) {
             next = addWire(next, connectPin, jRef)
         }

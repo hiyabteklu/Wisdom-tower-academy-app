@@ -62,7 +62,8 @@ data class LabPart(
 data class Wire(
     val id: String,
     val from: PinRef,
-    val to: PinRef
+    val to: PinRef,
+    val colorHex: Long? = null
 )
 
 enum class IntegrationMethod {

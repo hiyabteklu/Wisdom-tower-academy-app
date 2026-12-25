@@ -9,7 +9,9 @@ data class ProbePreset(
     val channel: Int,
     val partId: String,
     val pin: Int = 0,
-    val voltDiv: Double = 2.0
+    val voltDiv: Double = 2.0,
+    val refPartId: String? = "GND1",
+    val refPin: Int = 0
 )
 
 data class LabExperiment(
@@ -181,7 +183,10 @@ object LabExperiments {
             question = "What is the voltage across the inductor just at t = 0+?",
             answer = "The entire supply voltage (10 V), because inductor current starts at 0 A.",
             defaultTimeDivSec = 1e-3,
-            defaultProbes = listOf(ProbePreset(0, "L1", 0, 5.0), ProbePreset(1, "V1", 0, 5.0))
+            defaultProbes = listOf(
+                ProbePreset(0, "L1", 0, 5.0, refPartId = "L1", refPin = 1),
+                ProbePreset(1, "V1", 0, 5.0, refPartId = "V1", refPin = 1)
+            )
         ) {
             var c = LabCircuit(name = "RL Rise", settings = LabSettings(timeStepSec = 2e-5))
             c = LabEditorOps.addPart(c, "dc_source", -7, 0, id = "V1", params = mapOf("v" to 10.0)).first
@@ -336,7 +341,10 @@ object LabExperiments {
             question = "Why must we NOT connect ground to both AC− and DC− simultaneously?",
             answer = "Doing so shorts out one diode of the bridge during the negative half-cycle.",
             defaultTimeDivSec = 5e-3,
-            defaultProbes = listOf(ProbePreset(0, "P1", 0, 5.0))
+            defaultProbes = listOf(
+                ProbePreset(0, "P1", 0, 5.0, refPartId = "BR1", refPin = 3),
+                ProbePreset(1, "V1", 0, 5.0, refPartId = "V1", refPin = 1)
+            )
         ) {
             var c = LabCircuit(name = "Bridge Rectifier", settings = LabSettings(timeStepSec = 2e-5))
             c = LabEditorOps.addPart(c, "ac_source", -7, 0, id = "V1", params = mapOf("amp" to 10.0, "f" to 50.0)).first
@@ -406,7 +414,10 @@ object LabExperiments {
             question = "What resistor value limits a 2 V LED to 10 mA on a 9 V battery?",
             answer = "(9 − 2) / 0.01 = 700 Ω (nearest standard: 680 Ω or 750 Ω).",
             defaultTimeDivSec = 1e-3,
-            defaultProbes = listOf(ProbePreset(0, "D1", 0, 2.0))
+            defaultProbes = listOf(
+                ProbePreset(0, "D1", 0, 2.0, refPartId = "D1", refPin = 1),
+                ProbePreset(1, "R1", 0, 2.0, refPartId = "R1", refPin = 1)
+            )
         ) {
             var c = LabCircuit(name = "LED Resistor")
             c = LabEditorOps.addPart(c, "dc_source", -7, 0, id = "V1", params = mapOf("v" to 5.0)).first
@@ -579,7 +590,10 @@ object LabExperiments {
             question = "With A=1, B=1, Cin=1, what are Sum and Cout?",
             answer = "Sum = 1 and Cout = 1 (binary 11 = decimal 3).",
             defaultTimeDivSec = 1e-3,
-            defaultProbes = listOf(ProbePreset(0, "SUM", 0, 2.0), ProbePreset(1, "COUT", 0, 2.0))
+            defaultProbes = listOf(
+                ProbePreset(0, "SUM", 0, 2.0, refPartId = "GND1", refPin = 0),
+                ProbePreset(1, "COUT", 0, 2.0, refPartId = "GND1", refPin = 0)
+            )
         ) {
             var c = LabCircuit(name = "Full Adder")
             c = LabEditorOps.addPart(c, "logic_in", -7, -2, id = "A", label = "A", params = mapOf("state" to 1.0)).first
@@ -611,7 +625,10 @@ object LabExperiments {
             question = "How many flip-flops are inside a 4-bit binary counter?",
             answer = "Four flip-flops (2⁴ = 16 states, 0000 to 1111).",
             defaultTimeDivSec = 2e-2,
-            defaultProbes = listOf(ProbePreset(0, "CLK", 0, 2.0))
+            defaultProbes = listOf(
+                ProbePreset(0, "CLK", 0, 2.0, refPartId = "GND1", refPin = 0),
+                ProbePreset(1, "U1", 2, 2.0, refPartId = "GND1", refPin = 0)
+            )
         ) {
             var c = LabCircuit(name = "Counter & 7-Segment", settings = LabSettings(timeStepSec = 2e-4))
             c = LabEditorOps.addPart(c, "pulse_source", -11, -1, id = "CLK", params = mapOf("vLow" to 0.0, "vHigh" to 5.0, "f" to 20.0, "duty" to 0.5)).first

@@ -62,6 +62,9 @@ object LabJsonCodec {
             sb.append("\"fromPin\":").append(w.from.pin).append(',')
             sb.append("\"toPart\":").append(quote(w.to.partId)).append(',')
             sb.append("\"toPin\":").append(w.to.pin)
+            if (w.colorHex != null) {
+                sb.append(",\"colorHex\":").append(quote(w.colorHex.toString(16)))
+            }
             sb.append('}')
         }
         sb.append("]}")
@@ -125,7 +128,9 @@ object LabJsonCodec {
                 val fPin = (m["fromPin"] as? Number)?.toInt() ?: continue
                 val tp = m["toPart"] as? String ?: continue
                 val tPin = (m["toPin"] as? Number)?.toInt() ?: continue
-                wires.add(Wire(id, PinRef(fp, fPin), PinRef(tp, tPin)))
+                val cRaw = m["colorHex"] as? String
+                val colorHex = cRaw?.removePrefix("#")?.removePrefix("0x")?.toLongOrNull(16)
+                wires.add(Wire(id, PinRef(fp, fPin), PinRef(tp, tPin), colorHex = colorHex))
             }
 
             LabCircuit(parts = parts, wires = wires, settings = settings, version = version, name = name)
