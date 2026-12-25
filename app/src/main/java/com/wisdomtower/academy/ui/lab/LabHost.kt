@@ -107,12 +107,14 @@ fun LabHost(
     }
     DisposableEffect(lifecycleOwner, user) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                scope.launch {
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> scope.launch {
                     vm.setCanEdit(
                         ContentAccess.ownsAnyEce(AuthStateManager.currentUser.value != null)
                     )
                 }
+                Lifecycle.Event.ON_PAUSE -> vm.pause()
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
