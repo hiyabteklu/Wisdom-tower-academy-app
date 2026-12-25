@@ -168,6 +168,32 @@ class LabViewModel : ViewModel() {
     private val _powerPulseTick = MutableStateFlow(0)
     val powerPulseTick: StateFlow<Int> = _powerPulseTick.asStateFlow()
 
+    /** Editing requires any ECE package (Year 1-5). Default false until verified by LabActivity. */
+    private val _canEdit = MutableStateFlow(false)
+    val canEdit: StateFlow<Boolean> = _canEdit.asStateFlow()
+
+    /** One-shot locked-edit event consumed by LabActivity to show the ECE enrollment message. */
+    private val _editLocked = MutableStateFlow(false)
+    val editLocked: StateFlow<Boolean> = _editLocked.asStateFlow()
+
+    fun setCanEdit(allowed: Boolean) {
+        _canEdit.value = allowed
+    }
+
+    fun requestEditLocked() {
+        _editLocked.value = true
+    }
+
+    fun consumeEditLocked() {
+        _editLocked.value = false
+    }
+
+    private fun requireEdit(): Boolean {
+        if (_canEdit.value) return true
+        _editLocked.value = true
+        return false
+    }
+
     init {
         applyExperimentPresets(LabExperiments.all[0])
         rebuildSimulator(resetScope = true, carryState = false)
@@ -368,6 +394,7 @@ class LabViewModel : ViewModel() {
     }
 
     fun addPart(type: String, gridX: Int, gridY: Int) {
+        if (!requireEdit()) return
         val (next, added) = LabEditorOps.addPart(_circuit.value, type, gridX, gridY)
         commitEdit(next)
         _selectedPartId.value = added.id
@@ -377,6 +404,7 @@ class LabViewModel : ViewModel() {
     }
 
     fun movePart(partId: String, newX: Int, newY: Int, recordUndo: Boolean = false) {
+        if (!requireEdit()) return
         val next = LabEditorOps.movePart(_circuit.value, partId, newX, newY)
         if (next == _circuit.value) return
         if (recordUndo) undoStack.push(_circuit.value)
@@ -389,6 +417,7 @@ class LabViewModel : ViewModel() {
     }
 
     fun beginDragSnapshot() {
+        if (!requireEdit()) return
         dragWasRunning = _running.value
         if (dragWasRunning) pause()
         undoStack.push(_circuit.value)
@@ -404,11 +433,13 @@ class LabViewModel : ViewModel() {
     }
 
     fun rotateSelected() {
+        if (!requireEdit()) return
         val id = _selectedPartId.value ?: return
         commitEdit(LabEditorOps.rotatePart(_circuit.value, id, 90))
     }
 
     fun duplicateSelected() {
+        if (!requireEdit()) return
         val id = _selectedPartId.value ?: return
         val (next, copy) = LabEditorOps.duplicatePart(_circuit.value, id)
         if (copy != null) {
@@ -419,6 +450,7 @@ class LabViewModel : ViewModel() {
 
     /** Deletes ONLY the selected component (wires remain anchored at their pin dots) or selected wire. */
     fun deleteSelected() {
+        if (!requireEdit()) return
         val partId = _selectedPartId.value
         val wireId = _selectedWireId.value
         when {
@@ -459,6 +491,7 @@ class LabViewModel : ViewModel() {
     }
 
     fun setWireColor(wireId: String, colorHex: Long?) {
+        if (!requireEdit()) return
         _defaultWireColorHex.value = colorHex
         commitEdit(LabEditorOps.updateWireColor(_circuit.value, wireId, colorHex), carryState = true)
     }
@@ -468,18 +501,22 @@ class LabViewModel : ViewModel() {
     }
 
     fun toggleSelectedOrPart(partId: String) {
+        if (!requireEdit()) return
         commitEdit(LabEditorOps.togglePart(_circuit.value, partId), carryState = true)
     }
 
     fun updateParam(partId: String, key: String, value: Double) {
+        if (!requireEdit()) return
         commitEdit(LabEditorOps.updateParam(_circuit.value, partId, key, value), carryState = true)
     }
 
     fun updateLabel(partId: String, label: String) {
+        if (!requireEdit()) return
         commitEdit(LabEditorOps.updateLabel(_circuit.value, partId, label), carryState = true)
     }
 
     fun renameCircuit(name: String) {
+        if (!requireEdit()) return
         commitEdit(LabEditorOps.renameCircuit(_circuit.value, name), carryState = true)
     }
 
@@ -518,6 +555,7 @@ class LabViewModel : ViewModel() {
             _activeProbeHandle.value = null
             return
         }
+        if (!requireEdit()) return
 
         val start = _pendingWirePin.value
         if (start == null) {
@@ -546,12 +584,14 @@ class LabViewModel : ViewModel() {
                 _selectedWireId.value = null
                 return
             }
+            if (!requireEdit()) return
             val (next, jPart) = LabEditorOps.addJunctionAt(_circuit.value, gridX, gridY, null)
             commitEdit(next)
             _pendingWirePin.value = PinRef(jPart.id, 0)
             wiringJunctions.clear()
             wiringJunctions.add(jPart.id)
         } else {
+            if (!requireEdit()) return
             val curPart = _circuit.value.parts.firstOrNull { it.id == start.partId }
             if (curPart != null && curPart.type == NodeBuilder.JUNCTION_TYPE && curPart.x == gridX && curPart.y == gridY) {
                 finishWiring()
@@ -571,6 +611,7 @@ class LabViewModel : ViewModel() {
     fun tapWire(wireId: String, gridX: Int, gridY: Int) {
         val pending = _pendingWirePin.value
         if (pending != null) {
+            if (!requireEdit()) return
             val (next, jPart) = LabEditorOps.addJunctionOnWire(_circuit.value, wireId, gridX, gridY, pending)
             if (jPart != null) commitEdit(next)
             finishWiring()
@@ -581,6 +622,7 @@ class LabViewModel : ViewModel() {
 
     /** Undo one dot/point while wiring, or fall back to full undo stack. */
     fun undoWiringPointOrEdit() {
+        if (!requireEdit()) return
         if (_pendingWirePin.value != null) {
             if (wiringJunctions.isNotEmpty()) {
                 val lastJ = wiringJunctions.removeAt(wiringJunctions.lastIndex)
@@ -614,6 +656,7 @@ class LabViewModel : ViewModel() {
     }
 
     fun undo() {
+        if (!requireEdit()) return
         val prev = undoStack.undo(_circuit.value) ?: return
         _circuit.value = prev
         _unsaved.value = true
@@ -625,6 +668,7 @@ class LabViewModel : ViewModel() {
     }
 
     fun redo() {
+        if (!requireEdit()) return
         val next = undoStack.redo(_circuit.value) ?: return
         _circuit.value = next
         _unsaved.value = true
@@ -947,6 +991,7 @@ class LabViewModel : ViewModel() {
     }
 
     fun toggleFuncGenEnabled() {
+        if (!requireEdit()) return
         _funcGenEnabled.value = !_funcGenEnabled.value
         val src = activeFuncGenPart() ?: return
         val key = if (src.type == "pulse_source") "vHigh" else "amp"
@@ -959,6 +1004,7 @@ class LabViewModel : ViewModel() {
     }
 
     fun cycleFuncGenWave() {
+        if (!requireEdit()) return
         val src = activeFuncGenPart() ?: return
         val idx = FuncGenWave.entries.indexOfFirst { it.partType == src.type }.coerceAtLeast(0)
         val nextWave = FuncGenWave.entries[(idx + 1) % FuncGenWave.entries.size]
@@ -975,12 +1021,14 @@ class LabViewModel : ViewModel() {
     }
 
     fun stepFuncGenFreq(factor: Double) {
+        if (!requireEdit()) return
         val src = activeFuncGenPart() ?: return
         val cur = src.param("f", 1000.0)
         updateParam(src.id, "f", (cur * factor).coerceIn(1.0, 1e6))
     }
 
     fun stepFuncGenAmp(delta: Double) {
+        if (!requireEdit()) return
         val src = activeFuncGenPart() ?: return
         val key = if (src.type == "pulse_source") "vHigh" else "amp"
         updateParam(src.id, key, (src.param(key, 5.0) + delta).coerceIn(0.1, 100.0))

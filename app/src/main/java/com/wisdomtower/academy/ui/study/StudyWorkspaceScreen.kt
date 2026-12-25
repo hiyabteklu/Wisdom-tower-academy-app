@@ -42,7 +42,13 @@ import com.wisdomtower.academy.data.content.LearningContentRepository
 import com.wisdomtower.academy.data.content.LearningResource
 import com.wisdomtower.academy.data.content.PackagePrices
 import com.wisdomtower.academy.data.content.PaidCheckout
+import com.wisdomtower.academy.data.games.GameHubSubject
+import com.wisdomtower.academy.data.games.GameSetsRepository
+import com.wisdomtower.academy.data.games.GameSetsResult
+import com.wisdomtower.academy.ui.games.GamePreviewCard
+import com.wisdomtower.academy.ui.games.GameTabScreen
 import com.wisdomtower.academy.ui.packages.NATIVE_LEARNING_HUBS
+import com.wisdomtower.academy.ui.packages.NativeLearningHub
 import com.wisdomtower.academy.ui.packages.OpenCard
 import com.wisdomtower.academy.ui.packages.openGrid
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
@@ -63,12 +69,26 @@ internal fun hubsForScope(contentScope: String?) =
     if (isCocScope(contentScope)) NATIVE_LEARNING_HUBS.filter { it.id in COC_HUB_IDS }
     else NATIVE_LEARNING_HUBS
 
+internal fun isGameEligibleScope(contentScope: String?): Boolean =
+    contentScope != null && (
+        contentScope.startsWith("freshman/") ||
+            contentScope.startsWith("grade/") ||
+            contentScope.startsWith("remedial/") ||
+            contentScope.startsWith("ece/")
+        )
+
+private sealed interface WorkspaceGridEntry {
+    data class Hub(val hub: NativeLearningHub) : WorkspaceGridEntry
+    data class GameCard(val game: String) : WorkspaceGridEntry
+}
+
 private sealed interface WorkspaceView {
     data class HubList(val hubId: String) : WorkspaceView
     data class Pdf(val item: LearningResource, val hubId: String) : WorkspaceView
     data class Note(val item: LearningResource) : WorkspaceView
     data class Cards(val item: LearningResource) : WorkspaceView
     data class Quiz(val item: LearningResource, val isExam: Boolean, val hubId: String) : WorkspaceView
+    data class Game(val game: String) : WorkspaceView
 }
 
 private data class GateMessage(val gate: HubGate, val hubName: String)
@@ -210,6 +230,8 @@ fun StudyWorkspaceScreen(
 
     val context = LocalContext.current
     var hubCounts by remember(contentScope) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var gameCounts by remember(contentScope) { mutableStateOf<Pair<Int, Int>?>(null) }
+    val showGameCards = remember(contentScope) { isGameEligibleScope(contentScope) }
     // P1b: saved counts first (drawn at once), then the server in the background; change only when different.
     LaunchedEffect(contentScope) {
         if (contentScope != null) {
@@ -219,6 +241,20 @@ fun StudyWorkspaceScreen(
             // An empty answer (failed read, nothing saved) never wipes counts that are already on the cards.
             if (fresh.isNotEmpty() && fresh != hubCounts) hubCounts = fresh
             else if (fresh.isEmpty() && hubCounts.isEmpty()) hubCounts = fresh
+        }
+    }
+    LaunchedEffect(contentScope, showGameCards) {
+        if (showGameCards && contentScope != null) {
+            when (val result = GameSetsRepository.chapters(context, contentScope)) {
+                is GameSetsResult.Success -> {
+                    val defense = result.value.count { it.hasDefense }
+                    val match = result.value.count { it.hasMatch }
+                    gameCounts = defense to match
+                }
+                is GameSetsResult.Failure -> {
+                    if (gameCounts == null) gameCounts = 0 to 0
+                }
+            }
         }
     }
 
@@ -406,6 +442,14 @@ fun StudyWorkspaceScreen(
                 onBack = { view = WorkspaceView.HubList(shown.hubId) },
                 modifier = modifier
             )
+
+            is WorkspaceView.Game -> GameTabScreen(
+                packageList = emptyList(),
+                onSelectPackage = {},
+                modifier = modifier,
+                fixedSubject = GameHubSubject(title, contentScope),
+                fixedGame = shown.game
+            )
         }
     }
 
@@ -470,47 +514,72 @@ fun StudyWorkspaceScreen(
                     }
                 }
                 val hubs = hubsForScope(contentScope)
-                openGrid("hubs", hubs) { hub ->
-                    val count = hubCounts[hub.id]
-                    val subtitle = when {
-                        count == null || count <= 0 -> null
-                        hub.id == "books" -> "$count ${if (count == 1) "book" else "books"}"
-                        hub.id == "short-notes" -> "$count ${if (count == 1) "note" else "notes"}"
-                        hub.id == "flashcards" -> "$count ${if (count == 1) "deck" else "decks"}"
-                        hub.id == "question-banks" -> "$count ${if (count == 1) "bank" else "banks"}"
-                        hub.id == "exams" -> "$count ${if (count == 1) "exam" else "exams"}"
-                        hub.id == "life-savers" -> "$count ${if (count == 1) "item" else "items"}"
-                        else -> "$count items"
+                val gridEntries = buildList<WorkspaceGridEntry> {
+                    hubs.forEach { add(WorkspaceGridEntry.Hub(it)) }
+                    if (showGameCards) {
+                        add(WorkspaceGridEntry.GameCard(GameSetsRepository.GAME_DEFENSE))
+                        add(WorkspaceGridEntry.GameCard(GameSetsRepository.GAME_MATCH))
                     }
-                    OpenCard(
-                        title = hub.name,
-                        image = hub.assetImage,
-                        subtitle = subtitle,
-                        onClick = {
-                            if (isComingSoonPackage) {
-                                gateMessage = GateMessage(HubGate.ComingSoon, hub.name)
-                            } else {
-                                val gate = if (entranceUrl == null) locks.hubGate(hub.id) else HubGate.Open
-                                when (gate) {
-                                    HubGate.ComingSoon, HubGate.PackageRequired ->
-                                        gateMessage = GateMessage(gate, hub.name)
-                                    HubGate.Open -> {
-                                        if (contentScope != null && hub.id in NATIVE_HUB_IDS) {
-                                            view = WorkspaceView.HubList(hub.id)
-                                        } else if (isEcePackagePath(basePath)) {
-                                            // ECE-FIX-A3: never the website for ECE; say there is no content yet.
-                                            noContentHub = hub.name
-                                        } else {
-                                            onOpenHub(hub.id, entranceUrl ?: safeHubUrl(basePath, hub.id))
+                }
+                openGrid("hubs", gridEntries) { entry ->
+                    when (entry) {
+                        is WorkspaceGridEntry.Hub -> {
+                            val hub = entry.hub
+                            val count = hubCounts[hub.id]
+                            val subtitle = when {
+                                count == null || count <= 0 -> null
+                                hub.id == "books" -> "$count ${if (count == 1) "book" else "books"}"
+                                hub.id == "short-notes" -> "$count ${if (count == 1) "note" else "notes"}"
+                                hub.id == "flashcards" -> "$count ${if (count == 1) "deck" else "decks"}"
+                                hub.id == "question-banks" -> "$count ${if (count == 1) "bank" else "banks"}"
+                                hub.id == "exams" -> "$count ${if (count == 1) "exam" else "exams"}"
+                                hub.id == "life-savers" -> "$count ${if (count == 1) "item" else "items"}"
+                                else -> "$count items"
+                            }
+                            OpenCard(
+                                title = hub.name,
+                                image = hub.assetImage,
+                                subtitle = subtitle,
+                                onClick = {
+                                    if (isComingSoonPackage) {
+                                        gateMessage = GateMessage(HubGate.ComingSoon, hub.name)
+                                    } else {
+                                        val gate = if (entranceUrl == null) locks.hubGate(hub.id) else HubGate.Open
+                                        when (gate) {
+                                            HubGate.ComingSoon, HubGate.PackageRequired ->
+                                                gateMessage = GateMessage(gate, hub.name)
+                                            HubGate.Open -> {
+                                                if (contentScope != null && hub.id in NATIVE_HUB_IDS) {
+                                                    view = WorkspaceView.HubList(hub.id)
+                                                } else if (isEcePackagePath(basePath)) {
+                                                    // ECE-FIX-A3: never the website for ECE; say there is no content yet.
+                                                    noContentHub = hub.name
+                                                } else {
+                                                    onOpenHub(hub.id, entranceUrl ?: safeHubUrl(basePath, hub.id))
+                                                }
+                                            }
+                                        }
+                                        if (entranceUrl == null) {
+                                            uiScope.launch { locks = ContentAccess.resolveLocks(basePath, loggedIn) }
                                         }
                                     }
                                 }
-                                if (entranceUrl == null) {
-                                    uiScope.launch { locks = ContentAccess.resolveLocks(basePath, loggedIn) }
-                                }
-                            }
+                            )
                         }
-                    )
+                        is WorkspaceGridEntry.GameCard -> {
+                            val chapterCount = when (entry.game) {
+                                GameSetsRepository.GAME_DEFENSE -> gameCounts?.first
+                                else -> gameCounts?.second
+                            }
+                            GamePreviewCard(
+                                game = entry.game,
+                                chapterCount = chapterCount,
+                                onClick = {
+                                    view = WorkspaceView.Game(entry.game)
+                                }
+                            )
+                        }
+                    }
                 }
                 item(key = "bottom_space") { Spacer(modifier = Modifier.height(32.dp)) }
             }

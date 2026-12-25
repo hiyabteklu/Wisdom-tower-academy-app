@@ -57,6 +57,7 @@ import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 fun LabCockpit(
     vm: LabViewModel,
     onExit: () -> Unit,
+    onOpenLibrary: () -> Unit = onExit,
     onMore: () -> Unit,
     onOpenManuals: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -206,7 +207,7 @@ fun LabCockpit(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                RoundButton("\u2630", "Components") { showPalette = true }
+                RoundButton("\u2630", "Library") { onOpenLibrary() }
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))

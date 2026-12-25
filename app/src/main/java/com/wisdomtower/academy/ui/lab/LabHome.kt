@@ -64,6 +64,7 @@ fun LabHome(
 ) {
     val context = LocalContext.current
     val unsaved by vm.unsaved.collectAsState()
+    val canEdit by vm.canEdit.collectAsState()
     val circuit by vm.circuit.collectAsState()
     val palette = currentLabPalette()
 
@@ -179,7 +180,11 @@ fun LabHome(
                 2 -> {
                     item {
                         InfoCard("+ New circuit", "Start with an empty board and live instruments.") {
-                            open(LabCircuit(name = "Untitled circuit"), null)
+                            if (!canEdit) {
+                                vm.requestEditLocked()
+                            } else {
+                                open(LabCircuit(name = "Untitled circuit"), null)
+                            }
                         }
                     }
                     if (unsaved) {
@@ -211,16 +216,30 @@ fun LabHome(
                                         }
                                     }
                                     Action("Copy") {
-                                        load()?.let {
-                                            LabStore.save(context, it.copy(name = it.name + " copy"), null)
-                                            refresh++
+                                        if (!canEdit) {
+                                            vm.requestEditLocked()
+                                        } else {
+                                            load()?.let {
+                                                LabStore.save(context, it.copy(name = it.name + " copy"), null)
+                                                refresh++
+                                            }
                                         }
                                     }
                                     Action("Rename") {
-                                        newName = entry.name
-                                        renaming = entry.fileName
+                                        if (!canEdit) {
+                                            vm.requestEditLocked()
+                                        } else {
+                                            newName = entry.name
+                                            renaming = entry.fileName
+                                        }
                                     }
-                                    Action("Delete") { deleting = entry.fileName }
+                                    Action("Delete") {
+                                        if (!canEdit) {
+                                            vm.requestEditLocked()
+                                        } else {
+                                            deleting = entry.fileName
+                                        }
+                                    }
                                 }
                             }
                         }

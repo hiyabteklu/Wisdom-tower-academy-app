@@ -19,15 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.Intent
 import com.wisdomtower.academy.data.auth.AcademicLevels
 import com.wisdomtower.academy.data.auth.AuthStateManager
-import com.wisdomtower.academy.data.content.ContentAccess
 import com.wisdomtower.academy.data.content.HubGate
 import com.wisdomtower.academy.data.content.PackagePrices
 import com.wisdomtower.academy.data.games.GameAccess
+import com.wisdomtower.academy.data.games.GameHubSubject
 import com.wisdomtower.academy.data.games.GameLevel
-import com.wisdomtower.academy.ui.lab.LabActivity
 import com.wisdomtower.academy.data.games.GameLevelPrefs
 import com.wisdomtower.academy.data.games.GameResultsRepository
 import com.wisdomtower.academy.data.games.GameSetData
@@ -72,29 +70,17 @@ import kotlinx.coroutines.launch
 fun GameTabScreen(
     packageList: List<NativePackage>,
     onSelectPackage: (NativePackage) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fixedSubject: GameHubSubject? = null,
+    fixedGame: String? = null
 ) {
+    @Suppress("UNUSED_PARAMETER")
+    val unusedPackages = packageList
     @Suppress("UNUSED_PARAMETER")
     val unusedSelect = onSelectPackage
 
     val profile by AuthStateManager.currentProfile.collectAsState()
-    val currentUser by AuthStateManager.currentUser.collectAsState()
-    val signedIn = currentUser != null
-    val enrolledPackages = remember(packageList, profile?.educationLevel) {
-        enrolledGamePackages(profile?.educationLevel, packageList)
-    }
-    val comingSoon = !AcademicLevels.hasGames(profile?.educationLevel)
-    val eceYearForOffer = remember(enrolledPackages) {
-        val re = Regex("^ece-y([1-5])-sem-[12]$")
-        enrolledPackages.firstNotNullOfOrNull { re.find(it.id)?.groupValues?.get(1)?.toIntOrNull() }
-    }
-    val labOfferScope = remember(eceYearForOffer) {
-        when (eceYearForOffer) {
-            3 -> "ece/sem-1"
-            1, 2, 4, 5 -> "ece/y${eceYearForOffer}-sem-1"
-            else -> null
-        }
-    }
+    val comingSoon = fixedSubject == null && !AcademicLevels.hasGames(profile?.educationLevel)
 
     var pendingMatch by remember { mutableStateOf<GameSetData?>(null) }
     var activeMatch by remember { mutableStateOf<GameSetData?>(null) }
@@ -106,20 +92,67 @@ fun GameTabScreen(
     var gameScope by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    // Subject path of a locked chapter or Virtual Lab the student tapped: shows the purchase screen of its package.
+    // Subject path of a locked chapter the student tapped: shows the purchase screen of its package.
     var purchaseScope by remember { mutableStateOf<String?>(null) }
-    var labAllowed by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) { GameLaunch.kind = null }
     // Send results that were waiting from an offline game (does nothing when signed out or nothing waits).
     LaunchedEffect(Unit) { GameResultsRepository.flushPending(context) }
     // Dashboard prices, needed by the purchase screen.
     LaunchedEffect(Unit) { PackagePrices.refresh() }
-    // Re-check ECE Virtual Lab ownership whenever sign-in changes or a purchase dialog closes.
-    LaunchedEffect(signedIn, purchaseScope) {
-        labAllowed = ContentAccess.ownsAnyEce(signedIn)
+
+    val onLocked: (HubGate, String) -> Unit = { gate, lockedScope ->
+        if (gate == HubGate.PackageRequired) purchaseScope = lockedScope
+        else error = GameAccess.message(gate)
+    }
+
+    val onPlay: (String, String, Int) -> Unit = { game, scopePath, chapter ->
+        if (game != GameSetsRepository.GAME_MATCH && game != GameSetsRepository.GAME_DEFENSE) {
+            error = "Unknown game."
+        } else {
+            loading = true
+            error = null
+            gameScope = scopePath
+            scope.launch {
+                // Authoritative ownership check: nothing is loaded for a chapter that is not open.
+                val gate = GameAccess.gate(scopePath, chapter)
+                if (gate != HubGate.Open) {
+                    if (gate == HubGate.PackageRequired) purchaseScope = scopePath
+                    else error = GameAccess.message(gate)
+                    loading = false
+                    return@launch
+                }
+                when (val result = GameSetsRepository.loadSet(
+                    context, scopePath, chapter, game
+                )) {
+                    is GameSetsResult.Success -> {
+                        val set = result.value
+                        when (game) {
+                            GameSetsRepository.GAME_MATCH -> {
+                                if (set == null || set.matchPairs.isEmpty()) {
+                                    error = "No Match set for this chapter yet."
+                                } else {
+                                    pendingMatch = set
+                                }
+                            }
+                            GameSetsRepository.GAME_DEFENSE -> {
+                                if (set == null || set.defenseItems.isEmpty()) {
+                                    error = "No Defense set for this chapter yet."
+                                } else {
+                                    pendingDefense = set
+                                }
+                            }
+                        }
+                        loading = false
+                    }
+                    is GameSetsResult.Failure -> {
+                        error = result.message
+                        loading = false
+                    }
+                }
+            }
+        }
     }
 
     BackHandler(
@@ -231,75 +264,24 @@ fun GameTabScreen(
                         .padding(24.dp)
                 )
             }
+            fixedSubject != null -> {
+                AtmosphereBackground(modifier = Modifier.fillMaxSize())
+                ChapterStep(
+                    subject = fixedSubject,
+                    onPlay = onPlay,
+                    onLocked = onLocked,
+                    onlyGame = fixedGame
+                )
+            }
             else -> {
-                GameHubScreen(
-                    packageList = enrolledPackages,
-                    modifier = Modifier.fillMaxSize(),
-                    labLocked = !labAllowed,
-                    onOpenLab = {
-                        scope.launch {
-                            val allowed = ContentAccess.ownsAnyEce(AuthStateManager.currentUser.value != null)
-                            labAllowed = allowed
-                            if (allowed) {
-                                context.startActivity(Intent(context, LabActivity::class.java))
-                            } else if (labOfferScope != null) {
-                                purchaseScope = labOfferScope
-                            } else {
-                                error = GameAccess.message(HubGate.PackageRequired)
-                            }
-                        }
-                    },
-                    onLocked = { gate, lockedScope ->
-                        if (gate == HubGate.PackageRequired) purchaseScope = lockedScope
-                        else error = GameAccess.message(gate)
-                    },
-                    onPlay = { game, scopePath, chapter ->
-                        if (game != GameSetsRepository.GAME_MATCH && game != GameSetsRepository.GAME_DEFENSE) {
-                            error = "Unknown game."
-                            return@GameHubScreen
-                        }
-                        loading = true
-                        error = null
-                        gameScope = scopePath
-                        scope.launch {
-                            // Authoritative ownership check: nothing is loaded for a chapter that is not open.
-                            val gate = GameAccess.gate(scopePath, chapter)
-                            if (gate != HubGate.Open) {
-                                if (gate == HubGate.PackageRequired) purchaseScope = scopePath
-                                else error = GameAccess.message(gate)
-                                loading = false
-                                return@launch
-                            }
-                            when (val result = GameSetsRepository.loadSet(
-                                context, scopePath, chapter, game
-                            )) {
-                                is GameSetsResult.Success -> {
-                                    val set = result.value
-                                    when (game) {
-                                        GameSetsRepository.GAME_MATCH -> {
-                                            if (set == null || set.matchPairs.isEmpty()) {
-                                                error = "No Match set for this chapter yet."
-                                            } else {
-                                                pendingMatch = set
-                                            }
-                                        }
-                                        GameSetsRepository.GAME_DEFENSE -> {
-                                            if (set == null || set.defenseItems.isEmpty()) {
-                                                error = "No Defense set for this chapter yet."
-                                            } else {
-                                                pendingDefense = set
-                                            }
-                                        }
-                                    }
-                                    loading = false
-                                }
-                                is GameSetsResult.Failure -> {
-                                    error = result.message
-                                    loading = false
-                                }
-                            }
-                        }
-                    }
+                AtmosphereBackground(modifier = Modifier.fillMaxSize())
+                Text(
+                    text = "Open a course to play games.",
+                    color = WisdomMuted,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp)
                 )
             }
         }
@@ -323,8 +305,4 @@ fun GameTabScreen(
             }
         }
     }
-}
-
-object GameLaunch {
-    var kind by mutableStateOf<String?>(null)
 }

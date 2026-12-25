@@ -92,6 +92,7 @@ fun LabScreen(
     val canRedo by vm.canRedo.collectAsState()
     val scopeState by vm.scopeState.collectAsState()
     val pulseTick by vm.powerPulseTick.collectAsState()
+    val canEdit by vm.canEdit.collectAsState()
 
     var centerGridX by remember { mutableIntStateOf(0) }
     var centerGridY by remember { mutableIntStateOf(0) }
@@ -254,7 +255,10 @@ fun LabScreen(
                 }
                 ToolButton("Labs") { showExperiments = true }
                 ToolButton("Files") { showFiles = true }
-                ToolButton("Import") { importLauncher.launch(arrayOf("application/json", "text/plain")) }
+                ToolButton("Import") {
+                    if (!canEdit) vm.requestEditLocked()
+                    else importLauncher.launch(arrayOf("application/json", "text/plain"))
+                }
                 ToolButton("PNG") { exportBoardImage(Bitmap.CompressFormat.PNG, "png", "image/png") }
                 ToolButton("JPG") { exportBoardImage(Bitmap.CompressFormat.JPEG, "jpg", "image/jpeg") }
                 ToolButton("PDF") { exportBoardPdf() }
@@ -376,6 +380,8 @@ fun LabScreen(
             FilesSheet(
                 currentCircuit = circuit,
                 currentFileName = currentFileName,
+                canEdit = canEdit,
+                onEditLocked = { vm.requestEditLocked() },
                 onSaved = { f, name -> vm.markSaved(f, name) },
                 onOpen = { loaded, f ->
                     guardUnsaved {
@@ -384,9 +390,13 @@ fun LabScreen(
                     }
                 },
                 onNewBlank = {
-                    guardUnsaved {
-                        vm.loadCircuit(LabCircuit(name = "Untitled circuit"), null)
-                        showFiles = false
+                    if (!canEdit) {
+                        vm.requestEditLocked()
+                    } else {
+                        guardUnsaved {
+                            vm.loadCircuit(LabCircuit(name = "Untitled circuit"), null)
+                            showFiles = false
+                        }
                     }
                 },
                 onClose = { showFiles = false }
@@ -489,6 +499,8 @@ private fun ExperimentsSheet(
 private fun FilesSheet(
     currentCircuit: LabCircuit,
     currentFileName: String?,
+    canEdit: Boolean,
+    onEditLocked: () -> Unit,
     onSaved: (fileName: String, name: String) -> Unit,
     onOpen: (LabCircuit, String) -> Unit,
     onNewBlank: () -> Unit,
@@ -515,7 +527,9 @@ private fun FilesSheet(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Saved Circuits", color = WisdomInk, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToolButton("New") { onNewBlank() }
+                    ToolButton("New") {
+                        if (!canEdit) onEditLocked() else onNewBlank()
+                    }
                     ToolButton("Close", accent = true, onClick = onClose)
                 }
             }
@@ -529,10 +543,14 @@ private fun FilesSheet(
                     modifier = Modifier.weight(1f)
                 )
                 ToolButton("Save", accent = true) {
-                    val clean = saveName.trim().ifEmpty { "Untitled circuit" }
-                    val fileName = LabStore.save(context, currentCircuit.copy(name = clean), currentFileName)
-                    onSaved(fileName, clean)
-                    refreshKey++
+                    if (!canEdit) {
+                        onEditLocked()
+                    } else {
+                        val clean = saveName.trim().ifEmpty { "Untitled circuit" }
+                        val fileName = LabStore.save(context, currentCircuit.copy(name = clean), currentFileName)
+                        onSaved(fileName, clean)
+                        refreshKey++
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -565,15 +583,23 @@ private fun FilesSheet(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 ToolButton("Rename") {
-                                    val clean = saveName.trim()
-                                    if (clean.isNotEmpty()) {
-                                        LabStore.rename(context, entry.fileName, clean)
-                                        refreshKey++
+                                    if (!canEdit) {
+                                        onEditLocked()
+                                    } else {
+                                        val clean = saveName.trim()
+                                        if (clean.isNotEmpty()) {
+                                            LabStore.rename(context, entry.fileName, clean)
+                                            refreshKey++
+                                        }
                                     }
                                 }
                                 ToolButton("Del") {
-                                    LabStore.delete(context, entry.fileName)
-                                    refreshKey++
+                                    if (!canEdit) {
+                                        onEditLocked()
+                                    } else {
+                                        LabStore.delete(context, entry.fileName)
+                                        refreshKey++
+                                    }
                                 }
                             }
                         }

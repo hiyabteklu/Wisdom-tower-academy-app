@@ -183,7 +183,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -1039,7 +1039,7 @@ class MainActivity : ComponentActivity() {
 sealed class BottomNavItem(val title: String, val icon: ImageVector, val url: String) {
     object Home : BottomNavItem("Home", Icons.Filled.Home, "https://www.wisdom-tower-academy.live/")
     object Learning : BottomNavItem("Learning", Icons.AutoMirrored.Filled.MenuBook, "https://www.wisdom-tower-academy.live/learning")
-    object Packages : BottomNavItem("Game", Icons.Filled.SportsEsports, "https://www.wisdom-tower-academy.live/packages")
+    object Packages : BottomNavItem("Lab", Icons.Filled.Science, "https://www.wisdom-tower-academy.live/packages")
     object Account : BottomNavItem("Profile", Icons.Filled.Person, "https://www.wisdom-tower-academy.live/account")
     object Settings : BottomNavItem("Settings", Icons.Filled.Settings, "https://www.wisdom-tower-academy.live/settings")
 }
@@ -1186,15 +1186,15 @@ fun MainScreen(
 
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedPackage by remember { mutableStateOf<NativePackage?>(null) }
-    // TAB-HIGHLIGHT-2026-10-23: the tab a package page was opened from (0 Home, 1 Learning, 2 Game)
-    var packageOriginTab by remember { mutableIntStateOf(2) }
+    // TAB-HIGHLIGHT-2026-10-23: the tab a package page was opened from (0 Home, 1 Learning; tab 2 launches Lab)
+    var packageOriginTab by remember { mutableIntStateOf(0) }
     fun markPackageOrigin() {
-        if (selectedPackage == null || selectedIndex != 2) packageOriginTab = selectedIndex
+        if (selectedPackage == null && selectedIndex != 2) packageOriginTab = selectedIndex
     }
     fun leavePackage() {
         selectedPackage = null
-        selectedIndex = packageOriginTab
-        packageOriginTab = 2
+        selectedIndex = if (packageOriginTab == 2) 0 else packageOriginTab
+        packageOriginTab = 0
     }
     var activeWorkspace by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var activeStudyUrl by remember { mutableStateOf<String?>(null) }
@@ -2093,10 +2093,10 @@ fun MainScreen(
             if (matchedPkg != null) {
                 markPackageOrigin()
                 selectedPackage = matchedPkg
-                selectedIndex = 2
+                selectedIndex = 0
             } else if (pathPart == "/academy" || pathPart == "/packages") {
                 selectedPackage = null
-                selectedIndex = 2
+                selectedIndex = 0
             } else if (pathPart == "/learning" || pathPart == "/my-learning") {
                 activeStudyUrl = null
                 selectedIndex = 1
@@ -2400,13 +2400,17 @@ fun MainScreen(
                 if (!isKeyboardVisible && !com.wisdomtower.academy.ui.games.common.GameFullScreen.active) {
                     AliveBottomNav(
                         items = items,
-                        selectedIndex = if (selectedIndex == 2 && selectedPackage != null) packageOriginTab else selectedIndex,
-                        reselectable = selectedIndex == 2 && selectedPackage != null && packageOriginTab != 2,
+                        selectedIndex = selectedIndex,
+                        reselectable = selectedPackage != null,
                         onItemSelected = { index, _ ->
-                            packageOriginTab = 2
-                            resetOverlays()
-                            stopNavigationLoading(forceImmediate = true)
-                            selectedIndex = index
+                            if (index == 2) {
+                                context.startActivity(Intent(context, com.wisdomtower.academy.ui.lab.LabActivity::class.java))
+                            } else {
+                                packageOriginTab = 0
+                                resetOverlays()
+                                stopNavigationLoading(forceImmediate = true)
+                                selectedIndex = index
+                            }
                         }
                     )
                 }
@@ -3431,6 +3435,7 @@ fun MainScreen(
 
                 // V2 push depth: recede all native tabs beneath full-screen overlays.
                 val hasNativePush = activeWorkspace != null ||
+                    selectedPackage != null ||
                     activeGuideSlug != null ||
                     showCompetitions ||
                     activeDrawerScreen != null ||
@@ -3477,54 +3482,40 @@ fun MainScreen(
                         onSelectCourse = { pkg ->
                             markPackageOrigin()
                             selectedPackage = pkg
-                            selectedIndex = 2
+                            selectedIndex = 0
                         },
                         onNavigateToUrl = handleGlobalNav
                     )
                 }
 
-                // Native Packages Catalog & Landing Screens (Phase A3 / B)
-                WisdomTabLayer(tab = 2, selectedIndex = selectedIndex, recede = hasNativePush) {
-                    val currentPkg = selectedPackage
-                    com.wisdomtower.academy.ui.games.GameTabScreen( // V5 grow: the list stays under the package screen
+                // Native Package Detail Screen (opened from Home, Learning, or deep links; tab 2 now opens Lab)
+                val currentPkg = selectedPackage
+                WisdomGrowLayer(item = currentPkg, zIndexValue = 12f) { shownPkg -> // V5b shrink
+                    PackageDetailScreen(
+                        pkg = shownPkg,
+                        onBack = { leavePackage() },
+                        onOpenSubjectWorkspace = { title, subtitle, path ->
+                            activeWorkspace = Triple(title, subtitle, path)
+                        },
+                        onStartLearning = { studyPath ->
+                            val fullUrl = if (studyPath.startsWith("http")) studyPath else "https://www.wisdom-tower-academy.live$studyPath"
+                            if (fullUrl.contains("tool=")) {
+                                navigateTo(fullUrl)
+                            } else {
+                                activeWorkspace = Triple(shownPkg.name, "Academy Package", studyPath)
+                            }
+                        },
+                        onUnlock = { checkoutPath ->
+                            val fullUrl = if (checkoutPath.startsWith("http")) checkoutPath else "https://www.wisdom-tower-academy.live$checkoutPath"
+                            openToolOverlay(fullUrl, "Package Checkout")
+                        },
+                        isLoggedIn = isLoggedIn,
+                        backEnabled = activeWorkspace == null && currentPkg != null, // BACKFIX-S7
                         modifier = Modifier
                             .fillMaxSize()
                             .appBackdrop()
-                            .zIndex(10f)
-                            .then(if (currentPkg != null) Modifier.clearAndSetSemantics { } else Modifier),
-                        packageList = catalogPackages,
-                        onSelectPackage = { pkg ->
-                            markPackageOrigin()
-                            selectedPackage = pkg
-                        }
+                            .zIndex(12f)
                     )
-                    WisdomGrowLayer(item = currentPkg, zIndexValue = 10f) { shownPkg -> // V5b shrink
-                        PackageDetailScreen(
-                            pkg = shownPkg,
-                            onBack = { leavePackage() },
-                            onOpenSubjectWorkspace = { title, subtitle, path ->
-                                activeWorkspace = Triple(title, subtitle, path)
-                            },
-                            onStartLearning = { studyPath ->
-                                val fullUrl = if (studyPath.startsWith("http")) studyPath else "https://www.wisdom-tower-academy.live$studyPath"
-                                if (fullUrl.contains("tool=")) {
-                                    navigateTo(fullUrl)
-                                } else {
-                                    activeWorkspace = Triple(shownPkg.name, "Academy Package", studyPath)
-                                }
-                            },
-                            onUnlock = { checkoutPath ->
-                                val fullUrl = if (checkoutPath.startsWith("http")) checkoutPath else "https://www.wisdom-tower-academy.live$checkoutPath"
-                                openToolOverlay(fullUrl, "Package Checkout")
-                            },
-                            isLoggedIn = isLoggedIn,
-                            backEnabled = activeWorkspace == null && currentPkg != null, // BACKFIX-S7
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .appBackdrop()
-                                .zIndex(10f)
-                        )
-                    }
                 }
 
                 // UX-CONSISTENCY-2026-10-17: every "Sign in to ..." pill opens the Account tab (native sign-in)
