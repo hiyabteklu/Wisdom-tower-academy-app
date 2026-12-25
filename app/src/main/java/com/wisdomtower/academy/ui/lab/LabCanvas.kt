@@ -59,6 +59,7 @@ import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
@@ -167,7 +168,7 @@ fun LabCanvas(
     val probeHitPx = with(LocalDensity.current) { 24.dp.toPx() }
     val wireHitPx = with(LocalDensity.current) { 14.dp.toPx() }
     val wireStrokePx = with(LocalDensity.current) { 3.5.dp.toPx() }
-    val knobStepPx = with(LocalDensity.current) { 18.dp.toPx() }
+    val knobDetentRad = (12.0 * PI / 180.0).toFloat()
     val dragSlopPx = with(LocalDensity.current) { 8.dp.toPx() }
     val safeTopPx = with(LocalDensity.current) { safeTopDp.dp.toPx() }
     val safeBottomPx = with(LocalDensity.current) { safeBottomDp.dp.toPx() }
@@ -437,9 +438,29 @@ fun LabCanvas(
                     var moved = false
                     var dragStarted = false
                     var longPressTriggered = false
-                    var knobAccumPx = 0f
+                    var knobAccumAngle = 0f
                     var knobSteppedAny = false
                     val target = hitTest(downPos.x, downPos.y)
+                    var lastKnobAngle = 0f
+                    if (target is GestureTarget.Instrument && target.hit is InstrumentHit.Knob) {
+                        val active = latestScopeConfig.activeChannel.coerceIn(0, 3)
+                        val spec = when (target.hit.knob) {
+                            ScopeKnob.CH1_VDIV -> BoardInstrumentsLayout.KNOB_CH1_VDIV
+                            ScopeKnob.CH2_VDIV -> BoardInstrumentsLayout.KNOB_CH2_VDIV
+                            ScopeKnob.CH1_OFFSET -> BoardInstrumentsLayout.KNOB_CH1_POS
+                            ScopeKnob.CH2_OFFSET -> BoardInstrumentsLayout.KNOB_CH2_POS
+                            ScopeKnob.ACTIVE_VDIV -> if (active == 0) BoardInstrumentsLayout.KNOB_CH1_VDIV else BoardInstrumentsLayout.KNOB_CH2_VDIV
+                            ScopeKnob.ACTIVE_OFFSET -> if (active == 0) BoardInstrumentsLayout.KNOB_CH1_POS else BoardInstrumentsLayout.KNOB_CH2_POS
+                            ScopeKnob.TIME_DIV -> BoardInstrumentsLayout.KNOB_TIME_DIV
+                            ScopeKnob.H_POS -> BoardInstrumentsLayout.KNOB_H_POS
+                            ScopeKnob.TRIG_LEVEL -> BoardInstrumentsLayout.KNOB_TRIG_LVL
+                            ScopeKnob.FG_FREQ -> BoardInstrumentsLayout.KNOB_FG_FREQ
+                            ScopeKnob.FG_AMP -> BoardInstrumentsLayout.KNOB_FG_AMP
+                        }
+                        val centerX = viewport.gridToScreenX(spec.first)
+                        val centerY = viewport.gridToScreenY(spec.second)
+                        lastKnobAngle = atan2(downPos.y - centerY, downPos.x - centerX)
+                    }
                     var activePartId: String? = null
                     var lastPos = downPos
                     livePointerScreen = downPos
@@ -510,10 +531,31 @@ fun LabCanvas(
 
                             is GestureTarget.Instrument -> {
                                 if (target.hit is InstrumentHit.Knob) {
-                                    knobAccumPx += (lastPos.y - cur.y)
-                                    while (abs(knobAccumPx) >= knobStepPx) {
-                                        val dir = if (knobAccumPx > 0f) 1 else -1
-                                        knobAccumPx -= dir * knobStepPx
+                                    val active = latestScopeConfig.activeChannel.coerceIn(0, 3)
+                                    val spec = when (target.hit.knob) {
+                                        ScopeKnob.CH1_VDIV -> BoardInstrumentsLayout.KNOB_CH1_VDIV
+                                        ScopeKnob.CH2_VDIV -> BoardInstrumentsLayout.KNOB_CH2_VDIV
+                                        ScopeKnob.CH1_OFFSET -> BoardInstrumentsLayout.KNOB_CH1_POS
+                                        ScopeKnob.CH2_OFFSET -> BoardInstrumentsLayout.KNOB_CH2_POS
+                                        ScopeKnob.ACTIVE_VDIV -> if (active == 0) BoardInstrumentsLayout.KNOB_CH1_VDIV else BoardInstrumentsLayout.KNOB_CH2_VDIV
+                                        ScopeKnob.ACTIVE_OFFSET -> if (active == 0) BoardInstrumentsLayout.KNOB_CH1_POS else BoardInstrumentsLayout.KNOB_CH2_POS
+                                        ScopeKnob.TIME_DIV -> BoardInstrumentsLayout.KNOB_TIME_DIV
+                                        ScopeKnob.H_POS -> BoardInstrumentsLayout.KNOB_H_POS
+                                        ScopeKnob.TRIG_LEVEL -> BoardInstrumentsLayout.KNOB_TRIG_LVL
+                                        ScopeKnob.FG_FREQ -> BoardInstrumentsLayout.KNOB_FG_FREQ
+                                        ScopeKnob.FG_AMP -> BoardInstrumentsLayout.KNOB_FG_AMP
+                                    }
+                                    val centerX = viewport.gridToScreenX(spec.first)
+                                    val centerY = viewport.gridToScreenY(spec.second)
+                                    val angle = atan2(cur.y - centerY, cur.x - centerX)
+                                    var delta = angle - lastKnobAngle
+                                    if (delta > PI.toFloat()) delta -= (2.0 * PI).toFloat()
+                                    if (delta < -PI.toFloat()) delta += (2.0 * PI).toFloat()
+                                    knobAccumAngle += delta
+                                    lastKnobAngle = angle
+                                    while (abs(knobAccumAngle) >= knobDetentRad) {
+                                        val dir = if (knobAccumAngle > 0f) 1 else -1
+                                        knobAccumAngle -= dir * knobDetentRad
                                         knobSteppedAny = true
                                         performWisdomHaptic(view, WisdomHaptic.Tick)
                                         latestOnKnobStep(target.hit.knob, dir)
