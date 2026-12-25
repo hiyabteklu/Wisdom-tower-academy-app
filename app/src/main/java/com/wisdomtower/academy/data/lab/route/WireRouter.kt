@@ -36,7 +36,10 @@ object WireRouter {
     }
 
     /** Routes all wires deterministically and returns paths + hop-arc crossing locations. */
-    fun routeAll(circuit: LabCircuit): Pair<Map<String, List<GridPoint>>, List<WireHop>> {
+    fun routeAll(
+        circuit: LabCircuit,
+        useAStar: Boolean = true
+    ): Pair<Map<String, List<GridPoint>>, List<WireHop>> {
         val partById = circuit.parts.associateBy { it.id }
         val obstacles = ArrayList<RectI>(circuit.parts.size)
         for (p in circuit.parts) {
@@ -51,7 +54,7 @@ object WireRouter {
         val routed = LinkedHashMap<String, List<GridPoint>>(circuit.wires.size)
         val sortedWires = circuit.wires.sortedBy { it.id }
         for (w in sortedWires) {
-            val pts = routeOne(w, partById, obstacles)
+            val pts = routeOne(w, partById, obstacles, useAStar)
             routed[w.id] = pts
         }
         val hops = findCrossings(sortedWires, routed)
@@ -61,7 +64,8 @@ object WireRouter {
     private fun routeOne(
         wire: Wire,
         partById: Map<String, com.wisdomtower.academy.data.lab.model.LabPart>,
-        obstacles: List<RectI>
+        obstacles: List<RectI>,
+        useAStar: Boolean
     ): List<GridPoint> {
         val pFrom = partById[wire.from.partId] ?: return emptyList()
         val pTo = partById[wire.to.partId] ?: return emptyList()
@@ -78,7 +82,7 @@ object WireRouter {
 
         // A* routes around component bodies with a one-cell safety margin. The older L/Z
         // candidates remain as a deterministic fallback for unusually crowded boards.
-        routeAroundObstacles(start, end, obstacles)?.let { return it }
+        if (useAStar) routeAroundObstacles(start, end, obstacles)?.let { return it }
 
         // Score two classic L-bends and a midpoint Z-bend; pick fewest obstacle hits deterministically.
         val c1 = listOf(start, GridPoint(x2, y1), end)
