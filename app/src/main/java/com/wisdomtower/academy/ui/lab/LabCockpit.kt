@@ -109,6 +109,10 @@ fun LabCockpit(
     val scopeConfig by vm.scopeConfig.collectAsState()
     val scopeTick by vm.scopeTick.collectAsState()
     val dmmMode by vm.dmmMode.collectAsState()
+    val dmmPositivePin by vm.dmmPositivePin.collectAsState()
+    val dmmNegativePin by vm.dmmNegativePin.collectAsState()
+    val activeDmmProbe by vm.activeDmmProbe.collectAsState()
+    val dmmVoltage by vm.dmmVoltage.collectAsState()
     val funcGenEnabled by vm.funcGenEnabled.collectAsState()
     val runAttempted by vm.runAttempted.collectAsState()
     val openPinWarning by vm.openPinWarning.collectAsState()
@@ -171,6 +175,7 @@ fun LabCockpit(
             showMoreSheet -> showMoreSheet = false
             showSaveDialog -> showSaveDialog = false
             activeProbeHandle != null -> vm.cancelAttachProbe()
+            activeDmmProbe != null -> vm.cancelAttachDmmProbe()
             pendingWirePin != null || wireMode -> vm.cancelWiring()
             selectedPartId != null || selectedWireId != null || selectedPin != null -> vm.clearSelection()
             viewingScope -> {
@@ -192,6 +197,10 @@ fun LabCockpit(
             scopeEngine = vm.scopeEngine,
             scopeTick = scopeTick,
             dmmMode = dmmMode,
+            dmmPositivePin = dmmPositivePin,
+            dmmNegativePin = dmmNegativePin,
+            dmmVoltage = dmmVoltage,
+            activeDmmProbe = activeDmmProbe,
             funcGenEnabled = funcGenEnabled,
             funcGenPart = vm.activeFuncGenPart(),
             selectedPartId = selectedPartId,
@@ -238,6 +247,7 @@ fun LabCockpit(
                     InstrumentHit.FgTogglePower -> vm.toggleFuncGenEnabled()
                     InstrumentHit.FgCycleWave -> vm.cycleFuncGenWave()
                     is InstrumentHit.DmmSelectMode -> vm.setDmmMode(hit.mode)
+                    is InstrumentHit.DmmGrabProbe -> vm.beginAttachDmmProbe(hit.positive)
                     is InstrumentHit.Knob -> Unit
                 }
             },
@@ -463,6 +473,24 @@ fun LabCockpit(
                     }
                     TextButton(onClick = { vm.cancelWiring() }) {
                         Text("Cancel", color = LabColors.secondary, fontSize = 12.sp)
+                    }
+                }
+            } else if (activeDmmProbe != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(WisdomPopupFill)
+                        .border(1.dp, if (activeDmmProbe == true) LabColors.error else LabColors.secondary, RoundedCornerShape(999.dp))
+                        .padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (activeDmmProbe == true) "Tap a pin for the RED (+) meter lead" else "Tap a pin for the BLACK (COM) meter lead",
+                        color = LabColors.title,
+                        fontSize = 12.sp
+                    )
+                    TextButton(onClick = { vm.cancelAttachDmmProbe() }) {
+                        Text("Cancel", color = LabColors.blue)
                     }
                 }
             } else if (activeProbeHandle != null) {
