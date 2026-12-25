@@ -152,59 +152,51 @@ object BoardInstrumentsLayout {
     )
 }
 
-fun hitTestInstruments(
-    gx: Float,
-    gy: Float,
-    scopeConfig: ScopeConfig,
-    hitSlopGrid: Float = 0.4f
-): InstrumentHit? {
+fun hitTestInstruments(gx: Float, gy: Float, scopeConfig: ScopeConfig): InstrumentHit? {
     if (gx < BoardInstrumentsLayout.DECK.minX - 0.6f ||
         gx > BoardInstrumentsLayout.DECK.maxX + 0.6f ||
         gy < BoardInstrumentsLayout.DECK.minY - 0.6f ||
         gy > BoardInstrumentsLayout.DECK.maxY + 0.6f
     ) return null
 
-    fun hit(r: GridRect) = gx >= r.left - hitSlopGrid && gx <= r.right + hitSlopGrid &&
-        gy >= r.top - hitSlopGrid && gy <= r.bottom + hitSlopGrid
-
     // Docked unplugged probe tips & ground clips below BNC jacks
     for (idx in 0..3) {
         val ch = scopeConfig.channels[idx]
         if (ch.partId == null) {
             val (tx, ty) = BoardInstrumentsLayout.dockedTipGrid(idx)
-            if (hypot(gx - tx, gy - ty) <= 0.6f + hitSlopGrid) return InstrumentHit.GrabProbe(idx, isGroundClip = false)
+            if (hypot(gx - tx, gy - ty) <= 0.6f) return InstrumentHit.GrabProbe(idx, isGroundClip = false)
         }
         if (ch.refPartId == null) {
             val (cx, cy) = BoardInstrumentsLayout.dockedClipGrid(idx)
-            if (hypot(gx - cx, gy - cy) <= 0.55f + hitSlopGrid) return InstrumentHit.GrabProbe(idx, isGroundClip = true)
+            if (hypot(gx - cx, gy - cy) <= 0.55f) return InstrumentHit.GrabProbe(idx, isGroundClip = true)
         }
     }
 
     // BNC jacks -> grab probe tip directly
     BoardInstrumentsLayout.BNC_JACKS.forEachIndexed { idx, (jx, jy) ->
-        if (hypot(gx - jx, gy - jy) <= 0.85f + hitSlopGrid) {
+        if (hypot(gx - jx, gy - jy) <= 0.85f) {
             return InstrumentHit.GrabProbe(idx, isGroundClip = false)
         }
     }
 
     // Scope buttons
-    if (hit(BoardInstrumentsLayout.BTN_RUN_STOP)) return InstrumentHit.ScopeRunStop
-    if (hit(BoardInstrumentsLayout.BTN_AUTO)) return InstrumentHit.ScopeAutoScale
-    if (hit(BoardInstrumentsLayout.BTN_SINGLE)) return InstrumentHit.ScopeSingle
-    if (hit(BoardInstrumentsLayout.BTN_TRIG_MODE)) return InstrumentHit.ScopeTriggerMode
-    if (hit(BoardInstrumentsLayout.BTN_TRIG_EDGE)) return InstrumentHit.ScopeTriggerEdge
-    if (hit(BoardInstrumentsLayout.BTN_CURSORS)) return InstrumentHit.ScopeCursors
-    if (hit(BoardInstrumentsLayout.BTN_MATH)) return InstrumentHit.ScopeMath
-    if (hit(BoardInstrumentsLayout.BTN_EXPAND)) return InstrumentHit.ScopeExpandFull
+    if (BoardInstrumentsLayout.BTN_RUN_STOP.contains(gx, gy)) return InstrumentHit.ScopeRunStop
+    if (BoardInstrumentsLayout.BTN_AUTO.contains(gx, gy)) return InstrumentHit.ScopeAutoScale
+    if (BoardInstrumentsLayout.BTN_SINGLE.contains(gx, gy)) return InstrumentHit.ScopeSingle
+    if (BoardInstrumentsLayout.BTN_TRIG_MODE.contains(gx, gy)) return InstrumentHit.ScopeTriggerMode
+    if (BoardInstrumentsLayout.BTN_TRIG_EDGE.contains(gx, gy)) return InstrumentHit.ScopeTriggerEdge
+    if (BoardInstrumentsLayout.BTN_CURSORS.contains(gx, gy)) return InstrumentHit.ScopeCursors
+    if (BoardInstrumentsLayout.BTN_MATH.contains(gx, gy)) return InstrumentHit.ScopeMath
+    if (BoardInstrumentsLayout.BTN_EXPAND.contains(gx, gy)) return InstrumentHit.ScopeExpandFull
 
     BoardInstrumentsLayout.CH_BTNS.forEachIndexed { idx, r ->
-        if (hit(r)) {
+        if (r.contains(gx, gy)) {
             return if (scopeConfig.activeChannel == idx) InstrumentHit.ToggleChannel(idx)
             else InstrumentHit.SelectChannel(idx)
         }
     }
 
-    fun hitKnob(k: Triple<Float, Float, Float>) = hypot(gx - k.first, gy - k.second) <= k.third + hitSlopGrid
+    fun hitKnob(k: Triple<Float, Float, Float>) = hypot(gx - k.first, gy - k.second) <= k.third + 0.35f
     if (hitKnob(BoardInstrumentsLayout.KNOB_CH1_VDIV)) return InstrumentHit.Knob(ScopeKnob.CH1_VDIV)
     if (hitKnob(BoardInstrumentsLayout.KNOB_CH2_VDIV)) return InstrumentHit.Knob(ScopeKnob.CH2_VDIV)
     if (hitKnob(BoardInstrumentsLayout.KNOB_CH1_POS)) return InstrumentHit.Knob(ScopeKnob.CH1_OFFSET)
@@ -218,14 +210,14 @@ fun hitTestInstruments(
     if (hitKnob(BoardInstrumentsLayout.KNOB_FG_FREQ)) return InstrumentHit.Knob(ScopeKnob.FG_FREQ)
     if (hitKnob(BoardInstrumentsLayout.KNOB_FG_AMP)) return InstrumentHit.Knob(ScopeKnob.FG_AMP)
 
-    if (hypot(gx - BoardInstrumentsLayout.DMM_POS_JACK.first, gy - BoardInstrumentsLayout.DMM_POS_JACK.second) <= 0.85f + hitSlopGrid) {
+    if (hypot(gx - BoardInstrumentsLayout.DMM_POS_JACK.first, gy - BoardInstrumentsLayout.DMM_POS_JACK.second) <= 0.85f) {
         return InstrumentHit.DmmGrabProbe(positive = true)
     }
-    if (hypot(gx - BoardInstrumentsLayout.DMM_COM_JACK.first, gy - BoardInstrumentsLayout.DMM_COM_JACK.second) <= 0.85f + hitSlopGrid) {
+    if (hypot(gx - BoardInstrumentsLayout.DMM_COM_JACK.first, gy - BoardInstrumentsLayout.DMM_COM_JACK.second) <= 0.85f) {
         return InstrumentHit.DmmGrabProbe(positive = false)
     }
     for ((mode, rect) in BoardInstrumentsLayout.DMM_MODES) {
-        if (hit(rect)) return InstrumentHit.DmmSelectMode(mode)
+        if (rect.contains(gx, gy)) return InstrumentHit.DmmSelectMode(mode)
     }
 
     return null
