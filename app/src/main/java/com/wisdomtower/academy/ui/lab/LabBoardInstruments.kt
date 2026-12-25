@@ -205,8 +205,8 @@ fun hitTestInstruments(gx: Float, gy: Float, scopeConfig: ScopeConfig): Instrume
     if (hitKnob(BoardInstrumentsLayout.KNOB_H_POS)) return InstrumentHit.Knob(ScopeKnob.H_POS)
     if (hitKnob(BoardInstrumentsLayout.KNOB_TRIG_LVL)) return InstrumentHit.Knob(ScopeKnob.TRIG_LEVEL)
 
-    if (hit(BoardInstrumentsLayout.FGEN_BTN_OUT)) return InstrumentHit.FgTogglePower
-    if (hit(BoardInstrumentsLayout.FGEN_BTN_WAVE)) return InstrumentHit.FgCycleWave
+    if (BoardInstrumentsLayout.FGEN_BTN_OUT.contains(gx, gy)) return InstrumentHit.FgTogglePower
+    if (BoardInstrumentsLayout.FGEN_BTN_WAVE.contains(gx, gy)) return InstrumentHit.FgCycleWave
     if (hitKnob(BoardInstrumentsLayout.KNOB_FG_FREQ)) return InstrumentHit.Knob(ScopeKnob.FG_FREQ)
     if (hitKnob(BoardInstrumentsLayout.KNOB_FG_AMP)) return InstrumentHit.Knob(ScopeKnob.FG_AMP)
 
