@@ -393,7 +393,8 @@ fun LabCanvas(
         // Priority 2: on-board bench instrument controls (knobs, buttons, BNC jacks)
         val gx = viewport.screenToGridX(sx)
         val gy = viewport.screenToGridY(sy)
-        hitTestInstruments(gx, gy, latestScopeConfig)?.let {
+        val instrumentHitSlop = maxOf(0.4f, with(LocalDensity.current) { 20.dp.toPx() } / viewport.cellPx.coerceAtLeast(1f))
+        hitTestInstruments(gx, gy, latestScopeConfig, instrumentHitSlop)?.let {
             return GestureTarget.Instrument(it)
         }
         // Priority 3: selected wire end handle
