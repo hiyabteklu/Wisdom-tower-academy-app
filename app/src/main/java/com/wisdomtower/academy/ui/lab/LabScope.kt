@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -56,10 +57,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.lab.model.formatEngineering
+import com.wisdomtower.academy.data.lab.scope.LabScopeEngine
 import com.wisdomtower.academy.data.lab.scope.SCOPE_DIVS_X
 import com.wisdomtower.academy.data.lab.scope.SCOPE_DIVS_Y
 import com.wisdomtower.academy.data.lab.scope.ScopeConfig
-import com.wisdomtower.academy.data.lab.scope.SweepRecorder
 import com.wisdomtower.academy.data.lab.scope.TriggerEdge
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
@@ -144,8 +145,8 @@ fun LabScopeBottomSheet(
 
         when (activeTab) {
             0 -> {
-                SweepTraceCanvas(
-                    recorder = vm.sweepRecorder,
+                ScopeTraceCanvas(
+                    engine = vm.scopeEngine,
                     config = scopeConfig,
                     tick = scopeTick,
                     modifier = Modifier
@@ -281,8 +282,13 @@ fun LabBenchScopeScreen(
     val cfg by vm.scopeConfig.collectAsState()
     val tick by vm.scopeTick.collectAsState()
     val activeIdx = cfg.activeChannel.coerceIn(0, 3)
-    val meas = remember(tick, activeIdx) { vm.sweepRecorder.measurements(activeIdx) }
-    val slowdown = remember(tick, cfg.timeDivSec) { SweepRecorder.slowdownLabel(cfg.timeDivSec * SCOPE_DIVS_X) }
+    val activeCh = cfg.channels[activeIdx]
+    val startTime = remember(tick, cfg) { vm.scopeEngine.computeWindowStart(cfg) }
+    val meas = remember(tick, activeIdx, startTime, cfg.windowSec, activeCh.coupling, activeCh.inverted) {
+        if (startTime != null) {
+            vm.scopeEngine.measureChannel(activeIdx, startTime, cfg.windowSec, activeCh.coupling, activeCh.inverted)
+        } else null
+    }
 
     Column(
         modifier = modifier
@@ -307,21 +313,13 @@ fun LabBenchScopeScreen(
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
-                if (slowdown != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0x33FCD34D))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(slowdown, color = LabColors.scopeTraces[0], fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ScopeChip(cfg.triggerMode.name, false) { vm.cycleTriggerMode() }
                 ScopeChip(if (cfg.triggerEdge == TriggerEdge.RISING) "Rising" else "Falling", false) { vm.toggleTriggerEdge() }
                 ScopeChip("Single", cfg.singleArmed) { vm.armScopeSingle() }
+                ScopeChip("Math", cfg.mathEnabled) { vm.toggleScopeMath() }
+                ScopeChip("Cursors", cfg.showCursors) { vm.toggleScopeCursors() }
                 ScopeChip("Auto Scale", false) { vm.autoScaleScope() }
                 Box(
                     modifier = Modifier
@@ -349,15 +347,18 @@ fun LabBenchScopeScreen(
         }
 
         Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SweepTraceCanvas(
-                recorder = vm.sweepRecorder,
+            ScopeTraceCanvas(
+                engine = vm.scopeEngine,
                 config = cfg,
                 tick = tick,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             Column(
-                modifier = Modifier.width(220.dp).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .width(232.dp)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (c in 0..3) {
@@ -379,7 +380,28 @@ fun LabBenchScopeScreen(
                         }
                     }
                 }
-                ScopeStepper("CH${activeIdx + 1} V/div", formatEngineering(cfg.channels[activeIdx].voltDiv, "V")) { d ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ScopeChip(activeCh.coupling.name, false) { vm.cycleScopeCoupling(activeIdx) }
+                    ScopeChip("${activeCh.probeAtten}x", activeCh.probeAtten == 10) { vm.toggleScopeProbeAtten(activeIdx) }
+                    ScopeChip("INV", activeCh.inverted) { vm.toggleScopeInvert(activeIdx) }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (activeCh.partId != null) {
+                        ScopeChip("Unplug +", false) { vm.unplugScopeTip(activeIdx) }
+                    } else {
+                        Text("Tip docked", color = LabColors.scopeMutedText, fontSize = 11.sp)
+                    }
+                    if (activeCh.refPartId != null) {
+                        ScopeChip("Unplug \u2212", false) { vm.unplugScopeGroundClip(activeIdx) }
+                    }
+                }
+                ScopeStepper(
+                    "CH${activeIdx + 1} V/div",
+                    formatEngineering(activeCh.voltDiv * activeCh.probeAtten, "V")
+                ) { d ->
                     vm.stepScopeVoltDiv(d, activeIdx)
                 }
                 ScopeStepper("Time/div", formatEngineering(cfg.timeDivSec, "s")) { d ->
@@ -390,14 +412,14 @@ fun LabBenchScopeScreen(
                 }
                 Column {
                     Text(
-                        "Delay: ${String.format(java.util.Locale.US, "%.1f", cfg.hOffsetDiv.coerceIn(0f, 10f))} div",
+                        "H-Pos: ${String.format(java.util.Locale.US, "%.1f", cfg.hOffsetDiv.coerceIn(-5f, 10f))} div",
                         color = LabColors.scopeMutedText,
                         fontSize = 11.sp
                     )
                     Slider(
-                        value = cfg.hOffsetDiv.coerceIn(0f, 10f),
+                        value = cfg.hOffsetDiv.coerceIn(-5f, 10f),
                         onValueChange = { vm.setScopeHDelayDiv(it) },
-                        valueRange = 0f..10f,
+                        valueRange = -5f..10f,
                         colors = SliderDefaults.colors(
                             thumbColor = LabColors.scopeTraces[1],
                             activeTrackColor = LabColors.scopeTraces[1]
@@ -407,21 +429,35 @@ fun LabBenchScopeScreen(
             }
         }
 
-        // Measurements strictly from the last COMPLETED sweep (dashes until one exists)
-        val pp = meas?.let { formatEngineering(it.vpp, "V") } ?: "--"
-        val rms = meas?.let { formatEngineering(it.rms, "V") } ?: "--"
-        val freq = meas?.takeIf { it.freqHz.isFinite() }?.let { formatEngineering(it.freqHz, "Hz") } ?: "--"
-        val vAvg = meas?.let { formatEngineering(it.vAvg, "V") } ?: "--"
+        // Live trigger-locked measurements from LabScopeEngine
+        val atten = activeCh.probeAtten.toDouble()
+        val hasMeas = meas != null && meas.sampleCount >= 2
+        val pp = if (hasMeas) formatEngineering(meas!!.vpp * atten, "V") else "--"
+        val rms = if (hasMeas) formatEngineering(meas!!.rms * atten, "V") else "--"
+        val freq = if (hasMeas && meas!!.freqHz.isFinite()) formatEngineering(meas.freqHz, "Hz") else "--"
+        val period = if (hasMeas && meas!!.periodSec.isFinite()) formatEngineering(meas.periodSec, "s") else "--"
+        val duty = if (hasMeas && meas!!.dutyPct.isFinite()) "${String.format(java.util.Locale.US, "%.1f", meas.dutyPct)}%" else "--"
+        val vAvg = if (hasMeas) formatEngineering(meas!!.vAvg * atten, "V") else "--"
+        val targetLbl = activeCh.partId?.let { "$it:${activeCh.pin}" } ?: "Docked"
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("CH${activeIdx + 1}", color = LabColors.scopeTraces[activeIdx], fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("CH${activeIdx + 1} ($targetLbl)", color = LabColors.scopeTraces[activeIdx], fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("Vpp $pp", color = LabColors.scopeText, fontSize = 12.sp)
             Text("RMS $rms", color = LabColors.scopeText, fontSize = 12.sp)
             Text("Freq $freq", color = LabColors.scopeText, fontSize = 12.sp)
+            Text("T $period", color = LabColors.scopeText, fontSize = 12.sp)
+            Text("Duty $duty", color = LabColors.scopeText, fontSize = 12.sp)
             Text("Avg $vAvg", color = LabColors.scopeText, fontSize = 12.sp)
+            if (cfg.showCursors) {
+                val dt = abs(cfg.cursorB - cfg.cursorA) * cfg.windowSec
+                val invDt = if (dt > 1e-12) formatEngineering(1.0 / dt, "Hz") else "--"
+                Text("\u0394T ${formatEngineering(dt, "s")} ($invDt)", color = LabColors.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -429,10 +465,18 @@ fun LabBenchScopeScreen(
 @Composable
 private fun ScopeQuickControls(vm: LabViewModel, config: ScopeConfig, tick: Long) {
     val activeIdx = config.activeChannel.coerceIn(0, 3)
-    val meas = remember(tick, activeIdx) { vm.sweepRecorder.measurements(activeIdx) }
-    val pp = meas?.let { formatEngineering(it.vpp, "V") } ?: "--"
-    val freq = meas?.takeIf { it.freqHz.isFinite() }?.let { formatEngineering(it.freqHz, "Hz") } ?: "--"
-    val slowdown = remember(tick, config.timeDivSec) { SweepRecorder.slowdownLabel(config.timeDivSec * SCOPE_DIVS_X) }
+    val activeCh = config.channels[activeIdx]
+    val startTime = remember(tick, config) { vm.scopeEngine.computeWindowStart(config) }
+    val meas = remember(tick, activeIdx, startTime, config.windowSec, activeCh.coupling, activeCh.inverted) {
+        if (startTime != null) {
+            vm.scopeEngine.measureChannel(activeIdx, startTime, config.windowSec, activeCh.coupling, activeCh.inverted)
+        } else null
+    }
+    val atten = activeCh.probeAtten.toDouble()
+    val hasMeas = meas != null && meas.sampleCount >= 2
+    val pp = if (hasMeas) formatEngineering(meas!!.vpp * atten, "V") else "--"
+    val freq = if (hasMeas && meas!!.freqHz.isFinite()) formatEngineering(meas.freqHz, "Hz") else "--"
+    val duty = if (hasMeas && meas!!.dutyPct.isFinite()) "${String.format(java.util.Locale.US, "%.0f", meas.dutyPct)}%" else "--"
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
@@ -456,10 +500,12 @@ private fun ScopeQuickControls(vm: LabViewModel, config: ScopeConfig, tick: Long
                     Text("CH${c + 1}", color = if (ch.enabled) col else LabColors.secondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            ScopeChip("V- ${formatEngineering(config.channels[activeIdx].voltDiv, "V")}", false) { vm.stepScopeVoltDiv(-1, activeIdx) }
+            ScopeChip("V- ${formatEngineering(activeCh.voltDiv * activeCh.probeAtten, "V")}", false) { vm.stepScopeVoltDiv(-1, activeIdx) }
             ScopeChip("V+", false) { vm.stepScopeVoltDiv(1, activeIdx) }
             ScopeChip("T- ${formatEngineering(config.timeDivSec, "s")}", false) { vm.stepScopeTimeDiv(-1) }
             ScopeChip("T+", false) { vm.stepScopeTimeDiv(1) }
+            ScopeChip(activeCh.coupling.name, false) { vm.cycleScopeCoupling(activeIdx) }
+            ScopeChip("${activeCh.probeAtten}x", activeCh.probeAtten == 10) { vm.toggleScopeProbeAtten(activeIdx) }
             ScopeChip(if (config.running) "Stop" else "Run", config.running) { vm.toggleScopeRunStop() }
             ScopeChip("Single", config.singleArmed) { vm.armScopeSingle() }
         }
@@ -469,37 +515,34 @@ private fun ScopeQuickControls(vm: LabViewModel, config: ScopeConfig, tick: Long
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "CH${activeIdx + 1}: Vpp $pp  |  Freq $freq",
+                "CH${activeIdx + 1}: Vpp $pp  |  Freq $freq  |  Duty $duty",
                 color = LabColors.title,
                 fontFamily = PlusJakartaSansFontFamily,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
             )
-            if (slowdown != null) {
-                Text(slowdown, color = LabColors.gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            }
         }
     }
 }
 
 /**
- * Pure black oscilloscope trace canvas in ALL themes (night trace palette).
- * Draws previous sweep at 25% opacity ahead of the beam, active sweep left of the beam only,
- * and a small dot at the beam head.
+ * Pure dark oscilloscope trace canvas backed directly by [LabScopeEngine] (trigger-locked, peak-detected).
  */
 @Composable
-fun SweepTraceCanvas(
-    recorder: SweepRecorder,
+fun ScopeTraceCanvas(
+    engine: LabScopeEngine,
     config: ScopeConfig,
     tick: Long,
     modifier: Modifier = Modifier
 ) {
-    val curMin = remember { FloatArray(SweepRecorder.COLUMNS) }
-    val curMax = remember { FloatArray(SweepRecorder.COLUMNS) }
-    val curHas = remember { BooleanArray(SweepRecorder.COLUMNS) }
-    val prevMin = remember { FloatArray(SweepRecorder.COLUMNS) }
-    val prevMax = remember { FloatArray(SweepRecorder.COLUMNS) }
-    val prevHas = remember { BooleanArray(SweepRecorder.COLUMNS) }
+    val cols = 320
+    val minBuf = remember { FloatArray(cols) }
+    val maxBuf = remember { FloatArray(cols) }
+    val hasBuf = remember { BooleanArray(cols) }
+    val m1Buf = remember { FloatArray(cols) }
+    val m2Buf = remember { FloatArray(cols) }
+    val h1Buf = remember { BooleanArray(cols) }
+    val h2Buf = remember { BooleanArray(cols) }
     val tracePath = remember { Path() }
 
     Canvas(
@@ -508,7 +551,6 @@ fun SweepTraceCanvas(
             .background(LabColors.scopeScreenBg)
             .border(1.dp, Color(0x33F4F7FB), RoundedCornerShape(12.dp))
     ) {
-        // Subscribe to tick so canvas repaints on each simulation frame
         if (tick < 0L) return@Canvas
 
         val w = size.width
@@ -540,43 +582,51 @@ fun SweepTraceCanvas(
         val trigCh = config.channels[config.triggerChannel.coerceIn(0, 3)]
         val trigY = midY - ((config.triggerLevelV / trigCh.voltDiv).toFloat() + trigCh.offsetDiv) * pxPerDivY
         if (trigY in 0f..h) {
-            drawLine(LabColors.scopeTrigger.copy(alpha = 0.45f), Offset(0f, trigY), Offset(w, trigY), 1.2f)
+            drawLine(LabColors.scopeTrigger.copy(alpha = 0.5f), Offset(0f, trigY), Offset(w, trigY), strokeWidth = 1.4f)
         }
 
-        val cols = SweepRecorder.COLUMNS
+        val startTime = engine.computeWindowStart(config) ?: return@Canvas
+        val winSec = config.windowSec
         val colStep = w / (cols - 1).coerceAtLeast(1)
 
-        // Draw each enabled channel: previous sweep (25%) ahead of beam, new sweep behind beam
-        var beamX = -1f
-        var beamY = midY
         for (c in 0..3) {
             val ch = config.channels[c]
             if (!ch.enabled || ch.partId == null) continue
-            val meta = recorder.snapshotChannel(c, curMin, curMax, curHas, prevMin, prevMax, prevHas)
+            engine.extractChannelColumns(c, startTime, winSec, cols, minBuf, maxBuf, hasBuf, ch.coupling, ch.inverted)
             val color = LabColors.scopeTraces[c]
-
-            // Previous sweep at 25% opacity ahead of the beam
-            if (meta.hasCompleteSweep) {
-                drawSweepArray(prevMin, prevMax, prevHas, cols, colStep, midY, h, pxPerDivY, ch.voltDiv, ch.offsetDiv, color.copy(alpha = 0.25f), 2f, tracePath)
-            }
-            // Current sweep strictly left of the beam (never draws columns right of beam)
-            drawSweepArray(curMin, curMax, curHas, cols, colStep, midY, h, pxPerDivY, ch.voltDiv, ch.offsetDiv, color, 2.5f, tracePath)
-
-            if (c == config.activeChannel && meta.beamColumn in 0 until cols && curHas[meta.beamColumn]) {
-                beamX = meta.beamColumn * colStep
-                val midV = 0.5f * (curMin[meta.beamColumn] + curMax[meta.beamColumn])
-                beamY = (midY - ((midV / ch.voltDiv).toFloat() + ch.offsetDiv) * pxPerDivY).coerceIn(0f, h)
-            }
+            drawTraceColumns(minBuf, maxBuf, hasBuf, cols, colStep, midY, h, pxPerDivY, ch.voltDiv, ch.offsetDiv, color, 2.6f, tracePath)
         }
 
-        // Small dot marking the active beam head
-        if (beamX >= 0f) {
-            drawCircle(Color.White, radius = 4.5f, center = Offset(beamX, beamY))
+        if (config.mathEnabled && config.channels[0].enabled && config.channels[1].enabled &&
+            config.channels[0].partId != null && config.channels[1].partId != null
+        ) {
+            val ch1 = config.channels[0]
+            val ch2 = config.channels[1]
+            engine.extractChannelColumns(0, startTime, winSec, cols, m1Buf, maxBuf, h1Buf, ch1.coupling, ch1.inverted)
+            engine.extractChannelColumns(1, startTime, winSec, cols, m2Buf, minBuf, h2Buf, ch2.coupling, ch2.inverted)
+            for (k in 0 until cols) {
+                if (h1Buf[k] && h2Buf[k]) {
+                    hasBuf[k] = true
+                    val diff = 0.5f * (m1Buf[k] + maxBuf[k]) - 0.5f * (m2Buf[k] + minBuf[k])
+                    minBuf[k] = diff
+                    maxBuf[k] = diff
+                } else {
+                    hasBuf[k] = false
+                }
+            }
+            drawTraceColumns(minBuf, maxBuf, hasBuf, cols, colStep, midY, h, pxPerDivY, ch1.voltDiv, 0f, Color(0xFFF472B6), 2.2f, tracePath)
+        }
+
+        if (config.showCursors) {
+            val ax = w * config.cursorA.coerceIn(0f, 1f)
+            val bx = w * config.cursorB.coerceIn(0f, 1f)
+            drawLine(Color(0xCCFFFFFF), Offset(ax, 0f), Offset(ax, h), strokeWidth = 1.5f)
+            drawLine(Color(0xCCFFFFFF), Offset(bx, 0f), Offset(bx, h), strokeWidth = 1.5f)
         }
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSweepArray(
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTraceColumns(
     mins: FloatArray,
     maxs: FloatArray,
     has: BooleanArray,

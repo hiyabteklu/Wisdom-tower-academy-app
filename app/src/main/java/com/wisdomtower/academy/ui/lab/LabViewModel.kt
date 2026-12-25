@@ -13,7 +13,7 @@ import com.wisdomtower.academy.data.lab.model.LabSettings
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.scope.LabScopeEngine
 import com.wisdomtower.academy.data.lab.scope.ScopeConfig
-import com.wisdomtower.academy.data.lab.scope.SweepRecorder
+import com.wisdomtower.academy.data.lab.scope.ScopeCoupling
 import com.wisdomtower.academy.data.lab.scope.TriggerEdge
 import com.wisdomtower.academy.data.lab.scope.TriggerMode
 import com.wisdomtower.academy.data.lab.sim.LabSnapshot
@@ -48,6 +48,7 @@ enum class FuncGenWave(val label: String, val partType: String) {
 
 enum class CameraJumpTarget {
     CIRCUIT,
+    SCOPE,
     FIT
 }
 
@@ -73,7 +74,7 @@ val LAB_WIRE_COLORS: List<Pair<String, Long?>> = listOf(
 
 /**
  * Holds the active Virtual Lab circuit across rotation and drives [Simulator] off the main thread.
- * Uses [SweepRecorder] for real left-to-right beam sweeps paced by the wall clock.
+ * Uses [LabScopeEngine] for trigger-locked 4-channel oscilloscope waveforms directly on the board.
  * Enforces ECE package edit locking via [requireEdit] on every mutating operation.
  */
 class LabViewModel : ViewModel() {
@@ -83,8 +84,8 @@ class LabViewModel : ViewModel() {
     private var dragWasRunning = false
     private val simLock = Any()
 
-    /** Authoritative 4-channel sweep recorder painted left to right in time. */
-    val sweepRecorder = SweepRecorder(channelCount = 4)
+    /** Authoritative 4-channel oscilloscope ring-buffer engine with trigger lock & peak detection. */
+    val scopeEngine = LabScopeEngine(capacityPerChannel = 8192)
 
     private val _circuit = MutableStateFlow(LabExperiments.all[0].build())
     val circuit: StateFlow<LabCircuit> = _circuit.asStateFlow()
@@ -254,28 +255,11 @@ class LabViewModel : ViewModel() {
             triggerChannel = 0,
             channels = channels,
             singleTriggered = false,
+            singleArmed = false,
             running = true
         )
         _scopeConfig.value = nextCfg
-        syncSweepConfig(nextCfg, reset = true)
-    }
-
-    private fun syncSweepConfig(cfg: ScopeConfig, reset: Boolean = false) {
-        synchronized(simLock) {
-            sweepRecorder.configureTrigger(
-                channel = cfg.triggerChannel,
-                levelV = cfg.triggerLevelV,
-                edge = cfg.triggerEdge,
-                mode = cfg.triggerMode
-            )
-            sweepRecorder.setHorizontalDelayDiv(cfg.hOffsetDiv.coerceIn(0f, 10f))
-            if (reset) {
-                sweepRecorder.setTimeDiv(cfg.timeDivSec)
-                sweepRecorder.reset(startImmediately = true)
-            } else {
-                sweepRecorder.setTimeDiv(cfg.timeDivSec)
-            }
-        }
+        scopeEngine.clearAll()
     }
 
     private fun commitEdit(next: LabCircuit, recordUndo: Boolean = true, carryState: Boolean = true) {
@@ -317,12 +301,12 @@ class LabViewModel : ViewModel() {
                 sim.carryStateFrom(prev)
             }
             val cfg = _scopeConfig.value
-            val idealDt = SweepRecorder.recommendedDtSec(cfg.timeDivSec, sim.shortestSourcePeriodSec())
+            val idealDt = LabScopeEngine.recommendedDtSec(cfg.timeDivSec, sim.shortestSourcePeriodSec())
             val userDt = _circuit.value.settings.timeStepSec
             sim.setTimeStep(minOf(userDt, idealDt).coerceIn(1e-9, 0.01))
             simulator = sim
             if (resetScope) {
-                sweepRecorder.reset(startImmediately = true)
+                scopeEngine.clearAll()
             }
             _snapshot.value = sim.snapshot(running = wasRunning)
         }
@@ -344,7 +328,6 @@ class LabViewModel : ViewModel() {
         simJob = viewModelScope.launch(Dispatchers.Default) {
             val frameTargetMs = 16L
             val stepBudgetNs = 14_000_000L
-            val sampleBuf = DoubleArray(4)
             var lastWallNs = System.nanoTime()
             var simTimeDebt = 0.0
 
@@ -358,12 +341,12 @@ class LabViewModel : ViewModel() {
                 synchronized(simLock) {
                     val sim = simulator ?: return@synchronized
                     val cfg = _scopeConfig.value
-                    val dt = SweepRecorder.recommendedDtSec(cfg.timeDivSec, sim.shortestSourcePeriodSec())
+                    val dt = LabScopeEngine.recommendedDtSec(cfg.timeDivSec, sim.shortestSourcePeriodSec())
                     sim.setTimeStep(dt)
 
-                    // Wall-clock pacing: screenSec * frameSeconds / max(screenSec, 1.5). Never skip samples.
+                    // Smooth real-time pacing scaled to active scope window so AC & RC traces fill crisply
                     val speedMul = _circuit.value.settings.simSpeed.coerceIn(0.1, 10.0)
-                    val targetAdvance = SweepRecorder.frameAdvanceSec(frameSeconds, sweepRecorder.screenSec) * speedMul
+                    val targetAdvance = (cfg.windowSec * frameSeconds * 1.4).coerceAtLeast(dt * 8.0) * speedMul
                     simTimeDebt += targetAdvance
 
                     val recordScope = cfg.running
@@ -375,27 +358,25 @@ class LabViewModel : ViewModel() {
                             val t = sim.timeSec
                             for (c in 0..3) {
                                 val ch = cfg.channels[c]
-                                if (!ch.enabled || ch.partId == null) {
-                                    sampleBuf[c] = Double.NaN
-                                } else {
-                                    val vTip = sim.pinVoltage(ch.partId, ch.pin)
-                                    val vRef = if (ch.refPartId != null) sim.pinVoltage(ch.refPartId, ch.refPin) else 0.0
-                                    sampleBuf[c] = vTip - vRef
-                                }
+                                if (!ch.enabled || ch.partId == null) continue
+                                val vTip = sim.pinVoltage(ch.partId, ch.pin)
+                                val vRef = if (ch.refPartId != null) sim.pinVoltage(ch.refPartId, ch.refPin) else 0.0
+                                scopeEngine.record(c, t, vTip - vRef)
                             }
-                            sweepRecorder.pushSample(t, sampleBuf)
                         }
                         stepped++
-                        // If phone cannot keep up, slow the sweep rather than skipping samples
                         if ((stepped and 31) == 0 && (System.nanoTime() - frameStartNs) >= stepBudgetNs) {
                             simTimeDebt = 0.0
                             break
                         }
                     }
 
-                    // Sync SINGLE auto-stop back into scope config
-                    if (cfg.triggerMode == TriggerMode.SINGLE && sweepRecorder.state == com.wisdomtower.academy.data.lab.scope.SweepState.STOPPED && cfg.running) {
-                        _scopeConfig.value = cfg.copy(running = false, singleTriggered = true, singleArmed = false)
+                    // Lock SINGLE capture automatically once a trigger event fills the window
+                    if (cfg.triggerMode == TriggerMode.SINGLE && cfg.singleArmed && cfg.running) {
+                        val winStart = scopeEngine.computeWindowStart(cfg)
+                        if (winStart != null && scopeEngine.latestTime() >= winStart + cfg.windowSec) {
+                            _scopeConfig.value = cfg.copy(running = false, singleTriggered = true, singleArmed = false)
+                        }
                     }
                     snap = sim.snapshot(running = ok && _running.value)
                 }
@@ -429,12 +410,12 @@ class LabViewModel : ViewModel() {
         _runAttempted.value = false
         _openPinWarning.value = null
         synchronized(simLock) {
-            sweepRecorder.reset(startImmediately = true)
+            scopeEngine.clearAll()
             simulator?.reset()
             simulator?.let { _snapshot.value = it.snapshot(running = false) }
         }
         val cfg = _scopeConfig.value
-        _scopeConfig.value = cfg.copy(singleTriggered = false, running = true)
+        _scopeConfig.value = cfg.copy(singleTriggered = false, singleArmed = false, running = true)
         _scopeTick.value += 1L
     }
 
@@ -658,6 +639,18 @@ class LabViewModel : ViewModel() {
         wiringJunctions.add(jPart.id)
     }
 
+    fun startWiringFromPin(ref: PinRef) {
+        if (!requireEdit()) return
+        _activeProbeHandle.value = null
+        _wireMode.value = true
+        _pendingWirePin.value = ref
+        _selectedPin.value = ref
+        _selectedPartId.value = null
+        _selectedWireId.value = null
+        _highlightedNet.value = LabNets.netForPin(_circuit.value, ref)
+        wiringJunctions.clear()
+    }
+
     fun tapPin(ref: PinRef) {
         val handle = _activeProbeHandle.value
         if (handle != null) {
@@ -669,9 +662,18 @@ class LabViewModel : ViewModel() {
             _activeProbeHandle.value = null
             return
         }
-        if (!requireEdit()) return
 
+        // Outside explicit Wire mode, tapping a pin ONLY selects/highlights the pin and its net — never starts stray wiring.
         val start = _pendingWirePin.value
+        if (!_wireMode.value && start == null) {
+            _selectedPin.value = ref
+            _selectedPartId.value = null
+            _selectedWireId.value = null
+            _highlightedNet.value = LabNets.netForPin(_circuit.value, ref)
+            return
+        }
+
+        if (!requireEdit()) return
         if (start == null) {
             _pendingWirePin.value = ref
             _selectedPin.value = ref
@@ -811,9 +813,9 @@ class LabViewModel : ViewModel() {
                 enabled = defaultProbe != null
             )
             for (i in 1..3) channels[i] = channels[i].copy(partId = null, refPartId = gndId, refPin = 0, enabled = false)
-            val nextCfg = cfg.copy(channels = channels, singleTriggered = false, hOffsetDiv = 0f, running = true)
+            val nextCfg = cfg.copy(channels = channels, singleTriggered = false, singleArmed = false, hOffsetDiv = 0f, running = true)
             _scopeConfig.value = nextCfg
-            syncSweepConfig(nextCfg, reset = true)
+            scopeEngine.clearAll()
         }
         rebuildSimulator(resetScope = true, carryState = false)
         requestJump(CameraJumpTarget.FIT)
@@ -857,7 +859,7 @@ class LabViewModel : ViewModel() {
 
     fun setScopeTarget(partId: String, pin: Int = 0, channel: Int = _scopeConfig.value.activeChannel) {
         val idx = channel.coerceIn(0, 3)
-        synchronized(simLock) { sweepRecorder.channels[idx].clearAll() }
+        scopeEngine.clearChannel(idx)
         val cfg = _scopeConfig.value
         val gndId = _circuit.value.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }?.id
         val list = cfg.channels.toMutableList()
@@ -869,12 +871,94 @@ class LabViewModel : ViewModel() {
 
     fun setScopeGroundRef(partId: String, pin: Int = 0, channel: Int = _scopeConfig.value.activeChannel) {
         val idx = channel.coerceIn(0, 3)
-        synchronized(simLock) { sweepRecorder.channels[idx].clearAll() }
+        scopeEngine.clearChannel(idx)
         val cfg = _scopeConfig.value
         val list = cfg.channels.toMutableList()
         list[idx] = list[idx].copy(refPartId = partId, refPin = pin, enabled = true)
         _scopeConfig.value = cfg.copy(channels = list, activeChannel = idx)
         _scopeTick.value += 1L
+    }
+
+    fun unplugScopeTip(channel: Int = _scopeConfig.value.activeChannel) {
+        val idx = channel.coerceIn(0, 3)
+        scopeEngine.clearChannel(idx)
+        val cfg = _scopeConfig.value
+        val list = cfg.channels.toMutableList()
+        list[idx] = list[idx].copy(partId = null, enabled = true)
+        _scopeConfig.value = cfg.copy(channels = list, activeChannel = idx)
+        _scopeTick.value += 1L
+    }
+
+    fun unplugScopeGroundClip(channel: Int = _scopeConfig.value.activeChannel) {
+        val idx = channel.coerceIn(0, 3)
+        scopeEngine.clearChannel(idx)
+        val cfg = _scopeConfig.value
+        val list = cfg.channels.toMutableList()
+        list[idx] = list[idx].copy(refPartId = null, enabled = true)
+        _scopeConfig.value = cfg.copy(channels = list, activeChannel = idx)
+        _scopeTick.value += 1L
+    }
+
+    fun cycleScopeCoupling(channel: Int = _scopeConfig.value.activeChannel) {
+        val idx = channel.coerceIn(0, 3)
+        val cfg = _scopeConfig.value
+        val ch = cfg.channels[idx]
+        val next = when (ch.coupling) {
+            ScopeCoupling.DC -> ScopeCoupling.AC
+            ScopeCoupling.AC -> ScopeCoupling.GND
+            ScopeCoupling.GND -> ScopeCoupling.DC
+        }
+        val list = cfg.channels.toMutableList()
+        list[idx] = ch.copy(coupling = next)
+        _scopeConfig.value = cfg.copy(channels = list)
+        _scopeTick.value += 1L
+    }
+
+    fun toggleScopeProbeAtten(channel: Int = _scopeConfig.value.activeChannel) {
+        val idx = channel.coerceIn(0, 3)
+        val cfg = _scopeConfig.value
+        val ch = cfg.channels[idx]
+        val list = cfg.channels.toMutableList()
+        list[idx] = ch.copy(probeAtten = if (ch.probeAtten == 1) 10 else 1)
+        _scopeConfig.value = cfg.copy(channels = list)
+        _scopeTick.value += 1L
+    }
+
+    fun toggleScopeInvert(channel: Int = _scopeConfig.value.activeChannel) {
+        val idx = channel.coerceIn(0, 3)
+        val cfg = _scopeConfig.value
+        val ch = cfg.channels[idx]
+        val list = cfg.channels.toMutableList()
+        list[idx] = ch.copy(inverted = !ch.inverted)
+        _scopeConfig.value = cfg.copy(channels = list)
+        _scopeTick.value += 1L
+    }
+
+    /** Clips the active channel +probe tip onto the currently selected pin, component, or wire (with -clip defaulted to GND). */
+    fun attachScopeToSelected(channel: Int = _scopeConfig.value.activeChannel): Boolean {
+        val pin = _selectedPin.value
+        if (pin != null) {
+            setScopeTarget(pin.partId, pin.pin, channel)
+            return true
+        }
+        val partId = _selectedPartId.value
+        if (partId != null) {
+            val part = _circuit.value.parts.firstOrNull { it.id == partId } ?: return false
+            val def = PartCatalog.get(part.type)
+            val bestPin = def?.pins?.firstOrNull { p ->
+                val n = p.name.uppercase()
+                n == "OUT" || n == "VOUT" || n == "VO" || n == "Q" || n == "+" || n == "P"
+            } ?: def?.pins?.firstOrNull()
+            setScopeTarget(part.id, bestPin?.index ?: 0, channel)
+            return true
+        }
+        val wireId = _selectedWireId.value
+        if (wireId != null) {
+            val wire = _circuit.value.wires.firstOrNull { it.id == wireId } ?: return false
+            setScopeTarget(wire.from.partId, wire.from.pin, channel)
+            return true
+        }
+        return false
     }
 
     fun toggleScopeChannelEnabled(channel: Int) {
@@ -887,7 +971,7 @@ class LabViewModel : ViewModel() {
         _scopeTick.value += 1L
     }
 
-    /** Changing volts/div ONLY redraws; never clears the sweep. */
+    /** Changing volts/div ONLY rescales the trace; never clears existing samples. */
     fun stepScopeVoltDiv(delta: Int, channel: Int = _scopeConfig.value.activeChannel) {
         val idx = channel.coerceIn(0, 3)
         val cfg = _scopeConfig.value
@@ -909,34 +993,38 @@ class LabViewModel : ViewModel() {
         _scopeTick.value += 1L
     }
 
-    /** Horizontal position = delay after trigger, 0..10 divisions. */
-    fun setScopeHDelayDiv(delayDiv: Float) {
-        val clamped = delayDiv.coerceIn(0f, 10f)
+    fun stepScopeHOffset(deltaDiv: Float) {
         val cfg = _scopeConfig.value
-        _scopeConfig.value = cfg.copy(hOffsetDiv = clamped)
-        synchronized(simLock) { sweepRecorder.setHorizontalDelayDiv(clamped) }
+        _scopeConfig.value = cfg.copy(hOffsetDiv = (cfg.hOffsetDiv + deltaDiv).coerceIn(-5f, 10f))
         _scopeTick.value += 1L
     }
 
-    /** Changing time/div clears and restarts the sweep cleanly. */
+    /** Horizontal position slider for full-screen bench scope. */
+    fun setScopeHDelayDiv(delayDiv: Float) {
+        val clamped = delayDiv.coerceIn(-5f, 10f)
+        val cfg = _scopeConfig.value
+        _scopeConfig.value = cfg.copy(hOffsetDiv = clamped)
+        _scopeTick.value += 1L
+    }
+
+    /** Changing time/div smoothly updates the display window across captured samples. */
     fun stepScopeTimeDiv(delta: Int) {
         val cfg = _scopeConfig.value
         val next = LabScopeEngine.stepValue(LabScopeEngine.TIME_DIV_STEPS, cfg.timeDivSec, delta)
         _scopeConfig.value = cfg.copy(timeDivSec = next)
-        synchronized(simLock) { sweepRecorder.setTimeDiv(next) }
         _scopeTick.value += 1L
     }
 
     fun toggleScopeRunStop() {
         val cfg = _scopeConfig.value
         val nextRun = !cfg.running
-        _scopeConfig.value = cfg.copy(running = nextRun, singleTriggered = false)
+        _scopeConfig.value = cfg.copy(running = nextRun, singleTriggered = false, singleArmed = false)
         _scopeTick.value += 1L
     }
 
     fun armScopeSingle() {
         val cfg = _scopeConfig.value
-        synchronized(simLock) { sweepRecorder.armSingle() }
+        scopeEngine.clearAll()
         _scopeConfig.value = cfg.copy(
             triggerMode = TriggerMode.SINGLE,
             singleArmed = true,
@@ -954,54 +1042,44 @@ class LabViewModel : ViewModel() {
             TriggerMode.NORMAL -> TriggerMode.SINGLE
             TriggerMode.SINGLE -> TriggerMode.AUTO
         }
-        val nextCfg = cfg.copy(triggerMode = next, singleArmed = next == TriggerMode.SINGLE, singleTriggered = false)
-        _scopeConfig.value = nextCfg
-        syncSweepConfig(nextCfg, reset = false)
+        _scopeConfig.value = cfg.copy(triggerMode = next, singleArmed = next == TriggerMode.SINGLE, singleTriggered = false)
         _scopeTick.value += 1L
     }
 
     fun toggleTriggerEdge() {
         val cfg = _scopeConfig.value
         val next = if (cfg.triggerEdge == TriggerEdge.RISING) TriggerEdge.FALLING else TriggerEdge.RISING
-        val nextCfg = cfg.copy(triggerEdge = next)
-        _scopeConfig.value = nextCfg
-        syncSweepConfig(nextCfg, reset = false)
+        _scopeConfig.value = cfg.copy(triggerEdge = next)
         _scopeTick.value += 1L
     }
 
     fun stepTriggerLevel(deltaV: Double) {
         val cfg = _scopeConfig.value
-        val nextCfg = cfg.copy(triggerLevelV = (cfg.triggerLevelV + deltaV).coerceIn(-50.0, 50.0))
-        _scopeConfig.value = nextCfg
-        syncSweepConfig(nextCfg, reset = false)
+        _scopeConfig.value = cfg.copy(triggerLevelV = (cfg.triggerLevelV + deltaV).coerceIn(-50.0, 50.0))
         _scopeTick.value += 1L
     }
 
     fun setTriggerChannel(ch: Int) {
         val cfg = _scopeConfig.value
-        val nextCfg = cfg.copy(triggerChannel = ch.coerceIn(0, 3))
-        _scopeConfig.value = nextCfg
-        syncSweepConfig(nextCfg, reset = false)
+        _scopeConfig.value = cfg.copy(triggerChannel = ch.coerceIn(0, 3))
         _scopeTick.value += 1L
     }
 
     fun forceTrigger() {
         val cfg = _scopeConfig.value
-        synchronized(simLock) { sweepRecorder.forceTrigger() }
-        _scopeConfig.value = cfg.copy(running = true, singleTriggered = false)
+        _scopeConfig.value = cfg.copy(running = true, singleTriggered = false, singleArmed = false)
         _scopeTick.value += 1L
     }
 
     fun autoScaleScope() {
         val cfg = _scopeConfig.value
+        val startTime = scopeEngine.computeWindowStart(cfg) ?: (scopeEngine.latestTime() - cfg.windowSec).coerceAtLeast(0.0)
         val list = cfg.channels.toMutableList()
-        synchronized(simLock) {
-            for (i in 0..3) {
-                if (!list[i].enabled || list[i].partId == null) continue
-                val m = sweepRecorder.measurements(i)
-                if (m != null && m.vpp > 1e-4) {
-                    list[i] = list[i].copy(voltDiv = LabScopeEngine.autoScaleVoltDiv(m.vpp), offsetDiv = 0f)
-                }
+        for (i in 0..3) {
+            if (!list[i].enabled || list[i].partId == null) continue
+            val m = scopeEngine.measureChannel(i, startTime, cfg.windowSec, list[i].coupling, list[i].inverted)
+            if (m.sampleCount >= 2 && m.vpp > 1e-4) {
+                list[i] = list[i].copy(voltDiv = LabScopeEngine.autoScaleVoltDiv(m.vpp), offsetDiv = 0f)
             }
         }
         _scopeConfig.value = cfg.copy(channels = list)

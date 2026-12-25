@@ -11,6 +11,7 @@ import kotlin.math.sqrt
  */
 enum class TriggerEdge { RISING, FALLING }
 enum class TriggerMode { AUTO, NORMAL, SINGLE }
+enum class ScopeCoupling { DC, AC, GND }
 
 data class ScopeMeasurements(
     val rms: Double = 0.0,
@@ -19,6 +20,8 @@ data class ScopeMeasurements(
     val vMax: Double = 0.0,
     val vAvg: Double = 0.0,
     val freqHz: Double = Double.NaN,
+    val periodSec: Double = Double.NaN,
+    val dutyPct: Double = Double.NaN,
     val sampleCount: Int = 0
 )
 
@@ -29,7 +32,10 @@ data class ScopeChannelConfig(
     val refPin: Int = 0,
     val enabled: Boolean = true,
     val voltDiv: Double = 2.0,
-    val offsetDiv: Float = 0f
+    val offsetDiv: Float = 0f,
+    val coupling: ScopeCoupling = ScopeCoupling.DC,
+    val probeAtten: Int = 1,
+    val inverted: Boolean = false
 )
 
 data class ScopeConfig(
@@ -187,27 +193,45 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
         val mid = 0.5 * (vMin + vMax)
         val hyst = ((vMax - vMin) * 0.08).coerceAtLeast(1e-4)
 
-        // Whole-period frequency from rising crossings through mid-point
+        // Whole-period frequency & duty cycle from rising/falling crossings through mid-point
         var armed = false
         var firstCross = Double.NaN
         var lastCross = Double.NaN
         var crosses = 0
+        var highTime = 0.0
+        var prevT = timeAt(firstIdx)
+        var prevV = valueAt(firstIdx)
         for (i in firstIdx + 1..lastIdx) {
-            val v0 = valueAt(i - 1)
+            val ti = timeAt(i)
+            val v0 = prevV
             val v1 = valueAt(i)
+            if (v0 >= mid && v1 >= mid) {
+                highTime += (ti - prevT)
+            } else if (v0 >= mid || v1 >= mid) {
+                highTime += 0.5 * (ti - prevT)
+            }
             if (!armed) {
                 if (v0 <= mid - hyst) armed = true
             } else if (v0 < mid && v1 >= mid) {
                 val dv = v1 - v0
                 val frac = if (abs(dv) > 1e-12) ((mid - v0) / dv).coerceIn(0.0, 1.0) else 0.0
-                val tc = timeAt(i - 1) + frac * (timeAt(i) - timeAt(i - 1))
+                val tc = prevT + frac * (ti - prevT)
                 if (firstCross.isNaN()) firstCross = tc else lastCross = tc
                 crosses++
                 armed = false
             }
+            prevT = ti
+            prevV = v1
         }
         val freq = if (crosses >= 2 && lastCross > firstCross) {
             (crosses - 1).toDouble() / (lastCross - firstCross)
+        } else {
+            Double.NaN
+        }
+        val period = if (freq.isFinite() && freq > 0.0) 1.0 / freq else Double.NaN
+        val spanT = (timeAt(lastIdx) - timeAt(firstIdx)).coerceAtLeast(0.0)
+        val duty = if (spanT > 0.0 && (vMax - vMin) > 1e-3 && freq.isFinite()) {
+            (highTime / spanT * 100.0).coerceIn(0.0, 100.0)
         } else {
             Double.NaN
         }
@@ -234,8 +258,25 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
             vMax = vMax,
             vAvg = avg,
             freqHz = freq,
+            periodSec = period,
+            dutyPct = duty,
             sampleCount = n
         )
+    }
+
+    /** Mean value over [startTime, startTime + windowSec] for true AC-coupling DC removal. */
+    fun meanInWindow(startTime: Double, windowSec: Double): Double {
+        if (count == 0 || windowSec <= 0.0) return 0.0
+        val endTime = startTime + windowSec
+        var sum = 0.0
+        var n = 0
+        for (i in 0 until count) {
+            val t = timeAt(i)
+            if (t < startTime || t > endTime) continue
+            sum += valueAt(i)
+            n++
+        }
+        return if (n > 0) sum / n else 0.0
     }
 }
 
@@ -305,7 +346,7 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         t
     }
 
-    /** Compute display window start time according to trigger settings & H-POS knob. Returns null if NORMAL/SINGLE waits. */
+    /** Compute display window start time according to trigger settings & H-POS knob. Always prefers a FULL 10-div window. */
     fun computeWindowStart(config: ScopeConfig): Double? = synchronized(lock) {
         val window = config.windowSec
         val hShiftSec = (config.hOffsetDiv.toDouble() * config.timeDivSec)
@@ -314,14 +355,18 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
 
         val trigCh = config.triggerChannel.coerceIn(0, 3)
         val buf = buffers[trigCh]
-        val trigSearchEnd = latest - window * 0.25
+        // Search ending 0.8 windows before latest so trigger sits at 20% from left and fills the full right 80%!
+        val fullWindowEnd = latest - window * 0.8
         val trigTime = if (buf.size >= 2) {
-            buf.findTriggerTime(config.triggerLevelV, config.triggerEdge, maxOf(trigSearchEnd, latest))
+            val preferred = if (fullWindowEnd > buf.oldestTime()) {
+                buf.findTriggerTime(config.triggerLevelV, config.triggerEdge, fullWindowEnd)
+            } else null
+            preferred ?: buf.findTriggerTime(config.triggerLevelV, config.triggerEdge, latest)
         } else null
 
         val base = when (config.triggerMode) {
             TriggerMode.AUTO -> {
-                if (trigTime != null && (latest - trigTime) >= window * 0.5) {
+                if (trigTime != null && (latest - trigTime) >= window * 0.65) {
                     (trigTime - window * 0.2).coerceAtLeast(buf.oldestTime())
                 } else {
                     (latest - window).coerceAtLeast(0.0)
@@ -352,17 +397,76 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         columns: Int,
         outMin: FloatArray,
         outMax: FloatArray,
-        outHas: BooleanArray
+        outHas: BooleanArray,
+        coupling: ScopeCoupling = ScopeCoupling.DC,
+        inverted: Boolean = false
     ) = synchronized(lock) {
-        buffers[channel.coerceIn(0, 3)].extractColumns(startTime, windowSec, columns, outMin, outMax, outHas)
+        val buf = buffers[channel.coerceIn(0, 3)]
+        if (coupling == ScopeCoupling.GND) {
+            for (c in 0 until columns) {
+                outHas[c] = true
+                outMin[c] = 0f
+                outMax[c] = 0f
+            }
+            return@synchronized
+        }
+        buf.extractColumns(startTime, windowSec, columns, outMin, outMax, outHas)
+        val dcBias = if (coupling == ScopeCoupling.AC) buf.meanInWindow(startTime, windowSec).toFloat() else 0f
+        if (dcBias != 0f || inverted) {
+            for (c in 0 until columns) {
+                if (!outHas[c]) continue
+                val a = outMin[c] - dcBias
+                val b = outMax[c] - dcBias
+                if (inverted) {
+                    outMin[c] = -b
+                    outMax[c] = -a
+                } else {
+                    outMin[c] = a
+                    outMax[c] = b
+                }
+            }
+        }
     }
 
-    fun measureChannel(channel: Int, startTime: Double, windowSec: Double): ScopeMeasurements = synchronized(lock) {
-        buffers[channel.coerceIn(0, 3)].measure(startTime, windowSec)
+    fun measureChannel(
+        channel: Int,
+        startTime: Double,
+        windowSec: Double,
+        coupling: ScopeCoupling = ScopeCoupling.DC,
+        inverted: Boolean = false
+    ): ScopeMeasurements = synchronized(lock) {
+        if (coupling == ScopeCoupling.GND) {
+            return@synchronized ScopeMeasurements(sampleCount = buffers[channel.coerceIn(0, 3)].size)
+        }
+        val m = buffers[channel.coerceIn(0, 3)].measure(startTime, windowSec)
+        if (m.sampleCount < 2) return@synchronized m
+        if (coupling == ScopeCoupling.AC) {
+            val newMin = m.vMin - m.vAvg
+            val newMax = m.vMax - m.vAvg
+            val acRmsSq = (m.rms * m.rms - m.vAvg * m.vAvg).coerceAtLeast(0.0)
+            return@synchronized m.copy(
+                rms = sqrt(acRmsSq),
+                vMin = if (inverted) -newMax else newMin,
+                vMax = if (inverted) -newMin else newMax,
+                vAvg = 0.0
+            )
+        }
+        if (inverted) {
+            return@synchronized m.copy(vMin = -m.vMax, vMax = -m.vMin, vAvg = -m.vAvg)
+        }
+        m
     }
 
     /** Sample voltage at normalized horizontal fraction [frac] in [0..1]. */
-    fun valueAtFraction(channel: Int, startTime: Double, windowSec: Double, frac: Float): Double? = synchronized(lock) {
+    fun valueAtFraction(
+        channel: Int,
+        startTime: Double,
+        windowSec: Double,
+        frac: Float,
+        coupling: ScopeCoupling = ScopeCoupling.DC,
+        inverted: Boolean = false
+    ): Double? = synchronized(lock) {
+        if (coupling == ScopeCoupling.GND) return@synchronized 0.0
         val buf = buffers[channel.coerceIn(0, 3)]
         if (buf.size == 0) return@synchronized null
         val targetT = startTime + frac.coerceIn(0f, 1f) * windowSec
@@ -375,6 +479,10 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
                 bestIdx = i
             }
         }
-        if (bestIdx >= 0) buf.valueAt(bestIdx) else null
+        if (bestIdx >= 0) {
+            val bias = if (coupling == ScopeCoupling.AC) buf.meanInWindow(startTime, windowSec) else 0.0
+            val v = buf.valueAt(bestIdx) - bias
+            if (inverted) -v else v
+        } else null
     }
 }

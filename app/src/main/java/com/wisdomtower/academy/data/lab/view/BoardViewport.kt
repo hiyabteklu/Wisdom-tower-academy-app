@@ -118,10 +118,11 @@ class BoardViewport {
         }
     }
 
-    /** Recomputes board bounds from [circuit] (circuit bbox + 8 cells margin, min 28 x 40). */
-    fun recomputeBoardBounds(circuit: LabCircuit) {
+    /** Recomputes board bounds from [circuit] plus optional permanent [extraBounds] (e.g. bench instruments). */
+    fun recomputeBoardBounds(circuit: LabCircuit, extraBounds: GridBounds? = null) {
         circuitBounds = computeCircuitBounds(circuit)
-        boardBounds = enforceMinBoard(circuitBounds)
+        val combined = if (extraBounds != null) unionBounds(circuitBounds, extraBounds) else circuitBounds
+        boardBounds = enforceMinBoard(combined)
         recomputeZoomLimits()
         cellPx = cellPx.coerceIn(minCellPx, maxCellPx)
         clampPan()
@@ -129,17 +130,35 @@ class BoardViewport {
 
     /**
      * Fits and centers the circuit in the free area between the top bar and pill bar,
-     * with default cell size clamped to 22..44 dp (unless the whole board requires smaller min zoom).
+     * keeping the on-board instrument deck included in [boardBounds] when [extraBounds] is provided.
      */
-    fun fitCircuit(circuit: LabCircuit? = null) {
+    fun fitCircuit(circuit: LabCircuit? = null, extraBounds: GridBounds? = null) {
         if (circuit != null) {
             circuitBounds = computeCircuitBounds(circuit)
-            boardBounds = enforceMinBoard(circuitBounds)
+            val combined = if (extraBounds != null) unionBounds(circuitBounds, extraBounds) else circuitBounds
+            boardBounds = enforceMinBoard(combined)
         }
         recomputeZoomLimits()
         cellPx = defaultCellPx.coerceIn(minCellPx, maxCellPx)
         panX = freeCenterX - circuitBounds.centerX * cellPx
         panY = freeCenterY - circuitBounds.centerY * cellPx
+        clampPan()
+    }
+
+    /** Frames an exact world rectangle (e.g. the on-board oscilloscope deck or full deck + circuit). */
+    fun fitBounds(target: GridBounds, extraBounds: GridBounds? = null) {
+        if (extraBounds != null) {
+            val combined = unionBounds(circuitBounds, extraBounds)
+            boardBounds = enforceMinBoard(combined)
+            recomputeZoomLimits()
+        }
+        val usableW = max(1f, viewWidthPx - 20f * density)
+        val usableH = max(1f, freeHeightPx - 20f * density)
+        val fitX = usableW / max(target.width + 2f, 4f)
+        val fitY = usableH / max(target.height + 2f, 4f)
+        cellPx = min(fitX, fitY).coerceIn(minCellPx, maxCellPx)
+        panX = freeCenterX - target.centerX * cellPx
+        panY = freeCenterY - target.centerY * cellPx
         clampPan()
     }
 
@@ -190,6 +209,13 @@ class BoardViewport {
             panY.coerceIn(min(minPanY, maxPanY), max(minPanY, maxPanY))
         }
     }
+
+    private fun unionBounds(a: GridBounds, b: GridBounds): GridBounds = GridBounds(
+        minX = min(a.minX, b.minX),
+        minY = min(a.minY, b.minY),
+        maxX = max(a.maxX, b.maxX),
+        maxY = max(a.maxY, b.maxY)
+    )
 
     private fun recomputeZoomLimits() {
         val usableW = max(1f, viewWidthPx - 24f * density)

@@ -1,8 +1,10 @@
 package com.wisdomtower.academy.ui.lab
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,8 @@ import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -31,19 +35,31 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.sin
 import com.wisdomtower.academy.data.lab.LabNet
 import com.wisdomtower.academy.data.lab.PartCatalog
 import com.wisdomtower.academy.data.lab.model.LabPart
+import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.model.formatEngineering
 import com.wisdomtower.academy.data.lab.model.parseEngineering
 import com.wisdomtower.academy.data.lab.sim.LabSnapshot
@@ -72,19 +88,27 @@ fun LabSelectionStrip(
     onUpdateLabel: (String, String) -> Unit,
     onSetWireColor: (String, Long?) -> Unit,
     onOpenChapter: (String) -> Unit,
+    selectedPin: PinRef? = null,
+    onProbeSelected: (() -> Unit)? = null,
+    onWireFromPin: ((PinRef) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var editingPart by remember { mutableStateOf(false) }
 
-    if (selectedPart == null && selectedWireId == null && highlightedNet == null) return
+    if (selectedPart == null && selectedWireId == null && selectedPin == null && highlightedNet == null) return
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Compact reading chip (net voltage + pin count OR part V / I / P)
+        // Compact reading chip (net voltage + pin count OR part V / I / P OR pin readout)
         when {
+            selectedPin != null && selectedPart == null && selectedWireId == null -> {
+                val netV = highlightedNet?.wireIds?.firstNotNullOfOrNull { snapshot.wireVoltages[it] } ?: Double.NaN
+                val vStr = if (netV.isFinite()) formatEngineering(netV, "V") else "-- V"
+                ReadoutChip("${selectedPin.partId}:${selectedPin.pin}  |  $vStr")
+            }
             selectedWireId != null && highlightedNet != null -> {
                 val v = snapshot.wireVoltages[selectedWireId] ?: Double.NaN
                 val vStr = if (v.isFinite()) formatEngineering(v, "V") else "-- V"
@@ -167,6 +191,11 @@ fun LabSelectionStrip(
                 IconButton(onClick = onDuplicate, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.ContentCopy, contentDescription = "Copy", tint = LabColors.body, modifier = Modifier.size(19.dp))
                 }
+                if (onProbeSelected != null) {
+                    IconButton(onClick = onProbeSelected, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Filled.ShowChart, contentDescription = "Probe with scope", tint = LabColors.gold, modifier = Modifier.size(20.dp))
+                    }
+                }
                 IconButton(onClick = { onOpenChapter(selectedPart.type) }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Chapter", tint = LabColors.blue, modifier = Modifier.size(19.dp))
                 }
@@ -202,8 +231,39 @@ fun LabSelectionStrip(
                     )
                 }
                 DividerTick()
+                if (onProbeSelected != null) {
+                    IconButton(onClick = onProbeSelected, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.ShowChart, contentDescription = "Probe wire", tint = LabColors.gold, modifier = Modifier.size(20.dp))
+                    }
+                }
                 IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Filled.Delete, contentDescription = "Delete wire", tint = LabColors.error, modifier = Modifier.size(20.dp))
+                }
+            }
+        } else if (selectedPin != null) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(WisdomPopupFill)
+                    .border(1.dp, WisdomGlassBorder, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (onWireFromPin != null) {
+                    TextButton(onClick = { onWireFromPin(selectedPin) }) {
+                        Icon(Icons.Filled.Timeline, contentDescription = null, tint = LabColors.blue, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("Wire from here", color = LabColors.title, fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
+                }
+                if (onProbeSelected != null) {
+                    if (onWireFromPin != null) DividerTick()
+                    TextButton(onClick = onProbeSelected) {
+                        Icon(Icons.Filled.ShowChart, contentDescription = null, tint = LabColors.gold, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("Probe +", color = LabColors.title, fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -287,20 +347,60 @@ private fun PartValueDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                def?.params?.filter { !it.isBoolean }?.forEach { param ->
+                def?.params?.filter { !it.isBoolean }?.forEachIndexed { idx, param ->
                     val curVal = paramDrafts[param.key] ?: ""
-                    OutlinedTextField(
-                        value = curVal,
-                        onValueChange = { next ->
-                            paramDrafts[param.key] = next
-                            refresh++
-                        },
-                        label = {
-                            Text(if (param.unit.isNotEmpty()) "${param.label} (${param.unit})" else param.label)
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    val parsedCur = parseEngineering(curVal) ?: part.param(param.key, param.defaultValue)
+                    if (idx == 0 && param.unit.isNotEmpty()) {
+                        val rangeMin = (param.defaultValue * 0.01).coerceAtLeast(1e-12)
+                        val rangeMax = (param.defaultValue * 100.0).coerceAtLeast(rangeMin * 100.0)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularValueKnob(
+                                value = parsedCur.coerceIn(rangeMin, rangeMax),
+                                minValue = rangeMin,
+                                maxValue = rangeMax,
+                                useLogScale = rangeMax / rangeMin >= 50.0,
+                                onValueChange = { dialed ->
+                                    paramDrafts[param.key] = formatEngineering(dialed, param.unit)
+                                    refresh++
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = "Drag dial up/down",
+                                    color = LabColors.secondary,
+                                    fontFamily = PlusJakartaSansFontFamily,
+                                    fontSize = 11.sp
+                                )
+                                OutlinedTextField(
+                                    value = curVal,
+                                    onValueChange = { next ->
+                                        paramDrafts[param.key] = next
+                                        refresh++
+                                    },
+                                    label = { Text("${param.label} (${param.unit})") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = curVal,
+                            onValueChange = { next ->
+                                paramDrafts[param.key] = next
+                                refresh++
+                            },
+                            label = {
+                                Text(if (param.unit.isNotEmpty()) "${param.label} (${param.unit})" else param.label)
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
                 if (refresh < 0) Spacer(Modifier.height(0.dp))
                 TextButton(onClick = onOpenChapter) {
@@ -331,4 +431,82 @@ private fun PartValueDialog(
             }
         }
     )
+}
+
+/** Realistic circular rotary knob for dialing component values with vertical drag. */
+@Composable
+private fun CircularValueKnob(
+    value: Double,
+    minValue: Double,
+    maxValue: Double,
+    useLogScale: Boolean,
+    onValueChange: (Double) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val normInitial = if (useLogScale) {
+        ((ln(value.coerceIn(minValue, maxValue)) - ln(minValue)) / (ln(maxValue) - ln(minValue))).toFloat()
+    } else {
+        ((value.coerceIn(minValue, maxValue) - minValue) / (maxValue - minValue)).toFloat()
+    }.coerceIn(0f, 1f)
+
+    var norm by remember(value, minValue, maxValue) { mutableFloatStateOf(normInitial) }
+
+    Box(
+        modifier = modifier
+            .size(72.dp)
+            .pointerInput(minValue, maxValue, useLogScale) {
+                detectVerticalDragGestures { _, dragAmount ->
+                    val nextNorm = (norm - dragAmount / 200f).coerceIn(0f, 1f)
+                    norm = nextNorm
+                    val nextVal = if (useLogScale) {
+                        minValue * (maxValue / minValue).pow(nextNorm.toDouble())
+                    } else {
+                        minValue + nextNorm.toDouble() * (maxValue - minValue)
+                    }
+                    onValueChange(nextVal)
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(68.dp)) {
+            val r = size.minDimension * 0.42f
+            val center = Offset(size.width * 0.5f, size.height * 0.5f)
+            // Outer scale arc (-225 deg to +45 deg)
+            drawArc(
+                color = Color(0x339CA3AF),
+                startAngle = 135f,
+                sweepAngle = 270f,
+                useCenter = false,
+                topLeft = Offset(center.x - r * 1.15f, center.y - r * 1.15f),
+                size = androidx.compose.ui.geometry.Size(r * 2.3f, r * 2.3f),
+                style = Stroke(width = 4.5f, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = LabColors.gold,
+                startAngle = 135f,
+                sweepAngle = 270f * norm,
+                useCenter = false,
+                topLeft = Offset(center.x - r * 1.15f, center.y - r * 1.15f),
+                size = androidx.compose.ui.geometry.Size(r * 2.3f, r * 2.3f),
+                style = Stroke(width = 4.5f, cap = StrokeCap.Round)
+            )
+            // Cast shadow & machined metal cap
+            drawCircle(Color(0x55000000), radius = r * 1.02f, center = center + Offset(2f, 3f))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFECE6D4), Color(0xFF9F967E)),
+                    center = center - Offset(r * 0.25f, r * 0.25f),
+                    radius = r * 1.35f
+                ),
+                radius = r,
+                center = center
+            )
+            drawCircle(Color(0xFF4B473C), radius = r, center = center, style = Stroke(1.8f))
+            // Indicator notch
+            val angleDeg = 135f + 270f * norm
+            val rad = (angleDeg * PI / 180.0).toFloat()
+            val tip = Offset(center.x + cos(rad) * (r * 0.72f), center.y + sin(rad) * (r * 0.72f))
+            drawLine(Color(0xFF1F242A), center, tip, strokeWidth = 4.5f, cap = StrokeCap.Round)
+        }
+    }
 }

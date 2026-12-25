@@ -6,10 +6,13 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +20,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -66,11 +73,12 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Main Virtual Lab V3 board screen:
+ * Main Virtual Lab board screen:
  *  - Top bar: [back]  Circuit Title   [undo] [redo] [more]
- *  - Board fills the entire screen cleanly (zero instruments drawn on the board).
+ *  - Full-screen top-down workbench featuring the permanent on-board bench Oscilloscope,
+ *    Function Generator, Digital Multimeter, and coaxial probes above the circuit.
  *  - Contextual floating selection pill only when selected.
- *  - Bottom WisdomPillBar: Parts | Wire | RUN (gold primary) | Scope | Fit.
+ *  - Floating WisdomPillBar: Parts | Wire | RUN (gold primary) | Scope | Fit.
  */
 @Composable
 fun LabCockpit(
@@ -99,6 +107,9 @@ fun LabCockpit(
     val activeProbeHandle by vm.activeProbeHandle.collectAsState()
     val defaultWireColorHex by vm.defaultWireColorHex.collectAsState()
     val scopeConfig by vm.scopeConfig.collectAsState()
+    val scopeTick by vm.scopeTick.collectAsState()
+    val dmmMode by vm.dmmMode.collectAsState()
+    val funcGenEnabled by vm.funcGenEnabled.collectAsState()
     val runAttempted by vm.runAttempted.collectAsState()
     val openPinWarning by vm.openPinWarning.collectAsState()
     val undoNotice by vm.undoNotice.collectAsState()
@@ -108,7 +119,7 @@ fun LabCockpit(
 
     var showPartsSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
-    var showScopeSheet by remember { mutableStateOf(false) }
+    var viewingScope by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
     var activeViewport by remember { mutableStateOf<BoardViewport?>(null) }
@@ -158,23 +169,31 @@ fun LabCockpit(
         when {
             showPartsSheet -> showPartsSheet = false
             showMoreSheet -> showMoreSheet = false
-            showScopeSheet -> showScopeSheet = false
             showSaveDialog -> showSaveDialog = false
             activeProbeHandle != null -> vm.cancelAttachProbe()
             pendingWirePin != null || wireMode -> vm.cancelWiring()
-            selectedPartId != null || selectedWireId != null -> vm.clearSelection()
+            selectedPartId != null || selectedWireId != null || selectedPin != null -> vm.clearSelection()
+            viewingScope -> {
+                viewingScope = false
+                vm.requestJump(CameraJumpTarget.CIRCUIT)
+            }
             unsaved -> confirmExit = true
             else -> onExit()
         }
     }
 
-    val safeBottomDp = if (showScopeSheet) 340f else 84f
+    val safeBottomDp = 84f
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Full-area top-down board
+        // Full-area realistic top-down workbench with permanent on-board bench instruments
         LabCanvas(
             circuit = circuit,
             snapshot = snapshot,
+            scopeEngine = vm.scopeEngine,
+            scopeTick = scopeTick,
+            dmmMode = dmmMode,
+            funcGenEnabled = funcGenEnabled,
+            funcGenPart = vm.activeFuncGenPart(),
             selectedPartId = selectedPartId,
             selectedWireId = selectedWireId,
             selectedPin = selectedPin,
@@ -203,6 +222,45 @@ fun LabCockpit(
             onEndDrag = { rebuild -> vm.endDrag(rebuild) },
             onMovePart = { id, gx, gy -> vm.movePart(id, gx, gy) },
             onTogglePart = { vm.toggleSelectedOrPart(it) },
+            onInstrumentHit = { hit ->
+                when (hit) {
+                    is InstrumentHit.SelectChannel -> vm.selectScopeChannel(hit.channel)
+                    is InstrumentHit.ToggleChannel -> vm.toggleScopeChannelEnabled(hit.channel)
+                    is InstrumentHit.GrabProbe -> vm.beginAttachProbe(hit.channel, hit.isGroundClip)
+                    InstrumentHit.ScopeRunStop -> vm.toggleScopeRunStop()
+                    InstrumentHit.ScopeSingle -> vm.armScopeSingle()
+                    InstrumentHit.ScopeAutoScale -> vm.autoScaleScope()
+                    InstrumentHit.ScopeTriggerMode -> vm.cycleTriggerMode()
+                    InstrumentHit.ScopeTriggerEdge -> vm.toggleTriggerEdge()
+                    InstrumentHit.ScopeCursors -> vm.toggleScopeCursors()
+                    InstrumentHit.ScopeMath -> vm.toggleScopeMath()
+                    InstrumentHit.ScopeExpandFull -> onOpenBenchScope()
+                    InstrumentHit.FgTogglePower -> vm.toggleFuncGenEnabled()
+                    InstrumentHit.FgCycleWave -> vm.cycleFuncGenWave()
+                    is InstrumentHit.DmmSelectMode -> vm.setDmmMode(hit.mode)
+                    is InstrumentHit.Knob -> Unit
+                }
+            },
+            onKnobStep = { knob, delta ->
+                when (knob) {
+                    ScopeKnob.CH1_VDIV -> vm.stepScopeVoltDiv(delta, 0)
+                    ScopeKnob.CH2_VDIV -> vm.stepScopeVoltDiv(delta, 1)
+                    ScopeKnob.CH1_OFFSET -> vm.stepScopeOffset(delta * 0.25f, 0)
+                    ScopeKnob.CH2_OFFSET -> vm.stepScopeOffset(delta * 0.25f, 1)
+                    ScopeKnob.ACTIVE_VDIV -> vm.stepScopeVoltDiv(delta)
+                    ScopeKnob.ACTIVE_OFFSET -> vm.stepScopeOffset(delta * 0.25f)
+                    ScopeKnob.TIME_DIV -> vm.stepScopeTimeDiv(delta)
+                    ScopeKnob.H_POS -> vm.stepScopeHOffset(delta * 0.5f)
+                    ScopeKnob.TRIG_LEVEL -> vm.stepTriggerLevel(delta * 0.5)
+                    ScopeKnob.FG_FREQ -> vm.stepFuncGenFreq(if (delta > 0) 1.25 else 0.8)
+                    ScopeKnob.FG_AMP -> vm.stepFuncGenAmp(delta * 0.5)
+                }
+            },
+            onGrabProbe = { handle -> vm.beginAttachProbe(handle.channel, handle.isGroundClip) },
+            onDropProbe = { handle, pin ->
+                if (handle.isGroundClip) vm.setScopeGroundRef(pin.partId, pin.pin, handle.channel)
+                else vm.setScopeTarget(pin.partId, pin.pin, handle.channel)
+            },
             onViewportChanged = { activeViewport = it },
             modifier = Modifier.fillMaxSize()
         )
@@ -278,134 +336,219 @@ fun LabCockpit(
                     )
                 }
             }
-        }
 
-        // Bottom controls stack: prompts, undo notice, selection pill, WisdomPillBar
-        if (!showScopeSheet) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (undoNotice != null) {
+            // Sleek Probe & Channel Manager strip when inspecting the scope or attaching a probe
+            if (viewingScope || activeProbeHandle != null) {
+                val activeChIdx = scopeConfig.activeChannel.coerceIn(0, 3)
+                val activeCh = scopeConfig.channels[activeChIdx]
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(WisdomPopupFill)
+                        .border(1.dp, WisdomGlassBorder, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(WisdomPopupFill)
-                            .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
-                            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(undoNotice ?: "", color = LabColors.title, fontSize = 12.sp)
-                        TextButton(onClick = { vm.undo() }) {
-                            Text("Undo", color = LabColors.blue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                        IconButton(onClick = { vm.dismissUndoNotice() }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = LabColors.secondary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                } else if (pendingWirePin != null || wireMode) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(WisdomPopupFill)
-                            .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 12.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("Tap a pin or dot", color = LabColors.title, fontSize = 12.sp)
-                        TextButton(onClick = { vm.undoWiringPointOrEdit() }) {
-                            Text("Back one point", color = LabColors.blue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = { vm.cancelWiring() }) {
-                            Text("Cancel", color = LabColors.secondary, fontSize = 12.sp)
-                        }
-                    }
-                } else if (activeProbeHandle != null) {
-                    val h = activeProbeHandle!!
-                    val lbl = if (h.isGroundClip) "CH${h.channel + 1} reference" else "CH${h.channel + 1} tip"
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(WisdomPopupFill)
-                            .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
-                            .padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Tap a pin for $lbl", color = LabColors.title, fontSize = 12.sp)
-                        TextButton(onClick = { vm.cancelAttachProbe() }) {
-                            Text("Cancel", color = LabColors.blue, fontSize = 12.sp)
+                        for (c in 0..3) {
+                            val ch = scopeConfig.channels[c]
+                            val col = LabColors.scopeTraces[c]
+                            val isSelected = activeChIdx == c
+                            val targetLbl = ch.partId?.let { "$it:${ch.pin}" } ?: "Docked"
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (isSelected) col.copy(alpha = 0.22f) else Color.Transparent)
+                                    .border(1.dp, if (isSelected) col else WisdomGlassBorder, RoundedCornerShape(999.dp))
+                                    .clickable { vm.selectScopeChannel(c) }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (ch.enabled) col else LabColors.secondary.copy(alpha = 0.35f))
+                                )
+                                Text(
+                                    text = "CH${c + 1} $targetLbl",
+                                    color = if (ch.enabled) LabColors.title else LabColors.secondary,
+                                    fontFamily = PlusJakartaSansFontFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
-                }
-
-                LabSelectionStrip(
-                    selectedPart = circuit.parts.firstOrNull { it.id == selectedPartId },
-                    selectedWireId = selectedWireId,
-                    selectedWireColorHex = circuit.wires.firstOrNull { it.id == selectedWireId }?.colorHex,
-                    highlightedNet = highlightedNet,
-                    snapshot = snapshot,
-                    onRotate = { vm.rotateSelected() },
-                    onDuplicate = { vm.duplicateSelected() },
-                    onDelete = { vm.deleteSelected() },
-                    onToggleSwitch = { vm.toggleSelectedOrPart(it) },
-                    onUpdateParam = { id, k, v -> vm.updateParam(id, k, v) },
-                    onUpdateLabel = { id, l -> vm.updateLabel(id, l) },
-                    onSetWireColor = { wId, hex -> vm.setWireColor(wId, hex) },
-                    onOpenChapter = onOpenPartDoc,
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
-
-                val pillItems = listOf(
-                    WisdomPillItem("Parts", Icons.Filled.AddCircleOutline, isActive = showPartsSheet),
-                    WisdomPillItem("Wire", Icons.Filled.Timeline, isActive = wireMode || pendingWirePin != null),
-                    WisdomPillItem(
-                        label = if (running) "Pause" else "RUN",
-                        icon = if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        isPrimary = true
-                    ),
-                    WisdomPillItem("Scope", Icons.Filled.ShowChart, isActive = showScopeSheet),
-                    WisdomPillItem("Fit", Icons.Filled.CenterFocusStrong)
-                )
-                val pillSelected = when {
-                    showPartsSheet -> 0
-                    wireMode || pendingWirePin != null -> 1
-                    showScopeSheet -> 3
-                    else -> -1
-                }
-                WisdomPillBar(
-                    items = pillItems,
-                    selectedIndex = pillSelected,
-                    onItemSelected = { idx ->
-                        when (idx) {
-                            0 -> showPartsSheet = true
-                            1 -> vm.toggleWireMode()
-                            2 -> vm.toggleRun()
-                            3 -> showScopeSheet = true
-                            4 -> vm.requestJump(CameraJumpTarget.FIT)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val movingTip = activeProbeHandle?.let { it.channel == activeChIdx && !it.isGroundClip } == true
+                        val movingGnd = activeProbeHandle?.let { it.channel == activeChIdx && it.isGroundClip } == true
+                        ProbeActionChip("Move +", movingTip) { vm.beginAttachProbe(activeChIdx, isGroundClip = false) }
+                        ProbeActionChip("Move \u2212", movingGnd) { vm.beginAttachProbe(activeChIdx, isGroundClip = true) }
+                        if (activeCh.partId != null) {
+                            ProbeActionChip("Unplug +", false) { vm.unplugScopeTip(activeChIdx) }
                         }
-                    },
-                    selectionAccent = LabColors.blue,
-                    primaryFill = LabColors.gold,
-                    primaryContentColor = LabColors.onGold
-                )
+                        if (activeCh.refPartId != null) {
+                            ProbeActionChip("Unplug \u2212", false) { vm.unplugScopeGroundClip(activeChIdx) }
+                        }
+                        ProbeActionChip(if (activeCh.enabled) "ON" else "OFF", activeCh.enabled) { vm.toggleScopeChannelEnabled(activeChIdx) }
+                        ProbeActionChip(activeCh.coupling.name, false) { vm.cycleScopeCoupling(activeChIdx) }
+                        ProbeActionChip("${activeCh.probeAtten}x", activeCh.probeAtten == 10) { vm.toggleScopeProbeAtten(activeChIdx) }
+                        ProbeActionChip("INV", activeCh.inverted) { vm.toggleScopeInvert(activeChIdx) }
+                        ProbeActionChip("Math", scopeConfig.mathEnabled) { vm.toggleScopeMath() }
+                        ProbeActionChip("Full", false) { onOpenBenchScope() }
+                    }
+                }
             }
         }
 
-        // Scope bottom sheet (~45% height so probes and waves show together)
-        if (showScopeSheet) {
-            LabScopeBottomSheet(
-                vm = vm,
-                onOpenFullScreen = {
-                    showScopeSheet = false
-                    onOpenBenchScope()
+        // Bottom controls stack: prompts, undo notice, selection pill, floating WisdomPillBar
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (undoNotice != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(WisdomPopupFill)
+                        .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
+                        .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(undoNotice ?: "", color = LabColors.title, fontSize = 12.sp)
+                    TextButton(onClick = { vm.undo() }) {
+                        Text("Undo", color = LabColors.blue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    IconButton(onClick = { vm.dismissUndoNotice() }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = LabColors.secondary, modifier = Modifier.size(16.dp))
+                    }
+                }
+            } else if (pendingWirePin != null || wireMode) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(WisdomPopupFill)
+                        .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("Wire mode \u2014 tap pins or drag", color = LabColors.title, fontSize = 12.sp)
+                    Spacer(Modifier.width(4.dp))
+                    TextButton(onClick = { vm.finishWiring() }) {
+                        Text("Done", color = LabColors.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = { vm.undoWiringPointOrEdit() }) {
+                        Text("Back", color = LabColors.blue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(onClick = { vm.cancelWiring() }) {
+                        Text("Cancel", color = LabColors.secondary, fontSize = 12.sp)
+                    }
+                }
+            } else if (activeProbeHandle != null) {
+                val h = activeProbeHandle!!
+                val lbl = if (h.isGroundClip) "CH${h.channel + 1} ground clip" else "CH${h.channel + 1} probe tip"
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(WisdomPopupFill)
+                        .border(1.dp, LabColors.blue, RoundedCornerShape(999.dp))
+                        .padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Tap a pin for $lbl", color = LabColors.title, fontSize = 12.sp)
+                    TextButton(onClick = { vm.cancelAttachProbe() }) {
+                        Text("Cancel", color = LabColors.blue, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            LabSelectionStrip(
+                selectedPart = circuit.parts.firstOrNull { it.id == selectedPartId },
+                selectedWireId = selectedWireId,
+                selectedWireColorHex = circuit.wires.firstOrNull { it.id == selectedWireId }?.colorHex,
+                highlightedNet = highlightedNet,
+                snapshot = snapshot,
+                onRotate = { vm.rotateSelected() },
+                onDuplicate = { vm.duplicateSelected() },
+                onDelete = { vm.deleteSelected() },
+                onToggleSwitch = { vm.toggleSelectedOrPart(it) },
+                onUpdateParam = { id, k, v -> vm.updateParam(id, k, v) },
+                onUpdateLabel = { id, l -> vm.updateLabel(id, l) },
+                onSetWireColor = { wId, hex -> vm.setWireColor(wId, hex) },
+                onOpenChapter = onOpenPartDoc,
+                selectedPin = selectedPin,
+                onProbeSelected = {
+                    vm.attachScopeToSelected()
+                    viewingScope = true
+                    vm.requestJump(CameraJumpTarget.SCOPE)
                 },
-                onClose = { showScopeSheet = false },
-                modifier = Modifier.align(Alignment.BottomCenter)
+                onWireFromPin = { pin -> vm.startWiringFromPin(pin) },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
+            val pillItems = listOf(
+                WisdomPillItem("Parts", Icons.Filled.AddCircleOutline, isActive = showPartsSheet),
+                WisdomPillItem("Wire", Icons.Filled.Timeline, isActive = wireMode || pendingWirePin != null),
+                WisdomPillItem(
+                    label = if (running) "Pause" else "RUN",
+                    icon = if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    isPrimary = true
+                ),
+                WisdomPillItem("Scope", Icons.Filled.ShowChart, isActive = viewingScope),
+                WisdomPillItem("Fit", Icons.Filled.CenterFocusStrong)
+            )
+            val pillSelected = when {
+                showPartsSheet -> 0
+                wireMode || pendingWirePin != null -> 1
+                viewingScope -> 3
+                else -> -1
+            }
+            WisdomPillBar(
+                items = pillItems,
+                selectedIndex = pillSelected,
+                onItemSelected = { idx ->
+                    when (idx) {
+                        0 -> showPartsSheet = true
+                        1 -> vm.toggleWireMode()
+                        2 -> vm.toggleRun()
+                        3 -> {
+                            val opening = !viewingScope
+                            if (opening && (selectedPin != null || selectedPartId != null || selectedWireId != null)) {
+                                vm.attachScopeToSelected()
+                            }
+                            viewingScope = opening
+                            vm.requestJump(if (opening) CameraJumpTarget.SCOPE else CameraJumpTarget.CIRCUIT)
+                        }
+                        4 -> {
+                            viewingScope = false
+                            vm.requestJump(CameraJumpTarget.FIT)
+                        }
+                    }
+                },
+                selectionAccent = LabColors.blue,
+                primaryFill = LabColors.gold,
+                primaryContentColor = LabColors.onGold
             )
         }
 
@@ -487,5 +630,26 @@ fun LabCockpit(
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun ProbeActionChip(label: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (active) LabColors.blue.copy(alpha = 0.22f) else Color.Transparent)
+            .border(1.dp, if (active) LabColors.blue else WisdomGlassBorder, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (active) LabColors.blue else LabColors.body,
+            fontFamily = PlusJakartaSansFontFamily,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }
