@@ -180,11 +180,11 @@ class LabViewModel : ViewModel() {
     private val _powerPulseTick = MutableStateFlow(0)
     val powerPulseTick: StateFlow<Int> = _powerPulseTick.asStateFlow()
 
-    /** Editing requires any ECE package (Year 1-5). Default false until verified by LabActivity. */
+    /** Editing requires any ECE package (Year 1-5). Default false until verified by LabHost. */
     private val _canEdit = MutableStateFlow(false)
     val canEdit: StateFlow<Boolean> = _canEdit.asStateFlow()
 
-    /** One-shot locked-edit event consumed by LabActivity to show the ECE enrollment message. */
+    /** One-shot locked-edit event consumed by LabHost to show the ECE enrollment message. */
     private val _editLocked = MutableStateFlow(false)
     val editLocked: StateFlow<Boolean> = _editLocked.asStateFlow()
 
