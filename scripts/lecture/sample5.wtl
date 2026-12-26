@@ -1,0 +1,45 @@
+#@section computing.flowchart
+#@fig computing.flowchart id=fc
+#@+ step type=start label=Start
+#@+ step type=decision label="n > 0?" no=stop
+#@+ step type=process label="n = n - 1"
+#@+ step id=stop type=end label=Stop
+Look at this flowchart.
+#@step fc focus step2
+This is the test.
+#@section computing.code
+#@fig computing.code id=cd
+#@+ line text="total = 0"
+#@+ line text="for i in range(3):"
+#@+ line text="total += i" indent=1
+#@+ line text="print(total)"
+Look at this code.
+#@step cd focus line3
+This line adds each number.
+#@section computing.list
+#@fig computing.list id=ll
+#@+ node value=4
+#@+ node value=8
+#@+ node value=15
+Look at this list.
+#@step ll focus node2
+This is the second node.
+#@section computing.tree
+#@fig computing.tree id=bt values=50,30,70,20,40,60,80
+Look at this tree.
+#@step bt focus n30
+Smaller values go left.
+#@section computing.network
+#@fig computing.network id=nw path=A-D
+#@+ node id=A
+#@+ node id=B
+#@+ node id=C
+#@+ node id=D
+#@+ link from=A to=B cost=4
+#@+ link from=A to=C cost=1
+#@+ link from=C to=B cost=2
+#@+ link from=B to=D cost=1
+#@+ link from=C to=D cost=5
+Look at this network.
+#@step nw focus path
+This is the shortest route.
