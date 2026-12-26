@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -65,6 +66,7 @@ fun Lab3TopBar(
     canUndo: Boolean,
     onBack: () -> Unit,
     onUndo: () -> Unit,
+    onMenu: () -> Unit,
     onScope: (() -> Unit)? = null
 ) {
     Row(
@@ -102,6 +104,9 @@ fun Lab3TopBar(
                 "Undo",
                 tint = if (canUndo) Lab2Colors.title else Lab2Colors.secondary.copy(alpha = 0.4f)
             )
+        }
+        IconButton(onClick = onMenu) {
+            Icon(Icons.Default.MoreVert, "Menu", tint = Lab2Colors.title)
         }
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ fun BoxScope.Lab3Actions(
     controller: Lab2SimController,
     editor: Lab3Editor,
     running: Boolean,
+    onValue: (String) -> Unit,
     onOpenPartDoc: (String) -> Unit,
     onFit: () -> Unit,
     onAdd: () -> Unit
@@ -53,6 +55,7 @@ fun BoxScope.Lab3Actions(
         if (wiring || partId != null || wireId != null || pin != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (wiring) Lab3RoundButton(Icons.Default.Close, "Cancel wire") { editor.cancelAll() }
+                if (part != null) Lab3RoundButton(Icons.Default.Tune, "Value") { onValue(part.id) }
                 Lab3RoundButton(Icons.Default.Timeline, "Scope") { editor.probeSelection() }
                 if (part != null) {
                     Lab3RoundButton(Icons.Default.RotateRight, "Rotate") { vm.rotateSelected() }

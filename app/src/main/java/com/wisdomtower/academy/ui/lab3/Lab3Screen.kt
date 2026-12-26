@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
@@ -29,6 +30,7 @@ import com.wisdomtower.academy.ui.lab.LabExperiment
 import com.wisdomtower.academy.ui.lab.LabViewModel
 import com.wisdomtower.academy.ui.lab2.Lab2SimController
 import com.wisdomtower.academy.ui.lab2.Lab2SpeedPresets
+import com.wisdomtower.academy.ui.lab2.Lab2ValueKnobDialog
 
 /** Lab3 workspace. Scope and board are siblings in a Column; see docs/lab3/RULES.md. */
 @Composable
@@ -50,8 +52,12 @@ fun Lab3Screen(
     val sim by controller.state.collectAsState()
     val viewport = remember { BoardViewport() }
     val editor = remember { Lab3Editor(vm, controller, viewport, density) }
+    val dots = remember { Lab3Dots() }
     var cameraTick by remember { mutableIntStateOf(0) }
     var showLibrary by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showScopeSheet by remember { mutableStateOf(false) }
+    var knobPartId by remember { mutableStateOf<String?>(null) }
     var synced by remember { mutableStateOf(circuit) }
     var graphBounds by remember { mutableStateOf(Rect.Zero) }
     var boardBounds by remember { mutableStateOf(Rect.Zero) }
@@ -89,9 +95,16 @@ fun Lab3Screen(
     }
     DisposableEffect(controller) { onDispose { controller.dispose() } }
     LaunchedEffect(controller) {
-        while (true) withFrameNanos { controller.onFrameNanos(it) }
+        while (true) withFrameNanos { now ->
+            controller.onFrameNanos(now)
+            val latest = controller.state.value
+            dots.advance(now, vm.circuit.value, latest.running, latest.snapshot.partCurrents)
+        }
     }
-    BackHandler(enabled = showLibrary) { showLibrary = false }
+    BackHandler(enabled = showLibrary || showScopeSheet) {
+        showLibrary = false
+        showScopeSheet = false
+    }
 
     fun loadExperiment(exp: LabExperiment) {
         val next = exp.build()
@@ -109,15 +122,15 @@ fun Lab3Screen(
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Lab3TopBar(
                 name = circuit.name,
-                status = sim.snapshot.error?.message
-                    ?: "t = ${formatEngineering(sim.simTimeSec, "s")} · ${Lab2SpeedPresets.format(sim.simTimePerRealSec)}",
-                isError = sim.snapshot.error != null,
+                status = "t = ${formatEngineering(sim.simTimeSec, "s")} · ${Lab2SpeedPresets.format(sim.simTimePerRealSec)}",
+                isError = false,
                 canUndo = canUndo,
                 onBack = {
                     controller.pause()
                     onExit()
                 },
                 onUndo = { editor.undo() },
+                onMenu = { showMenu = true },
                 onScope = if (sim.scopeState.visible) null else {
                     { controller.mutateScope { setScopeVisible(true) } }
                 }
@@ -129,6 +142,7 @@ fun Lab3Screen(
                     tick = sim.renderTick,
                     onUserScaled = onUserScaled,
                     onGraphBounds = { graphBounds = it },
+                    onSettings = { showScopeSheet = true },
                     modifier = Modifier.fillMaxWidth().weight(0.38f)
                 )
             }
@@ -150,6 +164,8 @@ fun Lab3Screen(
                         probes = probes,
                         showProbeMarks = !sim.scopeState.visible
                     ),
+                    voltages = sim.snapshot.wireVoltages,
+                    dots = dots,
                     onTap = editor::tap,
                     onDragStart = editor::dragStart,
                     onCameraChange = { cameraTick++ },
@@ -160,6 +176,7 @@ fun Lab3Screen(
                     controller = controller,
                     editor = editor,
                     running = sim.running,
+                    onValue = { knobPartId = it },
                     onOpenPartDoc = onOpenPartDoc,
                     onFit = ::fit,
                     onAdd = {
@@ -167,10 +184,14 @@ fun Lab3Screen(
                         showLibrary = true
                     }
                 )
+                sim.snapshot.error?.let { Lab3ErrorCard(it, Modifier.align(Alignment.TopCenter)) }
             }
         }
         if (sim.scopeState.visible) {
             Lab3Cables(circuit, viewport, cameraTick, probes, editor.tipDrag, graphBounds, boardBounds)
+        }
+        if (showScopeSheet && sim.scopeState.visible) {
+            Lab3ScopeSheet(controller, sim.scopeState, onUserScaled) { showScopeSheet = false }
         }
         if (showLibrary) {
             Lab3Library(
@@ -181,6 +202,18 @@ fun Lab3Screen(
                 onOpenInstrumentDoc = onOpenInstrumentDoc,
                 onOpenExampleDoc = onOpenExampleDoc,
                 onClose = { showLibrary = false }
+            )
+        }
+        if (showMenu) {
+            Lab3Menu(vm, controller, sim.simTimePerRealSec) { showMenu = false }
+        }
+        val knobPart = circuit.parts.firstOrNull { it.id == knobPartId }
+        if (knobPart != null) {
+            Lab2ValueKnobDialog(
+                part = knobPart,
+                onApplyParam = { key, value -> vm.updateParam(knobPart.id, key, value) },
+                onApplyLabel = { label -> vm.updateLabel(knobPart.id, label) },
+                onDismiss = { knobPartId = null }
             )
         }
     }
