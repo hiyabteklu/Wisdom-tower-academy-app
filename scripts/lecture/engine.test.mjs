@@ -1,9 +1,10 @@
 // All figure types draw, steps find their parts, errors keep their line: node scripts/lecture/engine.test.mjs
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert";
 import { compile } from "./load.mjs";
 
-const src = readFileSync(new URL("sample.wtl", import.meta.url), "utf8");
+const src = readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsWith(".wtl")).sort()
+  .map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("");
 const reg = JSON.parse(readFileSync(new URL("../../app/src/main/assets/notes/lecture/registry.json", import.meta.url), "utf8"));
 const good = compile(src);
 assert.deepStrictEqual(good.errors, []);
