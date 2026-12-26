@@ -35,11 +35,10 @@ import com.wisdomtower.academy.data.lab.model.formatEngineering
 import com.wisdomtower.academy.data.lab.view.BoardViewport
 import com.wisdomtower.academy.ui.lab.LabExperiment
 import com.wisdomtower.academy.ui.lab.LabViewModel
-import com.wisdomtower.academy.ui.lab2.Lab2ProbePreset
 import com.wisdomtower.academy.ui.lab2.Lab2SimController
 import com.wisdomtower.academy.ui.lab2.Lab2SpeedPresets
 
-/** Lab3 workspace. Scope (S2) and board are siblings in a Column; see docs/lab3/RULES.md. */
+/** Lab3 workspace. Scope and board are siblings in a Column; see docs/lab3/RULES.md. */
 @Composable
 fun Lab3Screen(
     vm: LabViewModel,
@@ -58,6 +57,7 @@ fun Lab3Screen(
     var cameraTick by remember { mutableIntStateOf(0) }
     var showLibrary by remember { mutableStateOf(false) }
     var synced by remember { mutableStateOf(circuit) }
+    val onUserScaled = rememberLab3AutoScale(controller, circuit.name, sim.scopeState, sim.renderTick)
 
     fun fit() {
         lab3Fit(viewport, vm.circuit.value, density)
@@ -66,7 +66,7 @@ fun Lab3Screen(
 
     LaunchedEffect(Unit) {
         vm.pause()
-        controller.loadCircuit(vm.circuit.value)
+        lab3Load(controller, vm.circuit.value)
         fit()
     }
     LaunchedEffect(circuit) {
@@ -74,7 +74,7 @@ fun Lab3Screen(
             val newCircuit = circuit.name != synced.name
             synced = circuit
             if (newCircuit) {
-                controller.loadCircuit(circuit)
+                lab3Load(controller, circuit)
                 fit()
             } else {
                 controller.syncCircuit(circuit, carryState = true, resetScope = false)
@@ -93,10 +93,8 @@ fun Lab3Screen(
         val next = exp.build()
         vm.loadCircuit(next, null, exp)
         synced = next
-        val presets = exp.defaultProbes.map {
-            Lab2ProbePreset(it.channel, it.partId, it.pin, it.voltDiv, it.refPartId, it.refPin)
-        }
-        controller.loadCircuit(next, exp.defaultTimeDivSec, presets)
+        controller.loadCircuit(next, exp.defaultTimeDivSec, lab3Presets(exp))
+        controller.mutateScope { setScopeVisible(true) }
         lab3Fit(viewport, next, density)
         cameraTick++
         showLibrary = false
@@ -114,10 +112,21 @@ fun Lab3Screen(
                     controller.pause()
                     onExit()
                 },
-                onUndo = { vm.undo() }
+                onUndo = { vm.undo() },
+                onScope = if (sim.scopeState.visible) null else {
+                    { controller.mutateScope { setScopeVisible(true) } }
+                }
             )
-            // S2: the oscilloscope pane goes here as a sibling, weight 0.38f.
-            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+            if (sim.scopeState.visible) {
+                Lab3ScopePane(
+                    controller = controller,
+                    state = sim.scopeState,
+                    tick = sim.renderTick,
+                    onUserScaled = onUserScaled,
+                    modifier = Modifier.fillMaxWidth().weight(0.38f)
+                )
+            }
+            Box(Modifier.fillMaxWidth().weight(0.62f).clipToBounds()) {
                 Lab3Board(
                     circuit = circuit,
                     viewport = viewport,

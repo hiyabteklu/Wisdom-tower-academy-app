@@ -4,12 +4,13 @@ import com.wisdomtower.academy.data.lab.LabEditorOps
 import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.model.LabSettings
 import com.wisdomtower.academy.data.lab.model.PinRef
+import com.wisdomtower.academy.ui.lab.LabExperiments
 import com.wisdomtower.academy.ui.lab2.Lab2ProbePreset
 import com.wisdomtower.academy.ui.lab2.Lab2SimCore
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The scope trace must carry the simulated signal: a 1k/2k divider on a 2 V sine. */
+/** The scope trace must carry the simulated signal. */
 class Lab3ScopeTest {
     @Test
     fun dividerTraceHasTwoThirdsOfSourceSwing() {
@@ -28,5 +29,16 @@ class Lab3ScopeTest {
         core.stepForSimulatedDuration(0.003)
         val m = core.scopeEngine.measureChannel(0, core.currentTimeSec - 0.002, 0.002)
         assertEquals(4.0 * 2.0 / 3.0, m.vpp, 0.05)
+    }
+
+    /** The example uses a DC source, so gain shows in the average, not in P-P. */
+    @Test
+    fun invertingOpAmpOutputMatchesGain() {
+        val exp = LabExperiments.all.first { it.id == "opamp_inverting" }
+        val core = Lab2SimCore()
+        core.loadCircuit(exp.build(), exp.defaultTimeDivSec, listOf(Lab2ProbePreset(0, "P1", 0, refPartId = "GND1")))
+        core.stepForSimulatedDuration(0.01)
+        val m = core.scopeEngine.measureChannel(0, core.currentTimeSec - 0.005, 0.005)
+        assertEquals(-5.0, m.vAvg, 0.25)
     }
 }

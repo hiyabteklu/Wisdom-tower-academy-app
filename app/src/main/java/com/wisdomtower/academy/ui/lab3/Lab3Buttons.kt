@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +64,8 @@ fun Lab3TopBar(
     isError: Boolean,
     canUndo: Boolean,
     onBack: () -> Unit,
-    onUndo: () -> Unit
+    onUndo: () -> Unit,
+    onScope: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().height(48.dp).background(WisdomPopupFill),
@@ -90,6 +92,9 @@ fun Lab3TopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+        if (onScope != null) {
+            TextButton(onClick = onScope) { Text("Scope", color = Lab2Colors.gold, fontSize = 13.sp) }
         }
         IconButton(onClick = onUndo, enabled = canUndo) {
             Icon(
