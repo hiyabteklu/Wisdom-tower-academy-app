@@ -1,7 +1,16 @@
 # Plan: all-subject lecture engine
 
-2026-12-26. Owner request. Status: **plan only, nothing implemented**.
-Continue this plan, do not restart it. Tick a box only when its test passes. Read `LECTURE_CONTENT_MANUAL.md` for how the player works today.
+2026-12-26. Owner request. Status: **in progress**, see `LECTURE_ENGINE_STATUS.md`.
+Continue this plan, do not restart it. Read `LECTURE_CONTENT_MANUAL.md` for how the player works.
+
+## Owner rule (2026-12-26, overrides the phase order and tests below)
+
+1. **Finish the whole app side first.** The player must know and be ready for everything: every kit, drawing, animation and illustration, for any subject. Build all phases one after another without waiting for a phone test between them.
+2. Push every small slice, so no work is lost.
+3. **Then** make one test lesson in Supabase that uses every animation, drawing and illustration the app can do (or update the two existing test lessons), and play it on the phone.
+4. **Only after it works**, write the final production manual, the one used for lessons sold in the channel. It must be bulletproof for any lesson.
+
+The Supabase parts already played on the phone and worked. New app features are not tested yet. Tick a box when the code is written; mark it verified only after the test lesson.
 
 ## Goal
 
@@ -9,11 +18,7 @@ Lessons for every subject (Grades 9-12, Freshman, ECE Years 1-5, exam pathways),
 
 ## Main change
 
-Today most drawings are placed by hand with coordinates, or are fixed op-amp pictures. That will not stay accurate over thousands of lessons.
-
-New rule: **the lesson says what to show; the app calculates where it goes.** A graph comes from its equation, a circuit from its connections, a force diagram from its forces.
-
-## Proposed syntax
+**The lesson says what to show; the app calculates where it goes.** A graph comes from its equation, a circuit from its connections, a force diagram from its forces.
 
 ```
 #@fig graph.function id=g1 x=-4..4
@@ -31,66 +36,57 @@ This is the first root.
 
 ## Kits and subjects
 
-| Kit | Draws | Used by |
-|---|---|---|
-| core | text, equations, tables, step-by-step working, highlight, quiz | all |
-| blocks | flow, cycle, tree, mind map, cause and effect, comparison, timeline, emoji nodes | all, mainly social subjects |
-| graph | functions, data charts, areas, tangents, supply and demand | maths, economics, science, engineering |
-| geometry | shapes, angles, constructions, vectors, transformations, number line, Venn, probability tree | maths, drawing |
-| mechanics | free body, motion, pulleys, beams, projectile, waves | physics, statics, dynamics |
-| optics and fields | rays, lenses, field lines, vectors | physics, EM fields, antennas |
-| thermo and fluids | PV diagrams, engine cycles, piping | physics, thermodynamics |
-| circuit | schematic from connections, current flow, meters, phasors | physics, electronics, power, machines |
-| digital | gates, truth tables, K-maps, timing, state machines | logic design, VLSI |
-| signals and control | time and frequency plots, convolution, Bode, block diagrams, root locus | signals, DSP, communication, control |
-| computing | flowchart, code trace, memory, arrays, linked lists, trees, networks | programming, data structures, networks |
-| chemistry | atoms, electron shells, bonding, molecules, reactions, apparatus, periodic table | chemistry, materials |
-| biology | labelled systems, processes, Punnett square, food web | biology |
-| geography and history | maps with regions and routes, climate charts, layers of the earth, family trees | geography, history |
-| language | sentence breakdown, tense timeline, dialogue bubbles | English, communication skills |
-| illustrations | ready drawings with named parts (heart, cell, motor, volcano) | any |
+| Kit | Draws |
+|---|---|
+| core | text, equations, tables, step-by-step working, highlight, quiz |
+| blocks | flow, cycle, tree, mind map, cause and effect, comparison, timeline, emoji nodes |
+| graph | functions, data charts, areas, tangents, supply and demand |
+| geometry | shapes, angles, constructions, vectors, transformations, number line, Venn, probability tree |
+| mechanics | free body, motion, pulleys, beams, projectile, waves |
+| optics and fields | rays, lenses, field lines, vectors |
+| thermo and fluids | PV diagrams, engine cycles, piping |
+| circuit | schematic from connections, current flow, meters, phasors |
+| digital | gates, truth tables, K-maps, timing, state machines |
+| signals and control | time and frequency plots, convolution, Bode, block diagrams, root locus |
+| computing | flowchart, code trace, memory, arrays, linked lists, trees, networks |
+| chemistry | atoms, electron shells, bonding, molecules, reactions, apparatus, periodic table |
+| biology | labelled systems, processes, Punnett square, food web |
+| geography and history | maps with regions and routes, climate charts, layers of the earth, family trees |
+| language | sentence breakdown, tense timeline, dialogue bubbles |
+| illustrations | ready drawings with named parts (heart, cell, motor, volcano) |
 
 A topic no kit covers falls back to `blocks` or `sketch`, and is logged as a kit request.
 
 ## App work
 
 - Keep SVG inside the current WebView, offline, with no per-frame loop (weak phones).
-- One file per kit under `assets/notes/lecture/`, loaded only when the lesson uses it.
-- One command registry (`registry.json`) listing every kit, option and part name. The player, the checker and the manual all come from it.
+- Kit files live in `assets/notes/`. Every new file must also be listed in `LectureHost.kt`.
+- One command registry (`lecture/registry.json`) listing every kit, option and part name.
 - Parse maths expressions with a small parser. Never `eval`.
-- Bundle small open libraries only where writing our own is not worth it: KaTeX mhchem for chemical equations, a SMILES drawer for molecules, Natural Earth data for maps. Check each licence and size before adding.
-- Illustrations: SVG files with named parts, downloaded from Supabase Storage and cached, so new drawings need no new APK. Strip scripts and event handlers before showing them.
+- Bundle small open libraries only where writing our own is not worth it: KaTeX mhchem, a SMILES drawer, Natural Earth data. Check each licence and size first.
+- Illustrations: SVG files with named parts, downloaded from Supabase Storage and cached. Strip scripts and event handlers.
 - Anatomy, maps and apparatus must be checked by a person before use.
 
 ## Supabase work
 
-- `lecture_lessons`: add `engine_version`, `min_client_version`, `status` (draft, checked, published), `subject`, `check_report`.
+- `lecture_lessons`: add `engine_version`, `min_client_version`, `status`, `subject`, `check_report`.
 - `open_lecture`: do not send a lesson to an app older than `min_client_version`.
-- One `lecture_lesson_versions` table filled by a trigger, instead of a new backup table for each edit.
-- `lecture_assets` table plus a Storage bucket for illustrations, with name, parts, licence and review state.
-- `lecture_kit_requests` table for drawings that are missing.
-- Test on a branch or copy first. RLS on every new table. Keep the current access check.
-
-## Checking at scale
-
-- `scripts/lecture/check.mjs`: unknown command, bad option, missing part name, `@` without `#`, LaTeX in spoken lines, quiz without one right answer, overlapping labels.
-- Browser preview that plays a script at 390 x 780 and saves a picture of every figure.
-- A person spot-checks facts and figures before `published`. The checker cannot judge whether the teaching is correct.
+- `lecture_lesson_versions` filled by a trigger (done).
+- `lecture_assets` table and Storage bucket for illustrations.
+- `lecture_kit_requests` table for missing drawings.
+- RLS on every new table. Keep the current access check.
 
 ## Phases
 
-- [ ] 0. Foundation: registry, `#@fig` / `#@+` / `#@step`, error list, checker, preview, version table. Fix the Economics `@section` lines and the skipped `@ask` voice lines. **Test:** both current lessons play unchanged.
-- [ ] 1. `core`, `blocks`, `graph`. **Test:** Economics Ch 4 redone with no coordinates.
+- [ ] 0. Foundation: registry, `#@fig` / `#@+` / `#@step`, error list, checker, preview, version table, Economics and voice fixes.
+- [ ] 1. `core`, `blocks`, `graph`.
 - [ ] 2. `geometry`, `mechanics`, `optics and fields`, `thermo and fluids`.
-- [ ] 3. `circuit`, `digital`, `signals and control`, `computing`. **Test:** Electronics II Ch 3 redone.
+- [ ] 3. `circuit`, `digital`, `signals and control`, `computing`.
 - [ ] 4. `chemistry`, `biology`, illustration downloads.
 - [ ] 5. `geography and history`, `language`.
-- [ ] 6. General manual generated from the registry, one pilot lesson per subject tested on a real phone, then bulk production.
-
-Each kit is done when: every type has an example in the gallery, figures are correct against a known answer, labels do not overlap at 390 px wide, and it runs smoothly on a low-end phone.
+- [ ] 6. Test lesson with everything, played on the phone. Then the final production manual, then bulk production.
 
 ## Decisions for the owner
 
-- Which subject goes first after phase 1.
 - Who reviews lessons before publishing.
 - Whether this repo stays public.
