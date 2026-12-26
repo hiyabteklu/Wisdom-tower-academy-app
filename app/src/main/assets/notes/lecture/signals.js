@@ -33,7 +33,7 @@
     if (x.length > 6 || h.length > 6) throw new Error("at most 6 samples each");
     x.forEach(function (a, i) { h.forEach(function (b, j) { y[i + j] = (y[i + j] || 0) + a * b; }); });
     return D.part("x", stems(x, 14, 120, 58, 34, "#67e8f9") + D.t(74, 72, "x[n]")) + D.part("h", stems(h, 166, 120, 58, 34, "#f9a8d4") + D.t(226, 72, "h[n]")) +
-      D.part("y", stems(y, 14, 272, 136, 40, "#86efac") + D.t(150, 162, "y[n] = x[n] * h[n]", "#86efac"));
+      D.part("y", stems(y, 14, 272, 136, 40, "#86efac") + D.t(150, 156, "y[n] = x[n] * h[n]", "#86efac"));
   });
 
   wtKit("signals.spectrum", function (items, o) {

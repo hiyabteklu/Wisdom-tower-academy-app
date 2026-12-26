@@ -11,8 +11,8 @@
     var rain = r.map(function (v, i) { var h = 100 * v / rm; return '<rect x="' + (32 + i * 20) + '" y="' + (135 - h) + '" width="14" height="' + h + '" fill="#3b82f6"/>'; }).join("");
     var pts = t.map(function (v, i) { return [39 + i * 20, 130 - 100 * (v - lo) / (hi - lo)]; });
     return D.p("M28 135H274", "#64748b", 1) + "JFMAMJJASOND".split("").map(function (m, i) { return D.t(39 + i * 20, 147, m); }).join("") +
-      D.part("rain", rain + D.t(32, 162, "rain, max " + rm + " mm", "#60a5fa", "start")) +
-      D.part("temp", D.p(D.xy(pts), "#f87171", 2.5) + D.t(272, 162, "temp " + Math.min.apply(null, t) + " to " + Math.max.apply(null, t) + " \u00b0C", "#f87171", "end"));
+      D.part("rain", rain + D.t(32, 156, "rain, max " + rm + " mm", "#60a5fa", "start")) +
+      D.part("temp", D.p(D.xy(pts), "#f87171", 2.5) + D.t(272, 156, "temp " + Math.min.apply(null, t) + " to " + Math.max.apply(null, t) + " \u00b0C", "#f87171", "end"));
   });
 
   wtKit("geography.layers", function () {

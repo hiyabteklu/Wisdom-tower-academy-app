@@ -8,11 +8,12 @@ Latest owner instruction: **finish the whole plan**, pushing every slice. Follow
 - Kotlin loader is built: `LectureHost.kt` loads every `lecture/*.js` in name order.
 - Supabase (done): lesson columns, `open_lecture` minimum-version check, `lecture_assets`, `lecture_kit_requests`, private bucket `lecture-assets`.
 - Test figures for the 29 newest types are appended to the Chapter 4 production lesson (section `Drawing test`; remove it after testing).
+- Verified (2026-12-26): `registry.test.mjs` matches all 55 types; `engine.test.mjs` compiles all 55 types and their test steps.
+- Verified (2026-12-26): `sample5.wtl` and `sample6.wtl` pass `check.mjs` and `overlap.mjs`; every `app/src/main/assets/notes/lecture/*.js` passes `node --check`.
+- Fixed (2026-12-26): added valid step coverage for `sample6.wtl` and adjusted reported lecture labels/canvas overlap positions.
 
 ## Not verified
 
-- The 29 newest types (from `computing-more.js` on) have **never been run**, not even a syntax check. One syntax error stops every lecture in a new build.
-- Run `registry.test.mjs`, `engine.test.mjs`, `check.mjs`, `overlap.mjs` with `sample5.wtl` and `sample6.wtl`. The tests may need `00-draw.js` loaded.
 - Nothing is tested on a phone. Commits use `[skip ci]`, so build a new APK first.
 
 ## Still to write

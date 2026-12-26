@@ -40,7 +40,7 @@ wtKit("circuit.net", function (items) {
       if (k) wires += D.p("M" + X(n) + " 58H" + x);
       wires += D.p("M" + x + " 58V84M" + x + " 116V142");
       // +90 degrees turns the left end upward: that end is the node unless from is ground
-      body += D.part(c.id, '<g transform="translate(' + x + ' 100) rotate(90)">' + sym(c, c.from === "0") + "</g>" + D.t(x + 13, 96 + k * 16, label, null, "start"));
+      body += D.part(c.id, '<g transform="translate(' + x + ' 100) rotate(90)">' + sym(c, c.from === "0") + "</g>" + D.t(x + (x > 250 ? -13 : 13), 96 + k * 16, label, null, x > 250 ? "end" : "start"));
     } else {
       var a = X(c.from), b = X(c.to), lo = Math.min(a, b), hi = Math.max(a, b), level = 0;
       while ((rows[level] || []).some(function (r) { return lo < r[1] && hi > r[0]; })) level++;

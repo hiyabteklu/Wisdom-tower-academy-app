@@ -73,6 +73,6 @@
     var sorted = loads.slice().sort(function (a, b) { return a.at - b.at; }), V = ra, k = 36 / Math.max(ra, rb, 1e-9), pts = [[30, 118], [30, 118 - k * V]];
     sorted.forEach(function (l) { pts.push([X(l.at), 118 - k * V]); V -= l.f; pts.push([X(l.at), 118 - k * V]); });
     pts.push([270, 118 - k * V], [270, 118]);
-    return out + D.part("shear", D.p("M30 118H270", "#64748b", 1) + D.p(D.xy(pts), "#fde047") + D.t(150, 162, "shear force (kN)", "#fde047"));
+    return out + D.part("shear", D.p("M30 118H270", "#64748b", 1) + D.p(D.xy(pts), "#fde047") + D.t(150, 156, "shear force (kN)", "#fde047"));
   });
 })();

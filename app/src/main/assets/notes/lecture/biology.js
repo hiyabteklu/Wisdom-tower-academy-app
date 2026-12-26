@@ -47,7 +47,7 @@
     if (plant) out += D.part("wall", '<rect x="78" y="15" width="144" height="130" rx="14" fill="none" stroke="#86efac" stroke-width="4"/>' + label(80, 30, 66, 28, "cell wall"));
     out += D.part("cytoplasm", label(105, 112, 66, 118, "cytoplasm"));
     out += D.part("nucleus", oval(plant ? 112 : 130, plant ? 54 : 70, 20, 18, "#f9a8d4") + D.c(plant ? 112 : 130, plant ? 54 : 70, 5, "#f9a8d4", "#f9a8d4") + label(plant ? 112 : 130, plant ? 38 : 54, 232, 14, "nucleus"));
-    out += D.part("mitochondrion", oval(180, 108, 17, 9, "#fb923c") + D.p("M168 108l6 -5l6 10l6 -10l6 5", "#fb923c", 1) + label(196, 108, 232, 112, "mitochondrion"));
+    out += D.part("mitochondrion", oval(180, 108, 17, 9, "#fb923c") + D.p("M168 108l6 -5l6 10l6 -10l6 5", "#fb923c", 1) + label(196, 108, 220, 112, "mitochondrion"));
     if (plant) out += D.part("vacuole", oval(158, 86, 30, 22, "#a78bfa") + label(188, 82, 232, 78, "vacuole")) + D.part("chloroplast", oval(190, 42, 16, 9, "#4ade80", "#14532d") + label(204, 42, 232, 44, "chloroplast"));
     return out;
   });

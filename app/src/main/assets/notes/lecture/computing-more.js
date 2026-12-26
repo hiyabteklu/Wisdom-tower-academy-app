@@ -86,7 +86,7 @@
     var out = links.map(function (l, i) {
       if (!at[l.from] || !at[l.to] || (l.cost !== undefined && !(+l.cost > 0))) throw new Error("link needs from=, to= and a cost above 0");
       var A = at[l.from], B = at[l.to];
-      return part("link" + (i + 1), p(seg(l.from, l.to)) + (l.cost ? t((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - 3, l.cost, "#fde047") : ""));
+      return part("link" + (i + 1), p(seg(l.from, l.to)) + (l.cost ? t((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - 3 - (i % 5) * 8, l.cost, "#fde047") : ""));
     }).join("");
     if (o.path) {
       var ends = o.path.split("-"), dist = {}, prev = {}, left = nodes.map(function (n) { return n.id; });

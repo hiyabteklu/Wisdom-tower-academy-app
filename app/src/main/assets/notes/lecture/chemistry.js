@@ -36,7 +36,7 @@
       var a = angles[b + i], q = at(a, 24), ox = -Math.sin(a * Math.PI / 180) * 4, oy = Math.cos(a * Math.PI / 180) * 4;
       out += D.part("lone" + (i + 1), D.c(q[0] + ox, q[1] + oy, 2, "#f9a8d4", "#f9a8d4") + D.c(q[0] - ox, q[1] - oy, 2, "#f9a8d4", "#f9a8d4"));
     }
-    return out + D.part("centre", D.c(150, 80, 15, "#fde047") + D.t(150, 84, o.centre)) + D.part("shape", D.t(150, 160, shapes[key], "#86efac"));
+    return out + D.part("centre", D.c(150, 80, 15, "#fde047") + D.t(150, 84, o.centre)) + D.part("shape", D.t(150, 154, shapes[key], "#86efac"));
   });
 
   function count(side) {
