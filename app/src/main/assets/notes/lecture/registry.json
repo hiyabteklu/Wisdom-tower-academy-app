@@ -8,6 +8,15 @@
     "blocks.flow": {"options": ["id"], "items": {"node": ["label","color","icon"]}},
     "blocks.cycle": {"options": ["id"], "items": {"node": ["label","color","icon"]}},
     "blocks.tree": {"options": ["id"], "items": {"node": ["label","color","icon","parent"]}},
-    "blocks.timeline": {"options": ["id"], "items": {"node": ["label","color","icon","date"]}}
+    "blocks.timeline": {"options": ["id"], "items": {"node": ["label","color","icon","date"]}},
+    "data.bars": {"options": ["id"], "items": {"bar": ["label","value"]}},
+    "graph.market": {"options": ["id"], "items": {"demand": ["p","slope"], "supply": ["p","slope"], "shift": ["curve","by"]}},
+    "mechanics.freebody": {"options": ["id"], "items": {"force": ["angle","size","label"], "resultant": []}},
+    "blocks.compare": {"options": ["id"], "items": {"side": ["label","points"]}},
+    "blocks.causes": {"options": ["id"], "items": {"cause": ["label"], "event": ["label"], "effect": ["label"]}},
+    "blocks.mindmap": {"options": ["id"], "items": {"centre": ["label"], "branch": ["label"]}},
+    "digital.gates": {"options": ["id"], "items": {"gate": ["type","in"]}},
+    "geometry.triangle": {"options": ["id","a","b","c"], "items": {}},
+    "geometry.venn": {"options": ["id"], "items": {"set": ["label"], "both": ["label"]}}
   }
 }
