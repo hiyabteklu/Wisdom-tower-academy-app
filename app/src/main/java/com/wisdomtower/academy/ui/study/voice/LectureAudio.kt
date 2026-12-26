@@ -28,8 +28,9 @@ object LectureAudio {
 
     /** The spoken lines, chosen the same way as in lecture.js. */
     fun lines(script: String): List<String> {
-        val command = Regex("^@(show|draw|ask)(\\s.*)?$")
+        val command = Regex("^@(show|draw|section|title|write|tex|pop|emoji|choice)(\\s.*)?$")
         return script.split("\n").map { it.trim() }
+            .map { if (it.startsWith("@ask ")) it.removePrefix("@ask ").trim() else it }
             .filter { it.isNotEmpty() && !it.startsWith("#") && !command.matches(it) }
     }
 
