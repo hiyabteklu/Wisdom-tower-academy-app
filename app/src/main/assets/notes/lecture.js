@@ -309,3 +309,138 @@
     if (cues.length && !startBtn) build();
   };
 })();
+
+/* Colour illustrations for the lecture player, drawn by code so they work offline.
+ * A lesson line "#@art name" shows that scene from the next spoken line until the next @show.
+ * It follows the player's caption, so lecture.js itself needs no change. */
+(function () {
+  if (window.wtArtReady || !window.wtLectureInit) return;
+  window.wtArtReady = true;
+
+  var CY = "#22d3ee", YE = "#facc15", PK = "#f472b6", GR = "#4ade80", RD = "#f87171", PU = "#a78bfa", WH = "#f8fafc";
+
+  function rect(x, y, w, h, fill, extra) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="' + fill + '" ' + (extra || "") + '/>'; }
+  function dot(x, y, r, fill, extra) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '">' + (extra || "") + '</circle>'; }
+  function line(d, c, w, extra) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + (w || 3) + '" stroke-linecap="round" ' + (extra || "") + '/>'; }
+  function text(x, y, t, c, size) { return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="' + (size || 12) + '" fill="' + (c || WH) + '">' + t + '</text>'; }
+  function anim(attr, values, dur) { return '<animate attributeName="' + attr + '" values="' + values + '" dur="' + dur + 's" repeatCount="indefinite"/>'; }
+  function turn(values, dur, body) { return '<g>' + body + '<animateTransform attributeName="transform" type="rotate" values="' + values + '" dur="' + dur + 's" repeatCount="indefinite"/></g>'; }
+  function run(d, c, dur, begin) { return '<circle r="5" fill="' + c + '"><animateMotion path="' + d + '" dur="' + dur + 's" begin="' + (begin || 0) + 's" repeatCount="indefinite"/></circle>'; }
+  function wave(x, y, a, n, step) {
+    var d = "M" + x + " " + y;
+    for (var i = 0; i < n; i++) d += "q" + step / 2 + " " + (i % 2 ? a : -a) * 2 + " " + step + " 0";
+    return d;
+  }
+  var flow = 'stroke-dasharray="8 6"';
+  function flowing(d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + (w || 3) + '" ' + flow + '>' + anim("stroke-dashoffset", "28;0", 1) + '</path>'; }
+  function triangle(x) { return '<path d="M' + x + ' 30L' + (x + 80) + ' 75L' + x + ' 120Z" fill="#155e75" stroke="' + CY + '" stroke-width="3"/>'; }
+
+  var scenes = {
+    /* small signal in, big signal out */
+    amp: function () {
+      return flowing(wave(10, 75, 7, 6, 15), YE) + triangle(105) + flowing(wave(190, 75, 36, 4, 26), PK, 4) +
+        text(55, 110, "tiny input", YE) + text(245, 135, "big output", PK) + text(132, 80, "op amp");
+    },
+    /* two equal weights: nothing moves. Unequal: it tips */
+    balance: function () {
+      var beam = line("M70 55H230", WH, 5) + line("M70 55V80M230 55V80", PU, 2) + rect(48, 80, 44, 26, CY) + rect(208, 80, 44, 26, PK) + text(70, 98, "V1", "#000") + text(230, 98, "V2", "#000");
+      return '<path d="M150 55L130 125H170Z" fill="#475569"/>' + turn("0 150 55;0 150 55;-12 150 55;0 150 55;12 150 55;0 150 55", 8, beam) + text(150, 20, "only the DIFFERENCE moves the output", YE);
+    },
+    stages: function () {
+      var names = ["Input", "Middle", "Shift", "Output"], c = [CY, PU, YE, GR], s = line("M10 75H290", "#475569");
+      names.forEach(function (n, i) { s += rect(18 + i * 70, 52, 56, 46, c[i]) + text(46 + i * 70, 80, n, "#000"); });
+      return s + run("M10 75H290", WH, 3) + run("M10 75H290", WH, 3, 1.5) + text(150, 25, "the signal passes four stages");
+    },
+    /* DC level climbing like stairs */
+    stairs: function () {
+      var s = line("M20 125H75V100H145V75H215V50H285", YE, 4);
+      return s + run("M25 119H75V94H145V69H215V44H280", PK, 4) + text(46, 142, "stage 1") + text(110, 118, "stage 2") + text(180, 93, "stage 3") + text(90, 30, "DC level creeps up", PK);
+    },
+    /* friend's voice kept, market noise removed */
+    market: function () {
+      var noise = "";
+      [[30, 30], [70, 120], [110, 25], [45, 95], [100, 115], [20, 60]].forEach(function (p, i) { noise += dot(p[0], p[1], 5, RD, anim("opacity", "1;.2;1", .6 + i * .15)); });
+      return noise + flowing(wave(30, 72, 12, 6, 16), GR, 4) + rect(132, 45, 50, 55, PU) + text(157, 77, "CMRR") + flowing(wave(188, 72, 26, 6, 16), GR, 5) +
+        text(65, 145, "voice + noise", RD) + text(235, 145, "voice only", GR);
+    },
+    /* negative feedback: drifting and correcting, like a bicycle */
+    bicycle: function () {
+      var wheel = function (x) { return '<circle cx="' + x + '" cy="105" r="24" fill="none" stroke="' + WH + '" stroke-width="3"/>' + turn("0 " + x + " 105;360 " + x + " 105", 1.2, line("M" + (x - 22) + " 105h44M" + x + " 83v44", "#64748b", 2)); };
+      var bike = wheel(115) + wheel(195) + line("M115 105L140 75H180L195 105M140 75L155 105H115M180 75L155 105M180 75L175 60H190", CY, 4) + line("M140 75L150 42L175 62", PK, 5) + dot(153, 30, 10, YE);
+      return turn("0 155 130;7 155 130;0 155 130;-7 155 130;0 155 130", 3, bike) + line("M20 131H290", "#475569") + text(75, 30, "drift", RD) + text(245, 30, "correct", GR);
+    },
+    loop: function () {
+      var path = "M20 55H250V125H85V75";
+      return flowing(path, "#64748b") + triangle(85).replace("30L", "20L").replace("75L", "55L").replace("120Z", "90Z") + rect(145, 108, 50, 34, YE) + text(170, 130, "β", "#000", 16) +
+        run("M20 55H250", GR, 2) + run("M250 55V125H85V75", PK, 2.5) + text(40, 40, "input", GR) + text(268, 45, "output", CY) + text(235, 145, "feedback", PK);
+    },
+    /* output hits the supply rails */
+    rails: function () {
+      var d = "M15 75Q45 -5 75 30H105Q135 140 165 120H195Q225 -5 255 30H285";
+      return line("M10 30H290M10 120H290", RD, 2, flow) + line(d, CY, 4) + run(d, YE, 4) + text(150, 20, "+Vsat: cannot go higher", RD) + text(150, 140, "−Vsat: cannot go lower", RD);
+    },
+    ideal: function () {
+      return triangle(110) + text(140, 85, "∞", YE, 40) + text(55, 50, "Rin = ∞", GR, 14) + text(55, 110, "I in = 0", GR, 14) + text(245, 50, "Ro = 0", PK, 14) + text(245, 110, "any speed", PK, 14) +
+        flowing("M15 75H110", CY) + flowing("M190 75H285", CY);
+    },
+    /* summer as an audio mixer */
+    mixer: function () {
+      var s = "", c = [CY, PK, YE];
+      c.forEach(function (col, i) {
+        var y = 35 + i * 40;
+        s += rect(15, y - 12, 34, 24, col) + text(32, y + 4, "V" + (i + 1), "#000") + flowing("M49 " + y + "C110 " + y + " 120 75 175 75", col) + run("M49 " + y + "C110 " + y + " 120 75 175 75", col, 1.6 + i * .3);
+      });
+      return s + dot(185, 75, 16, GR) + text(185, 81, "+", "#000", 20) + flowing(wave(203, 75, 24, 4, 20), GR, 4) + text(245, 130, "one mixed output", GR);
+    },
+    /* integrator as a filling tank */
+    tank: function () {
+      var water = '<rect x="111" width="78" fill="' + CY + '" opacity=".8">' + anim("y", "128;38;128", 7) + anim("height", "2;92;2", 7) + '</rect>';
+      return water + line("M108 32V132H192V32", WH, 4) + flowing("M40 20H130V40", YE, 6) + text(55, 40, "current in", YE) + text(245, 70, "stored", CY) + text(245, 87, "charge =", CY) + text(245, 104, "output", CY);
+    },
+    /* differentiator: only changes make a spike */
+    edges: function () {
+      var a = "M15 55H60V20H130V55H200V20H285", b = "M15 110H59L62 138L68 110H129L132 82L138 110H199L202 138L208 110H285";
+      return line(a, PU) + line(b, PK) + run(a, WH, 4) + run(b, YE, 4) + text(262, 42, "input", PU) + text(262, 100, "output", PK);
+    }
+  };
+
+  var lines = {}, panel = null;
+  function read(src) {
+    var art = "";
+    lines = {};
+    String(src).split("\n").forEach(function (raw) {
+      var l = raw.trim(), m = l.match(/^#@art\s+(\w+)/);
+      if (m) art = m[1];
+      else if (/^@show\b/.test(l)) art = "";
+      else if (l && l[0] !== "#" && l[0] !== "@") lines[l] = art;
+    });
+  }
+  var shown = "";
+  function follow(el) {
+    var said = el.textContent.replace(/^\(No voice on this phone\) /, "");
+    var name = said === "End of lecture" ? "" : lines[said];
+    if (name === undefined) return;
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.style.cssText = "display:none;height:22vh;margin-bottom:6px;border-radius:12px;background:linear-gradient(160deg,#0b1b33,#1e1038);border:1px solid rgba(167,139,250,.35)";
+      el.parentNode.insertBefore(panel, el);
+    }
+    if (name === shown) return;
+    shown = name;
+    panel.style.display = scenes[name] ? "block" : "none";
+    panel.innerHTML = scenes[name] ? '<svg viewBox="0 0 300 150" width="100%" height="100%">' + scenes[name]() + '</svg>' : "";
+  }
+
+  var init = window.wtLectureInit;
+  window.wtLectureInit = function (src) {
+    read(src);
+    init(src);
+    new MutationObserver(function (changes) {
+      changes.forEach(function (c) {
+        if (c.target.nodeType === 1 && c.type === "childList" && lines[c.target.textContent.replace(/^\(No voice on this phone\) /, "")] !== undefined) follow(c.target);
+        else if (c.target.nodeType === 1 && c.target.textContent === "End of lecture") follow(c.target);
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  };
+  window.wtArtScenes = scenes;
+})();
