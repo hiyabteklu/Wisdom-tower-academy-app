@@ -28,7 +28,7 @@ Working example of every call: `ui/lab2/Lab2Screen.kt`.
 ## Screen contract (never change)
 ```
 +--------------------------+
-| bar 44dp: back name undo |
+| bar 48dp: back name undo |
 +--------------------------+
 | SCOPE 38% (when open)    |  nothing may cover this
 +--------------------------+
@@ -44,6 +44,8 @@ Working example of every call: `ui/lab2/Lab2Screen.kt`.
 
 ## Working rules
 - Follow AGENTS.md (never touch .env*, payments, Year 3, ECE lock; no new dependencies).
-- You cannot claim it works until the owner runs the `Lab check` workflow (manual) and tries the APK. Say "not compiled" if so. Do not add a push trigger.
-- Check imports and signatures by eye before pushing. A broken build blocks the owner.
-- Running low: push what compiles, write done / next / blocked in HANDOFF.md, stop.
+- Three slices per session. Push after EACH slice.
+- The owner does not test between slices. The "Owner gate" lists in slice files are your self-check now (read your code against them) and the owner's checklist at the end.
+- Nothing compiles until the end, so before each push re-read your new code and check every import, name and signature against the source file that defines it. Never guess an API.
+- Say "not compiled" in the log. Do not add workflow triggers.
+- Running low: push only files that are complete, write done / next / blocked in HANDOFF.md, leave that slice unticked, stop.

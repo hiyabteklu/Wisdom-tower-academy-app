@@ -1,20 +1,24 @@
 # Virtual Lab loop (current plan: Lab3)
 
 1. Read `docs/lab3/RULES.md`.
-2. Take the FIRST unticked slice below and read only its file.
-3. Do that one slice, tick it, add one log line, stop.
+2. Take the next THREE unticked slices below, in order (fewer if fewer are left).
+3. For each: read only its file, do it, push, tick it, add one log line, go to the next.
+4. After the third (or after S7), stop.
+
+The owner uses a phone only and tests ONCE, after S7. Never wait for a test between slices.
 
 LAB_REWORK.md and all older lab plans are void. Do not read them.
 
 ## Slices
-- [x] S1 `docs/lab3/S1.md` shell, board, run clock (code pushed; owner gate pending)
+- [x] S1 `docs/lab3/S1.md` shell, board, run clock (pushed, not compiled)
 - [ ] S2 `docs/lab3/S2.md` oscilloscope pane (most important)
 - [ ] S3 `docs/lab3/S3.md` select, probes, coax cables
 - [ ] S4 `docs/lab3/S4.md` wiring, delete, drag
 - [ ] S5 `docs/lab3/S5.md` current dots, voltage colours
 - [ ] S6 `docs/lab3/S6.md` library, value knob, scope settings
-- [ ] S7 `docs/lab3/S7.md` release gate and cleanup
+- [ ] S7 `docs/lab3/S7.md` final review, then the owner's single test
 
 ## Log
 - 2026-12-26: Lab3 plan written from the owner's screen recording and the lab2 code. No app code changed.
-- 2026-12-26: S1 in ui/lab3, NOT compiled. LabHost switch is `scripts/patch_lab3_switch.py` (Apply pending patches, then test and merge). Add already opens the lab2 library. Do not start S2 until the S1 gate passes. No release before S7.
+- 2026-12-26: S1 in ui/lab3, NOT compiled. LabHost switch is `scripts/patch_lab3_switch.py`, run by the owner once at the end. Add already opens the lab2 library. No release before S7.
+- 2026-12-26: owner's order: three slices per agent, one test at the end.
