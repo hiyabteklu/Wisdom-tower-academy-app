@@ -27,7 +27,8 @@ Rules: AGENTS.md safety rules apply. Public repo: never commit the reference APK
 ## Slices
 - [x] S1 Lab hosted inside the Academy activity (commit 7de3c75).
 - [x] S6a Real left-to-right sweep in LabScopeEngine. Needs a phone check.
-- [ ] S2 One lab screen: full-screen board, lab's own bottom bar (Parts, Scope, Generator, Meter, More) opening drawers over the board. Remove separate lab pages/tabs. App colours. Read LabHost.kt and LabCockpit.kt.
+- [x] S2a Library and manuals open as drawers over the live board (LabHost.kt). Needs a phone check.
+- [ ] S2b Lab bottom bar (Parts, Scope, Generator, Meter, More), app colours and drawer style. Read LabCockpit.kt.
 - [ ] S3 Instruments off the board into the scope drawer (LabCanvas.kt, LabBoardInstruments.kt).
 - [ ] S4 Touch and wiring.
 - [ ] S5 Centred, bounded board.
@@ -37,4 +38,4 @@ Rules: AGENTS.md safety rules apply. Public repo: never commit the reference APK
 
 ## Log
 - 2026-12-25: loop created. Owner reports Actions green.
-- 2026-12-25: S6a pushed (not compiled or phone-tested here). Next: check Actions, then S2. SweepRecorder.kt is unused.
+- 2026-12-26: S6a and S2a pushed, not compiled or phone-tested. Next: check Actions is green, then S2b. SweepRecorder.kt is unused.
