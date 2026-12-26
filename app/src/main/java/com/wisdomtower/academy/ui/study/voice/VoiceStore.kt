@@ -25,8 +25,9 @@ import org.json.JSONObject
 
 /** Must match the Kotlin classes in com.k2fsa.sherpa.onnx and the publish workflow. */
 private const val ENGINE_VERSION = "1.13.8"
+// Public releases repo, so downloads keep working when the app repo is private.
 private const val MANIFEST =
-    "https://github.com/hiyabteklu/Wisdom-tower-academy-app/releases/download/voices-v1/voices.json"
+    "https://github.com/hiyabteklu/wisdom-tower-releases/releases/download/voices-v1/voices.json"
 
 data class Pack(val url: String, val size: Long, val installed: Long, val sha256: String)
 data class VoiceInfo(val id: String, val name: String, val description: String, val minRamMb: Int, val pack: Pack)
