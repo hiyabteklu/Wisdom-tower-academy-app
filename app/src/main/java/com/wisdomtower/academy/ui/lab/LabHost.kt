@@ -80,6 +80,7 @@ fun LabHost(
     var docKind by rememberSaveable { mutableStateOf<String?>(null) }
     var docKey by rememberSaveable { mutableStateOf<String?>(null) }
     var purchaseScope by remember { mutableStateOf<String?>(null) }
+    var showGames by rememberSaveable { mutableStateOf(false) }
 
     val isBenchScope = page == "bench_scope"
     LaunchedEffect(isBenchScope) {
@@ -193,6 +194,19 @@ fun LabHost(
                 onOpenExampleDoc = { example -> openDoc("example", example.id) },
                 modifier = Modifier.fillMaxSize()
             )
+        }
+
+        if (!isBenchScope && !showGames) {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = {
+                    vm.pause()
+                    showGames = true
+                },
+                modifier = Modifier.align(Alignment.CenterEnd)
+            ) { Text("Games") }
+        }
+        if (showGames) {
+            com.wisdomtower.academy.ui.labgames.LabGamesScreen(onBack = { showGames = false })
         }
 
         val drawerOpen = page == "home" || page == "doc"
