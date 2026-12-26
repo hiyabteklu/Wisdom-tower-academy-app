@@ -1,25 +1,24 @@
 # Lecture engine status (2026-12-26)
 
-Latest owner instruction: **phase 0 only**, in small commits, tick the box only when its test passes.
+Latest owner instruction: **finish the whole plan** ("phase 0 only" was a copied prompt). Follow the owner rule in `PLAN_LECTURE_ENGINE.md`.
 
-## Written (none tested on a phone, Kotlin loader not built yet)
+## Written (18 figure types; none tested on a phone, Kotlin loader not built)
 
 - `lecture-kits.js`: graph.function, math.numberline, blocks.flow, cycle, tree, timeline
 - `lecture-kits-more.js`: data.bars, graph.market, mechanics.freebody, blocks.compare, causes, mindmap
-- `lecture/00-base.js` + `digital.js`, `geometry.js`: digital.gates, geometry.triangle, geometry.venn
-- `LectureHost.kt` loads all of the above (commit 94a8c547)
-- Voice fix, registry (all 15 types), checker scripts, preview
+- `lecture/`: digital.gates, geometry.triangle, geometry.venn, circuit.loop (series-parallel only), computing.array, language.sentence
+- Loader, registry, checkers, preview, voice fix
 
-## Tests (pass on a computer, 2026-12-26)
+Tests pass on a computer: `registry.test.mjs`, `engine.test.mjs`, `check.mjs` and `overlap.mjs` on both `.wtl` samples.
 
-- `node scripts/lecture/registry.test.mjs`
-- `node scripts/lecture/engine.test.mjs`
-- `node scripts/lecture/check.mjs scripts/lecture/sample.wtl`
-- `node scripts/lecture/overlap.mjs scripts/lecture/sample.wtl`
-- `preview.html` loaded `sample.wtl` in headless Chromium with no errors
+## To do, in order
 
-## Phase 0 box: not ticked
+1. `#@step` label, move, flow, value
+2. Optics and fields, thermo and fluids
+3. Signals and control, K-maps, truth tables, timing, state machines; circuits from any connections; flowchart, code trace, lists, networks
+4. Chemistry, biology, illustration downloads
+5. Geography and history; tense timeline, dialogue
+6. Supabase: lesson columns, `open_lecture` version check, assets table and bucket, kit requests
+7. Test lesson, phone test (**remind the owner**), then the final manual
 
-- `#@step` has show, hide, focus, reset. The plan also names label, move, flow, value: not built.
-- Version table: the plan says done in Supabase; not re-checked.
-- No phone test.
+New kit: add a file in `notes/lecture/`, then `registry.json`, a step in a `.wtl` sample, and a script tag in `preview.html`.
