@@ -1,0 +1,41 @@
+#@section digital.truth
+#@fig digital.truth id=tt f="AB+C'"
+Look at this table.
+#@step tt focus row6
+This row gives one.
+#@section digital.kmap
+#@fig digital.kmap id=km vars=4 ones=0,1,4,5,10 dc=2,8
+#@+ group cells=0,1,4,5
+#@+ group cells=0,2,8,10
+Look at this map.
+#@step km focus group1
+This is the first group.
+#@section digital.timing
+#@fig digital.timing id=tm
+#@+ signal name=CLK bits=01010101
+#@+ signal name=Q bits=00110011
+Look at these signals.
+#@step tm focus sig2
+This is the output.
+#@section digital.states
+#@fig digital.states id=sm
+#@+ state id=S0
+#@+ state id=S1
+#@+ state id=S2
+#@+ edge from=S0 to=S1 label=1
+#@+ edge from=S1 to=S2 label=1
+#@+ edge from=S2 to=S0 label=0
+#@+ edge from=S0 to=S0 label=0
+Look at this machine.
+#@step sm focus S1
+This is the second state.
+#@section control.bode
+#@fig control.bode id=bd gain=10 poles=1,100
+Look at this plot.
+#@step bd focus mag
+This is the magnitude.
+#@section control.loop
+#@fig control.loop id=lp g=G(s) h=H(s)
+Look at this loop.
+#@step lp focus feedback
+This is the feedback path.
