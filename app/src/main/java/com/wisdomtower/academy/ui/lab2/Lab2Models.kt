@@ -17,6 +17,8 @@ import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
+import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlin.math.PI
@@ -33,10 +35,10 @@ object Lab2Colors {
         get() = if (AppThemeMode.isDark) Color(0xFFF4F7FB) else Color(0xFF0B1B33)
 
     val gold: Color
-        get() = if (AppThemeMode.isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+        get() = WisdomCyan
 
     val onGold: Color
-        get() = if (AppThemeMode.isDark) Color(0xFF0B1B33) else Color(0xFFFFFFFF)
+        get() = WisdomDarkOnCyan
 
     val blue: Color
         get() = if (AppThemeMode.isDark) WisdomAccentSky else Color(0xFF0369A1)
