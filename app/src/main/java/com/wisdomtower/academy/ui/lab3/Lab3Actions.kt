@@ -84,4 +84,5 @@ fun BoxScope.Lab3Actions(
         if (canDelete) Lab3RoundButton(Icons.Default.Delete, "Delete") { editor.delete() }
         Lab3RoundButton(Icons.Default.Add, "Add", primary = true, onClick = onAdd)
     }
+    Lab3Generator(vm, Modifier.align(Alignment.TopCenter))
 }
