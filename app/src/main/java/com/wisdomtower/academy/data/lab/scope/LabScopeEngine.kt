@@ -117,15 +117,14 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
         return null
     }
 
-    /** Min/max per column. Columns right of the beam keep the previous sweep ([prevStart] >= 0). */
+    /** Min/max of the samples that fall in each column of the window. */
     fun extractColumns(
         startTime: Double,
         windowSec: Double,
         columns: Int,
         outMin: FloatArray,
         outMax: FloatArray,
-        outHas: BooleanArray,
-        prevStart: Double = -1.0
+        outHas: BooleanArray
     ) {
         for (c in 0 until columns) {
             outHas[c] = false
@@ -134,27 +133,20 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
         }
         if (count == 0 || columns <= 0 || windowSec <= 0.0) return
         val inv = columns.toDouble() / windowSec
-        var beam = -1
-        fun put(start: Double, after: Int) {
-            for (i in 0 until count) {
-                val x = (timeAt(i) - start) * inv
-                if (x < 0.0 || x >= columns.toDouble()) continue
-                val col = floor(x).toInt()
-                if (col <= after) continue
-                val v = values[(head + i) % capacity]
-                if (!outHas[col]) {
-                    outHas[col] = true
-                    outMin[col] = v
-                    outMax[col] = v
-                } else {
-                    if (v < outMin[col]) outMin[col] = v
-                    if (v > outMax[col]) outMax[col] = v
-                }
-                if (after < 0 && col > beam) beam = col
+        for (i in 0 until count) {
+            val x = (timeAt(i) - startTime) * inv
+            if (x < 0.0 || x >= columns.toDouble()) continue
+            val col = floor(x).toInt()
+            val v = values[(head + i) % capacity]
+            if (!outHas[col]) {
+                outHas[col] = true
+                outMin[col] = v
+                outMax[col] = v
+            } else {
+                if (v < outMin[col]) outMin[col] = v
+                if (v > outMax[col]) outMax[col] = v
             }
         }
-        put(startTime, -1)
-        if (prevStart >= 0.0) put(prevStart, beam)
     }
 
     fun measure(startTime: Double, windowSec: Double): ScopeMeasurements {
@@ -245,16 +237,15 @@ class ChannelRingBuffer(val capacity: Int = 8192) {
     }
 }
 
-/** 4-channel scope that sweeps left to right like a bench instrument. */
+/** 4-channel scope that scrolls with time, so the newest sample is always on screen. */
 class LabScopeEngine(capacityPerChannel: Int = 8192) {
     val buffers = Array(4) { ChannelRingBuffer(capacityPerChannel) }
     private val lock = Any()
-    private var sweepStart = -1.0
-    private var prevStart = -1.0
-    private var sweepWindow = 0.0
-    private var lastSeen = 0.0
 
     companion object {
+        /** Where the newest sample sits across the screen. */
+        const val LEAD_FRACTION = 0.97
+
         val VOLT_DIV_STEPS = doubleArrayOf(0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0)
         val TIME_DIV_STEPS = doubleArrayOf(
             1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5,
@@ -284,8 +275,6 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
 
     fun clearAll() = synchronized(lock) {
         for (i in 0..3) buffers[i].clear()
-        sweepStart = -1.0
-        prevStart = -1.0
     }
 
     fun clearChannel(channel: Int) = synchronized(lock) {
@@ -303,33 +292,13 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         buffers[2].latestTime(), buffers[3].latestTime()
     )
 
-    /** Start time of the sweep being drawn. It stays fixed while the beam crosses the screen. */
+    /**
+     * Left edge of the visible window. It follows the newest sample, which stays just inside
+     * the right edge; before the first screen is full the trace grows from the left.
+     */
     fun computeWindowStart(config: ScopeConfig): Double? = synchronized(lock) {
-        val w = config.windowSec
         val latest = latestNoLock()
-        if (latest <= 0.0) return@synchronized null
-        if (sweepStart < 0.0 || w != sweepWindow || latest < lastSeen) {
-            sweepWindow = w
-            sweepStart = if (latest <= w) 0.0 else latest
-            prevStart = -1.0
-        }
-        lastSeen = latest
-        val end = sweepStart + w
-        if (latest >= end && config.triggerMode != TriggerMode.SINGLE) {
-            val delay = config.hOffsetDiv * config.timeDivSec
-            val trig = buffers[config.triggerChannel.coerceIn(0, 3)]
-                .firstTriggerAfter(config.triggerLevelV, config.triggerEdge, maxOf(end, latest - w) - delay)
-            val next = when {
-                trig != null -> (trig + delay).coerceAtLeast(0.0)
-                config.triggerMode == TriggerMode.AUTO && latest >= end + w * 0.5 -> latest
-                else -> null
-            }
-            if (next != null) {
-                prevStart = sweepStart
-                sweepStart = next
-            }
-        }
-        sweepStart
+        if (latest <= 0.0) null else maxOf(0.0, latest - config.windowSec * LEAD_FRACTION)
     }
 
     fun extractChannelColumns(
@@ -352,10 +321,9 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
             }
             return@synchronized
         }
-        val prev = if (startTime == sweepStart) prevStart else -1.0
-        buf.extractColumns(startTime, windowSec, columns, outMin, outMax, outHas, prev)
+        buf.extractColumns(startTime, windowSec, columns, outMin, outMax, outHas)
         val bias = if (coupling == ScopeCoupling.AC) {
-            buf.meanInWindow(if (prev >= 0.0) prev else startTime, windowSec).toFloat()
+            buf.meanInWindow(startTime, windowSec).toFloat()
         } else 0f
         if (bias != 0f || inverted) {
             for (c in 0 until columns) {
@@ -368,7 +336,7 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         }
     }
 
-    /** Measures the last completed sweep when one exists, so readouts do not jitter. */
+    /** Measures the samples inside the given window. */
     fun measureChannel(
         channel: Int,
         startTime: Double,
@@ -378,8 +346,7 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
     ): ScopeMeasurements = synchronized(lock) {
         val buf = buffers[channel.coerceIn(0, 3)]
         if (coupling == ScopeCoupling.GND) return@synchronized ScopeMeasurements(sampleCount = buf.size)
-        val from = if (startTime == sweepStart && prevStart >= 0.0) prevStart else startTime
-        val m = buf.measure(from, windowSec)
+        val m = buf.measure(startTime, windowSec)
         if (m.sampleCount < 2) return@synchronized m
         if (coupling == ScopeCoupling.AC) {
             val lo = m.vMin - m.vAvg

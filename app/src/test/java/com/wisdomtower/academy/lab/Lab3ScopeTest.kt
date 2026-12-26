@@ -4,6 +4,8 @@ import com.wisdomtower.academy.data.lab.LabEditorOps
 import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.model.LabSettings
 import com.wisdomtower.academy.data.lab.model.PinRef
+import com.wisdomtower.academy.data.lab.scope.LabScopeEngine
+import com.wisdomtower.academy.data.lab.scope.ScopeConfig
 import com.wisdomtower.academy.ui.lab.LabExperiments
 import com.wisdomtower.academy.ui.lab2.Lab2ProbePreset
 import com.wisdomtower.academy.ui.lab2.Lab2SimCore
@@ -40,5 +42,21 @@ class Lab3ScopeTest {
         core.stepForSimulatedDuration(0.01)
         val m = core.scopeEngine.measureChannel(0, core.currentTimeSec - 0.005, 0.005)
         assertEquals(-5.0, m.vAvg, 0.25)
+    }
+
+    /** The trace scrolls: the newest sample stays near the right edge, sweep after sweep. */
+    @Test
+    fun newestSampleStaysOnScreen() {
+        val engine = LabScopeEngine(capacityPerChannel = 8192)
+        val config = ScopeConfig(timeDivSec = 5e-4)
+        var t = 0.0
+        repeat(6) {
+            repeat(1500) {
+                t += 5e-6
+                engine.record(0, t, 1.0)
+            }
+            val start = engine.computeWindowStart(config)!!
+            assertEquals(LabScopeEngine.LEAD_FRACTION, (t - start) / config.windowSec, 1e-6)
+        }
     }
 }
