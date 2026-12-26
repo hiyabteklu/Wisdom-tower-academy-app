@@ -1,27 +1,26 @@
 # Lecture engine status (2026-12-26)
 
-Latest owner instruction: **finish the whole plan** ("phase 0 only" was a copied prompt). Follow the owner rule in `PLAN_LECTURE_ENGINE.md`.
+Latest owner instruction: **finish the whole plan**, pushing every slice. Follow the owner rule in `PLAN_LECTURE_ENGINE.md`.
 
-## Written (31 figure types; none tested on a phone, Kotlin loader not built)
+## Written
 
-- `lecture-kits.js`: graph.function, math.numberline, blocks.flow, cycle, tree, timeline
-- `lecture-kits-more.js`: data.bars, graph.market, mechanics.freebody, blocks.compare, causes, mindmap
-- `lecture/`: digital.gates, truth, kmap, timing, states; control.bode, loop; geometry.triangle, venn; circuit.loop (series-parallel only); computing.array, flowchart, code, list, tree, network; language.sentence; optics.lens; thermo.pv
-- Step actions: show, hide, focus, reset, label, value, move, flow
-- Loader, registry, checkers, preview, voice fix
+- 58 figure types; the full list is `lecture/registry.json`, usage notes are at the top of each kit file.
+- Kotlin loader is built: `LectureHost.kt` loads every `lecture/*.js` in name order.
+- Supabase (done): lesson columns, `open_lecture` minimum-version check, `lecture_assets`, `lecture_kit_requests`, private bucket `lecture-assets`.
+- Test figures for the 32 newest types are appended to the Chapter 4 production lesson (section `Drawing test`; remove it after testing).
 
-Tests passed on a computer for the first 26 types (four `.wtl` samples).
+## Not verified
 
-**Not yet run:** the five new computing kits (`computing-more.js`, `scripts/lecture/sample5.wtl`). Run `registry.test.mjs`, `engine.test.mjs`, `check.mjs` and `overlap.mjs` including `sample5.wtl`.
+- Everything after the first 26 types (from `computing-more.js` on) has **never been run**, not even a syntax check. One syntax error stops every lecture in a new build.
+- Run `registry.test.mjs`, `engine.test.mjs`, `check.mjs`, `overlap.mjs` with `sample5.wtl` and `sample6.wtl`. The tests may need `00-draw.js` loaded.
+- Nothing is tested on a phone. Commits use `[skip ci]`, so build a new APK first.
 
-Known: each step marker plays the player's "pop" sound, even though the marker is hidden.
+## Still to write
 
-## To do, in order
+- Maps (Natural Earth), illustration SVGs and their downloader, apparatus, structural formulas, pulleys, piping, transformations.
 
-1. Test the computing kits; circuits from any connections
-2. Chemistry, biology, illustration downloads
-3. Geography and history; tense timeline, dialogue; field lines, waves, motion, beams; signal time and frequency plots, convolution, root locus
-4. Supabase: lesson columns, `open_lecture` version check, assets table and bucket, kit requests
-5. Test lesson, phone test (**remind the owner**), then the final manual
+## Then
 
-New kit: add a file in `notes/lecture/`, then `registry.json`, a step in a `.wtl` sample, and a script tag in `preview.html`.
+1. Tests, build, phone test (**remind the owner**)
+2. Fix what fails, add the first 26 types to the test lesson
+3. Final production manual
