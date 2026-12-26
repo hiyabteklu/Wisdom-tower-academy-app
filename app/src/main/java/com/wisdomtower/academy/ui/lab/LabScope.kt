@@ -206,8 +206,7 @@ fun LabScopeBottomSheet(
                             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Text("WAVEFORM", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    ScopeChip("SINE", wave == "SIN") { vm.cycleFuncGenWave() }
-                                    ScopeChip("NEXT", false) { vm.cycleFuncGenWave() }
+                                    ScopeChip("CHANGE WAVE  •  " + wave, true) { vm.cycleFuncGenWave() }
                                 }
                                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
                                 Text("FREQUENCY CONTROL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black)
