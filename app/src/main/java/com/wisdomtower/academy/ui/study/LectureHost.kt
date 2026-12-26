@@ -8,11 +8,17 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
+import com.wisdomtower.academy.ui.study.voice.NaturalVoice
+import com.wisdomtower.academy.ui.study.voice.VoiceDialog
+import com.wisdomtower.academy.ui.study.voice.VoiceSheet
+import com.wisdomtower.academy.ui.study.voice.VoiceStore
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -28,28 +34,62 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
-/** The phone's own speech engine, offered to the note page as `window.WTVoice`. */
+/** The lecture voice offered to the note page as `window.WTVoice`: downloaded voice if chosen, else the phone's. */
 class LectureVoice(private val web: WebView) {
     private val main = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
     private var state = 0 // 0 starting, 1 ready, -1 no usable voice
     private var pending: Triple<String, String, Float>? = null
+    private var current: String? = null
+
+    init {
+        VoiceStore.init(web.context.applicationContext)
+    }
 
     @JavascriptInterface
     fun speak(id: String, text: String, rate: Float) {
         main.post {
-            when {
-                tts == null -> { pending = Triple(id, text, rate); start() }
-                state == 0 -> pending = Triple(id, text, rate)
-                state < 0 -> done(id, false)
-                else -> say(id, text, rate)
+            current = id
+            val context = web.context.applicationContext
+            NaturalVoice.stop()
+            if (NaturalVoice.usable(context)) {
+                pending = null
+                tts?.stop()
+                NaturalVoice.speak(context, text, rate) { ok ->
+                    main.post {
+                        if (current == id) {
+                            if (ok) {
+                                done(id, true)
+                            } else {
+                                Toast.makeText(context, "Using the phone voice", Toast.LENGTH_SHORT).show()
+                                phoneSpeak(id, text, rate)
+                            }
+                        }
+                    }
+                }
+            } else {
+                phoneSpeak(id, text, rate)
             }
+        }
+    }
+
+    private fun phoneSpeak(id: String, text: String, rate: Float) {
+        when {
+            tts == null -> { pending = Triple(id, text, rate); start() }
+            state == 0 -> pending = Triple(id, text, rate)
+            state < 0 -> done(id, false)
+            else -> say(id, text, rate)
         }
     }
 
     @JavascriptInterface
     fun stop() {
-        main.post { pending = null; tts?.stop() }
+        main.post {
+            current = null
+            pending = null
+            NaturalVoice.stop()
+            tts?.stop()
+        }
     }
 
     @JavascriptInterface
@@ -57,17 +97,23 @@ class LectureVoice(private val web: WebView) {
         main.post { web.keepScreenOn = on }
     }
 
+    /** The player's "Voice" button. The name is kept so lecture.js does not change. */
     @JavascriptInterface
     fun openVoiceSettings() {
         main.post {
-            runCatching {
-                web.context.startActivity(
-                    Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
-            // start again next time, so a newly chosen voice is used
-            release()
+            VoiceSheet.phoneSettings = { openPhoneSettings() }
+            VoiceSheet.open = true
         }
+    }
+
+    private fun openPhoneSettings() {
+        runCatching {
+            web.context.startActivity(
+                Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+        // start again next time, so a newly chosen voice is used
+        release()
     }
 
     private fun start() {
@@ -103,7 +149,9 @@ class LectureVoice(private val web: WebView) {
     }
 
     fun release() {
+        current = null
         pending = null
+        NaturalVoice.stop()
         tts?.stop()
         tts?.shutdown()
         tts = null
@@ -169,6 +217,8 @@ private suspend fun fetchLecture(context: Context, id: String): String? = withCo
 @Composable
 fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean) {
     val context = LocalContext.current
+    if (VoiceSheet.open) VoiceDialog()
+    DisposableEffect(Unit) { onDispose { VoiceSheet.open = false } }
     LaunchedEffect(resourceId, pageReady) {
         if (!pageReady) return@LaunchedEffect
         val script = fetchLecture(context, resourceId) ?: return@LaunchedEffect
