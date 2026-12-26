@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Open in a desktop browser at 390x780, pick a .wtl file, then tap Play. No voice; lines are timed. -->
+<meta charset="utf-8">
+<base href="../../app/src/main/assets/notes/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<body style="background:#0b0f16;color:#eef1f6;font:14px sans-serif">
+<input type="file" id="f">
+<pre id="errors"></pre>
+<script src="richtext.js"></script>
+<script src="lecture.js"></script>
+<script src="lecture-fx.js"></script>
+<script src="lecture-kits.js"></script>
+<script>
+  document.getElementById("f").onchange = async (e) => {
+    window.wtLectureInit(await e.target.files[0].text());
+    document.getElementById("errors").textContent = (window.wtKitErrors || []).map((x) => `line ${x.line}: ${x.message}`).join("\n");
+    e.target.disabled = true;
+  };
+</script>
