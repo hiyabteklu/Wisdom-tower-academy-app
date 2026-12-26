@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,10 +20,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.model.formatEngineering
 import com.wisdomtower.academy.data.lab.view.BoardViewport
@@ -32,7 +31,7 @@ import com.wisdomtower.academy.ui.lab2.Lab2SimController
 import com.wisdomtower.academy.ui.lab2.Lab2SpeedPresets
 import com.wisdomtower.academy.ui.lab2.Lab2ValueKnobDialog
 
-/** Lab3 workspace. Scope and board are siblings in a Column; see docs/lab3/RULES.md. */
+/** Lab3 workspace. The instruments sit on the board and zoom with it. */
 @Composable
 fun Lab3Screen(
     vm: LabViewModel,
@@ -51,6 +50,7 @@ fun Lab3Screen(
     val controller = remember { Lab2SimController(vm.circuit.value) }
     val sim by controller.state.collectAsState()
     val viewport = remember { BoardViewport() }
+    val bench = remember { Lab3BenchLayout() }
     val editor = remember { Lab3Editor(vm, controller, viewport, density) }
     val dots = remember { Lab3Dots() }
     var cameraTick by remember { mutableIntStateOf(0) }
@@ -59,16 +59,25 @@ fun Lab3Screen(
     var showScopeSheet by remember { mutableStateOf(false) }
     var knobPartId by remember { mutableStateOf<String?>(null) }
     var synced by remember { mutableStateOf(circuit) }
-    var graphBounds by remember { mutableStateOf(Rect.Zero) }
-    var boardBounds by remember { mutableStateOf(Rect.Zero) }
     val onUserScaled = rememberLab3AutoScale(controller, circuit.name, sim.scopeState, sim.renderTick)
     val probes = sim.scopeState.channels.mapNotNull { ch ->
         val id = ch.partId
         if (ch.isConnected && id != null) ch.index to PinRef(id, ch.pin) else null
     }
+    val hasSource = lab3Source(circuit) != null
+
+    fun benchBounds() = bench.bounds(controller.core.scopeState.visible, lab3Source(vm.circuit.value) != null)
 
     fun fit() {
-        lab3Fit(viewport, vm.circuit.value, density)
+        val current = vm.circuit.value
+        viewport.recomputeBoardBounds(current)
+        bench.placeIfNeeded(viewport.circuitBounds, current)
+        lab3Fit(viewport, current, density, benchBounds())
+        cameraTick++
+    }
+
+    fun benchMoved() {
+        viewport.recomputeBoardBounds(vm.circuit.value, benchBounds())
         cameraTick++
     }
 
@@ -78,6 +87,7 @@ fun Lab3Screen(
         lab3Load(controller, vm.circuit.value)
         fit()
     }
+    LaunchedEffect(sim.scopeState.visible, hasSource) { fit() }
     LaunchedEffect(circuit) {
         if (circuit != synced) {
             val newCircuit = circuit.name != synced.name
@@ -85,10 +95,11 @@ fun Lab3Screen(
             if (newCircuit) {
                 editor.cancel()
                 lab3Load(controller, circuit)
+                bench.reset()
                 fit()
             } else {
                 controller.syncCircuit(circuit, carryState = true, resetScope = false)
-                viewport.recomputeBoardBounds(circuit)
+                viewport.recomputeBoardBounds(circuit, benchBounds())
                 cameraTick++
             }
         }
@@ -113,8 +124,8 @@ fun Lab3Screen(
         synced = next
         controller.loadCircuit(next, exp.defaultTimeDivSec, lab3Presets(exp))
         controller.mutateScope { setScopeVisible(true) }
-        lab3Fit(viewport, next, density)
-        cameraTick++
+        bench.reset()
+        fit()
         showLibrary = false
     }
 
@@ -135,22 +146,7 @@ fun Lab3Screen(
                     { controller.mutateScope { setScopeVisible(true) } }
                 }
             )
-            if (sim.scopeState.visible) {
-                Lab3ScopePane(
-                    controller = controller,
-                    state = sim.scopeState,
-                    tick = sim.renderTick,
-                    onUserScaled = onUserScaled,
-                    onGraphBounds = { graphBounds = it },
-                    onSettings = { showScopeSheet = true },
-                    modifier = Modifier.fillMaxWidth().weight(0.38f)
-                )
-            }
-            Box(
-                Modifier.fillMaxWidth().weight(0.62f)
-                    .onGloballyPositioned { boardBounds = it.boundsInRoot() }
-                    .clipToBounds()
-            ) {
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
                 Lab3Board(
                     circuit = circuit,
                     viewport = viewport,
@@ -169,8 +165,41 @@ fun Lab3Screen(
                     onTap = editor::tap,
                     onDragStart = editor::dragStart,
                     onCameraChange = { cameraTick++ },
+                    onResized = ::fit,
                     modifier = Modifier.fillMaxSize()
                 )
+                if (sim.scopeState.visible) {
+                    Lab3Instrument(
+                        viewport = viewport,
+                        cameraTick = cameraTick,
+                        position = bench.scope,
+                        onMove = { bench.scope += it },
+                        onMoveEnd = ::benchMoved
+                    ) {
+                        Lab3ScopePane(
+                            controller = controller,
+                            state = sim.scopeState,
+                            tick = sim.renderTick,
+                            onUserScaled = onUserScaled,
+                            onGraphBounds = {},
+                            onSettings = { showScopeSheet = true },
+                            modifier = Modifier.fillMaxWidth().requiredHeight(BENCH_SCOPE_HEIGHT_DP.dp)
+                        )
+                    }
+                }
+                if (hasSource) {
+                    Lab3Instrument(
+                        viewport = viewport,
+                        cameraTick = cameraTick,
+                        position = bench.generator,
+                        onMove = { bench.generator += it },
+                        onMoveEnd = ::benchMoved,
+                        onHeightDp = { bench.generatorHeightDp = it }
+                    ) {
+                        Lab3Generator(vm, Modifier.fillMaxWidth())
+                    }
+                }
+                Lab3Cables(circuit, viewport, cameraTick, probes, editor.tipDrag, bench, sim.scopeState.visible)
                 Lab3Actions(
                     vm = vm,
                     controller = controller,
@@ -186,9 +215,6 @@ fun Lab3Screen(
                 )
                 sim.snapshot.error?.let { Lab3ErrorCard(it, Modifier.align(Alignment.TopCenter)) }
             }
-        }
-        if (sim.scopeState.visible) {
-            Lab3Cables(circuit, viewport, cameraTick, probes, editor.tipDrag, graphBounds, boardBounds)
         }
         if (showScopeSheet && sim.scopeState.visible) {
             Lab3ScopeSheet(controller, sim.scopeState, onUserScaled) { showScopeSheet = false }
