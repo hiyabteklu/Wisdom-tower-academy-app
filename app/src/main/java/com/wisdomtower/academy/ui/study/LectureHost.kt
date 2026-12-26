@@ -308,7 +308,9 @@ fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean)
         val script = fetchLecture(context, resourceId) ?: return@LaunchedEffect
         lesson = script
         val js = withContext(Dispatchers.IO) {
-            context.assets.open("notes/lecture.js").bufferedReader().use { it.readText() }
+            listOf("notes/lecture.js", "notes/lecture-fx.js").joinToString("\n;\n") { name ->
+                context.assets.open(name).bufferedReader().use { it.readText() }
+            }
         }
         var done = false
         var tries = 0
