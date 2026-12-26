@@ -19,12 +19,12 @@ A Games section inside the Lab, separate from the circuit simulator.
 - One slice per commit. Read only the files you need.
 
 ## Slices
-- [ ] G0 Owner: run `Apply pending patches` with `patch_lab_games_rename_split.py`, branch `lab-games-assets`, merge into main. Check whether this is done first.
-- [ ] G1 Games entry and empty screen with credit.
+- [x] G0 Assets are in `parts/` on main.
+- [ ] G1 Games screen pushed (UNTESTED). Owner: run `Apply pending patches` with `patch_lab_games_entry.py`, branch `lab-games-g1`, check build and APK size, merge. The button is in `LabHost.kt` because `LabHome` is not reachable from the Lab3 board.
 - [ ] G2 GLB reader and 3D view of one part (rotate by drag).
 - [ ] G3 Parts gallery with names.
 - [ ] G4 Game "Name that part": four choices and a score.
-- [ ] G5 Game "Build the board": place parts on a small board (simplify breadboard.glb, about 636 KB).
+- [ ] G5 Game "Build the board": place parts on a small board (simplify breadboard.glb, about 715 KB).
 
 ## Also waiting
-Lab3 instruments (docs/LAB_LOOP.md) are not compiled: run `patch_lab3_switch.py` on branch `lab3-final`, then `Lab check`.
+Lab3 instruments (docs/LAB_LOOP.md): `LabHost.kt` on main already calls `LabScreenSwitch`, so `patch_lab3_switch.py` looks applied. Run `Lab check` to confirm it compiles.
