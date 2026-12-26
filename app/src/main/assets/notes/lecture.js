@@ -404,22 +404,43 @@
     }
   };
 
-  var lines = {}, panel = null;
+  var lines = {}, pops = {}, panel = null, popped = "";
   function read(src) {
-    var art = "";
+    var art = "", emoji = "";
     lines = {};
+    pops = {};
     String(src).split("\n").forEach(function (raw) {
-      var l = raw.trim(), m = l.match(/^#@art\s+(\w+)/);
+      var l = raw.trim(), m = l.match(/^#@art\s+(\w+)/), e = l.match(/^#@emoji\s+(.+)/);
       if (m) art = m[1];
+      else if (e) emoji = e[1];
       else if (/^@show\b/.test(l)) art = "";
-      else if (l && l[0] !== "#" && l[0] !== "@") lines[l] = art;
+      else if (l && l[0] !== "#" && l[0] !== "@") { lines[l] = art; if (emoji) pops[l] = emoji; emoji = ""; }
     });
+  }
+  /* a big emoji that floats up and fades, once per line */
+  function pop(e) {
+    var d = document.createElement("div");
+    d.textContent = e;
+    d.style.cssText = "position:fixed;left:0;right:0;top:28%;z-index:25;pointer-events:none;text-align:center;font-size:64px;opacity:0";
+    document.body.appendChild(d);
+    if (!d.animate) return d.remove();
+    d.animate([
+      { opacity: 0, transform: "translateY(40px) scale(.4)" },
+      { opacity: 1, transform: "translateY(0) scale(1.15)", offset: .2 },
+      { opacity: 1, transform: "translateY(-6px) scale(1)", offset: .75 },
+      { opacity: 0, transform: "translateY(-60px) scale(.9)" }
+    ], { duration: 2200, easing: "ease-out" }).onfinish = function () { d.remove(); };
   }
   var shown = "";
   function follow(el) {
     var said = el.textContent.replace(/^\(No voice on this phone\) /, "");
     var name = said === "End of lecture" ? "" : lines[said];
     if (name === undefined) return;
+    if (said !== popped) {
+      popped = said;
+      if (said === "End of lecture") pop("\uD83C\uDF89");
+      else if (pops[said]) pop(pops[said]);
+    }
     if (!panel) {
       panel = document.createElement("div");
       panel.style.cssText = "display:none;height:22vh;margin-bottom:6px;border-radius:12px;background:linear-gradient(160deg,#0b1b33,#1e1038);border:1px solid rgba(167,139,250,.35)";
