@@ -177,3 +177,9 @@ button:active, [role="button"]:active, .clickable:active {
     transition: none;
   }
 }
+
+/* Lecture drawings (2026-12-26): lecture.js caps each drawing at max-height:52vh. Where the web view reads vh as 0 the
+ * drawing collapses to nothing (only its caption shows), so the cap is set in pixels here. To go back: delete this rule. */
+.pic > svg {
+  max-height: 420px !important;
+}
