@@ -1,0 +1,110 @@
+#@section graph.function
+#@fig graph.function id=f0 x=-4..4
+#@+ curve f="x^2-4" label=y
+#@+ point roots
+Look at this figure.
+#@step f0 focus curve1
+This is one part of it.
+#@section math.numberline
+#@fig math.numberline id=f1 x=-5..5
+#@+ point x=2
+#@+ range from=-3 to=1 label=range
+Look at this figure.
+#@step f1 focus point1
+This is one part of it.
+#@section blocks.flow
+#@fig blocks.flow id=f2
+#@+ node label=Seed
+#@+ node label=Plant
+Look at this figure.
+#@step f2 focus node1
+This is one part of it.
+#@section blocks.cycle
+#@fig blocks.cycle id=f3
+#@+ node label=Rain
+#@+ node label=River
+#@+ node label=Sea
+Look at this figure.
+#@step f3 focus node1
+This is one part of it.
+#@section blocks.tree
+#@fig blocks.tree id=f4
+#@+ node top label=Root
+#@+ node label=Left parent=top
+#@+ node label=Right parent=top
+Look at this figure.
+#@step f4 focus top
+This is one part of it.
+#@section blocks.timeline
+#@fig blocks.timeline id=f5
+#@+ node label=Start date=1900
+#@+ node label=End date=2000
+Look at this figure.
+#@step f5 focus node1
+This is one part of it.
+#@section data.bars
+#@fig data.bars id=f6
+#@+ bar label=Teff value=30
+#@+ bar label=Maize value=50
+Look at this figure.
+#@step f6 focus bar1
+This is one part of it.
+#@section graph.market
+#@fig graph.market id=f7
+#@+ demand p=10 slope=-1
+#@+ supply p=2 slope=1
+#@+ shift curve=demand by=2
+Look at this figure.
+#@step f7 focus demand
+This is one part of it.
+#@section mechanics.freebody
+#@fig mechanics.freebody id=f8
+#@+ force angle=270 size=50 label=mg
+#@+ force angle=90 size=30 label=N
+#@+ resultant
+Look at this figure.
+#@step f8 focus force1
+This is one part of it.
+#@section blocks.compare
+#@fig blocks.compare id=f9
+#@+ side label=Needs points="food; water"
+#@+ side label=Wants points="phone"
+Look at this figure.
+#@step f9 focus side1
+This is one part of it.
+#@section blocks.causes
+#@fig blocks.causes id=f10
+#@+ cause label=Drought
+#@+ event label=Famine
+#@+ effect label=Migration
+Look at this figure.
+#@step f10 focus event
+This is one part of it.
+#@section blocks.mindmap
+#@fig blocks.mindmap id=f11
+#@+ centre label=Energy
+#@+ branch label=Solar
+#@+ branch label=Wind
+Look at this figure.
+#@step f11 focus centre
+This is one part of it.
+#@section digital.gates
+#@fig digital.gates id=f12
+#@+ gate id=g1 type=and in=A,B
+#@+ gate id=g2 type=not in=g1
+Look at this figure.
+#@step f12 focus g1
+This is one part of it.
+#@section geometry.triangle
+#@fig geometry.triangle id=f13 a=3 b=4 c=5
+Look at this figure.
+#@step f13 focus a
+This is one part of it.
+#@section geometry.venn
+#@fig geometry.venn id=f14
+#@+ set label=A
+#@+ set label=B
+#@+ both label=AB
+Look at this figure.
+#@step f14 focus set1
+This is one part of it.
