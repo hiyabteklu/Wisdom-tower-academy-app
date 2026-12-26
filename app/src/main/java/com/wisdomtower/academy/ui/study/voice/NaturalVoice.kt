@@ -10,8 +10,8 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
-import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -30,6 +30,9 @@ object NaturalVoice {
     private var loadedId: String? = null
     private var libsLoaded = false
     private var proven = false
+    private val ready = object : LinkedHashMap<String, Chunk>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Chunk>) = size > 60
+    }
 
     @Volatile
     private var broken = false
@@ -48,6 +51,7 @@ object NaturalVoice {
             tts = null
             loadedId = null
             proven = false
+            ready.clear()
         }
     }
 
@@ -55,37 +59,81 @@ object NaturalVoice {
     fun speak(context: Context, text: String, speed: Float, onDone: (Boolean) -> Unit) {
         val mine = token.incrementAndGet()
         val c = context.applicationContext
-        val queue = ArrayBlockingQueue<Chunk>(2)
+        val queue = LinkedBlockingQueue<Chunk>()
         synth.execute {
-            fun put(chunk: Chunk) {
-                while (token.get() == mine) {
-                    if (queue.offer(chunk, 100, TimeUnit.MILLISECONDS)) return
-                }
-            }
             try {
                 if (token.get() != mine) return@execute
                 if (!proven) VoiceStore.setRisky(c, true)
                 val engine = load(c)
-                for (sentence in text.split(Regex("(?<=[.!?;:])\\s+")).filter { it.isNotBlank() }) {
+                for (piece in pieces(text)) {
                     if (token.get() != mine) break
-                    val audio = engine.generate(sentence, speed)
-                    if (!proven) {
-                        proven = true
-                        VoiceStore.setRisky(c, false)
-                    }
-                    val pcm = ShortArray(audio.samples.size) {
-                        (audio.samples[it].coerceIn(-1f, 1f) * 32767).toInt().toShort()
-                    }
-                    put(Chunk(pcm, audio.sampleRate))
+                    queue.put(make(c, engine, piece, speed))
                 }
                 if (!proven) VoiceStore.setRisky(c, false)
-                put(end)
+                queue.put(end)
+                // while this line plays, prepare the next ones so there is no wait between lines
+                runCatching {
+                    for (piece in upcoming(c, text).flatMap { pieces(it) }) {
+                        if (token.get() != mine) break
+                        val key = "$speed|$piece"
+                        if (key !in ready) ready[key] = make(c, engine, piece, speed)
+                    }
+                }
             } catch (t: Throwable) {
                 VoiceStore.setRisky(c, false)
-                put(failed)
+                queue.put(failed)
             }
         }
         player.execute { play(mine, queue, onDone) }
+    }
+
+    /** Audio for one piece of text, taken from what was prepared earlier when possible. */
+    private fun make(c: Context, engine: OfflineTts, piece: String, speed: Float): Chunk {
+        ready["$speed|$piece"]?.let { return it }
+        val audio = engine.generate(piece, speed)
+        if (!proven) {
+            proven = true
+            VoiceStore.setRisky(c, false)
+        }
+        val pcm = ShortArray(audio.samples.size) {
+            (audio.samples[it].coerceIn(-1f, 1f) * 32767).toInt().toShort()
+        }
+        return Chunk(pcm, audio.sampleRate)
+    }
+
+    /** Sentences, with long ones cut at commas so the first sound comes sooner. */
+    private fun pieces(text: String): List<String> {
+        val out = mutableListOf<String>()
+        for (sentence in text.split(Regex("(?<=[.!?;:])\\s+")).filter { it.isNotBlank() }) {
+            if (sentence.length <= 90) {
+                out.add(sentence)
+                continue
+            }
+            var part = ""
+            for (bit in sentence.split(Regex("(?<=,)\\s+"))) {
+                part = if (part.isEmpty()) bit else "$part $bit"
+                if (part.length >= 40) {
+                    out.add(part)
+                    part = ""
+                }
+            }
+            if (part.isNotEmpty()) out.add(part)
+        }
+        return out
+    }
+
+    /** The next spoken lines of the saved lesson that contains this one. */
+    private fun upcoming(c: Context, text: String): List<String> {
+        val saved = File(c.filesDir, "lectures").listFiles().orEmpty().sortedByDescending { it.lastModified() }
+        for (file in saved) {
+            val lines = file.readLines().map { it.trim() }.filter {
+                it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("@show") &&
+                    !it.startsWith("@draw") && !it.startsWith("@ask")
+            }
+            val i = lines.indexOf(text)
+            if (i >= 0) return lines.subList(i + 1, minOf(lines.size, i + 7))
+        }
+        return emptyList()
     }
 
     private fun load(c: Context): OfflineTts {
@@ -116,7 +164,7 @@ object NaturalVoice {
         val vits = OfflineTtsVitsModelConfig(
             model = model.absolutePath, tokens = tokens.absolutePath, dataDir = data.absolutePath
         )
-        return OfflineTtsModelConfig(vits = vits, numThreads = 2)
+        return OfflineTtsModelConfig(vits = vits, numThreads = 4)
     }
 
     /** The elite voice (Supertonic 3). A missing file would crash the native code, so check first. */
@@ -155,7 +203,7 @@ object NaturalVoice {
             .build()
     }
 
-    private fun play(mine: Int, queue: ArrayBlockingQueue<Chunk>, onDone: (Boolean) -> Unit) {
+    private fun play(mine: Int, queue: LinkedBlockingQueue<Chunk>, onDone: (Boolean) -> Unit) {
         var track: AudioTrack? = null
         var frames = 0
         var waited = 0
