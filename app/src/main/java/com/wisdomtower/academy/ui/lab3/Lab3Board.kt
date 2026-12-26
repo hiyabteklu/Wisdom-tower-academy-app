@@ -35,6 +35,8 @@ fun Lab3Board(
     viewport: BoardViewport,
     cameraTick: Int,
     marks: Lab3Marks,
+    voltages: Map<String, Double>,
+    dots: Lab3Dots,
     onTap: (Lab3Hit) -> Unit,
     onDragStart: (Offset, (Offset) -> Lab3Hit) -> Lab3Drag?,
     onCameraChange: () -> Unit,
@@ -87,10 +89,11 @@ fun Lab3Board(
                 )
             }
     ) {
-        if (cameraTick < 0) return@Canvas
+        if (cameraTick < 0 || dots.tick < 0) return@Canvas
         lab3DrawGrid(viewport)
-        lab3DrawWires(circuit, viewport, routes, marks.wireId, wirePath)
+        lab3DrawWires(circuit, viewport, routes, marks.wireId, voltages, wirePath)
         lab3DrawParts(circuit, viewport, marks.partId, density, symbolPath, textPaint)
+        if (circuit.settings.showCurrentDots) lab3DrawDots(circuit, viewport, routes, dots)
         lab3DrawMarks(circuit, viewport, marks, density)
     }
 }

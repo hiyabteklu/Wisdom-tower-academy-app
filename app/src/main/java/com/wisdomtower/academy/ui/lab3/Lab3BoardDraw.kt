@@ -59,6 +59,7 @@ fun DrawScope.lab3DrawWires(
     viewport: BoardViewport,
     routes: Map<String, List<Offset>>,
     selectedWireId: String?,
+    voltages: Map<String, Double>,
     path: Path
 ) {
     val width = (viewport.cellPx * 0.11f).coerceIn(2.5f, 5f)
@@ -72,15 +73,32 @@ fun DrawScope.lab3DrawWires(
             val p = viewport.at(points[i].x, points[i].y)
             path.lineTo(p.x, p.y)
         }
-        if (wire.id == selectedWireId) {
+        val selected = wire.id == selectedWireId
+        if (selected) {
             drawPath(path, Lab2Colors.gold.copy(alpha = 0.45f), style = Stroke(width * 3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         drawPath(
             path = path,
-            color = wire.colorHex?.let { Color(it) } ?: Lab2Colors.neutralWire,
+            color = if (selected) {
+                Lab2Colors.gold
+            } else {
+                wire.colorHex?.let { Color(it) } ?: Lab2Colors.voltageColor(voltages[wire.id] ?: 0.0)
+            },
             style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
+}
+
+private fun DrawScope.chip(text: String, x: Float, baseline: Float, color: Color, paint: Paint) {
+    val half = paint.measureText(text) / 2f + paint.textSize * 0.4f
+    drawRoundRect(
+        color = Lab2Colors.symbolFill.copy(alpha = 0.85f),
+        topLeft = Offset(x - half, baseline - paint.textSize * 1.1f),
+        size = Size(half * 2f, paint.textSize * 1.5f),
+        cornerRadius = CornerRadius(paint.textSize * 0.5f)
+    )
+    paint.color = color.toArgb()
+    drawContext.canvas.nativeCanvas.drawText(text, x, baseline, paint)
 }
 
 fun DrawScope.lab3DrawParts(
@@ -130,19 +148,16 @@ fun DrawScope.lab3DrawParts(
             val (px, py) = pinGridPos(part, pin)
             drawCircle(Lab2Colors.pinFill, (cell * 0.11f).coerceIn(2.6f, 7f), viewport.at(px.toFloat(), py.toFloat()))
         }
-        if (part.type == "ground") continue
-        val canvas = drawContext.canvas.nativeCanvas
+        if (part.type == "ground" || cell < 13f * density) continue
         textPaint.textSize = (cell * 0.45f).coerceIn(10f * density, 13f * density)
         if (circuit.settings.showLabels) {
-            textPaint.color = Lab2Colors.title.toArgb()
-            canvas.drawText(part.label.ifEmpty { part.id }, at.x, at.y - cell * 1.15f, textPaint)
+            chip(part.label.ifEmpty { part.id }, at.x, at.y - cell * 1.15f, Lab2Colors.title, textPaint)
         }
         val key = def.primaryParamKey
         val param = key?.let { def.paramDef(it) }
         if (circuit.settings.showValues && key != null && param != null && !param.isBoolean) {
-            textPaint.color = Lab2Colors.secondary.toArgb()
             val value = formatEngineering(part.param(key, param.defaultValue), param.unit)
-            canvas.drawText(value, at.x, at.y + cell * 1.55f, textPaint)
+            chip(value, at.x, at.y + cell * 1.55f, Lab2Colors.secondary, textPaint)
         }
     }
 }
