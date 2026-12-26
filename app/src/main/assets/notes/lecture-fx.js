@@ -1,4 +1,11 @@
-/* Lecture effects. A lesson line "#@fx item ; item ; ..." builds one animated scene, canvas 300x160.
+/* Lecture effects, loaded after lecture.js by LectureHost. Older app versions ignore these commands.
+ *
+ * "#@fx item ; item"  builds a new animated scene, canvas 300x160.
+ * "#@on item ; item"  draws over the LAST drawing, in that drawing's own coordinates. Each "#@on" replaces the one before.
+ *                     Put it just above the spoken line it belongs to. Extra items: "focus n" (keep card / row n, dim the
+ *                     others, for flow, table and versus drawings) and "clear".
+ * "#@emoji 🤔"        big, fades away, and adds a short thinking pause after that spoken line.
+ *
  * Items appear one after another. [c] is an optional colour: gold cyan pink green red violet orange white grey.
  *   line|arrow|flow x1 y1 x2 y2 [c]        curve x1 y1 cx cy x2 y2 [c]     path [c] SVG-path-data
  *   box x y w h [c] [label]                bar x y w h [c] [label]         (bar grows upward, y is its base)
@@ -6,14 +13,14 @@
  *   ring x y r [c]   (pulsing highlight)   mark x y w h [c]  (blinking highlighter)
  *   spot x y r       (dims all else)       spin x y r [c]                  orbit x y r [c]
  *   point x1 y1 x2 y2 ...  (a hand visits each spot)     move [c] seconds SVG-path-data  (dot runs along it)
- *   wait seconds
- * Loaded after lecture.js by LectureHost. Older app versions ignore "#@fx". */
+ *   current [c] SVG-path-data  (a stream of charges)     signal x y width amp cycles [c]  (travelling wave)
+ *   wait seconds */
 (function () {
   if (window.wtFxReady || !window.wtLectureInit || !window.wtArtScenes) return;
   window.wtFxReady = true;
   var C = { gold: "#fde047", cyan: "#67e8f9", pink: "#f9a8d4", green: "#86efac", red: "#f87171", violet: "#c4b5fd", orange: "#fdba74", white: "#e2e8f0", grey: "#94a3b8" };
   var PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9 .,\-]+$/;
-  var COUNT = { line: 4, arrow: 4, flow: 4, curve: 6, path: 0, box: 4, bar: 4, text: 2, pop: 2, emoji: 2, ring: 3, mark: 4, spot: 3, spin: 3, orbit: 3, move: 0, wait: 1 };
+  var COUNT = { line: 4, arrow: 4, flow: 4, curve: 6, path: 0, box: 4, bar: 4, text: 2, pop: 2, emoji: 2, ring: 3, mark: 4, spot: 3, spin: 3, orbit: 3, move: 0, current: 0, signal: 5, wait: 1 };
 
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function css(name, dur, delay, more) {
@@ -39,7 +46,7 @@
         if (n.length < 2) return;
         var d = "M" + n[0] + " " + n[1];
         for (var i = 2; i + 1 < n.length; i += 2) d += "L" + n[i] + " " + n[i + 1];
-        out += '<text font-size="22" text-anchor="middle" y="20"' + css("wtin", 0.3, t) + ">\uD83D\uDC46" + loop(d, Math.max(2, n.length * 0.7), t) + "</text>";
+        out += '<text font-size="22" text-anchor="middle" y="20"' + css("wtin", 0.3, t) + ">\uD83D\uDC46" + loop(d, Math.max(2, n.length * 0.7), 0) + "</text>";
         t += 0.6;
         return;
       }
@@ -63,25 +70,120 @@
       else if (k === "emoji") out += words(x, y, rest, c, 30, t, "wtbounce");
       else if (k === "ring") out += '<circle cx="' + x + '" cy="' + y + '" r="' + v[2] + '" fill="none" stroke="' + c + '" stroke-width="3"' + css("wtzoom", 0.4, t, ",wtpulse 1s ease-in-out " + (t + 0.4).toFixed(2) + "s infinite") + "/>";
       else if (k === "mark") out += '<rect x="' + x + '" y="' + y + '" width="' + v[2] + '" height="' + v[3] + '" rx="4" fill="' + c + '" opacity=".25"' + css("wtin", 0.4, t) + '><animate attributeName="opacity" values=".12;.4;.12" dur="1.4s" repeatCount="indefinite"/></rect>';
-      else if (k === "spot") out += '<path fill="#000" opacity=".55" fill-rule="evenodd" d="M0 0H300V160H0ZM' + (x - v[2]) + " " + y + "a" + v[2] + " " + v[2] + " 0 1 0 " + 2 * v[2] + " 0a" + v[2] + " " + v[2] + " 0 1 0 " + -2 * v[2] + ' 0"' + css("wtin", 0.5, t) + "/>";
+      else if (k === "spot") out += '<path fill="#000" opacity=".6" fill-rule="evenodd" d="M-20 -20H320V260H-20ZM' + (x - v[2]) + " " + y + "a" + v[2] + " " + v[2] + " 0 1 0 " + 2 * v[2] + " 0a" + v[2] + " " + v[2] + " 0 1 0 " + -2 * v[2] + ' 0"' + css("wtin", 0.5, t) + "/>";
       else if (k === "spin") out += '<g transform="translate(' + x + " " + y + ')"><circle r="' + v[2] + '" fill="none" stroke="' + c + '" stroke-width="4" stroke-dasharray="10 7"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="3s" repeatCount="indefinite"/></circle></g>';
       else if (k === "orbit") out += '<g transform="translate(' + x + " " + y + ')"><circle r="' + v[2] + '" fill="none" stroke="' + C.grey + '" opacity=".5"/><circle r="5" fill="' + c + '">' + loop(circlePath(v[2]), 2.5, t) + "</circle></g>";
       else if (k === "move") {
         var dur = parseFloat(w.shift()) || 2, p = w.join(" ");
         if (!PATH.test(p)) return;
         out += '<circle r="5" fill="' + c + '"' + css("wtin", 0.2, t) + ">" + loop(p, dur, t) + "</circle>";
+      } else if (k === "current") {
+        if (!PATH.test(rest)) return;
+        out += '<path d="' + rest + '" fill="none" stroke="' + c + '" opacity=".35" stroke-width="2"/>';
+        for (var j = 0; j < 5; j++) out += '<circle r="3.5" fill="' + c + '">' + loop(rest, 2.5, j * 0.5) + "</circle>";
+      } else if (k === "signal") {
+        var width = v[2], amp = v[3], cycles = Math.max(0.5, v[4]), len = width / cycles, wave = "";
+        for (var s = 0; s <= width + len; s += 3) wave += (s ? "L" : "M") + (x + s) + " " + (y - amp * Math.sin(s / len * 2 * Math.PI)).toFixed(1);
+        var id = "wtclip" + Math.round(Math.random() * 1e9);
+        out += '<clipPath id="' + id + '"><rect x="' + x + '" y="' + (y - amp - 3) + '" width="' + width + '" height="' + (2 * amp + 6) + '"/></clipPath><g clip-path="url(#' + id + ')"><path d="' + wave + '" fill="none" stroke="' + c + '" stroke-width="2.4"><animateTransform attributeName="transform" type="translate" from="0 0" to="' + -len + ' 0" dur="1.2s" repeatCount="indefinite"/></path></g>';
       }
       t += 0.25;
     });
     return out;
   }
 
+  /* ---- working on what is already on the screen ---- */
+  var lesson = null, scroller = null, tip = null, think = false;
+
+  function overlay(spec) {
+    var pics = lesson.querySelectorAll(".pic"), pic = pics[pics.length - 1];
+    if (!pic) return;
+    Array.prototype.forEach.call(lesson.querySelectorAll(".fxov"), function (g) { g.remove(); });
+    var cards = pic.querySelectorAll('span[style*="wtbounce"],tr,div[style*="flex:1;border"]');
+    Array.prototype.forEach.call(cards, function (e) { e.style.opacity = ""; e.style.outline = ""; });
+    var focus = spec.match(/(?:^|;)\s*focus\s+(\d+)/);
+    if (focus && cards.length) Array.prototype.forEach.call(cards, function (e, i) {
+      var on = i === Number(focus[1]) - 1;
+      /* the entry animation holds opacity, so it is removed first */
+      e.style.animation = "none";
+      e.style.opacity = on ? "1" : ".25";
+      e.style.outline = on ? "3px solid #fde047" : "";
+    });
+    var art = pic.querySelector("svg");
+    if (!art) return;
+    var g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "fxov");
+    g.innerHTML = scene(spec);
+    art.appendChild(g);
+  }
+
+  /* keep the newest thing a little below the middle, without pushing the drawing being explained off the top */
+  function aim(original) {
+    return function (options) {
+      if (!tip || !tip.isConnected) return original(options);
+      var h = scroller.clientHeight, base = scroller.getBoundingClientRect().top - scroller.scrollTop;
+      var box = tip.getBoundingClientRect(), bottom = box.bottom - base, want = bottom - h * 0.62;
+      var pics = lesson.querySelectorAll(".beat:not(.ahead) .pic"), pic = pics[pics.length - 1];
+      if (pic) {
+        var top = pic.getBoundingClientRect().top - base;
+        if (bottom - top <= h - 90) want = Math.min(want, top - 60);
+      }
+      want = Math.max(want, bottom - h + 90);
+      original({ top: Math.max(0, want), behavior: "smooth" });
+    };
+  }
+
+  function seen(node) {
+    if (node.nodeType !== 1 || !node.parentNode || !node.parentNode.classList || !node.parentNode.classList.contains("beat")) return;
+    if (!node.classList.contains("emoji")) { tip = node; return; }
+    var text = node.textContent, live = !node.parentNode.classList.contains("still");
+    if (text.indexOf("fxon:") === 0) {
+      node.style.display = "none";
+      if (live) overlay(text.slice(5));
+    } else if (live && text.indexOf("\uD83E\uDD14") >= 0) think = true;
+  }
+
+  function hook() {
+    var host = document.getElementById("wtlecture");
+    if (lesson || !host || !host.shadowRoot) return;
+    lesson = host.shadowRoot.querySelector(".lesson");
+    scroller = host.shadowRoot.querySelector(".scroll");
+    var style = document.createElement("style");
+    /* pixels, not vh: some web views read vh as 0 */
+    style.textContent = ".lesson{padding:120px 0 520px!important}" +
+      ".emoji{position:fixed!important;left:0;right:0;top:30%;margin:0!important;z-index:5;pointer-events:none;font-size:140px!important;animation:wtfxemoji 2s ease-out both!important}" +
+      ".still .emoji{display:none!important}" +
+      "@keyframes wtfxemoji{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1.25)}30%,70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-70px) scale(1.1)}}";
+    host.shadowRoot.appendChild(style);
+    scroller.scrollTo = aim(scroller.scrollTo.bind(scroller));
+    new MutationObserver(function (changes) {
+      changes.forEach(function (c) { Array.prototype.forEach.call(c.addedNodes, seen); });
+    }).observe(lesson, { childList: true, subtree: true });
+  }
+
+  /* the thinking pause: the "line finished" call from the voice is held back after a thinking emoji */
+  var voiceDone = null;
+  Object.defineProperty(window, "wtVoiceDone", {
+    configurable: true,
+    set: function (fn) { voiceDone = fn; },
+    get: function () {
+      return voiceDone && function (id, ok) {
+        var fn = voiceDone, wait = think ? 1800 : 0;
+        think = false;
+        if (wait) setTimeout(function () { fn(id, ok); }, wait); else fn(id, ok);
+      };
+    }
+  });
+
   var init = window.wtLectureInit, made = 0;
   window.wtLectureInit = function (src) {
-    init(String(src).replace(/^[ \t]*#@fx[ \t]+(.+?)[ \t\r]*$/gm, function (m, spec) {
-      var name = "fx-" + (++made);
-      window.wtArtScenes[name] = function () { return scene(spec); };
-      return "#@art " + name;
-    }));
+    init(String(src)
+      .replace(/^[ \t]*#@fx[ \t]+(.+?)[ \t\r]*$/gm, function (m, spec) {
+        var name = "fx-" + (++made);
+        window.wtArtScenes[name] = function () { return scene(spec); };
+        return "#@art " + name;
+      })
+      .replace(/^[ \t]*#@on[ \t]+(.+?)[ \t\r]*$/gm, "#@emoji fxon:$1"));
+    hook();
   };
 })();
