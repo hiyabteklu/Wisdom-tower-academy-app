@@ -14,7 +14,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,9 +31,7 @@ import kotlin.math.pow
 @Composable
 fun Lab3Generator(vm: LabViewModel, modifier: Modifier = Modifier) {
     val circuit by vm.circuit.collectAsState()
-    val types = FuncGenWave.entries.map { it.partType } + "pulse_source"
-    val src = circuit.parts.firstOrNull { it.type in types } ?: return
-    var open by remember { mutableStateOf(false) }
+    val src = lab3Source(circuit) ?: return
     val ampKey = if (src.type == "pulse_source") "vHigh" else "amp"
     val amp = src.param(ampKey, 5.0)
     val freq = src.param("f", 1000.0)
@@ -50,17 +47,13 @@ fun Lab3Generator(vm: LabViewModel, modifier: Modifier = Modifier) {
     }
 
     Column(
-        modifier.padding(6.dp)
+        modifier
             .background(BenchCase, RoundedCornerShape(12.dp))
             .border(2.dp, Color(0xFF8D877A), RoundedCornerShape(12.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Lab3GoldTag()
-            Lab3Key(if (open) "CLOSE" else "FUNCTION GENERATOR") { open = !open }
-        }
-        if (!open) return@Column
+        Lab3GoldTag()
         Text(
             "${formatEngineering(freq, "Hz")}   ${formatEngineering(amp, "V")}pk",
             color = Color(0xFF52FF9A),
