@@ -39,6 +39,7 @@ import androidx.core.content.ContextCompat
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.ui.study.voice.LectureAudio
+import com.wisdomtower.academy.ui.study.voice.LectureMusic
 import com.wisdomtower.academy.ui.study.voice.NaturalVoice
 import com.wisdomtower.academy.ui.study.voice.VoiceDialog
 import com.wisdomtower.academy.ui.study.voice.VoiceSheet
@@ -121,7 +122,11 @@ class LectureVoice(private val web: WebView) {
 
     @JavascriptInterface
     fun keepAwake(on: Boolean) {
-        main.post { web.keepScreenOn = on }
+        main.post {
+            web.keepScreenOn = on
+            // the player calls this on every play and pause, so the music follows the lecture
+            LectureMusic.play(web.context.applicationContext, on)
+        }
     }
 
     @JavascriptInterface
@@ -183,6 +188,7 @@ class LectureVoice(private val web: WebView) {
     fun release() {
         current = null
         pending = null
+        LectureMusic.release()
         NaturalVoice.stop()
         tts?.stop()
         tts?.shutdown()
@@ -302,7 +308,7 @@ fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean)
     var lesson by remember(resourceId) { mutableStateOf<String?>(null) }
     if (!lectureShowing) lesson?.let { PrepareVoiceChip(resourceId, it) }
     if (VoiceSheet.open) VoiceDialog()
-    DisposableEffect(Unit) { onDispose { VoiceSheet.open = false; lectureShowing = false } }
+    DisposableEffect(Unit) { onDispose { VoiceSheet.open = false; lectureShowing = false; LectureMusic.release() } }
     LaunchedEffect(resourceId, pageReady) {
         if (!pageReady) return@LaunchedEffect
         val script = fetchLecture(context, resourceId) ?: return@LaunchedEffect
