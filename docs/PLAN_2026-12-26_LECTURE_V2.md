@@ -12,13 +12,25 @@ Continue this plan. Do not restart or change approach. All app work is in
   points typed fast, with a quiet typing sound.
 - Everything must be quick. No lag.
 
-## Slices (tick when pushed)
-- [ ] A. lecture.js: blackboard, fast typewriter + quiet synthesized click, sentence/paragraph highlight,
-      remove lag (no per-frame loop, no full-screen shadow), more drawing types, pop words, emoji bursts.
-- [ ] B. Rewrite the lesson (back up first), 75+ drawings, easy English, load into Supabase.
-- [ ] C. Owner builds the APK (Actions > Build Release APK) and tests on the phone.
+## Slices
+- [x] A. lecture.js pushed (blackboard, typewriter + synthesized click, sentence/paragraph highlight, new drawing
+      types, pop words, emoji bursts). Checked in headless Chromium at 390x780 with a fake voice, whole lesson
+      plays to the end. APK not compiled, not tested on a phone.
+- [x] B. New lesson is live: 150 drawings, easy English. All `@show` / `#@mark` phrases found in the note.
+- [ ] C. Owner builds the APK (Actions > Build Release APK) and tests: board slides up, typing sound and its
+      button, highlight, speed, lag, both voices.
+
+## Live Supabase changes (2026-12-26)
+- New table `lecture_lessons_backup_v1_ch3` (RLS on): the lesson as it was before v2.
+- `lecture_lessons.script` for the resource above replaced.
+
+Undo the lesson:
+`update lecture_lessons l set script=b.script from lecture_lessons_backup_v1_ch3 b where l.resource_id=b.resource_id;`
 
 ## Lesson commands (new ones start with `#@`, old apps ignore them)
-`#@mark words` = highlight the whole sentence holding those words. `@show` = highlight the paragraph.
-`#@pop BIG WORDS`, `#@emoji 🔥⚡` (burst), `#@draw flow|vs|bars|big|cycle|gauge|pins|scope ...`.
-Database changes so far: none.
+`#@mark words` highlights the sentence holding those words. `@show` highlights the paragraph.
+`#@pop BIG WORDS`, `#@emoji 🔥⚡`, `#@art name`, `#@write • bullet`, `#@title`,
+`#@draw flow|cycle a|b`, `story icon text|...|caption`, `vs Title: a; b|Title: c`, `bars label=value|...`,
+`big 90 dB|note`, `eq a|=|b`, `gauge label|0-100`, `pins 2,3|note`, `scope in=10 out=40 invert|note`,
+`circuit inverting|noninverting|follower|summer|subtractor|integrator|differentiator`,
+`transfer|bode|slew|triangle|spikes`.
