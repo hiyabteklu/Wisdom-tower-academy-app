@@ -26,10 +26,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,17 +43,21 @@ import com.wisdomtower.academy.ui.lab2.Lab2SimController
 import kotlin.math.abs
 import kotlin.math.max
 
-/** The oscilloscope pane: graph, readouts, two icons. Nothing else may be drawn over it. */
+/** The oscilloscope pane: graph, readouts, two icons. */
 @Composable
 fun Lab3ScopePane(
     controller: Lab2SimController,
     state: Lab2ScopeState,
     tick: Long,
     onUserScaled: () -> Unit,
+    onGraphBounds: (Rect) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier.background(Lab2Colors.scopeChassis)) {
-        Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 6.dp)) {
+        Box(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 6.dp)
+                .onGloballyPositioned { onGraphBounds(it.boundsInRoot()) }
+        ) {
             Lab3Graph(controller, state, tick, onUserScaled, Modifier.fillMaxSize())
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -195,7 +202,7 @@ private fun Lab3Graph(
                             onClick = { controller.mutateScope { selectChannel(ch.index) } },
                             onLongClick = { controller.mutateScope { disconnectProbeTip(ch.index) } }
                         )
-                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = 16.dp)
                 )
             }
         }
