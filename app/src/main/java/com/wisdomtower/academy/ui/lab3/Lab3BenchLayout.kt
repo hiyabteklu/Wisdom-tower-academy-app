@@ -38,8 +38,8 @@ import kotlin.math.roundToInt
 
 /** Instrument design sizes in dp. One grid cell equals [BENCH_CELL_DP] of instrument. */
 const val BENCH_CELL_DP = 24f
-const val BENCH_WIDTH_DP = 380f
-const val BENCH_SCOPE_HEIGHT_DP = 320f
+const val BENCH_WIDTH_DP = 480f
+const val BENCH_SCOPE_HEIGHT_DP = 360f
 const val BENCH_HANDLE_DP = 22f
 
 fun lab3Source(circuit: LabCircuit) = circuit.parts.firstOrNull { part ->

@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,9 +36,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Shared parts of the Wisdom Tower bench instruments. */
-val BenchCase = Color(0xFFE6E1D3)
-val BenchInk = Color(0xFF26313A)
+val BenchCase = Color(0xFFE8E8DC)
+val BenchPanel = Color(0xFFE2E3D8)
+val BenchEdge = Color(0xFFC1C2B6)
+val BenchInk = Color(0xFF424640)
 val BenchGold = Color(0xFFD4AF37)
+val BenchTeal = Color(0xFF8BCBD0)
+val BenchGreen = Color(0xFFA5D8B5)
+
+/** The cream instrument body from the Wisdom Tower Virtual Lab design. */
+val BenchBody = Brush.linearGradient(listOf(Color(0xFFF8F7ED), BenchCase, Color(0xFFD6D7CB)))
 
 @Composable
 fun Lab3GoldTag(modifier: Modifier = Modifier) {
@@ -66,7 +76,8 @@ fun Lab3Knob(label: String, onStep: (Int) -> Unit) {
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
-            Modifier.size(52.dp)
+            Modifier.size(44.dp)
+                .shadow(3.dp, CircleShape)
                 .pointerInput(Unit) { detectTapGestures { turn(if (it.x > size.width / 2) 1 else -1) } }
                 .pointerInput(Unit) {
                     var travel = 0f
@@ -79,28 +90,35 @@ fun Lab3Knob(label: String, onStep: (Int) -> Unit) {
                 }
         ) {
             val r = size.minDimension / 2f
-            drawCircle(Color(0x55000000), r * 0.94f, center + Offset(2f, 4f))
-            drawCircle(Brush.linearGradient(listOf(Color(0xFF59636C), Color(0xFF14191D))), r * 0.92f)
-            drawCircle(Brush.linearGradient(listOf(Color(0xFFBFC5CA), Color(0xFF6D757D))), r * 0.62f)
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color.White, Color(0xFFF4F3E8), Color(0xFFD1D2C7), Color(0xFFAEB0A5)),
+                    center = Offset(size.width * 0.35f, size.height * 0.28f),
+                    radius = r * 1.7f
+                ),
+                r
+            )
             val a = Math.toRadians(angle.toDouble())
             val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
-            drawLine(Color.White, center + dir * (r * 0.2f), center + dir * (r * 0.85f), 5f)
+            drawLine(Color(0xFF555555), center + dir * (r * 0.35f), center + dir * (r * 0.85f), 2.dp.toPx())
         }
-        Text(label, color = BenchInk, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = BenchInk, fontSize = 8.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
 
+/** A raised cream key; [lit] tints it when it is active. */
 @Composable
-fun Lab3Key(text: String, lit: Color? = null, onClick: () -> Unit) {
+fun Lab3Key(text: String, lit: Color? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val face = if (lit == null) listOf(Color(0xFFFFFEF7), Color(0xFFD4D5C9)) else listOf(lit.copy(alpha = 0.6f), lit)
     Box(
-        Modifier.height(48.dp).widthIn(min = 48.dp)
-            .padding(2.dp)
-            .background(lit ?: Color(0xFFF8F6EF), RoundedCornerShape(8.dp))
-            .border(2.dp, Color(0xFF8D877A), RoundedCornerShape(8.dp))
+        modifier.height(32.dp).widthIn(min = 32.dp)
+            .shadow(2.dp, RoundedCornerShape(5.dp))
+            .background(Brush.verticalGradient(face), RoundedCornerShape(5.dp))
+            .border(1.dp, BenchEdge, RoundedCornerShape(5.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 3.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = BenchInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = BenchInk, fontSize = 8.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
