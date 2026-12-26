@@ -182,7 +182,7 @@ fun LabHost(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            com.wisdomtower.academy.ui.lab2.Lab2Screen(
+            com.wisdomtower.academy.ui.lab3.LabScreenSwitch(
                 vm = vm,
                 onExit = {
                     vm.pause()
