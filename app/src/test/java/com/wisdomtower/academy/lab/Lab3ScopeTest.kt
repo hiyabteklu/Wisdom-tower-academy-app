@@ -1,0 +1,32 @@
+package com.wisdomtower.academy.lab
+
+import com.wisdomtower.academy.data.lab.LabEditorOps
+import com.wisdomtower.academy.data.lab.model.LabCircuit
+import com.wisdomtower.academy.data.lab.model.LabSettings
+import com.wisdomtower.academy.data.lab.model.PinRef
+import com.wisdomtower.academy.ui.lab2.Lab2ProbePreset
+import com.wisdomtower.academy.ui.lab2.Lab2SimCore
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** The scope trace must carry the simulated signal: a 1k/2k divider on a 2 V sine. */
+class Lab3ScopeTest {
+    @Test
+    fun dividerTraceHasTwoThirdsOfSourceSwing() {
+        var c = LabCircuit(name = "Divider", settings = LabSettings(timeStepSec = 5e-6))
+        c = LabEditorOps.addPart(c, "ac_source", -6, 0, id = "V1", params = mapOf("amp" to 2.0, "f" to 1000.0, "offset" to 0.0, "phase" to 0.0)).first
+        c = LabEditorOps.addPart(c, "resistor", 0, -2, id = "R1", params = mapOf("r" to 1000.0)).first
+        c = LabEditorOps.addPart(c, "resistor", 4, 2, rotation = 90, id = "R2", params = mapOf("r" to 2000.0)).first
+        c = LabEditorOps.addPart(c, "ground", -6, 4, id = "GND1").first
+        c = LabEditorOps.addWire(c, PinRef("V1", 0), PinRef("R1", 0))
+        c = LabEditorOps.addWire(c, PinRef("R1", 1), PinRef("R2", 0))
+        c = LabEditorOps.addWire(c, PinRef("R2", 1), PinRef("V1", 1))
+        c = LabEditorOps.addWire(c, PinRef("V1", 1), PinRef("GND1", 0))
+
+        val core = Lab2SimCore()
+        core.loadCircuit(c, 3e-4, listOf(Lab2ProbePreset(0, "R2", 0, refPartId = "GND1", refPin = 0)))
+        core.stepForSimulatedDuration(0.003)
+        val m = core.scopeEngine.measureChannel(0, core.currentTimeSec - 0.002, 0.002)
+        assertEquals(4.0 * 2.0 / 3.0, m.vpp, 0.05)
+    }
+}
