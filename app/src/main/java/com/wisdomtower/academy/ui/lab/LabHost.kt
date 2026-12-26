@@ -182,19 +182,15 @@ fun LabHost(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            LabCockpit(
+            com.wisdomtower.academy.ui.lab2.Lab2Screen(
                 vm = vm,
                 onExit = {
                     vm.pause()
                     onExit()
                 },
-                onOpenLibrary = { tab ->
-                    homeTab = tab
-                    drawerPage = "home"
-                    page = "home"
-                },
                 onOpenPartDoc = { partType -> openDoc("part", partType) },
-                onOpenBenchScope = { page = "bench_scope" },
+                onOpenInstrumentDoc = { instId -> openDoc("instrument", instId) },
+                onOpenExampleDoc = { example -> openDoc("example", example.id) },
                 modifier = Modifier.fillMaxSize()
             )
         }
