@@ -16,13 +16,21 @@ import androidx.compose.ui.platform.LocalDensity
 import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.route.WireRouter
 import com.wisdomtower.academy.data.lab.view.BoardViewport
+import com.wisdomtower.academy.data.lab.view.GridBounds
+import kotlin.math.max
+import kotlin.math.min
 
-/** Fits the circuit to the board box; grid cell stays between 14 and 36 dp. */
-fun lab3Fit(viewport: BoardViewport, circuit: LabCircuit, density: Float) {
+/** Fits the circuit, plus the instruments when [bench] is given, into the board box. */
+fun lab3Fit(viewport: BoardViewport, circuit: LabCircuit, density: Float, bench: GridBounds? = null) {
     if (viewport.viewWidthPx <= 1f) return
-    viewport.recomputeBoardBounds(circuit)
-    viewport.fitBounds(viewport.circuitBounds)
-    val cell = viewport.cellPx.coerceIn(14f * density, 36f * density)
+    viewport.recomputeBoardBounds(circuit, bench)
+    val c = viewport.circuitBounds
+    val target = if (bench == null) c else GridBounds(
+        min(c.minX, bench.minX), min(c.minY, bench.minY), max(c.maxX, bench.maxX), max(c.maxY, bench.maxY)
+    )
+    viewport.fitBounds(target, bench)
+    val lowest = if (bench == null) 14f * density else 0f
+    val cell = viewport.cellPx.coerceIn(lowest, 36f * density)
     if (cell != viewport.cellPx) {
         viewport.zoomAt(viewport.viewWidthPx / 2f, viewport.viewHeightPx / 2f, cell / viewport.cellPx)
     }
@@ -40,6 +48,7 @@ fun Lab3Board(
     onTap: (Lab3Hit) -> Unit,
     onDragStart: (Offset, (Offset) -> Lab3Hit) -> Lab3Drag?,
     onCameraChange: () -> Unit,
+    onResized: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current.density
@@ -53,6 +62,7 @@ fun Lab3Board(
     val latestTap by rememberUpdatedState(onTap)
     val latestDragStart by rememberUpdatedState(onDragStart)
     val latestCameraChange by rememberUpdatedState(onCameraChange)
+    val latestResized by rememberUpdatedState(onResized)
     val wirePath = remember { Path() }
     val symbolPath = remember { Path() }
     val textPaint = remember {
@@ -66,8 +76,7 @@ fun Lab3Board(
         modifier = modifier
             .onSizeChanged { size ->
                 viewport.setViewport(size.width.toFloat(), size.height.toFloat(), 0f, 0f, density, refit = false)
-                lab3Fit(viewport, latestCircuit, density)
-                latestCameraChange()
+                latestResized()
             }
             .pointerInput(viewport) {
                 val hitAt = { at: Offset -> lab3HitTest(latestCircuit, viewport, latestRoutes, at, density) }
