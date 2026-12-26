@@ -1,264 +1,136 @@
-/* Wisdom Tower lecture player. Plays a .wtl lesson over the open note with window.WTVoice.
- * Commands: docs/PLAN_2026-12-26_LECTURE_V2.md, plus "#@tex <LaTeX>". "#@" lines are commands that older app versions ignore.
- * Screen: the board holds the lower half all lecture and does the teaching (bullets, maths, drawings). The note above
- * only shows where we are (glowing box). Big emojis fly over the note. Nothing dims the screen. No captions.
- * Speed rule for weak phones: no per-frame loop; animate only transform/opacity. */
+/* Wisdom Tower lecture player: plays a .wtl lesson as a full-screen, scrollable animated video with window.WTVoice.
+ * Commands: docs/PLAN_2026-12-26_LECTURE_V3.md. "#@" lines are commands that older app versions ignore.
+ * The note is hidden while the lecture is open. The stage lives in a shadow root, so the app's glass script
+ * (AppBackdrop) never walks or repaints it, and it is see-through, so the app's chosen background shows.
+ * Scenes are never removed: the student can scroll back to the start while it plays or after it ends.
+ * Speed rule for weak phones: no per-frame loop; animate only transform/opacity; off-screen drawings are paused. */
 (function () {
   if (window.wtLectureInit) return;
-  var cues = [], at = 0, playing = false, token = 0, rate = 1, silent = false, timer = 0, hideTimer = 0;
-  var bar, status, board, notes, boardHead, choices, playBtn, startBtn, fill, track, row;
-  var lit = null, boxes = [], pending = [], typing = [], typer = 0, audio = null, sfx = true, noise = null;
-  var quiet = 1, face = null, count = 0;
+  var beats = [], at = 0, built = -1, playing = false, waiting = false, ended = false, following = true;
+  var token = 0, rate = 1, silent = false, sfx = true, began = 0, timer = 0, clock = 0, hideTimer = 0;
+  var host, ui, stage, scroller, lesson, hud, top1, head, fill, knob, ticks, nowT, allT, playBtn, liveBtn, note1, startBtn, watcher;
+  var pending = [], typing = [], typer = 0, audio = null, out = null, noise = null, box = null, variant = 0, dragging = false;
   var scenes = window.wtArtScenes = {};
   var INK = ["#67e8f9", "#fde047", "#f9a8d4", "#86efac", "#c4b5fd", "#fdba74"];
+  var NAMES = { gold: "#fde047", cyan: "#67e8f9", pink: "#f9a8d4", green: "#86efac", red: "#f87171", violet: "#c4b5fd", orange: "#fdba74", white: "#e2e8f0", grey: "#94a3b8" };
   var NOTE_FONT = "font-family:var(--wt-content-font-family,'WT Tinos',serif);font-style:var(--wt-content-font-style,italic);";
 
-  function el(tag, css, text) {
+  function el(tag, cls, text) {
     var e = document.createElement(tag);
-    e.style.cssText = css || "";
+    if (cls) e.className = cls;
     if (text) e.textContent = text;
     return e;
   }
-  function button(label, fn, main) {
-    var b = el("button", "border:0;border-radius:12px;padding:8px 9px;font:600 13px Roboto,sans-serif;color:#fff;background:" + (main ? "#6d28d9" : "rgba(255,255,255,.1)"), label);
-    b.onclick = fn;
-    return b;
-  }
-  function parse(src) {
-    return String(src).split("\n").map(function (l) { return l.trim(); }).map(function (l) {
-      var m = l.match(/^(?:#@(\w+)|@(show|draw|ask))(?:\s+(.*))?$/);
-      if (m) return { kind: m[1] || m[2], text: m[3] || "" };
-      return !l || l[0] === "#" ? null : { kind: "say", text: l };
-    }).filter(Boolean);
-  }
-  function norm(s) { return String(s).replace(/\s+/g, " ").trim().toLowerCase(); }
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
-
-  function style() {
-    var s = el("style");
-    s.textContent = "@keyframes wtin{from{opacity:0;transform:translateY(12px) scale(.9)}to{opacity:1;transform:none}}" +
-      "@keyframes wtleft{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}" +
-      "@keyframes wtright{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}" +
-      "@keyframes wtdraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}" +
-      "@keyframes wtgrow{from{transform:scaleX(0)}}@keyframes wtneedle{from{transform:rotate(-90deg)}}" +
-      "@keyframes wtglow{50%{opacity:.55}}" +
-      "@keyframes wte0{0%{opacity:0;transform:translateX(-45vw) rotate(-50deg) scale(.4)}18%{opacity:1;transform:translateX(12px) scale(1.2)}28%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-50px) scale(.8)}}" +
-      "@keyframes wte1{0%{opacity:0;transform:translateX(45vw) rotate(50deg) scale(.4)}18%{opacity:1;transform:translateX(-12px) scale(1.2)}28%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-50px) scale(.8)}}" +
-      "@keyframes wte2{0%{opacity:0;transform:translateY(-22vh) scale(.6)}18%{opacity:1;transform:translateY(16px) scale(1.15,.85)}28%,78%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.7)}}" +
-      "@keyframes wte3{0%{opacity:0;transform:scale(.1) rotate(180deg)}18%{opacity:1;transform:scale(1.35) rotate(-10deg)}28%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateX(60px) rotate(30deg)}}" +
-      ".wtline p{margin:0}.wtline .katex-display{margin:4px 0}.wtline .katex-display>.katex{white-space:normal}";
-    document.head.appendChild(s);
-  }
-
-  /* ---- where we are: a glowing box round the paragraph ---- */
-  var BLOCKS = "#note p,#note li,#note h1,#note h2,#note h3,#note h4,#note tr,#note blockquote";
-  function unbox() { boxes.forEach(function (b) { b.remove(); }); boxes = []; }
-  function paint() {
-    unbox();
-    if (!lit) return;
-    var r = lit.getBoundingClientRect();
-    var e = el("div", "position:absolute;pointer-events:none;z-index:15;box-sizing:border-box;border:2px solid #fbbf24;border-radius:12px;background:rgba(251,191,36,.09);box-shadow:0 0 16px 3px rgba(251,191,36,.55);animation:wtglow 1.8s ease-in-out infinite;left:" +
-      (r.left + window.scrollX - 8) + "px;top:" + (r.top + window.scrollY - 6) + "px;width:" + (r.width + 16) + "px;height:" + (r.height + 12) + "px");
-    document.body.appendChild(e);
-    boxes.push(e);
-  }
-  /* the note scrolls with the voice and stays in the upper half */
-  function bring(r) {
-    if (r.top < 30 || r.bottom > window.innerHeight * 0.47) window.scrollBy({ top: r.top - 56, behavior: "smooth" });
-  }
-  /* note text without formulas (KaTeX repeats every formula in hidden text, which breaks matching) */
-  function textMap(root) {
-    var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), text = "", map = [], n;
-    while ((n = walk.nextNode())) {
-      if (n.parentElement.closest(".katex")) continue;
-      for (var i = 0; i < n.data.length; i++) {
-        var ch = /\s/.test(n.data[i]) ? " " : n.data[i].toLowerCase();
-        if (ch === " " && text.slice(-1) === " ") continue;
-        text += ch;
-        map.push([n, i]);
-      }
-    }
-    return { text: text, map: map };
-  }
-  function show(q) {
-    var want = norm(q), all = document.querySelectorAll(BLOCKS + ",#note div"), best = null, size = 1e9;
-    for (var i = 0; i < all.length; i++) {
-      var t = textMap(all[i]).text;
-      if (want && t.indexOf(want) >= 0 && t.length < size) { best = all[i]; size = t.length; }
-    }
-    if (!best) return;
-    lit = best;
-    paint();
-    bring(best.getBoundingClientRect());
-  }
-  function mark(q) {
-    var roots = [lit, document.getElementById("note")], want = norm(q);
-    for (var i = 0; i < roots.length; i++) {
-      if (!roots[i] || !want) continue;
-      var m = textMap(roots[i]), p = m.text.indexOf(want);
-      if (p < 0) continue;
-      var from = m.map[p], to = m.map[p + want.length - 1], range = document.createRange();
-      range.setStart(from[0], from[1]);
-      range.setEnd(to[0], to[1] + 1);
-      lit = from[0].parentElement.closest("p,li,h1,h2,h3,h4,tr,blockquote") || lit;
-      paint();
-      bring(range.getBoundingClientRect());
-      return;
-    }
-  }
-
-  /* ---- soft sounds, made in code ---- */
-  function burstNoise(freq, to, len, vol) {
-    if (!noise) {
-      noise = audio.createBuffer(1, Math.floor(audio.sampleRate * .4), audio.sampleRate);
-      var d = noise.getChannelData(0);
-      for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    var t = audio.currentTime, s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
-    s.buffer = noise;
-    f.type = "bandpass";
-    f.frequency.setValueAtTime(freq, t);
-    f.frequency.exponentialRampToValueAtTime(to, t + len);
-    g.gain.setValueAtTime(.001, t);
-    g.gain.linearRampToValueAtTime(vol, t + len * .35);
-    g.gain.exponentialRampToValueAtTime(.001, t + len);
-    s.connect(f); f.connect(g); g.connect(audio.destination);
-    s.start(t); s.stop(t + len);
-  }
-  function tone(freq, to, delay, len, vol) {
-    var t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.setValueAtTime(freq, t);
-    o.frequency.exponentialRampToValueAtTime(to, t + len);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(.001, t + len);
-    o.connect(g); g.connect(audio.destination);
-    o.start(t); o.stop(t + len);
-  }
-  function sound(kind) {
-    if (!sfx || !audio) return;
-    try {
-      if (kind === "key") burstNoise(2200, 1800, .025, .05);
-      else if (kind === "whoosh") burstNoise(400, 2400, .32, .06);
-      else if (kind === "pop") tone(420, 760, 0, .09, .045);
-      else { tone(660, 660, 0, .25, .03); tone(990, 990, .09, .3, .025); }
-    } catch (e) { sfx = false; }
-  }
-
-  /* ---- big emojis over the note ---- */
-  function emoji(t) {
-    if (face) face.remove();
-    var n = count++ % 4;
-    face = el("div", "position:fixed;pointer-events:none;z-index:26;font-size:92px;line-height:1;top:" + (10 + (count % 3) * 8) + "vh;" +
-      (count % 2 ? "right:6%;" : "left:6%;") + "animation:wte" + n + " 2.6s ease-out both", t);
-    document.body.appendChild(face);
-    var mine = face;
-    setTimeout(function () { mine.remove(); }, 2700);
-    sound("whoosh");
-  }
-  var FEEL = [[/trap|careful|fail/, "\uD83D\uDE2C"], [/surprise|wow|giant|enormous|very big/, "\uD83E\uDD2F"], [/never|can ?not|no!/, "\uD83D\uDE45"], [/why/, "\uD83E\uDD14"],
-    [/nothing|zero!/, "\uD83D\uDE36"], [/problem|damaged|wrong|distortion/, "\uD83D\uDE30"], [/easy|simple|clever/, "\uD83D\uDE0E"], [/magic|superhero|beautiful/, "\uD83E\uDD29"],
-    [/excellent|correct|done|well/, "\uD83E\uDD73"], [/noise|loud/, "\uD83D\uDE49"], [/warm|hot/, "\uD83E\uDD75"], [/speed|fast/, "\uD83C\uDFCE\uFE0F"], [/remember|memor/, "\uD83E\uDDE0"],
-    [/twins|same/, "\uD83D\uDC6F"], [/dream|perfect|ideal/, "\uD83D\uDE07"], [/funny|joke/, "\uD83D\uDE02"], [/really|but /, "\uD83E\uDD28"], [/look|watch|see /, "\uD83D\uDC40"],
-    [/hello|friends/, "\uD83D\uDC4B"], [/\?/, "\u2753"]];
-  function feel(text) {
-    var low = text.toLowerCase();
-    for (var i = 0; i < FEEL.length; i++) if (FEEL[i][0].test(low)) return FEEL[i][1];
-    return "";
-  }
-
-  /* ---- the board ---- */
-  function boardUp(on) {
-    board.style.transform = on ? "none" : "translateY(120%)";
-    board.style.visibility = on ? "visible" : "hidden";
-  }
-  function clearBoard() { stopTyping(); notes.innerHTML = ""; }
-  function down() { notes.scrollTop = notes.scrollHeight; }
-  function add(node) {
-    notes.appendChild(node);
-    while (notes.childNodes.length > 14) notes.removeChild(notes.firstChild);
-    down();
-  }
-  function finishTyping() {
-    typing.forEach(function (t) { t(true); });
-    stopTyping();
-    down();
-  }
-  function stopTyping() { clearInterval(typer); typer = 0; typing = []; }
-  /* reveals a rendered line: text letter by letter, a formula in one piece */
-  function typist(root) {
-    var walk = document.createTreeWalker(root, NodeFilter.SHOW_ALL), parts = [], n;
-    while ((n = walk.nextNode())) {
-      if (n.nodeType === 1 && n.classList.contains("katex")) { n.style.visibility = "hidden"; parts.push({ math: n }); }
-      else if (n.nodeType === 3 && !n.parentElement.closest(".katex") && n.data.trim()) { parts.push({ node: n, all: n.data, i: 0 }); n.data = ""; }
-    }
-    return function (all) {
-      while (parts.length) {
-        var p = parts[0];
-        if (p.math) { p.math.style.visibility = ""; parts.shift(); }
-        else { p.i = all ? p.all.length : p.i + 2; p.node.data = p.all.slice(0, p.i); if (p.i >= p.all.length) parts.shift(); }
-        if (!all) break;
-      }
-      return !parts.length;
-    };
-  }
-  function type() {
-    var n = 0;
-    typer = setInterval(function () {
-      if (!typing.length) return stopTyping();
-      if (typing[0](false)) typing.shift();
-      if (++n % 3 === 0) sound("key");
-      down();
-    }, 22);
-  }
   function rich(text) {
     try { return window.WTRich.render(text); } catch (e) { return esc(text); }
   }
-  function line(html, css, instant, marker) {
-    var holder = el("div", "display:flex;gap:8px;margin-bottom:8px;color:#eef1f6;" + NOTE_FONT + css + (instant ? "" : ";animation:wtleft .3s ease-out"));
-    var body = el("div", "flex:1;min-width:0");
-    body.className = "wtline";
-    body.innerHTML = html;
-    if (marker) holder.appendChild(el("span", "color:" + INK[notes.childNodes.length % INK.length], "\u25C6"));
-    holder.appendChild(body);
-    add(holder);
-    if (!instant) { typing.push(typist(body)); if (!typer) type(); }
+
+  /* ---- the lesson as beats: one spoken line and the commands that come before it ---- */
+  var FEEL = [[/trap|careful|fail/, "\uD83D\uDE2C"], [/surprise|wow|giant|enormous|very big/, "\uD83E\uDD2F"], [/never|can ?not|no!/, "\uD83D\uDE45"], [/why/, "\uD83E\uDD14"],
+    [/problem|damaged|wrong|distortion/, "\uD83D\uDE30"], [/easy|simple|clever/, "\uD83D\uDE0E"], [/magic|superhero|beautiful/, "\uD83E\uDD29"],
+    [/excellent|correct|well done/, "\uD83E\uDD73"], [/noise|loud/, "\uD83D\uDE49"], [/speed|fast/, "\uD83C\uDFCE\uFE0F"], [/remember|memor/, "\uD83E\uDDE0"],
+    [/dream|perfect|ideal/, "\uD83D\uDE07"], [/funny|joke/, "\uD83D\uDE02"], [/look|watch/, "\uD83D\uDC40"], [/hello|friends/, "\uD83D\uDC4B"]];
+  /* the key sentence of a line, for lines a lesson gave no board text */
+  function keyPoint(text) {
+    var best = text.split(/(?<=[.!?])\s+/).sort(function (a, b) { return b.length - a.length; })[0];
+    return best.length > 80 ? best.slice(0, best.lastIndexOf(" ", 80)) + "\u2026" : best;
   }
-  function write(text, instant) {
-    var bullet = text.charAt(0) === "\u2022";
-    if (bullet) text = text.slice(1).trim();
-    line(rich(text), bullet ? "font-size:17px;line-height:1.45" : "font-size:18px;text-align:center", instant, bullet);
-  }
-  function tex(src, instant) {
-    var html;
-    try { html = window.katex.renderToString(src, { displayMode: true, throwOnError: false }); } catch (e) { html = esc(src); }
-    line(html, "font-size:17px;text-align:center;border:1px solid rgba(207,214,224,.3);border-radius:10px;padding:4px", instant);
-    if (!instant) sound("chime");
-  }
-  function heading(t) {
-    add(el("div", "font:800 18px Roboto,sans-serif;color:#fde047;margin:2px 0 9px;animation:wtright .35s ease-out", t));
-  }
-  function onBoard(q, strike) {
-    finishTyping();
-    var lines = notes.querySelectorAll(".wtline");
-    for (var i = lines.length - 1; i >= 0; i--) {
-      if (lines[i].textContent.indexOf(q) < 0) continue;
-      lines[i].style.cssText += strike ? ";text-decoration:line-through #f87171" : ";outline:2px solid #fbbf24;border-radius:8px";
-      return;
+  function parse(src) {
+    var list = [], pre = [], section = "", quiet = 0;
+    function push(kind, text) {
+      var b = { pre: pre, kind: kind, text: text, section: section, choices: [], mark: false };
+      b.mark = pre.some(function (c) { return c.kind === "title"; });
+      b.dur = text ? 0.9 + text.length / 14 : 1.5;
+      if (kind === "say") {
+        if (!pre.some(function (c) { return /^(write|tex|draw|art|pop|recap)$/.test(c.kind); })) pre.push({ kind: "write", text: "\u2022 " + keyPoint(text) });
+        quiet++;
+        if (quiet > 2 && !pre.some(function (c) { return c.kind === "emoji" || /^story /.test(c.text); })) {
+          var low = text.toLowerCase();
+          for (var i = 0; i < FEEL.length; i++) if (FEEL[i][0].test(low)) { pre.push({ kind: "emoji", text: FEEL[i][1] }); quiet = 0; break; }
+        }
+      }
+      list.push(b);
+      pre = [];
     }
+    String(src).split("\n").forEach(function (raw) {
+      var l = raw.trim(), m = l.match(/^(?:#@(\w+)|@(show|draw|ask))(?:\s+(.*))?$/);
+      if (m) {
+        var kind = m[1] || m[2], text = m[3] || "";
+        if (kind === "ask") push("ask", text);
+        else if (kind === "choice") { if (list.length) list[list.length - 1].choices = list[list.length - 1].choices.concat(text.split("|")); }
+        else { if (kind === "section") section = text; pre.push({ kind: kind, text: text }); }
+      } else if (l && l[0] !== "#") push("say", l);
+    });
+    if (pre.length) push("end", "");
+    return list;
   }
-  function picture(html, instant) {
-    var d = el("div", "margin:4px 0 10px;padding:6px;border-radius:12px;background:rgba(255,255,255,.04)" + (instant ? "" : ";animation:wtin .35s ease-out"));
-    d.innerHTML = html;
-    add(d);
-    if (!instant) sound("pop");
+
+  /* ---- short, punchy sounds, made in code ---- */
+  function initAudio() {
+    try {
+      if (!audio) {
+        audio = new (window.AudioContext || window.webkitAudioContext)();
+        var comp = audio.createDynamicsCompressor();
+        out = audio.createGain();
+        out.gain.value = 0.6;
+        out.connect(comp); comp.connect(audio.destination);
+        noise = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.5), audio.sampleRate);
+        var d = noise.getChannelData(0);
+        for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      audio.resume();
+    } catch (e) { audio = null; }
+  }
+  function env(g, t, len, vol, attack) {
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + (attack || 0.004));
+    g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  }
+  function hiss(delay, from, to, len, vol, type, attack) {
+    var t = audio.currentTime + delay, s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    s.buffer = noise;
+    f.type = type || "bandpass";
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + len);
+    env(g, t, len, vol, attack);
+    s.connect(f); f.connect(g); g.connect(out);
+    s.start(t); s.stop(t + len);
+  }
+  function tone(delay, from, to, len, vol, wave) {
+    var t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+    o.type = wave || "sine";
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + len);
+    env(g, t, len, vol);
+    o.connect(g); g.connect(out);
+    o.start(t); o.stop(t + len);
+  }
+  var SOUNDS = {
+    tick: function (d) { hiss(d, 4200, 3200, 0.018, 0.07, "highpass"); },
+    click: function (d) { tone(d, 1900, 900, 0.035, 0.09, "triangle"); },
+    pop: function (d) { tone(d, 320, 980, 0.07, 0.16); },
+    whoosh: function (d) { hiss(d, 450, 4200, 0.17, 0.16, "bandpass", 0.09); },
+    swipe: function (d) { hiss(d, 3800, 500, 0.13, 0.13, "bandpass", 0.04); },
+    thud: function (d) { tone(d, 170, 42, 0.2, 0.55); hiss(d, 1400, 200, 0.05, 0.14, "lowpass"); },
+    punch: function (d) { tone(d, 240, 50, 0.17, 0.5); hiss(d, 5000, 900, 0.08, 0.22); tone(d, 880, 440, 0.06, 0.07, "square"); },
+    zap: function (d) { tone(d, 1600, 180, 0.09, 0.07, "sawtooth"); hiss(d, 6000, 2000, 0.06, 0.08, "highpass"); },
+    ding: function (d) { tone(d, 1318, 1318, 0.26, 0.1, "triangle"); tone(d + 0.06, 1976, 1976, 0.3, 0.07, "triangle"); },
+    riser: function (d) { tone(d, 220, 1300, 0.26, 0.07, "triangle"); hiss(d, 600, 5000, 0.26, 0.08, "bandpass", 0.22); },
+    wrong: function (d) { tone(d, 210, 105, 0.22, 0.12, "square"); },
+    win: function (d) { [523, 659, 784, 1047].forEach(function (f, i) { tone(d + i * 0.065, f, f, 0.2, 0.12, "triangle"); }); }
+  };
+  function sound(name, delay) {
+    if (!sfx || !audio || !SOUNDS[name]) return;
+    try { SOUNDS[name](delay || 0); } catch (e) { sfx = false; }
   }
 
   /* ---- drawings made by code, so they work offline ---- */
   function path(d, color, extra) {
-    return '<path d="' + d + '" fill="none" stroke="' + (color || "#e2e8f0") + '" stroke-width="2" pathLength="100" stroke-dasharray="100" style="animation:wtdraw 1.6s ease-out" ' + (extra || "") + '/>';
+    return '<path d="' + d + '" fill="none" stroke="' + (color || "#e2e8f0") + '" stroke-width="2" pathLength="100" stroke-dasharray="100" style="animation:wtdraw 1.1s ease-out" ' + (extra || "") + '/>';
   }
   function label(x, y, t, color) { return '<text x="' + x + '" y="' + y + '" fill="' + (color || "#94a3b8") + '" font-size="11">' + t + '</text>'; }
-  function svg(body) { return '<svg viewBox="0 0 300 130" width="100%" style="display:block;max-height:24vh">' + body + '</svg>'; }
+  function svg(body, h) { return '<svg viewBox="0 0 300 ' + (h || 130) + '" width="100%" style="display:block;max-height:46vh;overflow:visible">' + body + '</svg>'; }
   function part(x, y, name, cap) {
     var shape = cap ? path("M" + x + " " + y + "h13M" + (x + 13) + " " + (y - 8) + "v16M" + (x + 21) + " " + (y - 8) + "v16M" + (x + 21) + " " + y + "h13")
       : path("M" + x + " " + y + "l4 0 3-6 6 12 6-12 6 12 3-6 6 0");
@@ -306,15 +178,76 @@
     }
     return svg(path(wanted, "#64748b") + path(real, "#22d3ee") + label(276, y(v.supply) + 4, v.supply + " V", "#f87171") + label(276, y(0), "0 V"));
   }
+  /* the free drawing kit, canvas 300x180, strokes appear one after another. Items split by ";":
+   * line|arrow|flow x1 y1 x2 y2 [colour], rect x y w h [colour [label]], circle x y r [colour [label]],
+   * curve x1 y1 cx cy x2 y2 [colour], wave x y width amp cycles [colour], res|cap x y [colour [name]], ground x y,
+   * text x y [colour] words */
+  function sketch(spec) {
+    var count = { line: 4, arrow: 4, flow: 4, rect: 4, circle: 3, curve: 6, wave: 5, res: 2, cap: 2, ground: 2, text: 2 };
+    var body = "", n = 0;
+    spec.split(";").forEach(function (item) {
+      var w = item.trim().split(/\s+/), k = w.shift();
+      if (!count[k]) return;
+      var v = w.splice(0, count[k]).map(Number);
+      if (v.length < count[k] || v.some(isNaN)) return;
+      var c = NAMES[w[0]] ? NAMES[w.shift()] : "#e2e8f0", words = esc(w.join(" ")), delay = (n++ * 0.28).toFixed(2);
+      var stroke = function (d) { return path(d, c).replace("1.1s ease-out", ".5s ease-out " + delay + "s both"); };
+      var text = function (x, y, anchor) {
+        return words ? '<text x="' + x + '" y="' + y + '" fill="' + c + '" font-size="12" font-weight="700" text-anchor="' + anchor + '" style="animation:wtin .3s ease-out ' + delay + 's both">' + words + '</text>' : "";
+      };
+      var x = v[0], y = v[1];
+      if (k === "line") body += stroke("M" + x + " " + y + "L" + v[2] + " " + v[3]);
+      else if (k === "arrow") {
+        var a = Math.atan2(v[3] - y, v[2] - x), tip = function (s) { return (v[2] - 9 * Math.cos(a + s)).toFixed(1) + " " + (v[3] - 9 * Math.sin(a + s)).toFixed(1); };
+        body += stroke("M" + x + " " + y + "L" + v[2] + " " + v[3] + "M" + tip(0.5) + "L" + v[2] + " " + v[3] + "L" + tip(-0.5));
+      } else if (k === "flow") body += '<path class="live" d="M' + x + " " + y + "L" + v[2] + " " + v[3] + '" stroke="' + c + '" stroke-width="3" stroke-dasharray="8 6" fill="none"/>';
+      else if (k === "rect") body += stroke("M" + x + " " + y + "h" + v[2] + "v" + v[3] + "h" + -v[2] + "Z") + text(x + v[2] / 2, y + v[3] / 2 + 4, "middle");
+      else if (k === "circle") body += stroke("M" + (x - v[2]) + " " + y + "a" + v[2] + " " + v[2] + " 0 1 0 " + 2 * v[2] + " 0a" + v[2] + " " + v[2] + " 0 1 0 " + -2 * v[2] + " 0") + text(x, y + 4, "middle");
+      else if (k === "curve") body += stroke("M" + x + " " + y + "Q" + v[2] + " " + v[3] + " " + v[4] + " " + v[5]);
+      else if (k === "wave") {
+        var d = "", steps = Math.min(400, Math.max(20, Math.round(v[4] * 24)));
+        for (var i = 0; i <= steps; i++) d += (i ? "L" : "M") + (x + v[2] * i / steps).toFixed(1) + " " + (y - v[3] * Math.sin(i / steps * v[4] * 2 * Math.PI)).toFixed(1);
+        body += stroke(d);
+      } else if (k === "res") body += stroke("M" + x + " " + y + "l4 0 3-6 6 12 6-12 6 12 3-6 6 0") + text(x + 17, y - 10, "middle");
+      else if (k === "cap") body += stroke("M" + x + " " + y + "h13M" + (x + 13) + " " + (y - 8) + "v16M" + (x + 21) + " " + (y - 8) + "v16M" + (x + 21) + " " + y + "h13") + text(x + 17, y - 12, "middle");
+      else if (k === "ground") body += stroke("M" + x + " " + y + "v8M" + (x - 8) + " " + (y + 8) + "h16M" + (x - 4) + " " + (y + 12) + "h8");
+      else body += text(x, y, "start");
+    });
+    return svg(body, 180);
+  }
+  /* "label | 1,4,9,16 | second label | 2,2,3" : line graph, the lines draw themselves */
+  function plot(p) {
+    var lines = [], i;
+    for (i = 0; i + 1 < p.length; i += 2) lines.push([p[i], p[i + 1].split(",").map(Number).filter(function (x) { return !isNaN(x); })]);
+    var all = [0];
+    lines.forEach(function (l) { all = all.concat(l[1]); });
+    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), span = hi - lo || 1;
+    function y(v) { return 125 - (v - lo) / span * 105; }
+    var s = path("M30 12V128M30 " + y(0) + "H290", "#475569") + label(2, 20, String(hi)) + label(2, 128, String(lo));
+    lines.forEach(function (l, j) {
+      var c = INK[j % INK.length], d = "";
+      l[1].forEach(function (v, k) { d += (k ? "L" : "M") + (30 + k * 255 / Math.max(1, l[1].length - 1)).toFixed(1) + " " + y(v).toFixed(1); });
+      s += path(d, c) + label(40 + j * 100, 142, esc(l[0]), c);
+    });
+    return svg(s, 146);
+  }
   /* text drawings: parts are split by "|" */
   function card(t, i, extra) {
-    return '<span style="display:inline-block;padding:8px 11px;border-radius:12px;font:700 14px/1.3 Roboto,sans-serif;color:#06121f;text-align:center;background:' + INK[i % INK.length] +
-      ';animation:' + (i % 2 ? "wtright" : "wtleft") + ' .4s ease-out ' + (i * .3) + 's both;' + (extra || "") + '">' + esc(t) + '</span>';
+    return '<span style="display:inline-block;padding:9px 12px;border-radius:12px;font:700 14px/1.3 Roboto,sans-serif;color:#06121f;text-align:center;background:' + INK[i % INK.length] +
+      ';animation:' + (i % 2 ? "wtright" : "wtleft") + ' .35s cubic-bezier(.2,1.5,.4,1) ' + (i * 0.25) + 's both;' + (extra || "") + '">' + esc(t) + '</span>';
   }
   function wrap(body) { return '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px">' + body + '</div>'; }
-  function arrow(i, a) { return '<b style="color:#fff;font-size:18px;animation:wtin .3s ease-out ' + (i * .3) + 's both">' + (a || "\u279C") + '</b>'; }
-  function caption(t) { return t ? '<div style="text-align:center;font:700 14px Roboto,sans-serif;color:#cbd5e1;margin-top:8px">' + esc(t) + '</div>' : ""; }
+  function arrow(i, a) { return '<b class="ink" style="font-size:18px;animation:wtin .3s ease-out ' + (i * 0.25) + 's both">' + (a || "\u279C") + '</b>'; }
+  function caption(t) { return t ? '<div class="soft" style="text-align:center;font:700 14px Roboto,sans-serif;margin-top:8px">' + esc(t) + '</div>' : ""; }
   function flowCards(p) { return p.map(function (t, i) { return (i ? arrow(i) : "") + card(t, i); }).join(""); }
+  function ticked(p) {
+    return p.map(function (t, i) {
+      t = t.trim();
+      var bad = /^x\s+/.test(t), words = t.replace(/^(x|ok)\s+/, "");
+      return '<div style="display:flex;gap:9px;align-items:flex-start;margin:7px 0;animation:wtleft .35s ease-out ' + (i * 0.3) + 's both"><b style="color:' + (bad ? "#f87171" : "#86efac") + '">' +
+        (bad ? "\u2716" : "\u2714") + '</b><span class="ink" style="' + NOTE_FONT + 'font-size:17px;line-height:1.4">' + rich(words) + '</span></div>';
+    }).join("");
+  }
   var kinds = {
     flow: function (p) { return wrap(flowCards(p)); },
     cycle: function (p) { return wrap(flowCards(p) + arrow(p.length, "\u21BB")); },
@@ -322,33 +255,43 @@
     vs: function (p) {
       return '<div style="display:flex;gap:6px;align-items:stretch">' + p.map(function (t, i) {
         var s = t.split(":"), title = s.shift();
-        return (i ? '<b style="align-self:center;color:#fde047;font:900 16px Roboto,sans-serif;animation:wtin .4s ease-out .5s both">VS</b>' : "") +
-          '<div style="flex:1;border:2px solid ' + INK[i * 2 % INK.length] + ';border-radius:12px;padding:7px;text-align:center;animation:' + (i ? "wtright" : "wtleft") + ' .45s ease-out ' + (i * .25) + 's both">' +
+        return (i ? '<b style="align-self:center;color:#fde047;font:900 16px Roboto,sans-serif;animation:wtin .4s ease-out .4s both">VS</b>' : "") +
+          '<div style="flex:1;border:2px solid ' + INK[i * 2 % INK.length] + ';border-radius:12px;padding:8px;text-align:center;animation:' + (i ? "wtright" : "wtleft") + ' .4s ease-out ' + (i * 0.2) + 's both">' +
           '<div style="font:800 15px Roboto,sans-serif;color:' + INK[i * 2 % INK.length] + '">' + esc(title) + '</div>' +
-          s.join(":").split(";").map(function (x, j) { return '<div style="font:600 13px/1.35 Roboto,sans-serif;color:#f1f5f9;margin-top:4px;animation:wtin .3s ease-out ' + (.7 + j * .4) + 's both">' + esc(x.trim()) + '</div>'; }).join("") + '</div>';
+          s.join(":").split(";").map(function (x, j) { return '<div class="ink" style="font:600 13px/1.35 Roboto,sans-serif;margin-top:5px;animation:wtin .3s ease-out ' + (0.6 + j * 0.35) + 's both">' + esc(x.trim()) + '</div>'; }).join("") + '</div>';
       }).join("") + '</div>';
     },
-    /* "label=value | label=value" */
+    /* "label=value | label=value": a bar race */
     bars: function (p) {
       var v = p.map(function (t) { var s = t.split("="); return [s[0].trim(), s[1] || "0", parseFloat(s[1]) || 0]; });
       var max = Math.max.apply(null, v.map(function (x) { return Math.abs(x[2]); })) || 1;
       return v.map(function (x, i) {
-        return '<div style="display:flex;align-items:center;gap:6px;margin:5px 0;font:700 12px Roboto,sans-serif;color:#f1f5f9"><span style="width:32%;text-align:right">' + esc(x[0]) + '</span><span style="flex:1"><span style="display:block;height:18px;border-radius:5px;width:' +
-          Math.max(3, 100 * Math.abs(x[2]) / max) + '%;background:' + INK[i % INK.length] + ';transform-origin:left;animation:wtgrow .9s ease-out ' + (i * .35) + 's both"></span></span><span style="width:22%">' + esc(x[1]) + '</span></div>';
+        return '<div class="ink" style="display:flex;align-items:center;gap:6px;margin:6px 0;font:700 12px Roboto,sans-serif"><span style="width:32%;text-align:right">' + esc(x[0]) + '</span><span style="flex:1"><span style="display:block;height:18px;border-radius:5px;width:' +
+          Math.max(3, 100 * Math.abs(x[2]) / max) + '%;background:' + INK[i % INK.length] + ';transform-origin:left;animation:wtgrow .8s ease-out ' + (i * 0.3) + 's both"></span></span><span style="width:22%">' + esc(x[1]) + '</span></div>';
       }).join("");
     },
     big: function (p) {
-      return '<div style="text-align:center"><div style="font:900 36px/1.15 Roboto,sans-serif;color:#fde047;animation:wtin .5s ease-out">' + esc(p[0]) + '</div>' + caption(p.slice(1).join(" ")) + '</div>';
+      return '<div style="text-align:center"><div style="font:900 38px/1.15 Roboto,sans-serif;color:#fde047;animation:wtslam .4s ease-out both">' + esc(p[0]) + '</div>' + caption(p.slice(1).join(" ")) + '</div>';
     },
     eq: function (p) {
       return wrap(p.map(function (t, i) { return /^[=+\u2212\u00d7\u00f7]$/.test(t) ? arrow(i, t) : card(t, i, "font-size:17px;font-family:serif"); }).join(""));
     },
+    /* "a ; b ; c | 1 ; 2 ; 3": rows split by "|", cells by ";", first row is the head */
+    table: function (p) {
+      return '<table class="ink" style="width:100%;border-collapse:collapse;text-align:center;font:600 14px/1.35 Roboto,sans-serif">' + p.map(function (row, i) {
+        return '<tr style="animation:wtleft .3s ease-out ' + (i * 0.25) + 's both">' + row.split(";").map(function (c) {
+          return '<td style="padding:7px 5px;border-bottom:1px solid rgba(148,163,184,.35);' + (i ? "" : "color:#67e8f9;font-weight:800") + '">' + rich(c.trim()) + '</td>';
+        }).join("") + '</tr>';
+      }).join("") + '</table>';
+    },
+    /* "good point | x bad point" */
+    check: ticked,
     /* "label | 0..100" */
     gauge: function (p) {
       var v = Math.max(0, Math.min(100, parseFloat(p[1]) || 50));
       return svg(path("M70 112A80 80 0 0 1 230 112", "#475569", 'style="stroke-width:14"') + '<path d="M70 112A80 80 0 0 1 230 112" fill="none" stroke="#f472b6" stroke-width="14" pathLength="100" stroke-dasharray="' + v + ' 100"/>' +
-        '<g style="transform-origin:150px 112px;transform:rotate(' + (v * 1.8 - 90) + 'deg)"><g style="transform-origin:150px 112px;animation:wtneedle 1.2s ease-out"><path d="M150 112V48" stroke="#fde047" stroke-width="4" stroke-linecap="round"/></g></g>' +
-        '<circle cx="150" cy="112" r="7" fill="#fff"/><text x="150" y="128" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">' + esc(p[0]) + '</text>');
+        '<g style="transform-origin:150px 112px;transform:rotate(' + (v * 1.8 - 90) + 'deg)"><g style="transform-origin:150px 112px;animation:wtneedle 1.1s ease-out"><path d="M150 112V48" stroke="#fde047" stroke-width="4" stroke-linecap="round"/></g></g>' +
+        '<circle cx="150" cy="112" r="7" fill="#e2e8f0"/><text x="150" y="128" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">' + esc(p[0]) + '</text>');
     },
     /* 8-pin chip: "2,3 | the two inputs" */
     pins: function (p) {
@@ -378,191 +321,589 @@
         label(26, 14, "IN", "#fde047") + label(46, 14, "OUT", "#f472b6")) + caption(p[1]);
     }
   };
-  function draw(spec, instant) {
+
+  /* ---- putting things on the screen ---- */
+  function add(node) {
+    box.appendChild(node);
+    follow(node);
+    return node;
+  }
+  function follow(node) {
+    if (!following || !box || box.classList.contains("still")) return;
+    var r = node.getBoundingClientRect(), v = scroller.getBoundingClientRect();
+    var over = r.bottom - (v.bottom - (hud.classList.contains("off") ? 30 : 160));
+    if (over > 0) scroller.scrollBy({ top: Math.min(over, r.top - v.top - 56), behavior: "smooth" });
+  }
+  function moving() { return !box.classList.contains("still"); }
+  /* each new thing enters its own way, with its own sound */
+  var ENTER = [["wtleft", "whoosh"], ["wtzoom", "pop"], ["wtright", "swipe"], ["wtrise", "pop"]];
+  function enter(node) {
+    if (!moving()) return;
+    var e = ENTER[variant++ % ENTER.length];
+    node.style.animation = e[0] + " .34s cubic-bezier(.2,1.4,.4,1) both";
+    sound(e[1]);
+  }
+  function stopTyping() { clearInterval(typer); typer = 0; typing = []; }
+  function finishTyping() {
+    typing.forEach(function (t) { t(true); });
+    stopTyping();
+  }
+  /* reveals a rendered line: text letter by letter, a formula in one piece */
+  function typist(root) {
+    var walk = document.createTreeWalker(root, NodeFilter.SHOW_ALL), parts = [], n;
+    while ((n = walk.nextNode())) {
+      if (n.nodeType === 1 && n.classList.contains("katex")) { n.style.visibility = "hidden"; parts.push({ math: n }); }
+      else if (n.nodeType === 3 && !n.parentElement.closest(".katex") && n.data.trim()) { parts.push({ node: n, all: n.data, i: 0 }); n.data = ""; }
+    }
+    return function (all) {
+      while (parts.length) {
+        var p = parts[0];
+        if (p.math) { p.math.style.visibility = ""; parts.shift(); }
+        else { p.i = all ? p.all.length : p.i + 2; p.node.data = p.all.slice(0, p.i); if (p.i >= p.all.length) parts.shift(); }
+        if (!all) break;
+      }
+      return !parts.length;
+    };
+  }
+  function type() {
+    var n = 0;
+    typer = setInterval(function () {
+      if (!typing.length) return stopTyping();
+      var line = typing[0];
+      if (line(false)) typing.shift();
+      if (++n % 3 === 0) sound("tick");
+      if (n % 12 === 0 && box.lastChild) follow(box.lastChild);
+    }, 22);
+  }
+  function write(text) {
+    var bullet = text.charAt(0) === "\u2022";
+    if (bullet) text = text.slice(1).trim();
+    var holder = el("div", bullet ? "line bullet" : "line centre");
+    if (bullet) holder.appendChild(el("span", "dot", "\u25C6")).style.color = INK[box.childNodes.length % INK.length];
+    var body = el("div", "wtline");
+    body.innerHTML = rich(text);
+    holder.appendChild(body);
+    add(holder);
+    if (moving()) {
+      holder.style.animation = "wtleft .3s ease-out both";
+      sound("click");
+      typing.push(typist(body));
+      if (!typer) type();
+    }
+  }
+  function tex(src) {
+    var d = el("div", "tex wtline");
+    try { d.innerHTML = window.katex.renderToString(src, { displayMode: true, throwOnError: false }); } catch (e) { d.textContent = src; }
+    add(d);
+    if (moving()) { d.style.animation = "wtwipe .5s ease-out both"; sound("swipe"); sound("ding", 0.3); }
+  }
+  function title(t) {
+    var d = el("div", "title");
+    t.split(/\s+/).forEach(function (w, i) {
+      var s = d.appendChild(el("span", "", w));
+      if (moving()) s.style.animation = "wtslam .34s cubic-bezier(.2,1.5,.4,1) " + (i * 0.09) + "s both";
+      d.appendChild(document.createTextNode(" "));
+    });
+    d.appendChild(el("i"));
+    add(d);
+    if (moving()) { sound("riser"); sound("thud", 0.24); }
+  }
+  /* key words punch in and the screen kicks */
+  function pop(t) {
+    var d = add(el("div", "pop", t));
+    if (!moving()) return;
+    d.style.animation = "wtslam .42s cubic-bezier(.2,1.6,.4,1) both";
+    box.style.animation = "none";
+    void box.offsetWidth;
+    box.style.animation = "wtshake .25s .2s";
+    sound("punch", 0.12);
+  }
+  function emoji(t) {
+    var d = add(el("div", "emoji", t));
+    if (!moving()) return;
+    d.style.animation = "wte" + (variant++ % 3) + " .6s cubic-bezier(.2,1.6,.4,1) both";
+    sound("pop"); sound("whoosh");
+  }
+  function watch(d) { if (watcher) watcher.observe(d); }
+  function picture(html) {
+    var d = el("div", "pic");
+    d.innerHTML = html;
+    add(d);
+    watch(d);
+    if (moving()) {
+      enter(d);
+      var strokes = Math.min(8, d.querySelectorAll("path[pathLength],table tr,div>span").length);
+      for (var i = 1; i < strokes; i++) sound(d.querySelector("svg") ? "tick" : "click", 0.22 * i);
+      if (d.querySelector(".live,animate,animateMotion")) sound("zap", 0.2);
+    }
+    return d;
+  }
+  /* circle by hand, underline or cross out an earlier line that holds these words */
+  function onBoard(q, how) {
+    finishTyping();
+    var all = lesson.querySelectorAll(".wtline");
+    for (var i = all.length - 1; i >= 0; i--) {
+      if (!q || all[i].textContent.toLowerCase().indexOf(q.toLowerCase()) < 0) continue;
+      var t = all[i];
+      if (how === "strike") t.style.textDecoration = "line-through 2px #f87171";
+      else if (!t.querySelector(".hand")) {
+        var s = el("div", "hand");
+        s.innerHTML = '<svg viewBox="0 0 100 40" preserveAspectRatio="none" width="100%" height="100%">' +
+          path(how === "underline" ? "M3 37Q40 33 97 36" : "M60 3C20 0 2 9 3 21C4 35 40 39 66 37C92 35 99 27 97 18C95 7 74 2 46 4", "#fde047") + '</svg>';
+        t.appendChild(s);
+        if (moving()) sound("swipe");
+      }
+      if (moving()) follow(t);
+      return;
+    }
+  }
+  /* camera move: push in on the last drawing */
+  function zoom() {
+    var all = lesson.querySelectorAll(".pic,.tex"), d = all[all.length - 1];
+    if (!d || !moving()) return;
+    follow(d);
+    d.style.animation = "none";
+    void d.offsetWidth;
+    d.style.animation = "wtfocus 1.8s ease-in-out";
+    sound("riser");
+  }
+  function draw(spec) {
     var type = spec.split(" ")[0], rest = spec.slice(type.length).trim();
     var parts = rest.split("|").map(function (s) { return s.trim(); });
-    if (type === "formula") return write(rest, instant);
-    if (type === "steps") return parts.forEach(function (s, i) { write("\u2022 " + (i + 1) + ". " + s, instant); });
+    if (type === "formula") return write(rest);
+    if (type === "steps") return parts.forEach(function (s, i) { write("\u2022 " + (i + 1) + ". " + s); });
     if (type === "story") {
-      /* the emojis fly over the note; the board keeps the words */
-      var say = parts.length > 1 && !/[^\x00-\u2000]/.test(parts[parts.length - 1]) ? parts.pop() : "";
-      if (!instant) emoji(parts[0].split(" ")[0]);
-      return picture(wrap(flowCards(parts.map(function (t) { return t.split(" ").slice(1).join(" "); }))) + caption(say), instant);
+      var saying = parts.length > 1 && !/[^\x00-\u2000]/.test(parts[parts.length - 1]) ? parts.pop() : "";
+      emoji(parts[0].split(" ")[0]);
+      return picture(wrap(flowCards(parts.map(function (t) { return t.split(" ").slice(1).join(" "); }))) + caption(saying));
     }
-    if (kinds[type]) picture(kinds[type](parts), instant);
-    else if (type === "clipping") picture(clipping(rest), instant);
-    else if (type === "circuit") picture(circuit(rest), instant);
-    else if (/^(transfer|bode|slew|triangle|spikes)$/.test(type)) picture(curve(type), instant);
+    if (kinds[type]) picture(kinds[type](parts));
+    else if (type === "sketch") picture(sketch(rest));
+    else if (type === "plot") picture(plot(parts));
+    else if (type === "clipping") picture(clipping(rest));
+    else if (type === "circuit") picture(circuit(rest));
+    else if (/^(transfer|bode|slew|triangle|spikes)$/.test(type)) picture(curve(type));
+  }
+  function visual(c) {
+    var k = c.kind, t = c.text;
+    if (k === "question") { add(el("div", "question", t)); choices(c.beat); if (moving()) sound("riser"); }
+    else if (k === "title") title(t);
+    else if (k === "section") add(el("div", "section", t));
+    else if (k === "write") write(t);
+    else if (k === "tex") tex(t);
+    else if (k === "pop") pop(t);
+    else if (k === "emoji") emoji(t);
+    else if (k === "recap") { var d = picture('<div class="recaphead">Quick recap</div>' + ticked(t.split("|"))); d.classList.add("recap"); if (moving()) sound("win"); }
+    else if (k === "circle" || k === "strike" || k === "underline") onBoard(t, k);
+    else if (k === "ring" || k === "mark") onBoard(t, "underline");
+    else if (k === "zoom") zoom();
+    else if (k === "sfx") { if (moving()) sound(t.trim()); }
+    else if (k === "clear") add(el("hr"));
+    else if (k === "draw") draw(t);
+    else if (k === "art" && scenes[t]) picture(svg(scenes[t](), 150));
+  }
+  function choices(b) {
+    var d = el("div", "choices");
+    b.choices.forEach(function (o) {
+      o = o.trim();
+      var right = o[0] === "*";
+      var btn = d.appendChild(el("button", "", o.replace(/^\*/, "")));
+      btn.onclick = function (e) {
+        e.stopPropagation();
+        btn.className = right ? "right" : "bad";
+        sound(right ? "win" : "wrong");
+        say(right ? "Correct. Press play to continue." : "Not this one. Try again.");
+      };
+    });
+    add(d);
+  }
+
+  /* ---- building beats; a built beat stays on the screen ---- */
+  function cancelPending(apply) {
+    var left = pending;
+    pending = [];
+    left.forEach(function (p) { clearTimeout(p.timer); });
+    if (apply) left.forEach(function (p) { visual(p.cue); });
+  }
+  /* what is still waiting is put up at once */
+  function flush() {
+    if (box) box.classList.add("still");
+    finishTyping();
+    cancelPending(true);
+  }
+  function build(i, live) {
+    var b = beats[i];
+    if (!b.node) { b.node = lesson.appendChild(el("div", "beat")); }
+    b.node.innerHTML = "";
+    box = b.node;
+    box.style.animation = "";
+    box.className = live ? "beat" : "beat still";
+    var list = b.pre.slice();
+    if (b.kind === "ask") list.push({ kind: "question", text: b.text, beat: b });
+    if (!live) list.forEach(visual);
+    else {
+      var step = Math.min(1500, b.dur * 600 / rate / Math.max(1, list.length));
+      list.forEach(function (c, j) {
+        var item = { cue: c };
+        item.timer = setTimeout(function () {
+          pending.splice(pending.indexOf(item), 1);
+          visual(c);
+        }, 60 + j * step);
+        pending.push(item);
+      });
+    }
+    built = Math.max(built, i);
+  }
+  /* everything before beat i is on the screen; what comes after stays, faded */
+  function ensure(i) {
+    for (var j = built + 1; j < i; j++) build(j, false);
+    beats.forEach(function (b, j) { if (b.node) b.node.classList.toggle("ahead", j > i); });
   }
 
   /* ---- playing ---- */
-  function visual(c, instant) {
-    var k = c.kind, t = c.text;
-    if (k === "show") show(t);
-    else if (k === "mark" || k === "ring") mark(t);
-    else if (k === "section") boardHead.textContent = t;
-    else if (k === "title") { clearBoard(); heading(t); }
-    else if (k === "write") write(t, instant);
-    else if (k === "tex") tex(t, instant);
-    else if (k === "circle" || k === "strike") onBoard(t, k === "strike");
-    else if (k === "clear") clearBoard();
-    else if (k === "draw") draw(t, instant);
-    else if (k === "art" && scenes[t]) picture('<svg viewBox="0 0 300 150" width="100%" style="display:block;max-height:24vh">' + scenes[t]() + '</svg>', instant);
-    else if (k === "emoji" && !instant) emoji(t);
-  }
-  function words(t) { return t.split(" ").length * 380 / rate; }
-  /* the key sentence of a line, for lines a lesson gave no board text */
-  function keyPoint(text) {
-    var best = text.split(/(?<=[.!?])\s+/).sort(function (a, b) { return b.length - a.length; })[0];
-    return best.length > 80 ? best.slice(0, best.lastIndexOf(" ", 80)) + "\u2026" : best;
-  }
-  function schedule(list, text) {
-    var urgent = /^(show|section|title|clear|mark|ring)$/;
-    list.forEach(function (c) { if (urgent.test(c.kind)) visual(c); });
-    var later = list.filter(function (c) { return !urgent.test(c.kind); });
-    if (!later.some(function (c) { return /^(write|tex|draw|art)$/.test(c.kind); })) later.push({ kind: "write", text: "\u2022 " + keyPoint(text) });
-    quiet++;
-    var mood = feel(text);
-    if (mood && quiet > 1 && !later.some(function (c) { return c.kind === "emoji" || /^story /.test(c.text); })) { later.push({ kind: "emoji", text: mood }); quiet = 0; }
-    var step = Math.min(1500, words(text) * .6 / Math.max(1, later.length));
-    later.forEach(function (c, i) {
-      var item = { cue: c };
-      item.timer = setTimeout(function () { pending.splice(pending.indexOf(item), 1); visual(c); }, 100 + i * step);
-      pending.push(item);
-    });
-  }
-  /* the voice moved on: put what is left on the board at once */
-  function flush(apply) {
-    var left = pending;
-    pending = [];
-    left.forEach(function (p) { clearTimeout(p.timer); if (apply) visual(p.cue, true); });
-    if (apply) finishTyping();
-  }
   function halt() {
     token++;
     clearTimeout(timer);
     if (window.WTVoice) window.WTVoice.stop();
   }
+  function say(t) { note1.textContent = t || ""; note1.style.display = t ? "block" : "none"; }
   function setPlaying(on) {
     playing = on;
-    playBtn.textContent = on ? "Pause" : "Play";
+    clearInterval(clock);
+    if (on) clock = setInterval(progress, 250);
+    icon();
     wake();
     if (window.WTVoice) window.WTVoice.keepAwake(on);
   }
-  function say(t) { status.textContent = t || ""; status.style.display = t ? "block" : "none"; lift(); }
-  function pause() { halt(); flush(true); setPlaying(false); }
-  function play() { choices.innerHTML = ""; boardUp(true); setPlaying(true); run(); }
-
-  function run() {
+  function pause() {
+    if (!playing) return;
     halt();
-    flush(true);
-    var list = [];
-    while (at < cues.length && cues[at].kind !== "say" && cues[at].kind !== "ask") list.push(cues[at++]);
-    fill.style.width = (100 * at / cues.length) + "%";
-    if (at >= cues.length) { list.forEach(function (c) { visual(c, true); }); at = 0; say("End of lecture"); emoji("\uD83C\uDF89"); setPlaying(false); return; }
-    var c = cues[at], mine = "w" + (++token);
+    flush();
+    setPlaying(false);
+  }
+  function playAt(i, scroll) {
+    halt();
+    flush();
+    at = Math.max(0, Math.min(beats.length - 1, i));
+    ended = false; waiting = false;
+    var b = beats[at], fresh = !b.node, mine = "w" + (++token);
+    ensure(at);
+    build(at, true);
+    head.textContent = b.section;
+    if (scroll || fresh) {
+      following = true;
+      liveBtn.style.display = "none";
+      if (scroll) scroller.scrollTo({ top: Math.max(0, b.node.offsetTop - 12), behavior: "smooth" });
+    }
+    began = Date.now();
+    setPlaying(true);
+    progress();
     say(silent || !window.WTVoice ? "No voice on this phone. Tap Voice to set one up." : "");
-    schedule(list, c.text);
     window.wtVoiceDone = function (id, ok) {
       if (id !== mine || !playing) return;
-      if (!ok) { silent = true; run(); return; }
-      next(c);
+      if (!ok) { silent = true; playAt(at); return; }
+      done(b);
     };
-    if (silent || !window.WTVoice) timer = setTimeout(function () { next(c); }, 900 + words(c.text));
-    else window.WTVoice.speak(mine, c.text, rate);
+    if (!b.text) timer = setTimeout(function () { done(b); }, 1200);
+    else if (silent || !window.WTVoice) timer = setTimeout(function () { done(b); }, b.dur * 1000 / rate);
+    else window.WTVoice.speak(mine, b.text, rate);
   }
-  function next(c) {
-    at++;
-    if (c.kind !== "ask") return run();
-    pause();
-    say("Your turn: " + c.text);
-    emoji("\uD83E\uDD14");
-    while (cues[at] && cues[at].kind === "choice") cues[at++].text.split("|").forEach(function (o) {
-      var right = o.trim()[0] === "*";
-      var b = button(o.trim().replace(/^\*/, ""), function () {
-        b.style.background = right ? "#15803d" : "#b91c1c";
-        emoji(right ? "\uD83E\uDD73" : "\uD83D\uDE05");
-        if (right) say("Correct. Press Play to continue.");
-      });
-      choices.appendChild(b);
-    });
-    lift();
+  function done(b) {
+    var took = (Date.now() - began) / 1000 * rate;
+    if (b.text && took > 0.4) b.dur = took;
+    if (b.kind === "ask") {
+      flush();
+      waiting = true;
+      setPlaying(false);
+      say("Your turn: pick an answer, then press play.");
+      return;
+    }
+    if (at < beats.length - 1) return playAt(at + 1);
+    flush();
+    ended = true;
+    setPlaying(false);
+    progress();
+    say("End of lecture. Scroll up to read it all.");
+    sound("win");
   }
-  /* go back one spoken line and rebuild the board as it was then */
-  function back() {
-    var i = at - 1;
-    while (i > 0 && cues[i].kind !== "say") i--;
-    var target = Math.max(0, i), from = target;
-    while (from > 0 && cues[from].kind !== "title") from--;
-    halt();
-    flush(false);
-    clearBoard();
-    choices.innerHTML = "";
-    for (var j = from; j < target; j++) if (cues[j].kind !== "say" && cues[j].kind !== "ask") visual(cues[j], true);
-    at = target;
-    while (at > 0 && cues[at - 1].kind !== "say" && cues[at - 1].kind !== "ask") at--;
-    boardUp(true);
-    setPlaying(true);
-    run();
+  function toggle() {
+    initAudio();
+    sound("click");
+    if (playing) pause();
+    else if (ended) playAt(0, true);
+    else if (waiting && at < beats.length - 1) playAt(at + 1, true);
+    else playAt(at, !following);
   }
 
-  /* the board sits on the player and together they take the lower half */
-  function lift() {
-    var h = bar.offsetHeight + 10;
-    board.style.bottom = h + "px";
-    board.style.height = Math.max(180, window.innerHeight * .5 - h) + "px";
+  /* ---- time: estimated from the text, corrected with each line that is heard ---- */
+  function total() { return beats.reduce(function (s, b) { return s + b.dur; }, 0); }
+  function startOf(i) { var s = 0; for (var j = 0; j < i; j++) s += beats[j].dur; return s; }
+  function nowAt() {
+    if (ended) return total();
+    return startOf(at) + (playing ? Math.min(beats[at].dur * 0.96, (Date.now() - began) / 1000 * rate) : 0);
   }
-  /* controls fade out after a few seconds of playing and come back on a tap */
-  function hide() {
-    [track, row].forEach(function (e) { e.style.display = "none"; });
-    lift();
+  function beatAt(t) {
+    var s = 0;
+    for (var i = 0; i < beats.length; i++) { s += beats[i].dur; if (t < s) return i; }
+    return beats.length - 1;
   }
+  function stamp(t) {
+    var s = Math.max(0, Math.round(t / rate));
+    return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+  }
+  function progress(preview) {
+    var all = total() || 1, t = typeof preview === "number" ? preview : nowAt();
+    if (dragging && typeof preview !== "number") return;
+    var f = Math.max(0, Math.min(1, t / all));
+    fill.style.transform = "scaleX(" + f + ")";
+    knob.style.left = (100 * f) + "%";
+    nowT.textContent = stamp(t);
+    allT.textContent = stamp(all);
+  }
+  function marks() {
+    var all = total() || 1, s = 0;
+    ticks.innerHTML = "";
+    beats.forEach(function (b) {
+      if (b.mark && s > 0) ticks.appendChild(el("i")).style.left = (100 * s / all) + "%";
+      s += b.dur;
+    });
+  }
+  /* jump to a beat; keeps playing or paused as it was */
+  function seek(i) {
+    var was = playing || ended;
+    i = Math.max(0, Math.min(beats.length - 1, i));
+    initAudio();
+    sound("whoosh");
+    if (was) return playAt(i, true);
+    halt();
+    flush();
+    at = i;
+    ended = false; waiting = false;
+    ensure(i);
+    build(i, false);
+    head.textContent = beats[i].section;
+    say("");
+    following = true;
+    liveBtn.style.display = "none";
+    scroller.scrollTo({ top: Math.max(0, beats[i].node.offsetTop - 12), behavior: "smooth" });
+    progress();
+    wake();
+  }
+  function skip(seconds) {
+    var i = beatAt(Math.max(0, nowAt() + seconds));
+    if (seconds > 0 && i <= at) i = at + 1;
+    if (seconds < 0 && i >= at && !ended) i = at - 1;
+    seek(i);
+  }
+
+  /* ---- controls fade out while playing and come back on a tap ---- */
   function wake() {
     clearTimeout(hideTimer);
-    if (!row) return;
-    track.style.display = "block";
-    row.style.display = "flex";
-    lift();
+    hud.classList.remove("off");
+    top1.classList.remove("off");
     if (playing) hideTimer = setTimeout(hide, 4000);
   }
+  function hide() {
+    if (dragging) return;
+    hud.classList.add("off");
+    top1.classList.add("off");
+  }
 
-  function build() {
-    style();
-    startBtn = button("\u25B6 Play lecture", function () {
-      startBtn.style.display = "none"; bar.style.display = "block"; document.body.style.paddingBottom = "60vh"; silent = false;
-      try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
-      play();
-    }, true);
-    startBtn.style.cssText += ";position:fixed;right:14px;bottom:16px;z-index:20";
-    bar = el("div", "display:none;position:fixed;left:6px;right:6px;bottom:4px;z-index:22;padding:6px 10px;border-radius:14px;background:#0f1720;border:1px solid rgba(167,139,250,.4);color:#e2e8f0;font:14px/1.4 Roboto,sans-serif");
-    board = el("div", "position:fixed;left:4px;right:4px;bottom:100px;z-index:21;display:flex;flex-direction:column;box-sizing:border-box;border:2px solid #b8c0cc;border-radius:16px;" +
-      "background:linear-gradient(160deg,#30343c,#101216 45%,#0b0c0f 75%,#22262d);visibility:hidden;transform:translateY(120%);transition:transform .25s ease-out,visibility .25s");
-    boardHead = el("div", "padding:6px 12px 4px;font:800 13px Roboto,sans-serif;color:#cfd6e0;border-bottom:1px solid rgba(207,214,224,.25)");
-    notes = el("div", "flex:1;min-height:0;overflow:auto;padding:8px 12px");
-    board.append(boardHead, notes);
-    track = el("div", "height:3px;border-radius:3px;background:rgba(255,255,255,.12);margin-bottom:5px");
-    fill = el("div", "height:100%;width:0;border-radius:3px;background:#a78bfa");
-    track.appendChild(fill);
-    status = el("div", "display:none;margin-bottom:6px");
-    choices = el("div", "display:flex;gap:6px;flex-wrap:wrap");
-    row = el("div", "display:flex;gap:4px;flex-wrap:wrap");
-    var prev = button("\u21BA", back);
-    playBtn = button("Pause", function () { if (playing) pause(); else play(); }, true);
-    var speed = button("1x", function () { rate = rate >= 1.5 ? 0.75 : rate + 0.25; speed.textContent = rate + "x"; if (playing) run(); });
-    var mute = button("SFX on", function () { sfx = !sfx; mute.textContent = sfx ? "SFX on" : "SFX off"; });
-    var voice = button("Voice", function () { pause(); silent = false; if (window.WTVoice) window.WTVoice.openVoiceSettings(); });
-    var close = button("Close", function () { pause(); at = 0; lit = null; unbox(); clearBoard(); boardUp(false); choices.innerHTML = ""; say(""); document.body.style.paddingBottom = ""; bar.style.display = "none"; startBtn.style.display = ""; });
-    [prev, playBtn, speed, mute, voice, close].forEach(function (b) { row.appendChild(b); });
-    [track, status, choices, row].forEach(function (e) { bar.appendChild(e); });
-    document.body.append(startBtn, board, bar);
-    document.addEventListener("click", wake);
-    window.addEventListener("resize", function () { paint(); if (bar.style.display !== "none") lift(); });
-    document.addEventListener("visibilitychange", function () { if (document.hidden && playing) pause(); });
+  var ICONS = {
+    play: '<path d="M8 5v14l11-7z"/>',
+    pause: '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>',
+    replay: '<path d="M12 5V2L7 6l5 4V7a5.5 5.5 0 1 1-5.5 5.5h-2A7.5 7.5 0 1 0 12 5z"/>',
+    back: '<path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16" text-anchor="middle" font-size="7.5" font-weight="800">15</text>',
+    next: '<path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16" text-anchor="middle" font-size="7.5" font-weight="800">15</text>'
+  };
+  function svgIcon(name) { return '<svg viewBox="0 0 24 24" fill="currentColor">' + ICONS[name] + '</svg>'; }
+  function icon() {
+    var name = playing ? "pause" : ended ? "replay" : "play";
+    playBtn.innerHTML = svgIcon(name);
+    playBtn.setAttribute("aria-label", name);
+  }
+
+  var CSS = ":host{all:initial}*{box-sizing:border-box}" +
+    ".stage{--ink:#eef1f6;--soft:#aab5c2;--gold:#fde047;--cyan:#67e8f9;--dock:rgba(9,11,15,.93);--line:rgba(148,163,184,.28);position:absolute;inset:0;color:var(--ink);font:15px/1.5 Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}" +
+    ".stage.day{--ink:#0b1b33;--soft:#4a5a70;--gold:#92400e;--cyan:#0369a1;--dock:rgba(250,248,242,.96);--line:rgba(11,27,51,.2)}" +
+    ".scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:58px 14px 0}" +
+    ".lesson{position:relative;max-width:720px;margin:0 auto;padding-bottom:46vh}" +
+    ".beat{transition:opacity .25s}.beat.ahead{opacity:.32}.still,.still *{animation:none!important;transition:none!important}.still .live{animation:wtflow .7s linear infinite!important}" +
+    ".off.pic *{animation-play-state:paused!important}.ink{color:var(--ink)}.soft{color:var(--soft)}.live{animation:wtflow .7s linear infinite}" +
+    ".line,.tex,.question{color:var(--ink);" + NOTE_FONT + "}.line{display:flex;gap:9px;margin:0 0 12px}.bullet{font-size:19px;line-height:1.5}.centre{font-size:20px;text-align:center}" +
+    ".wtline{flex:1;min-width:0;position:relative;overflow-wrap:anywhere}.wtline p{margin:0}.wtline .katex-display{margin:5px 0}.wtline .katex-display>.katex{white-space:normal}.dot{font-style:normal}" +
+    ".hand{position:absolute;inset:-4px -6px;pointer-events:none}" +
+    ".tex{font-size:19px;text-align:center;border:1px solid var(--line);border-radius:12px;padding:6px;margin:4px 0 14px}" +
+    ".title{margin:30px 0 18px;font:900 29px/1.2 Roboto,sans-serif;color:var(--gold);text-align:center}.title span{display:inline-block}" +
+    ".title i{display:block;height:4px;width:96px;margin:10px auto 0;border-radius:4px;background:var(--cyan);animation:wtgrow .5s ease-out .25s both}" +
+    ".section{margin:18px 0 8px;font:800 14px Roboto,sans-serif;color:var(--cyan);text-align:center}" +
+    ".pop{margin:14px 0 18px;text-align:center;font:900 36px/1.15 Roboto,sans-serif;color:var(--gold);text-shadow:0 0 18px rgba(253,224,71,.35)}" +
+    ".emoji{font-size:64px;line-height:1.1;text-align:right;padding:0 6%;margin:0 0 8px}.beat:nth-child(even) .emoji{text-align:left}" +
+    ".pic{margin:6px 0 16px}.recap{border:2px solid var(--gold);border-radius:16px;padding:10px 14px}.recaphead{font:900 16px Roboto,sans-serif;color:var(--gold)}" +
+    "hr{border:0;border-top:1px solid var(--line);margin:22px 25%}" +
+    ".question{font-size:21px;text-align:center;margin:18px 0 10px}.choices{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}" +
+    ".choices button{font:600 15px Roboto,sans-serif;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:14px;padding:12px}" +
+    ".choices button.right{background:#15803d;border-color:#15803d;color:#fff}.choices button.bad{background:#b91c1c;border-color:#b91c1c;color:#fff}" +
+    "button{cursor:pointer}.top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--dock);border-bottom:1px solid var(--line);transition:transform .25s,opacity .25s}" +
+    ".top.off{transform:translateY(-100%);opacity:0}.head{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 14px Roboto,sans-serif;color:var(--soft);text-align:center}" +
+    ".chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:18px;min-width:52px;height:34px;padding:0 12px;font:700 13px Roboto,sans-serif}" +
+    ".hud{position:absolute;left:0;right:0;bottom:0;padding:4px 14px 10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--dock);border-top:1px solid var(--line);transition:transform .25s}" +
+    ".hud.off{transform:translateY(calc(100% - 6px))}.note{display:none;text-align:center;font:600 13px Roboto,sans-serif;color:var(--gold);padding:4px 0}" +
+    ".bar{position:relative;height:28px;touch-action:none}.rail{position:absolute;left:0;right:0;top:11px;height:6px;border-radius:6px;background:var(--line);overflow:hidden}" +
+    ".fill{height:100%;background:var(--cyan);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}" +
+    ".ticks i{position:absolute;top:11px;width:2px;height:6px;background:var(--dock)}.knob{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--gold);transition:left .25s linear}" +
+    ".times{display:flex;justify-content:space-between;font:600 11px Roboto,sans-serif;color:var(--soft);margin-top:-3px}" +
+    ".row{display:flex;align-items:center;justify-content:space-between}.round{border:0;background:transparent;color:var(--ink);width:52px;height:52px;padding:10px}.round svg{width:32px;height:32px;display:block}" +
+    ".main{width:68px;height:68px;padding:0;border-radius:50%;background:#6d28d9;color:#fff;display:flex;align-items:center;justify-content:center}.main svg{width:36px;height:36px}.main:active,.round:active{transform:scale(.9)}" +
+    ".golive{display:none;position:absolute;left:50%;bottom:158px;transform:translateX(-50%);white-space:nowrap;border:0;border-radius:20px;padding:9px 16px;background:#0e7490;color:#fff;font:700 13px Roboto,sans-serif}" +
+    "@keyframes wtin{from{opacity:0;transform:translateY(12px) scale(.9)}to{opacity:1;transform:none}}" +
+    "@keyframes wtleft{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}" +
+    "@keyframes wtright{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}" +
+    "@keyframes wtzoom{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:none}}" +
+    "@keyframes wtrise{from{opacity:0;transform:translateY(50px) rotate(2deg)}to{opacity:1;transform:none}}" +
+    "@keyframes wtwipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}" +
+    "@keyframes wtslam{from{opacity:0;transform:scale(2.4) rotate(-6deg)}to{opacity:1;transform:none}}" +
+    "@keyframes wtshake{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-3px,1px)}80%{transform:translate(2px,0)}}" +
+    "@keyframes wtfocus{30%,70%{transform:scale(1.12)}}@keyframes wtflow{to{stroke-dashoffset:-14}}" +
+    "@keyframes wtdraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}" +
+    "@keyframes wtgrow{from{transform:scaleX(0)}}@keyframes wtneedle{from{transform:rotate(-90deg)}}" +
+    "@keyframes wte0{from{opacity:0;transform:translateX(-40vw) rotate(-60deg) scale(.3)}to{opacity:1;transform:none}}" +
+    "@keyframes wte1{from{opacity:0;transform:translateY(-60px) scale(1.3,.7)}to{opacity:1;transform:none}}" +
+    "@keyframes wte2{from{opacity:0;transform:scale(.1) rotate(180deg)}to{opacity:1;transform:none}}";
+
+  /* the drawings use light colours; by day they are swapped for dark ones */
+  var DAY = { "#e2e8f0": "#0b1b33", "#fff": "#0b1b33", "#f8fafc": "#0b1b33", "#cbd5e1": "#334155", "#94a3b8": "#475569", "#67e8f9": "#0369a1", "#22d3ee": "#0369a1", "#a5f3fc": "#0369a1",
+    "#fde047": "#92400e", "#facc15": "#92400e", "#86efac": "#15803d", "#4ade80": "#15803d", "#f9a8d4": "#9d174d", "#f472b6": "#9d174d", "#c4b5fd": "#5b21b6", "#a78bfa": "#5b21b6" };
+  function dayCss() {
+    return Object.keys(DAY).map(function (c) {
+      return '.day .pic [stroke="' + c + '"],.day .hand [stroke="' + c + '"]{stroke:' + DAY[c] + '}.day .pic text[fill="' + c + '"]{fill:' + DAY[c] + '}.day .pic [style*="color:' + c + '"]{color:' + DAY[c] + '!important}';
+    }).join("");
+  }
+
+  function close() {
+    pause();
+    halt();
+    host.style.display = "none";
+    var root = document.getElementById("root");
+    if (root) root.style.visibility = "";
+    startBtn.style.display = "";
+    startBtn.textContent = at > 0 ? "\u25B6 Resume lecture" : "\u25B6 Play lecture";
+    if (window.WTVoice) {
+      window.WTVoice.keepAwake(false);
+      if (window.WTVoice.lectureOpen) window.WTVoice.lectureOpen(false);
+    }
+  }
+  function open() {
+    var root = document.getElementById("root");
+    if (root) root.style.visibility = "hidden";
+    startBtn.style.display = "none";
+    host.style.display = "block";
+    stage.classList.toggle("day", document.documentElement.classList.contains("wt-day"));
+    silent = false;
+    if (window.WTVoice && window.WTVoice.lectureOpen) window.WTVoice.lectureOpen(true);
+    initAudio();
+    marks();
+    playAt(ended ? 0 : at, true);
+  }
+
+  function button(cls, text, fn, label) {
+    var b = el("button", cls, text);
+    if (label) b.setAttribute("aria-label", label);
+    b.onclick = function (e) { e.stopPropagation(); fn(b); wake(); };
+    return b;
+  }
+  function build_ui() {
+    startBtn = el("button", "", "\u25B6 Play lecture");
+    startBtn.style.cssText = "position:fixed;right:14px;bottom:16px;z-index:20;border:0;border-radius:24px;padding:14px 20px;font:700 15px Roboto,sans-serif;color:#fff;background:#6d28d9;box-shadow:0 4px 16px rgba(0,0,0,.35)";
+    startBtn.onclick = open;
+    host = document.createElement("div");
+    host.id = "wtlecture";
+    host.style.cssText = "display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:30";
+    ui = host.attachShadow({ mode: "open" });
+    ["katex/katex.min.css", "richtext.css"].forEach(function (href) {
+      var l = el("link");
+      l.rel = "stylesheet";
+      l.href = href;
+      ui.appendChild(l);
+    });
+    ui.appendChild(el("style", "", CSS + dayCss()));
+    stage = ui.appendChild(el("div", "stage"));
+    scroller = stage.appendChild(el("div", "scroll"));
+    lesson = scroller.appendChild(el("div", "lesson"));
+
+    top1 = stage.appendChild(el("div", "top"));
+    top1.appendChild(button("chip", "\u2715", close, "Close lecture"));
+    head = top1.appendChild(el("div", "head"));
+    top1.appendChild(button("chip", "Voice", function () { pause(); silent = false; if (window.WTVoice) window.WTVoice.openVoiceSettings(); }));
+
+    liveBtn = stage.appendChild(button("golive", "Back to where it is playing", function () {
+      following = true;
+      liveBtn.style.display = "none";
+      if (beats[at].node) scroller.scrollTo({ top: Math.max(0, beats[at].node.offsetTop - 12), behavior: "smooth" });
+    }));
+
+    hud = stage.appendChild(el("div", "hud"));
+    hud.onclick = function () { wake(); };
+    note1 = hud.appendChild(el("div", "note"));
+    var bar = hud.appendChild(el("div", "bar"));
+    var rail = bar.appendChild(el("div", "rail"));
+    fill = rail.appendChild(el("div", "fill"));
+    ticks = bar.appendChild(el("div", "ticks"));
+    knob = bar.appendChild(el("div", "knob"));
+    var times = hud.appendChild(el("div", "times"));
+    nowT = times.appendChild(el("span"));
+    allT = times.appendChild(el("span"));
+    var row = hud.appendChild(el("div", "row"));
+    var speed = row.appendChild(button("chip", "1x", function () {
+      rate = rate >= 1.5 ? 0.75 : rate + 0.25;
+      speed.textContent = rate + "x";
+      if (playing) playAt(at); else progress();
+    }, "Speed"));
+    var back = row.appendChild(button("round", "", function () { skip(-15); }, "Back 15 seconds"));
+    back.innerHTML = svgIcon("back");
+    playBtn = row.appendChild(button("round main", "", toggle));
+    var next = row.appendChild(button("round", "", function () { skip(15); }, "Forward 15 seconds"));
+    next.innerHTML = svgIcon("next");
+    row.appendChild(button("chip", "SFX on", function (b) { sfx = !sfx; b.textContent = sfx ? "SFX on" : "SFX off"; sound("pop"); }));
+
+    /* tap or drag anywhere on the bar to jump there, back or ahead */
+    var spot = 0;
+    function point(e) {
+      var r = bar.getBoundingClientRect();
+      spot = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total();
+      progress(spot);
+    }
+    bar.addEventListener("pointerdown", function (e) { dragging = true; bar.setPointerCapture(e.pointerId); wake(); point(e); });
+    bar.addEventListener("pointermove", function (e) { if (dragging) point(e); });
+    bar.addEventListener("pointerup", function () { if (!dragging) return; dragging = false; seek(beatAt(spot)); });
+    bar.addEventListener("pointercancel", function () { dragging = false; progress(); });
+
+    /* the student's own scrolling stops the auto-scroll until "Back to where it is playing" */
+    function looking() {
+      if (!following) return;
+      following = false;
+      if (!ended) liveBtn.style.display = "block";
+    }
+    scroller.addEventListener("touchmove", looking, { passive: true });
+    scroller.addEventListener("wheel", looking, { passive: true });
+    scroller.addEventListener("click", function () { if (hud.classList.contains("off")) wake(); else if (playing) hide(); });
+
+    if (window.IntersectionObserver) watcher = new IntersectionObserver(function (seen) {
+      seen.forEach(function (s) {
+        s.target.classList.toggle("off", !s.isIntersecting);
+        Array.prototype.forEach.call(s.target.querySelectorAll("svg"), function (v) {
+          if (v.pauseAnimations) v[s.isIntersecting ? "unpauseAnimations" : "pauseAnimations"]();
+        });
+      });
+    }, { root: scroller });
+
+    document.body.append(startBtn, host);
+    document.addEventListener("visibilitychange", function () { if (document.hidden) pause(); });
   }
 
   window.wtLectureInit = function (src) {
-    cues = parse(src);
-    if (cues.length && !startBtn) build();
+    beats = parse(src);
+    if (beats.length && !startBtn) build_ui();
   };
 })();
 
@@ -594,7 +935,7 @@
     /* small signal in, big signal out */
     amp: function () {
       return flowing(wave(10, 75, 7, 6, 15), YE) + triangle(105) + flowing(wave(190, 75, 36, 4, 26), PK, 4) +
-        text(55, 110, "tiny input", YE) + text(245, 135, "big output", PK) + text(132, 80, "op amp");
+        text(55, 110, "tiny input", YE) + text(245, 135, "big output", PK) + text(132, 80, "op amp", "#ecfeff");
     },
     /* two equal weights: nothing moves. Unequal: it tips */
     balance: function () {
@@ -614,7 +955,7 @@
     /* friend's voice kept, market noise removed */
     market: function () {
       var noise = "";
-      [[30, 30], [70, 120], [110, 25], [45, 95], [100, 115], [20, 60]].forEach(function (p, i) { noise += dot(p[0], p[1], 5, RD, anim("opacity", "1;.2;1", .6 + i * .15)); });
+      [[30, 30], [70, 120], [110, 25], [45, 95], [100, 115], [20, 60]].forEach(function (p, i) { noise += dot(p[0], p[1], 5, RD, anim("opacity", "1;.2;1", 0.6 + i * 0.15)); });
       return noise + flowing(wave(30, 72, 12, 6, 16), GR, 4) + rect(132, 45, 50, 55, PU) + text(157, 77, "CMRR") + flowing(wave(188, 72, 26, 6, 16), GR, 5) +
         text(65, 145, "voice + noise", RD) + text(235, 145, "voice only", GR);
     },
@@ -626,16 +967,16 @@
     },
     loop: function () {
       var path = "M20 55H250V125H85V75";
-      return flowing(path, "#64748b") + triangle(85).replace("30L", "20L").replace("75L", "55L").replace("120Z", "90Z") + rect(145, 108, 50, 34, YE) + text(170, 130, "β", "#000", 16) +
+      return flowing(path, "#64748b") + triangle(85).replace("30L", "20L").replace("75L", "55L").replace("120Z", "90Z") + rect(145, 108, 50, 34, YE) + text(170, 130, "\u03b2", "#000", 16) +
         run("M20 55H250", GR, 2) + run("M250 55V125H85V75", PK, 2.5) + text(40, 40, "input", GR) + text(268, 45, "output", CY) + text(235, 145, "feedback", PK);
     },
     /* output hits the supply rails */
     rails: function () {
       var d = "M15 75Q45 -5 75 30H105Q135 140 165 120H195Q225 -5 255 30H285";
-      return line("M10 30H290M10 120H290", RD, 2, flow) + line(d, CY, 4) + run(d, YE, 4) + text(150, 20, "+Vsat: cannot go higher", RD) + text(150, 140, "−Vsat: cannot go lower", RD);
+      return line("M10 30H290M10 120H290", RD, 2, flow) + line(d, CY, 4) + run(d, YE, 4) + text(150, 20, "+Vsat: cannot go higher", RD) + text(150, 140, "\u2212Vsat: cannot go lower", RD);
     },
     ideal: function () {
-      return triangle(110) + text(140, 85, "∞", YE, 40) + text(55, 50, "Rin = ∞", GR, 14) + text(55, 110, "I in = 0", GR, 14) + text(245, 50, "Ro = 0", PK, 14) + text(245, 110, "any speed", PK, 14) +
+      return triangle(110) + text(140, 85, "\u221e", YE, 40) + text(55, 50, "Rin = \u221e", GR, 14) + text(55, 110, "I in = 0", GR, 14) + text(245, 50, "Ro = 0", PK, 14) + text(245, 110, "any speed", PK, 14) +
         flowing("M15 75H110", CY) + flowing("M190 75H285", CY);
     },
     /* summer as an audio mixer */
@@ -643,7 +984,7 @@
       var s = "", c = [CY, PK, YE];
       c.forEach(function (col, i) {
         var y = 35 + i * 40;
-        s += rect(15, y - 12, 34, 24, col) + text(32, y + 4, "V" + (i + 1), "#000") + flowing("M49 " + y + "C110 " + y + " 120 75 175 75", col) + run("M49 " + y + "C110 " + y + " 120 75 175 75", col, 1.6 + i * .3);
+        s += rect(15, y - 12, 34, 24, col) + text(32, y + 4, "V" + (i + 1), "#000") + flowing("M49 " + y + "C110 " + y + " 120 75 175 75", col) + run("M49 " + y + "C110 " + y + " 120 75 175 75", col, 1.6 + i * 0.3);
       });
       return s + dot(185, 75, 16, GR) + text(185, 81, "+", "#000", 20) + flowing(wave(203, 75, 24, 4, 20), GR, 4) + text(245, 130, "one mixed output", GR);
     },
@@ -658,5 +999,4 @@
       return line(a, PU) + line(b, PK) + run(a, WH, 4) + run(b, YE, 4) + text(262, 42, "input", PU) + text(262, 100, "output", PK);
     }
   });
-
 })();

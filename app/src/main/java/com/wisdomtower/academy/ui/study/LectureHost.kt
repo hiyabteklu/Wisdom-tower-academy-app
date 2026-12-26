@@ -58,6 +58,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
+/** True while the full-screen lecture is open, so the floating button does not cover it. */
+private var lectureShowing by mutableStateOf(false)
+
 /** The lecture voice offered to the note page as `window.WTVoice`: downloaded voice if chosen, else the phone's. */
 class LectureVoice(private val web: WebView) {
     private val main = Handler(Looper.getMainLooper())
@@ -119,6 +122,11 @@ class LectureVoice(private val web: WebView) {
     @JavascriptInterface
     fun keepAwake(on: Boolean) {
         main.post { web.keepScreenOn = on }
+    }
+
+    @JavascriptInterface
+    fun lectureOpen(on: Boolean) {
+        main.post { lectureShowing = on }
     }
 
     /** The player's "Voice" button. The name is kept so lecture.js does not change. */
@@ -192,6 +200,7 @@ fun attachLectureVoice(web: WebView) {
 }
 
 fun releaseLectureVoice(web: WebView) {
+    lectureShowing = false
     web.removeJavascriptInterface("WTVoice")
     voices.remove(web)?.release()
 }
@@ -291,9 +300,9 @@ private fun PrepareVoiceChip(resourceId: String, script: String) {
 fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean) {
     val context = LocalContext.current
     var lesson by remember(resourceId) { mutableStateOf<String?>(null) }
-    lesson?.let { PrepareVoiceChip(resourceId, it) }
+    if (!lectureShowing) lesson?.let { PrepareVoiceChip(resourceId, it) }
     if (VoiceSheet.open) VoiceDialog()
-    DisposableEffect(Unit) { onDispose { VoiceSheet.open = false } }
+    DisposableEffect(Unit) { onDispose { VoiceSheet.open = false; lectureShowing = false } }
     LaunchedEffect(resourceId, pageReady) {
         if (!pageReady) return@LaunchedEffect
         val script = fetchLecture(context, resourceId) ?: return@LaunchedEffect
