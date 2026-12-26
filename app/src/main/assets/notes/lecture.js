@@ -1,11 +1,13 @@
 /* Wisdom Tower lecture player. Plays a .wtl lesson over the open note with window.WTVoice.
- * Format: docs/lecture/VIDEO_LECTURE_PLAN.md. "#@" lines are commands that older app versions ignore. */
+ * Commands: docs/PLAN_2026-12-26_LECTURE_V2.md. "#@" lines are commands that older app versions ignore.
+ * Speed rule for weak phones: no per-frame loop and no full-screen shadows. Animate only transform/opacity. */
 (function () {
   if (window.wtLectureInit) return;
-  var cues = [], at = 0, playing = false, token = 0, rate = 1, silent = false, timer = 0;
-  var lit = null, spot = null, marks = [], looping = false;
-  var anchor = null, stage, chips, row, track, timers = [], hideTimer = 0, batch = 0, boardAge = 0;
-  var bar, cap, board, choices, playBtn, startBtn, fill, head;
+  var cues = [], at = 0, playing = false, token = 0, rate = 1, silent = false, timer = 0, hideTimer = 0;
+  var bar, cap, board, vis, notes, boardHead, choices, playBtn, startBtn, fill, track, head, row;
+  var lit = null, boxes = [], sentence = null, pending = [], typing = [], typer = 0, audio = null, sfx = true, noise = null;
+  var scenes = window.wtArtScenes = {};
+  var INK = ["#67e8f9", "#fde047", "#f9a8d4", "#86efac", "#c4b5fd", "#fdba74"];
 
   function el(tag, css, text) {
     var e = document.createElement(tag);
@@ -14,7 +16,7 @@
     return e;
   }
   function button(label, fn, main) {
-    var b = el("button", "border:0;border-radius:12px;padding:10px 12px;font:600 14px Roboto,sans-serif;color:#fff;background:" + (main ? "#0e7490" : "rgba(255,255,255,.1)"), label);
+    var b = el("button", "border:0;border-radius:12px;padding:8px 9px;font:600 13px Roboto,sans-serif;color:#fff;background:" + (main ? "#6d28d9" : "rgba(255,255,255,.1)"), label);
     b.onclick = fn;
     return b;
   }
@@ -29,134 +31,73 @@
 
   function style() {
     var s = el("style");
-    s.textContent = "@keyframes wtin{0%{opacity:0;transform:translateY(14px) scale(.6)}70%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:none}}" +
-      "@keyframes wtbreathe{50%{background-color:rgba(34,211,238,.14)}}@keyframes wtfloat{50%{transform:translateY(-7px) rotate(6deg)}}" +
+    s.textContent = "@keyframes wtin{0%{opacity:0;transform:translateY(10px) scale(.7)}70%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:none}}" +
+      "@keyframes wtbob{50%{transform:translateY(-4px) rotate(8deg)}}" +
       "@keyframes wtdraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}" +
-      "@keyframes wtwrite{from{-webkit-clip-path:inset(0 100% 0 0);clip-path:inset(0 100% 0 0)}to{-webkit-clip-path:inset(0 -8% 0 0);clip-path:inset(0 -8% 0 0)}}" +
-      "@keyframes wtsweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}";
+      "@keyframes wtsweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}" +
+      "@keyframes wtgrow{from{transform:scaleX(0)}}@keyframes wtneedle{from{transform:rotate(-90deg)}}" +
+      "@keyframes wtslam{0%{opacity:0;transform:scale(2.2) rotate(-8deg)}18%{opacity:1;transform:scale(.95) rotate(-3deg)}28%{transform:scale(1.05) rotate(-3deg)}85%{opacity:1}100%{opacity:0;transform:translateY(-30px) scale(.9) rotate(-3deg)}}" +
+      "@keyframes wtfly{0%{opacity:0;transform:translateY(40px) scale(.3)}20%{opacity:1;transform:scale(1.2)}75%{opacity:1}100%{opacity:0;transform:translateY(-70px) rotate(20deg)}}";
     document.head.appendChild(s);
   }
 
-  /* ---- spotlight and marks: drawn on top of the note, the note itself is never changed ---- */
-  function place(e, r, pad) {
-    e.style.left = r.left - pad + "px";
-    e.style.top = r.top - pad + "px";
-    e.style.width = r.width + pad * 2 + "px";
-    e.style.height = r.height + pad * 2 + "px";
-  }
-  function follow() {
-    if (!lit && !marks.length) { looping = false; return; }
-    if (lit && spot) place(spot, lit.getBoundingClientRect(), 6);
-    marks.forEach(function (m) {
-      var rects = m.range.getClientRects();
-      if (m.ring) { place(m.els[0], m.range.getBoundingClientRect(), 7); return; }
-      for (var i = 0; i < m.els.length; i++) if (rects[i]) place(m.els[i], rects[i], 1);
-    });
-    requestAnimationFrame(follow);
-  }
-  function loop() { if (!looping) { looping = true; requestAnimationFrame(follow); } }
-  function unmark() {
-    marks.forEach(function (m) { m.els.forEach(function (e) { e.remove(); }); });
-    marks = [];
-  }
-  function unlight() {
-    unmark();
-    if (spot) spot.remove();
-    spot = lit = null;
-  }
-
+  /* ---- highlighter: paragraph tint plus sentence marker, placed once in page coordinates ---- */
   var BLOCKS = "#note p,#note li,#note h1,#note h2,#note h3,#note h4,#note tr,#note blockquote";
-  /* a calm highlight: light tint and a side bar, the rest only slightly dimmed */
-  function focus(e) {
-    if (!e) return;
-    if (!spot) {
-      spot = el("div", "position:fixed;z-index:15;pointer-events:none;border-radius:10px;border-left:4px solid #22d3ee;background-color:rgba(34,211,238,.06);" +
-        "box-shadow:0 0 0 200vmax rgba(2,6,16,.3);animation:wtbreathe 2.4s ease-in-out infinite;transition:opacity .5s");
-      document.body.appendChild(spot);
+  function unbox() { boxes.forEach(function (b) { b.remove(); }); boxes = []; }
+  function box(r, css) {
+    var e = el("div", "position:absolute;pointer-events:none;z-index:15;left:" + (r.left + window.scrollX) + "px;top:" + (r.top + window.scrollY) + "px;width:" + r.width + "px;height:" + r.height + "px;" + css);
+    document.body.appendChild(e);
+    boxes.push(e);
+  }
+  function paint() {
+    unbox();
+    if (!lit) return;
+    var r = lit.getBoundingClientRect();
+    box({ left: r.left - 7, top: r.top - 4, width: r.width + 11, height: r.height + 8 },
+      "border-radius:10px;border-left:4px solid #2dd4bf;background:rgba(45,212,191," + (sentence ? ".06" : ".13") + ")");
+    if (!sentence) return;
+    var rects = sentence.getClientRects(), last = null;
+    for (var i = 0; i < rects.length; i++) {
+      var q = rects[i];
+      if (q.width < 2 || (last && Math.abs(q.top - last.top) < 3 && q.left >= last.left && q.right <= last.right)) continue;
+      last = q;
+      box({ left: q.left - 2, top: q.top, width: q.width + 4, height: q.height },
+        "border-radius:5px;background:rgba(167,139,250,.30);border-bottom:2px solid #c4b5fd;transform-origin:left;animation:wtsweep .25s ease-out");
     }
-    spot.style.opacity = "1";
-    if (lit === e) return;
-    lit = e;
-    var r = e.getBoundingClientRect();
-    if (r.top < 60 || r.bottom > window.innerHeight * 0.45) {
-      e.style.scrollMarginTop = "80px";
-      e.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-    loop();
+  }
+  /* keep the topic in the upper half, above the board */
+  function bring(r) {
+    if (r.top < 8 || r.bottom > window.innerHeight * 0.46) window.scrollBy({ top: r.top - 24, behavior: "smooth" });
+  }
+  function light(block) {
+    lit = block;
+    sentence = null;
+    paint();
+    if (block) bring(block.getBoundingClientRect());
   }
   function show(q) {
-    unlight();
     var want = norm(q), all = document.querySelectorAll(BLOCKS + ",#note div"), best = null;
     for (var i = 0; i < all.length; i++) {
       var t = norm(all[i].textContent);
       if (want && t.indexOf(want) >= 0 && (!best || t.length < norm(best.textContent).length)) best = all[i];
     }
-    anchor = best;
-    focus(best);
+    light(best);
   }
-
-  /* ---- follow the voice: mark each thing as it is said, and let old marks go ---- */
-  var SKIP = " this that with from have they them then than what when will your into over only also about there their which these those just like called here well very some more most much many make makes made gives give does ";
-  var EMOJI = [[/amplif/, "\ud83d\udce2"], [/gain/, "\ud83d\udcc8"], [/input/, "\ud83d\udce5"], [/output/, "\ud83d\udce4"], [/voltage|volt/, "\u26a1"], [/current|amp/, "\ud83d\udd0c"],
-    [/resist/, "\ud83d\udea7"], [/capacit/, "\ud83d\udd0b"], [/transistor|chip|silicon/, "\ud83d\udd32"], [/frequen|hertz|wave|sine/, "\ud83c\udf0a"], [/feedback|loop/, "\ud83d\udd01"],
-    [/noise/, "\ud83d\udd0a"], [/temperature|warm|drift/, "\ud83c\udf21\ufe0f"], [/speed|slew|fast/, "\ud83c\udfce\ufe0f"], [/offset|error/, "\ud83c\udfaf"], [/supply|power/, "\ud83d\udd0b"],
-    [/ground|zero/, "0\ufe0f\u20e3"], [/saturat|limit|clip/, "\u26d4"], [/ideal|perfect|infinite/, "\u2728"], [/sum|adds|plus/, "\u2795"], [/subtract|difference|minus/, "\u2796"],
-    [/integra/, "\ud83e\udea3"], [/differentiat|spike/, "\ud83d\udccc"], [/sensor/, "\ud83c\udf9b\ufe0f"], [/audio|micro|mixer/, "\ud83c\udfa4"], [/example|numbers|calculat/, "\ud83e\uddee"],
-    [/remember|careful|mind/, "\ud83e\udde0"], [/pin/, "\ud83d\udccd"], [/stage/, "\ud83e\ude9c"]];
-  function stopTimers() { timers.forEach(clearTimeout); timers = []; }
-  function float(e, x, y) {
-    var d = el("div", "position:fixed;z-index:24;pointer-events:none;font-size:34px;left:" + x + "px;top:" + y + "px;animation:wtin .5s ease-out,wtfloat 1.1s ease-in-out .5s infinite;transition:opacity .4s", e);
-    document.body.appendChild(d);
-    setTimeout(function () { d.style.opacity = "0"; setTimeout(function () { d.remove(); }, 400); }, 2200);
-  }
-  function near(range, text) {
-    for (var i = 0; i < EMOJI.length; i++) if (EMOJI[i][0].test(text)) {
-      var r = range ? range.getBoundingClientRect() : { right: window.innerWidth - 60, top: window.innerHeight * 0.3 };
-      return float(EMOJI[i][1], Math.max(8, Math.min(window.innerWidth - 48, r.right - 4)), r.top - 34 < 60 ? (r.bottom || r.top) + 2 : r.top - 34);
+  /* "#@mark words": the whole sentence that holds those words */
+  function mark(q) {
+    var roots = [lit, document.getElementById("note")];
+    for (var i = 0; i < roots.length; i++) {
+      var range = roots[i] && find(roots[i], q);
+      if (!range) continue;
+      var node = range.startContainer.parentNode, block = node.closest("p,li,h1,h2,h3,h4,tr,blockquote") || lit;
+      lit = block;
+      sentence = (block && find(block, q, true)) || range;
+      paint();
+      bring(sentence.getBoundingClientRect());
+      return;
     }
   }
-  function hits(text) {
-    var all = [].slice.call(document.querySelectorAll(BLOCKS)), from = Math.max(0, all.indexOf(anchor)), scope = all.slice(from, from + 8);
-    var here = Math.max(0, scope.indexOf(lit)), seen = {}, out = [], m, re = /[A-Za-z]{4,}/g;
-    while ((m = re.exec(text))) {
-      var w = m[0].toLowerCase();
-      if (seen[w] || SKIP.indexOf(" " + w + " ") >= 0) continue;
-      seen[w] = 1;
-      for (var k = 0; k < scope.length; k++) {
-        var i = (here + k) % scope.length, range = find(scope[i], w);
-        if (!range) continue;
-        here = i;
-        out.push({ at: m.index / text.length, block: scope[i], range: range, word: m[0] });
-        break;
-      }
-    }
-    return out;
-  }
-  function narrate(text) {
-    stopTimers();
-    chips.innerHTML = "";
-    var list = hits(text), length = text.split(" ").length * 370 / rate, last = -1000, n = 0, emoji = false;
-    if (spot && !list.length) spot.style.opacity = ".35";
-    list.forEach(function (h) {
-      var when = Math.max(h.at * length, last + 900);
-      if (n >= 6 || when > length) return;
-      last = when;
-      n++;
-      timers.push(setTimeout(function () {
-        focus(h.block);
-        while (marks.length > 1) marks.shift().els.forEach(function (e) { e.remove(); });
-        highlight(h.range, false);
-        if (board.style.display === "none") {
-          var c = el("span", "padding:5px 11px;border-radius:20px;font:700 14px Roboto,sans-serif;color:#06121f;animation:wtin .45s ease-out;background:" + ["#67e8f9", "#fde047", "#f9a8d4", "#86efac"][chips.children.length % 4], h.word);
-          chips.appendChild(c);
-        }
-        if (!emoji) { emoji = true; near(h.range, h.word.toLowerCase()); }
-      }, when));
-    });
-    if (!list.length) timers.push(setTimeout(function () { near(null, text.toLowerCase()); }, 700));
-  }
-
-  function find(root, q) {
+  function find(root, q, whole) {
     var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), text = "", map = [], n;
     while ((n = walk.nextNode())) {
       for (var i = 0; i < n.data.length; i++) {
@@ -168,62 +109,96 @@
     }
     var want = norm(q), p = want ? text.indexOf(want) : -1;
     if (p < 0) return null;
-    var r = document.createRange(), end = map[p + want.length - 1];
+    var end = p + want.length - 1;
+    if (whole) {
+      var stop = /[.!?](?=\s|$)/g, m, from = 0, to = text.length - 1;
+      while ((m = stop.exec(text))) {
+        if (m.index < p) from = m.index + 1;
+        else if (m.index >= end) { to = m.index; break; }
+      }
+      while (text[from] === " ") from++;
+      p = from;
+      end = to;
+    }
+    var r = document.createRange();
     r.setStart(map[p][0], map[p][1]);
-    r.setEnd(end[0], end[1] + 1);
+    r.setEnd(map[end][0], map[end][1] + 1);
     return r;
   }
-  function mark(q, ring) {
-    var range = (lit && find(lit, q)) || find(document.getElementById("note"), q);
-    if (range) highlight(range, ring);
-  }
-  function highlight(range, ring) {
-    var els = [], n = ring ? 1 : range.getClientRects().length;
-    for (var i = 0; i < n; i++) {
-      var e = el("div", "position:fixed;z-index:16;pointer-events:none;" + (ring ? "" : "background:rgba(250,204,21,.35);border-radius:4px;transform-origin:left;animation:wtsweep .8s ease-out"));
-      if (ring) e.innerHTML = ringSvg();
-      document.body.appendChild(e);
-      els.push(e);
-    }
-    marks.push({ range: range, els: els, ring: ring });
-    loop();
-  }
-  function ringSvg() {
-    return '<svg width="100%" height="100%" style="overflow:visible"><ellipse cx="50%" cy="50%" rx="52%" ry="60%" fill="none" stroke="#fbbf24" stroke-width="2.5" pathLength="100" stroke-dasharray="100" style="animation:wtdraw .9s ease-out"/></svg>';
+
+  /* ---- typing sound, made in code and very quiet ---- */
+  function tick() {
+    if (!sfx || !audio) return;
+    try {
+      if (!noise) {
+        noise = audio.createBuffer(1, Math.floor(audio.sampleRate * .018), audio.sampleRate);
+        var d = noise.getChannelData(0);
+        for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+      }
+      var s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+      s.buffer = noise;
+      f.type = "bandpass";
+      f.frequency.value = 1800 + Math.random() * 900;
+      g.gain.value = .07;
+      s.connect(f); f.connect(g); g.connect(audio.destination);
+      s.start();
+    } catch (e) { sfx = false; }
   }
 
-  /* ---- smart board ---- */
-  function clearBoard() { board.innerHTML = ""; board.style.display = "none"; batch = 0; boardAge = 0; }
-  function add(node) {
-    board.style.display = "block";
-    boardAge = 0;
-    chips.innerHTML = "";
-    board.appendChild(node);
-    board.scrollTop = board.scrollHeight;
+  /* ---- the blackboard ---- */
+  function boardUp(on) {
+    board.style.transform = on ? "none" : "translateY(120%)";
+    board.style.visibility = on ? "visible" : "hidden";
   }
-  function write(text, title) {
-    var bullet = text.charAt(0) === "\u2022", delay = batch++ * 0.9;
-    var row = el("div", "padding:3px 10px");
-    row.appendChild(el("span", "display:inline-block;position:relative;animation:wtwrite " + Math.min(1.2, .3 + text.length * .025) + "s linear " + delay + "s both;" +
-      (title ? "font:700 16px Roboto,sans-serif;color:#67e8f9" : bullet ? "font:600 15px Roboto,sans-serif;color:#fde68a" : "font:italic 20px serif;color:#f8fafc"), text));
-    add(row);
+  function hasBoard() { return vis.childNodes.length > 0 || notes.childNodes.length > 0; }
+  function clearBoard() { stopTyping(); vis.innerHTML = ""; vis.style.display = "none"; notes.innerHTML = ""; }
+  function finishTyping() {
+    typing.forEach(function (t) { t.node.textContent = t.text; });
+    stopTyping();
+    notes.scrollTop = notes.scrollHeight;
+  }
+  function stopTyping() { clearInterval(typer); typer = 0; typing = []; }
+  function type() {
+    var n = 0;
+    typer = setInterval(function () {
+      var t = typing[0];
+      if (!t) return stopTyping();
+      t.i += 2;
+      t.node.textContent = Array.from(t.text).slice(0, t.i).join("");
+      if (++n % 2 === 0) tick();
+      if (t.node.textContent.length >= t.text.length) typing.shift();
+      notes.scrollTop = notes.scrollHeight;
+    }, 22);
+  }
+  function write(text, title, instant) {
+    var bullet = text.charAt(0) === "\u2022";
+    if (bullet) text = text.slice(1).trim();
+    var line = el("div", title ? "font:800 17px Roboto,sans-serif;color:#fde047;margin:2px 0 5px;border-bottom:2px dashed rgba(253,224,71,.45);padding-bottom:3px"
+      : bullet ? "display:flex;gap:7px;font:600 14.5px/1.35 Roboto,sans-serif;color:#f1f5f9;margin-bottom:5px"
+        : "font:700 17px/1.4 serif;color:#a5f3fc;text-align:center;margin:3px 0 6px;letter-spacing:.3px");
+    var span = el("span");
+    if (bullet) line.appendChild(el("span", "color:" + INK[notes.childNodes.length % INK.length], "\u25C6"));
+    line.appendChild(span);
+    notes.appendChild(line);
+    if (instant) span.textContent = text;
+    else { typing.push({ node: span, text: text, i: 0 }); if (!typer) type(); }
+    notes.scrollTop = notes.scrollHeight;
   }
   function onBoard(q, strike) {
-    var spans = board.querySelectorAll("span");
+    finishTyping();
+    var spans = notes.querySelectorAll("span");
     for (var i = spans.length - 1; i >= 0; i--) {
       var t = spans[i].textContent, p = t.indexOf(q);
       if (p < 0) continue;
-      var part = el("span", "position:relative;display:inline-block" + (strike ? ";text-decoration:line-through;text-decoration-color:#f87171" : ""), q);
-      if (!strike) {
-        var o = el("span", "position:absolute;left:-6px;right:-6px;top:-1px;bottom:-1px");
-        o.innerHTML = ringSvg();
-        part.appendChild(o);
-      }
+      var part = el("span", strike ? "text-decoration:line-through;text-decoration-color:#f87171;text-decoration-thickness:3px" : "outline:3px solid #fbbf24;outline-offset:2px;border-radius:40%;display:inline-block;animation:wtin .35s ease-out", q);
       spans[i].textContent = "";
-      spans[i].style.animation = "none";
       spans[i].append(t.slice(0, p), part, t.slice(p + q.length));
       return;
     }
+  }
+  function picture(html) {
+    vis.style.display = "flex";
+    vis.innerHTML = '<div style="width:100%;animation:wtin .3s ease-out">' + html + '</div>';
   }
 
   /* ---- drawings made by code, so they work offline ---- */
@@ -231,7 +206,7 @@
     return '<path d="' + d + '" fill="none" stroke="' + (color || "#e2e8f0") + '" stroke-width="2" pathLength="100" stroke-dasharray="100" style="animation:wtdraw 1.4s ease-out" ' + (extra || "") + '/>';
   }
   function label(x, y, t, color) { return '<text x="' + x + '" y="' + y + '" fill="' + (color || "#94a3b8") + '" font-size="11">' + t + '</text>'; }
-  function svg(body) { return '<svg viewBox="0 0 300 130" width="100%" style="max-height:24vh">' + body + '</svg>'; }
+  function svg(body) { return '<svg viewBox="0 0 300 130" width="100%" style="max-height:19vh">' + body + '</svg>'; }
   function part(x, y, name, cap) {
     var shape = cap ? path("M" + x + " " + y + "h13M" + (x + 13) + " " + (y - 8) + "v16M" + (x + 21) + " " + (y - 8) + "v16M" + (x + 21) + " " + y + "h13")
       : path("M" + x + " " + y + "l4 0 3-6 6 12 6-12 6 12 3-6 6 0");
@@ -279,32 +254,165 @@
     }
     return svg(path(wanted, "#64748b") + path(real, "#22d3ee") + label(276, y(v.supply) + 4, v.supply + " V", "#f87171") + label(276, y(0), "0 V"));
   }
-  function draw(spec) {
-    var type = spec.split(" ")[0], rest = spec.slice(type.length).trim(), d = el("div");
-    if (type === "formula") return write(rest);
-    if (type === "steps") return rest.split("|").forEach(function (s, i) { write((i + 1) + ". " + s.trim()); });
-    if (type === "clipping") d.innerHTML = clipping(rest);
-    else if (type === "circuit") d.innerHTML = circuit(rest);
-    else if (/^(transfer|bode|slew|triangle|spikes)$/.test(type)) d.innerHTML = curve(type);
-    else return;
-    add(d);
+  /* text drawings: parts are split by "|" */
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function card(t, i, extra) {
+    return '<span style="display:inline-block;padding:7px 10px;border-radius:12px;font:700 13px/1.3 Roboto,sans-serif;color:#06121f;text-align:center;background:' + INK[i % INK.length] +
+      ';animation:wtin .3s ease-out ' + (i * .18) + 's both;' + (extra || "") + '">' + esc(t) + '</span>';
+  }
+  function wrap(body, gap) { return '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:' + (gap || 6) + 'px">' + body + '</div>'; }
+  function arrow(i, a) { return '<b style="color:#fff;font-size:18px;animation:wtin .3s ease-out ' + (i * .18) + 's both">' + (a || "\u279C") + '</b>'; }
+  function caption(t) { return t ? '<div style="text-align:center;font:700 13px Roboto,sans-serif;color:#cbd5e1;margin-top:6px">' + esc(t) + '</div>' : ""; }
+  var kinds = {
+    flow: function (p) { return wrap(p.map(function (t, i) { return (i ? arrow(i) : "") + card(t, i); }).join("")); },
+    cycle: function (p) { return wrap(p.map(function (t, i) { return (i ? arrow(i) : "") + card(t, i); }).join("") + arrow(p.length, "\uD83D\uDD01")); },
+    /* emoji story: "🎤 voice | 📢 amplifier | 🔊 loud | caption" */
+    story: function (p) {
+      var say = p.length > 1 && !/[^\x00-\u2000]/.test(p[p.length - 1]) ? p.pop() : "";
+      return wrap(p.map(function (t, i) {
+        var s = t.split(" "), icon = s.shift();
+        return (i ? arrow(i) : "") + '<div style="text-align:center;animation:wtin .35s ease-out ' + (i * .22) + 's both"><div style="font-size:36px;animation:wtbob ' + (.9 + i * .2) + 's ease-in-out infinite">' + icon +
+          '</div><div style="font:700 12px Roboto,sans-serif;color:' + INK[i % INK.length] + '">' + esc(s.join(" ")) + '</div></div>';
+      }).join(""), 9) + caption(say);
+    },
+    /* "Title: point; point | Title: point; point" */
+    vs: function (p) {
+      return '<div style="display:flex;gap:6px;align-items:stretch">' + p.map(function (t, i) {
+        var s = t.split(":"), title = s.shift();
+        return '<div style="flex:1;border:2px solid ' + INK[i * 2 % INK.length] + ';border-radius:12px;padding:6px;text-align:center;animation:wtin .3s ease-out ' + (i * .25) + 's both">' +
+          '<div style="font:800 14px Roboto,sans-serif;color:' + INK[i * 2 % INK.length] + '">' + esc(title) + '</div>' +
+          s.join(":").split(";").map(function (x) { return '<div style="font:600 12px/1.35 Roboto,sans-serif;color:#f1f5f9;margin-top:3px">' + esc(x.trim()) + '</div>'; }).join("") + '</div>';
+      }).join("") + '</div>';
+    },
+    /* "label=value | label=value" */
+    bars: function (p) {
+      var v = p.map(function (t) { var s = t.split("="); return [s[0].trim(), s[1] || "0", parseFloat(s[1]) || 0]; });
+      var max = Math.max.apply(null, v.map(function (x) { return x[2]; })) || 1;
+      return v.map(function (x, i) {
+        return '<div style="display:flex;align-items:center;gap:6px;margin:4px 0;font:700 12px Roboto,sans-serif;color:#f1f5f9"><span style="width:32%;text-align:right">' + esc(x[0]) + '</span><span style="flex:1"><span style="display:block;height:17px;border-radius:5px;width:' +
+          Math.max(3, 100 * x[2] / max) + '%;background:' + INK[i % INK.length] + ';transform-origin:left;animation:wtgrow .6s ease-out ' + (i * .2) + 's both"></span></span><span style="width:22%">' + esc(x[1]) + '</span></div>';
+      }).join("");
+    },
+    big: function (p) {
+      return '<div style="text-align:center"><div style="font:900 40px/1.15 Roboto,sans-serif;color:#fde047;animation:wtin .45s ease-out">' + esc(p[0]) + '</div>' + caption(p.slice(1).join(" ")) + '</div>';
+    },
+    eq: function (p) {
+      return wrap(p.map(function (t, i) { return /^[=+\u2212\u00d7\u00f7]$/.test(t) ? arrow(i, t) : card(t, i, "font-size:17px;font-family:serif"); }).join(""));
+    },
+    /* "label | 0..100" */
+    gauge: function (p) {
+      var v = Math.max(0, Math.min(100, parseFloat(p[1]) || 50));
+      return svg(path("M70 112A80 80 0 0 1 230 112", "#475569", 'style="stroke-width:14"') + '<path d="M70 112A80 80 0 0 1 230 112" fill="none" stroke="#f472b6" stroke-width="14" pathLength="100" stroke-dasharray="' + v + ' 100"/>' +
+        '<g style="transform-origin:150px 112px;transform:rotate(' + (v * 1.8 - 90) + 'deg)"><g style="transform-origin:150px 112px;animation:wtneedle .8s ease-out"><path d="M150 112V48" stroke="#fde047" stroke-width="4" stroke-linecap="round"/></g></g>' +
+        '<circle cx="150" cy="112" r="7" fill="#fff"/><text x="150" y="128" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">' + esc(p[0]) + '</text>');
+    },
+    /* 8-pin chip: "2,3 | the two inputs" */
+    pins: function (p) {
+      var on = (p[0] || "").split(","), names = ["null", "\u2212 in", "+ in", "\u2212V", "null", "out", "+V", "n.c."];
+      var s = '<rect x="105" y="8" width="90" height="112" rx="8" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/><path d="M140 8a10 10 0 0 0 20 0" fill="#475569"/>';
+      for (var i = 0; i < 8; i++) {
+        var left = i < 4, y = 26 + (left ? i : 7 - i) * 26, hot = on.indexOf(String(i + 1)) >= 0, x = left ? 89 : 195;
+        s += '<rect x="' + x + '" y="' + (y - 7) + '" width="16" height="14" rx="2" fill="' + (hot ? "#fde047" : "#64748b") + '">' + (hot ? '<animate attributeName="opacity" values="1;.35;1" dur=".8s" repeatCount="indefinite"/>' : "") + '</rect>';
+        s += '<text x="' + (left ? 84 : 216) + '" y="' + (y + 4) + '" text-anchor="' + (left ? "end" : "start") + '" fill="' + (hot ? "#fde047" : "#cbd5e1") + '" font-size="12" font-weight="700">' + (left ? names[i] + "  " + (i + 1) : (i + 1) + "  " + names[i]) + '</text>';
+      }
+      return svg(s) + caption(p[1]);
+    },
+    /* oscilloscope: "in=10 out=40 invert clip=30 | caption" */
+    scope: function (p) {
+      var o = { in: 10, out: 40 };
+      p[0].replace(/(\w+)=(\d+)/g, function (m, k, n) { o[k] = Number(n); });
+      function wave(a, sign) {
+        var d = "";
+        for (var i = 0; i <= 100; i++) {
+          var y = sign * a * Math.sin(i / 25 * Math.PI);
+          if (o.clip) y = Math.max(-o.clip, Math.min(o.clip, y));
+          d += (i ? "L" : "M") + (20 + i * 2.6) + " " + (65 - y);
+        }
+        return d;
+      }
+      return svg(path("M15 65H285M20 8V122", "#475569") + path(wave(o.in, 1), "#fde047") + path(wave(o.out, /invert/.test(p[0]) ? -1 : 1), "#f472b6") +
+        label(26, 14, "IN", "#fde047") + label(46, 14, "OUT", "#f472b6")) + caption(p[1]);
+    }
+  };
+  function draw(spec, instant) {
+    var type = spec.split(" ")[0], rest = spec.slice(type.length).trim();
+    var parts = rest.split("|").map(function (s) { return s.trim(); });
+    if (type === "formula") return write(rest, false, instant);
+    if (type === "steps") return parts.forEach(function (s, i) { write("\u2022 " + (i + 1) + ". " + s, false, instant); });
+    if (kinds[type]) picture(kinds[type](parts));
+    else if (type === "clipping") picture(clipping(rest));
+    else if (type === "circuit") picture(circuit(rest));
+    else if (/^(transfer|bode|slew|triangle|spikes)$/.test(type)) picture(curve(type));
   }
 
+  /* ---- pop words and emoji bursts in the upper half ---- */
+  function temp(css, text, ms) {
+    var e = el("div", "position:fixed;pointer-events:none;z-index:26;" + css, text);
+    document.body.appendChild(e);
+    setTimeout(function () { e.remove(); }, ms);
+  }
+  function pop(t) {
+    temp("left:5%;right:5%;top:30%;text-align:center;font:900 32px/1.15 Roboto,sans-serif;color:" + INK[Math.floor(Math.random() * INK.length)] +
+      ";text-shadow:3px 3px 0 #0b1020,-2px -2px 0 #0b1020,2px -2px 0 #0b1020,-2px 2px 0 #0b1020;animation:wtslam 1.3s ease-out both", t, 1350);
+  }
+  function glyphs(t) {
+    if (window.Intl && Intl.Segmenter) return Array.from(new Intl.Segmenter().segment(t), function (s) { return s.segment; }).filter(function (s) { return s.trim(); });
+    return t.trim().split(/\s+/);
+  }
+  function burst(t) {
+    var list = glyphs(t), n = Math.min(9, list.length * 3);
+    for (var i = 0; i < n; i++) temp("left:" + (6 + (i * 83 / n) + Math.random() * 6) + "%;top:" + (12 + Math.random() * 30) + "%;font-size:" + (26 + Math.random() * 22) +
+      "px;animation:wtfly 1.5s ease-out " + (i * .07) + "s both", list[i % list.length], 2300);
+  }
+  var EMOJI = [[/amplif/, "\uD83D\uDCE2"], [/gain/, "\uD83D\uDCC8"], [/input/, "\uD83D\uDCE5"], [/output/, "\uD83D\uDCE4"], [/volt/, "\u26A1"], [/current/, "\uD83D\uDD0C"],
+    [/resist/, "\uD83D\uDEA7"], [/frequen|wave|sine/, "\uD83C\uDF0A"], [/feedback/, "\uD83D\uDD01"], [/noise/, "\uD83D\uDD0A"], [/temperature|warm|drift/, "\uD83C\uDF21\uFE0F"],
+    [/speed|slew|fast/, "\uD83C\uDFCE\uFE0F"], [/error|offset/, "\uD83C\uDFAF"], [/supply|power/, "\uD83D\uDD0B"], [/limit|clip/, "\u26D4"], [/ideal|perfect|infinite/, "\u2728"],
+    [/example|calculat/, "\uD83E\uDDEE"], [/remember|careful/, "\uD83E\uDDE0"]];
+
   /* ---- playing ---- */
-  function visual(c) {
+  var BOARD = /^(write|draw|art|title|circle|strike)$/;
+  function visual(c, instant) {
     var k = c.kind, t = c.text;
     if (k === "show") { clearBoard(); show(t); }
-    else if (k === "mark" || k === "ring") mark(t, k === "ring");
-    else if (k === "section") head.textContent = t;
-    else if (k === "title") { clearBoard(); write(t, true); }
-    else if (k === "write") write(t);
+    else if (k === "mark" || k === "ring") mark(t);
+    else if (k === "section") { head.textContent = t; boardHead.textContent = t; }
+    else if (k === "title") { clearBoard(); write(t, true, instant); }
+    else if (k === "write") write(t, false, instant);
     else if (k === "circle" || k === "strike") onBoard(t, k === "strike");
     else if (k === "clear") clearBoard();
-    else if (k === "draw") draw(t);
+    else if (k === "draw") draw(t, instant);
+    else if (k === "art" && scenes[t]) picture('<svg viewBox="0 0 300 150" width="100%" style="max-height:22vh">' + scenes[t]() + '</svg>');
+    else if (k === "pop" && !instant) pop(t);
+    else if (k === "emoji" && !instant) burst(t);
+  }
+  function words(t) { return t.split(" ").length * 380 / rate; }
+  /* the visual cues of one spoken line are spread across it, like cuts in a video */
+  function schedule(list, line) {
+    var urgent = /^(show|section|title|clear|mark|ring)$/;
+    var later = list.filter(function (c) { return !urgent.test(c.kind); });
+    list.forEach(function (c) { if (urgent.test(c.kind)) visual(c); });
+    var up = list.some(function (c) { return BOARD.test(c.kind); }) || hasBoard();
+    boardUp(up);
+    if (!later.some(function (c) { return c.kind === "emoji" || c.kind === "pop"; })) {
+      var low = line.toLowerCase();
+      for (var i = 0; i < EMOJI.length; i++) if (EMOJI[i][0].test(low)) { later.push({ kind: "emoji", text: EMOJI[i][1] }); break; }
+    }
+    var step = Math.min(1700, words(line) * .8 / Math.max(1, later.length));
+    later.forEach(function (c, i) {
+      var item = { cue: c };
+      item.timer = setTimeout(function () { pending.splice(pending.indexOf(item), 1); visual(c); }, 120 + i * step);
+      pending.push(item);
+    });
+  }
+  /* the voice moved on: put what is left on the board at once */
+  function flush(apply) {
+    var left = pending;
+    pending = [];
+    left.forEach(function (p) { clearTimeout(p.timer); if (apply) visual(p.cue, true); });
+    if (apply) finishTyping();
   }
   function halt() {
     token++;
-    stopTimers();
     clearTimeout(timer);
     if (window.WTVoice) window.WTVoice.stop();
   }
@@ -314,20 +422,20 @@
     wake();
     if (window.WTVoice) window.WTVoice.keepAwake(on);
   }
-  function pause() { halt(); setPlaying(false); }
+  function pause() { halt(); flush(true); setPlaying(false); }
   function play() { choices.innerHTML = ""; setPlaying(true); run(); }
 
   function run() {
     halt();
-    while (at < cues.length && cues[at].kind !== "say" && cues[at].kind !== "ask") visual(cues[at++]);
+    flush(true);
+    var list = [];
+    while (at < cues.length && cues[at].kind !== "say" && cues[at].kind !== "ask") list.push(cues[at++]);
     fill.style.width = (100 * at / cues.length) + "%";
-    if (at >= cues.length) { at = 0; unlight(); cap.textContent = "End of lecture"; setPlaying(false); return; }
+    if (at >= cues.length) { list.forEach(function (c) { visual(c, true); }); at = 0; lit = null; unbox(); boardUp(false); cap.textContent = "End of lecture \uD83C\uDF89"; burst("\uD83C\uDF89\uD83D\uDC4F\uD83C\uDF93"); setPlaying(false); return; }
     var c = cues[at], mine = "w" + (++token);
     cap.textContent = c.text;
-    if (boardAge++ >= 3) clearBoard();
-    batch = 0;
     lift();
-    narrate(c.text);
+    schedule(list, c.text);
     window.wtVoiceDone = function (id, ok) {
       if (id !== mine || !playing) return;
       if (!ok) { silent = true; run(); return; }
@@ -335,7 +443,7 @@
     };
     if (silent || !window.WTVoice) {
       cap.textContent = "(No voice on this phone) " + c.text;
-      timer = setTimeout(function () { next(c); }, 1200 + c.text.split(" ").length * 380 / rate);
+      timer = setTimeout(function () { next(c); }, 900 + words(c.text));
     } else window.WTVoice.speak(mine, c.text, rate);
   }
   function next(c) {
@@ -343,14 +451,17 @@
     if (c.kind !== "ask") return run();
     pause();
     cap.textContent = "Your turn: " + c.text;
+    pop("\uD83E\uDD14 Your turn!");
     while (cues[at] && cues[at].kind === "choice") cues[at++].text.split("|").forEach(function (o) {
       var right = o.trim()[0] === "*";
       var b = button(o.trim().replace(/^\*/, ""), function () {
         b.style.background = right ? "#15803d" : "#b91c1c";
+        burst(right ? "\uD83C\uDF89\u2705" : "\uD83E\uDD14");
         if (right) cap.textContent = "Correct. Press Play to continue.";
       });
       choices.appendChild(b);
     });
+    lift();
   }
   /* go back one spoken line and rebuild the screen as it was then */
   function back() {
@@ -359,63 +470,73 @@
     var target = Math.max(0, i), from = target;
     while (from > 0 && cues[from].kind !== "show") from--;
     halt();
-    unlight();
+    flush(false);
     clearBoard();
     choices.innerHTML = "";
-    for (var j = from; j < target; j++) if (cues[j].kind !== "say" && cues[j].kind !== "ask") visual(cues[j]);
+    for (var j = from; j < target; j++) if (cues[j].kind !== "say" && cues[j].kind !== "ask") visual(cues[j], true);
     at = target;
+    while (at > 0 && cues[at - 1].kind !== "say" && cues[at - 1].kind !== "ask") at--;
+    if (at < from) from = at;
     setPlaying(true);
     run();
   }
 
-  /* the board and drawings float just above the player */
-  function lift() { stage.style.bottom = (bar.offsetHeight + 14) + "px"; }
+  /* the board sits on the player and together they take the lower half */
+  function lift() {
+    var h = bar.offsetHeight + 12;
+    board.style.bottom = h + "px";
+    board.style.height = Math.max(150, window.innerHeight * .5 - h) + "px";
+  }
   /* controls fade out after 5 seconds of playing and come back on a tap */
   function hide() {
-    [track, head, row].forEach(function (e) { e.style.opacity = "0"; });
-    hideTimer = setTimeout(function () {
-      [track, head, row].forEach(function (e) { e.style.display = "none"; });
-      bar.style.background = "rgba(15,23,32,.78)";
-      lift();
-    }, 450);
+    [track, head, row].forEach(function (e) { e.style.display = "none"; });
+    lift();
   }
   function wake() {
     clearTimeout(hideTimer);
     if (!row) return;
-    track.style.display = head.style.display = "block";
+    track.style.display = "block";
     row.style.display = "flex";
-    [track, head, row].forEach(function (e) { e.style.opacity = "1"; });
-    bar.style.background = "rgba(15,23,32,.97)";
+    head.style.display = board.style.visibility === "visible" ? "none" : "block";
     lift();
-    if (playing) hideTimer = setTimeout(hide, 5000);
+    if (playing) hideTimer = setTimeout(hide, 4000);
   }
 
   function build() {
     style();
-    startBtn = button("\u25B6 Play lecture", function () { startBtn.style.display = "none"; bar.style.display = "block"; stage.style.display = "block"; document.body.style.paddingBottom = "55vh"; silent = false; play(); }, true);
+    startBtn = button("\u25B6 Play lecture", function () {
+      startBtn.style.display = "none"; bar.style.display = "block"; document.body.style.paddingBottom = "60vh"; silent = false;
+      try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
+      play();
+    }, true);
     startBtn.style.cssText += ";position:fixed;right:14px;bottom:16px;z-index:20";
-    bar = el("div", "display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:20;padding:10px 12px;border-radius:18px;background:rgba(15,23,32,.97);border:1px solid rgba(56,189,248,.35);color:#e2e8f0;font:14px/1.45 Roboto,sans-serif");
-    track = el("div", "transition:opacity .4s;height:3px;border-radius:3px;background:rgba(255,255,255,.12);margin-bottom:6px");
-    fill = el("div", "height:100%;width:0;border-radius:3px;background:#22d3ee;transition:width .4s");
+    bar = el("div", "display:none;position:fixed;left:6px;right:6px;bottom:6px;z-index:22;padding:8px 11px;border-radius:16px;background:#0f1720;border:1px solid rgba(167,139,250,.4);color:#e2e8f0;font:14px/1.4 Roboto,sans-serif");
+    board = el("div", "position:fixed;left:4px;right:4px;bottom:100px;z-index:21;display:flex;flex-direction:column;box-sizing:border-box;border:7px solid #8b5a2b;border-bottom-width:11px;border-radius:14px;" +
+      "background:linear-gradient(165deg,#14443a,#0c2b27);visibility:hidden;transform:translateY(120%);transition:transform .28s cubic-bezier(.2,.9,.3,1.1),visibility .28s");
+    var top = el("div", "display:flex;justify-content:space-between;align-items:center;padding:4px 10px 0;font:800 12px Roboto,sans-serif;color:#99f6e4");
+    boardHead = el("span");
+    top.append(boardHead, el("span", "font-size:20px;animation:wtbob 1.2s ease-in-out infinite", "\uD83D\uDC68\u200D\uD83C\uDFEB"));
+    vis = el("div", "display:none;flex:0 0 auto;max-height:64%;overflow:hidden;padding:2px 9px;align-items:center");
+    notes = el("div", "flex:1;min-height:0;overflow:auto;padding:4px 11px 6px");
+    board.append(top, vis, notes);
+    track = el("div", "height:3px;border-radius:3px;background:rgba(255,255,255,.12);margin-bottom:5px");
+    fill = el("div", "height:100%;width:0;border-radius:3px;background:#a78bfa");
     track.appendChild(fill);
-    head = el("div", "transition:opacity .4s;font-weight:700;color:#67e8f9");
-    board = el("div", "display:none;max-height:26vh;overflow:hidden;padding:6px 0;margin-bottom:6px;border-radius:14px;background:rgba(6,14,28,.93);border:1px solid rgba(103,232,249,.3);animation:wtin .35s ease-out");
-    stage = window.wtStage = el("div", "position:fixed;left:10px;right:10px;bottom:150px;z-index:19;pointer-events:none;transition:bottom .3s");
-    chips = el("div", "display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:6px");
-    stage.appendChild(chips);
-    stage.appendChild(board);
-    cap = el("div", "max-height:12vh;overflow:auto;margin-bottom:8px");
+    head = el("div", "font-weight:700;color:#c4b5fd");
+    cap = el("div", "max-height:4.2em;overflow:auto;margin-bottom:6px");
     choices = el("div", "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px");
-    row = el("div", "display:flex;gap:6px;flex-wrap:wrap;transition:opacity .4s");
+    row = el("div", "display:flex;gap:4px;flex-wrap:wrap");
     var prev = button("\u21BA", back);
     playBtn = button("Pause", function () { if (playing) pause(); else play(); }, true);
     var speed = button("1x", function () { rate = rate >= 1.5 ? 0.75 : rate + 0.25; speed.textContent = rate + "x"; if (playing) run(); });
+    var sound = button("\u2328\uFE0F\uD83D\uDD0A", function () { sfx = !sfx; sound.textContent = sfx ? "\u2328\uFE0F\uD83D\uDD0A" : "\u2328\uFE0F\uD83D\uDD07"; });
     var voice = button("Voice", function () { pause(); silent = false; if (window.WTVoice) window.WTVoice.openVoiceSettings(); });
-    var close = button("Close", function () { pause(); at = 0; unlight(); clearBoard(); chips.innerHTML = ""; stage.style.display = "none"; choices.innerHTML = ""; head.textContent = ""; document.body.style.paddingBottom = ""; bar.style.display = "none"; startBtn.style.display = ""; });
-    [prev, playBtn, speed, voice, close].forEach(function (b) { row.appendChild(b); });
+    var close = button("Close", function () { pause(); at = 0; lit = null; unbox(); clearBoard(); boardUp(false); choices.innerHTML = ""; head.textContent = ""; document.body.style.paddingBottom = ""; bar.style.display = "none"; startBtn.style.display = ""; });
+    [prev, playBtn, speed, sound, voice, close].forEach(function (b) { row.appendChild(b); });
     [track, head, cap, choices, row].forEach(function (e) { bar.appendChild(e); });
-    document.body.appendChild(startBtn); document.body.appendChild(stage); document.body.appendChild(bar);
+    document.body.append(startBtn, board, bar);
     document.addEventListener("click", wake);
+    window.addEventListener("resize", function () { paint(); if (bar.style.display !== "none") lift(); });
     document.addEventListener("visibilitychange", function () { if (document.hidden && playing) pause(); });
   }
 
@@ -425,12 +546,11 @@
   };
 })();
 
-/* Colour illustrations for the lecture player, drawn by code so they work offline.
- * A lesson line "#@art name" shows that scene from the next spoken line until the next @show.
- * It follows the player's caption, so lecture.js itself needs no change. */
+/* Colour illustrations, "#@art name" in a lesson. */
 (function () {
-  if (window.wtArtReady || !window.wtLectureInit) return;
+  if (window.wtArtReady || !window.wtArtScenes) return;
   window.wtArtReady = true;
+  var scenes = window.wtArtScenes;
 
   var CY = "#22d3ee", YE = "#facc15", PK = "#f472b6", GR = "#4ade80", RD = "#f87171", PU = "#a78bfa", WH = "#f8fafc";
 
@@ -450,7 +570,7 @@
   function flowing(d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + (w || 3) + '" ' + flow + '>' + anim("stroke-dashoffset", "28;0", 1) + '</path>'; }
   function triangle(x) { return '<path d="M' + x + ' 30L' + (x + 80) + ' 75L' + x + ' 120Z" fill="#155e75" stroke="' + CY + '" stroke-width="3"/>'; }
 
-  var scenes = {
+  Object.assign(scenes, {
     /* small signal in, big signal out */
     amp: function () {
       return flowing(wave(10, 75, 7, 6, 15), YE) + triangle(105) + flowing(wave(190, 75, 36, 4, 26), PK, 4) +
@@ -517,66 +637,6 @@
       var a = "M15 55H60V20H130V55H200V20H285", b = "M15 110H59L62 138L68 110H129L132 82L138 110H199L202 138L208 110H285";
       return line(a, PU) + line(b, PK) + run(a, WH, 4) + run(b, YE, 4) + text(262, 42, "input", PU) + text(262, 100, "output", PK);
     }
-  };
+  });
 
-  var lines = {}, pops = {}, panel = null, popped = "";
-  function read(src) {
-    var art = "", emoji = "";
-    lines = {};
-    pops = {};
-    String(src).split("\n").forEach(function (raw) {
-      var l = raw.trim(), m = l.match(/^#@art\s+(\w+)/), e = l.match(/^#@emoji\s+(.+)/);
-      if (m) art = m[1];
-      else if (e) emoji = e[1];
-      else if (/^@show\b/.test(l)) art = "";
-      else if (l && l[0] !== "#" && l[0] !== "@") { lines[l] = art; if (emoji) pops[l] = emoji; emoji = ""; }
-    });
-  }
-  /* a big emoji that floats up and fades, once per line */
-  function pop(e) {
-    var d = document.createElement("div");
-    d.textContent = e;
-    d.style.cssText = "position:fixed;left:0;right:0;top:40%;z-index:25;pointer-events:none;text-align:center;font-size:64px;opacity:0";
-    document.body.appendChild(d);
-    if (!d.animate) return d.remove();
-    d.animate([
-      { opacity: 0, transform: "translateY(40px) scale(.4)" },
-      { opacity: 1, transform: "translateY(0) scale(1.15)", offset: .2 },
-      { opacity: 1, transform: "translateY(-6px) scale(1)", offset: .75 },
-      { opacity: 0, transform: "translateY(-60px) scale(.9)" }
-    ], { duration: 2200, easing: "ease-out" }).onfinish = function () { d.remove(); };
-  }
-  var shown = "";
-  function follow(el) {
-    var said = el.textContent.replace(/^\(No voice on this phone\) /, "");
-    var name = said === "End of lecture" ? "" : lines[said];
-    if (name === undefined) return;
-    if (said !== popped) {
-      popped = said;
-      if (said === "End of lecture") pop("\uD83C\uDF89");
-      else if (pops[said]) pop(pops[said]);
-    }
-    if (!panel) {
-      panel = document.createElement("div");
-      panel.style.cssText = "display:none;height:19vh;margin-bottom:6px;animation:wtin .4s ease-out;border-radius:12px;background:linear-gradient(160deg,#0b1b33,#1e1038);border:1px solid rgba(167,139,250,.35)";
-      window.wtStage.insertBefore(panel, window.wtStage.firstChild);
-    }
-    if (name === shown) return;
-    shown = name;
-    panel.style.display = scenes[name] ? "block" : "none";
-    panel.innerHTML = scenes[name] ? '<svg viewBox="0 0 300 150" width="100%" height="100%">' + scenes[name]() + '</svg>' : "";
-  }
-
-  var init = window.wtLectureInit;
-  window.wtLectureInit = function (src) {
-    read(src);
-    init(src);
-    new MutationObserver(function (changes) {
-      changes.forEach(function (c) {
-        if (c.target.nodeType === 1 && c.type === "childList" && lines[c.target.textContent.replace(/^\(No voice on this phone\) /, "")] !== undefined) follow(c.target);
-        else if (c.target.nodeType === 1 && c.target.textContent === "End of lecture") follow(c.target);
-      });
-    }).observe(document.body, { childList: true, subtree: true });
-  };
-  window.wtArtScenes = scenes;
 })();
