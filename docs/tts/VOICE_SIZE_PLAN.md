@@ -6,12 +6,15 @@ Rule: update this file and commit after every slice, so another session can cont
 ## Slices
 
 - [x] 1. Owner replaced the workflow in `hiyabteklu/wisdom-tower-releases` (copy: `docs/tts/publish-voices.yml`).
-- [ ] 2. **Publish lecture voices** (tag `voices-v1`): running as of 2026-12-27, result not checked.
-- [ ] 3. Owner: delete the Libri download, download it again, and listen to a lesson that was never played before
-  (saved lecture audio is reused). If it sounds worse, restore the old workflow and run it again.
-- [ ] 4. Only if slice 3 is good: bundle the voice and engine in the APK, copy to app storage on first use,
-  arm64 APK as the main file and 32-bit separately.
-- [ ] 5. Measure the real APK size from the build (56 MB is only an estimate).
+- [x] 2. Workflow run. The app showed Libri as 47 MB.
+- [ ] 3. **FAILED:** after downloading, the app fell back to the phone voice. Cause not yet known
+  (suspects: the fp16 model on engine 1.13.8, or the removed dictionaries).
+- [ ] 3b. **Next, urgent:** owner restores full Libri in the workflow and runs it again:
+  remove `-fp16` in both places (`v=` and `root=`), delete the `and not (p.name.endswith("_dict")...` line.
+  Then delete the download, download again and test a never-played lesson.
+- [ ] 3c. If full Libri works, try each change alone on a separate test release, never on `voices-v1`.
+- [ ] 4. On hold: bundle the voice in the APK.
+- [ ] 5. Measure the real APK size from the build.
 
 ## APK cleanup (sizes are raw file sizes, not APK savings)
 
@@ -30,7 +33,6 @@ Rule: update this file and commit after every slice, so another session can cont
 
 ## Log
 
-- 2026-12-27: plan written.
-- 2026-12-27: tried to commit slice 1, refused with 403.
-- 2026-12-27: Libri-only replacement workflow saved. Owner applied it and started the run.
-- 2026-12-27: checked build settings and some bundled files; added cleanup slices C1 to C3. No app code changed.
+- 2026-12-27: plan written; workflow commit refused with 403; owner applied the fp16 workflow by hand.
+- 2026-12-27: cleanup slices C1 to C3 added.
+- 2026-12-27: fp16 build does not speak on the owner's phone. Rollback instructions given. No app code changed.
