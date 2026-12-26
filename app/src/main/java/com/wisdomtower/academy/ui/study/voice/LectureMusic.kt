@@ -6,10 +6,10 @@ import android.media.MediaPlayer
 
 /**
  * Soft music that loops under a playing lecture. Call on the main thread.
- * The file is assets/backgrounds/lecture_bg.mp3; without it the lecture is simply silent behind the voice.
+ * The file is assets/backgrounds/lecture_bg_music.mp3; without it the lecture is simply silent behind the voice.
  */
 object LectureMusic {
-    private const val FILE = "backgrounds/lecture_bg.mp3"
+    private const val FILE = "backgrounds/lecture_bg_music.mp3"
     private const val PREFS = "wt_settings_prefs"
     private const val KEY = "lecture_music"
     // far below the voice, so it never competes with the lesson

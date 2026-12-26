@@ -79,6 +79,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.games.common.GameAudio
+import com.wisdomtower.academy.ui.study.voice.LectureMusic
 import com.wisdomtower.academy.AcademyNotificationManager
 import com.wisdomtower.academy.data.auth.AccountCallResult
 import com.wisdomtower.academy.data.auth.AuthStateManager
@@ -153,6 +154,7 @@ fun SettingsScreen(
     // Game Sound
     var soundEffects by remember { mutableStateOf(prefsStorage.getBoolean("sound_effects", true)) }
     var soundVolume by remember { mutableFloatStateOf(prefsStorage.getFloat("sound_volume", 0.5f)) }
+    var lectureMusic by remember { mutableStateOf(LectureMusic.enabled(context)) }
 
     // Offline Data
     var syncMessage by remember { mutableStateOf<String?>(null) }
@@ -290,7 +292,7 @@ fun SettingsScreen(
                 SettingsAccordionCard(
                     icon = Icons.Default.SportsEsports,
                     title = "Game Sound",
-                    subtitle = "Audio effects and volume levels for educational games and study challenges",
+                    subtitle = "Game sound effects, volume, and lecture background music",
                     badgeText = badgeText,
                     isExpanded = openAudio,
                     onToggle = { openAudio = !openAudio }
@@ -304,6 +306,16 @@ fun SettingsScreen(
                                 soundEffects = it
                                 prefsStorage.edit().putBoolean("sound_effects", it).apply()
                                 GameAudio.setMuted(!it)
+                            }
+                        )
+
+                        ToggleRow(
+                            title = "Lecture Background Music",
+                            subtitle = "Soft music playing quietly under lectures",
+                            checked = lectureMusic,
+                            onCheckedChange = {
+                                lectureMusic = it
+                                LectureMusic.setEnabled(context, it)
                             }
                         )
 
