@@ -296,7 +296,7 @@ class SweepRecorder(val channelCount: Int = 4) {
                     immediateFirstSweep = false
                 }
                 val elapsed = timeSec - sweepStartSec
-                if (elapsed >= screenSec) {
+                if (elapsed >= screenSec * (1.0 - 1e-9)) {
                     finishSweep(timeSec)
                     // Check immediately if this very boundary step also crosses trigger
                     if (state == SweepState.WAITING_TRIGGER) {
@@ -331,7 +331,7 @@ class SweepRecorder(val channelCount: Int = 4) {
 
     private fun recordSampleIntoSweep(timeSec: Double, voltages: DoubleArray) {
         val frac = ((timeSec - sweepStartSec) / screenSec).coerceIn(0.0, 1.0)
-        val col = floor(frac * COLUMNS).toInt().coerceIn(0, COLUMNS - 1)
+        val col = floor(frac * COLUMNS + 1e-6).toInt().coerceIn(0, COLUMNS - 1)
         for (c in 0 until min(channelCount, voltages.size)) {
             val v = voltages[c]
             if (v.isFinite()) channels[c].recordAtCol(col, v.toFloat())
