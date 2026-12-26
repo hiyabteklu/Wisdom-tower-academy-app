@@ -281,189 +281,98 @@ fun LabScopeBottomSheet(
 
 /** Full-screen landscape bench oscilloscope (the only lab screen allowed immersive mode). */
 @Composable
-fun LabBenchScopeScreen(
-    vm: LabViewModel,
-    onExit: () -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun LabBenchScopeScreen(vm: LabViewModel, onExit: () -> Unit, modifier: Modifier = Modifier) {
     val cfg by vm.scopeConfig.collectAsState()
     val tick by vm.scopeTick.collectAsState()
     val activeIdx = cfg.activeChannel.coerceIn(0, 3)
     val activeCh = cfg.channels[activeIdx]
     val startTime = remember(tick, cfg) { vm.scopeEngine.computeWindowStart(cfg) }
     val meas = remember(tick, activeIdx, startTime, cfg.windowSec, activeCh.coupling, activeCh.inverted) {
-        if (startTime != null) {
-            vm.scopeEngine.measureChannel(activeIdx, startTime, cfg.windowSec, activeCh.coupling, activeCh.inverted)
-        } else null
+        if (startTime != null) vm.scopeEngine.measureChannel(activeIdx, startTime, cfg.windowSec, activeCh.coupling, activeCh.inverted) else null
     }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(LabColors.scopeScreenBg)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = onExit) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LabColors.scopeText)
+    val valid = meas != null && meas.sampleCount >= 2
+    val pp = if (valid) formatEngineering(meas!!.vpp * activeCh.probeAtten, "V") else "--"
+    val rms = if (valid) formatEngineering(meas!!.rms * activeCh.probeAtten, "V") else "--"
+    val freq = if (valid && meas!!.freqHz.isFinite()) formatEngineering(meas.freqHz, "Hz") else "--"
+    val period = if (valid && meas!!.periodSec.isFinite()) formatEngineering(meas.periodSec, "s") else "--"
+    val duty = if (valid && meas!!.dutyPct.isFinite()) String.format(java.util.Locale.US, "%.1f%%", meas.dutyPct) else "--"
+    Column(modifier.fillMaxSize().background(Color(0xFF171B20)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)).background(Color(0xFF30363D)).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onExit, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color(0xFFE5E9EC))
                 }
-                Text(
-                    text = "Bench Oscilloscope",
-                    color = LabColors.scopeText,
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ScopeChip(cfg.triggerMode.name, false) { vm.cycleTriggerMode() }
-                ScopeChip(if (cfg.triggerEdge == TriggerEdge.RISING) "Rising" else "Falling", false) { vm.toggleTriggerEdge() }
-                ScopeChip("Single", cfg.singleArmed) { vm.armScopeSingle() }
-                ScopeChip("Math", cfg.mathEnabled) { vm.toggleScopeMath() }
-                ScopeChip("Cursors", cfg.showCursors) { vm.toggleScopeCursors() }
-                ScopeChip("Auto Scale", false) { vm.autoScaleScope() }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(LabColors.scopeTraces[0])
-                        .clickable { vm.toggleScopeRunStop() }
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(
-                            if (cfg.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            tint = Color(0xFF0B1B33),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            if (cfg.running) "Stop" else "Run",
-                            color = Color(0xFF0B1B33),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                Column {
+                    Text("DIGITAL STORAGE OSCILLOSCOPE", color = Color(0xFFE5E9EC), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("4 CHANNEL  •  REAL-TIME", color = Color(0xFF9BA5AD), fontSize = 8.sp, letterSpacing = 1.sp)
                 }
             }
+            ScopeChip(if (cfg.running) "RUNNING" else "STOPPED", cfg.running) { vm.toggleScopeRunStop() }
         }
-
-        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ScopeTraceCanvas(
-                engine = vm.scopeEngine,
-                config = cfg,
-                tick = tick,
-                modifier = Modifier.weight(1f).fillMaxHeight()
-            )
-            Column(
-                modifier = Modifier
-                    .width(232.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF252B31))
+            .border(1.dp, Color(0xFF59636B), RoundedCornerShape(10.dp)).padding(9.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(Color(0xFF090F12))
+                .border(2.dp, Color(0xFF68737A), RoundedCornerShape(7.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("ACQUIRE  •  " + cfg.triggerMode.name, color = Color(0xFF8DA5A0), fontSize = 8.sp)
+                    Text("CH" + (activeIdx + 1) + "  " + activeCh.coupling.name, color = LabColors.scopeTraces[activeIdx], fontSize = 8.sp)
+                    Text(if (cfg.running) "● LIVE" else "Ⅱ HOLD", color = Color(0xFF8DA5A0), fontSize = 8.sp)
+                }
+                ScopeTraceCanvas(vm.scopeEngine, cfg, tick, Modifier.weight(1f).fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("TIME " + formatEngineering(cfg.timeDivSec, "s") + "/DIV", color = Color(0xFF9AA7A2), fontSize = 8.sp)
+                    Text("VOLT " + formatEngineering(activeCh.voltDiv * activeCh.probeAtten, "V") + "/DIV", color = LabColors.scopeTraces[activeIdx], fontSize = 8.sp)
+                    Text("TRIG " + formatEngineering(cfg.triggerLevelV, "V"), color = Color(0xFF9AA7A2), fontSize = 8.sp)
+                }
+            }
+            Column(Modifier.width(232.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("VERTICAL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     for (c in 0..3) {
                         val ch = cfg.channels[c]
-                        val col = LabColors.scopeTraces[c]
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (ch.enabled) col.copy(alpha = 0.22f) else Color(0xFF131A24))
-                                .border(1.dp, if (activeIdx == c) col else Color(0x33FFFFFF), RoundedCornerShape(8.dp))
-                                .clickable {
-                                    if (activeIdx == c) vm.toggleScopeChannelEnabled(c) else vm.selectScopeChannel(c)
-                                }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("CH${c + 1}", color = if (ch.enabled) col else LabColors.scopeMutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if (ch.enabled) LabColors.scopeTraces[c].copy(alpha = .2f) else Color(0xFF171C20))
+                            .border(1.dp, if (activeIdx == c) LabColors.scopeTraces[c] else Color(0xFF59636B), RoundedCornerShape(4.dp))
+                            .clickable { if (activeIdx == c) vm.toggleScopeChannelEnabled(c) else vm.selectScopeChannel(c) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text("CH" + (c + 1), color = if (ch.enabled) LabColors.scopeTraces[c] else Color(0xFF7D878E), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     ScopeChip(activeCh.coupling.name, false) { vm.cycleScopeCoupling(activeIdx) }
-                    ScopeChip("${activeCh.probeAtten}x", activeCh.probeAtten == 10) { vm.toggleScopeProbeAtten(activeIdx) }
+                    ScopeChip(activeCh.probeAtten.toString() + "X", activeCh.probeAtten == 10) { vm.toggleScopeProbeAtten(activeIdx) }
                     ScopeChip("INV", activeCh.inverted) { vm.toggleScopeInvert(activeIdx) }
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (activeCh.partId != null) {
-                        ScopeChip("Unplug +", false) { vm.unplugScopeTip(activeIdx) }
-                    } else {
-                        Text("Tip docked", color = LabColors.scopeMutedText, fontSize = 11.sp)
-                    }
-                    if (activeCh.refPartId != null) {
-                        ScopeChip("Unplug \u2212", false) { vm.unplugScopeGroundClip(activeIdx) }
-                    }
+                ScopeStepper("VOLTS / DIV", formatEngineering(activeCh.voltDiv * activeCh.probeAtten, "V")) { vm.stepScopeVoltDiv(it, activeIdx) }
+                ScopeStepper("POSITION", String.format(java.util.Locale.US, "%.1f div", activeCh.offsetDiv)) { vm.stepScopeOffset(it * .25f, activeIdx) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
+                Text("HORIZONTAL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                ScopeStepper("TIME / DIV", formatEngineering(cfg.timeDivSec, "s")) { vm.stepScopeTimeDiv(it) }
+                ScopeStepper("H-POSITION", String.format(java.util.Locale.US, "%.1f div", cfg.hOffsetDiv)) { vm.setScopeHDelayDiv((cfg.hOffsetDiv + it * .5f).coerceIn(-5f, 10f)) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
+                Text("TRIGGER", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ScopeChip(cfg.triggerMode.name, false) { vm.cycleTriggerMode() }
+                    ScopeChip(if (cfg.triggerEdge == TriggerEdge.RISING) "RISING" else "FALLING", false) { vm.toggleTriggerEdge() }
                 }
-                ScopeStepper(
-                    "CH${activeIdx + 1} V/div",
-                    formatEngineering(activeCh.voltDiv * activeCh.probeAtten, "V")
-                ) { d ->
-                    vm.stepScopeVoltDiv(d, activeIdx)
+                ScopeStepper("LEVEL", formatEngineering(cfg.triggerLevelV, "V")) { vm.stepTriggerLevel(it * .5) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ScopeChip("SINGLE", cfg.singleArmed) { vm.armScopeSingle() }
+                    ScopeChip("MATH", cfg.mathEnabled) { vm.toggleScopeMath() }
+                    ScopeChip("CURSOR", cfg.showCursors) { vm.toggleScopeCursors() }
                 }
-                ScopeStepper("Time/div", formatEngineering(cfg.timeDivSec, "s")) { d ->
-                    vm.stepScopeTimeDiv(d)
-                }
-                ScopeStepper("Trigger V", formatEngineering(cfg.triggerLevelV, "V")) { d ->
-                    vm.stepTriggerLevel(d * 0.5)
-                }
-                Column {
-                    Text(
-                        "H-Pos: ${String.format(java.util.Locale.US, "%.1f", cfg.hOffsetDiv.coerceIn(-5f, 10f))} div",
-                        color = LabColors.scopeMutedText,
-                        fontSize = 11.sp
-                    )
-                    Slider(
-                        value = cfg.hOffsetDiv.coerceIn(-5f, 10f),
-                        onValueChange = { vm.setScopeHDelayDiv(it) },
-                        valueRange = -5f..10f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = LabColors.scopeTraces[1],
-                            activeTrackColor = LabColors.scopeTraces[1]
-                        )
-                    )
-                }
+                ScopeChip("AUTO SCALE", false) { vm.autoScaleScope() }
             }
         }
-
-        // Live trigger-locked measurements from LabScopeEngine
-        val atten = activeCh.probeAtten.toDouble()
-        val hasMeas = meas != null && meas.sampleCount >= 2
-        val pp = if (hasMeas) formatEngineering(meas!!.vpp * atten, "V") else "--"
-        val rms = if (hasMeas) formatEngineering(meas!!.rms * atten, "V") else "--"
-        val freq = if (hasMeas && meas!!.freqHz.isFinite()) formatEngineering(meas.freqHz, "Hz") else "--"
-        val period = if (hasMeas && meas!!.periodSec.isFinite()) formatEngineering(meas.periodSec, "s") else "--"
-        val duty = if (hasMeas && meas!!.dutyPct.isFinite()) "${String.format(java.util.Locale.US, "%.1f", meas.dutyPct)}%" else "--"
-        val vAvg = if (hasMeas) formatEngineering(meas!!.vAvg * atten, "V") else "--"
-        val targetLbl = activeCh.partId?.let { "$it:${activeCh.pin}" } ?: "Docked"
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("CH${activeIdx + 1} ($targetLbl)", color = LabColors.scopeTraces[activeIdx], fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("Vpp $pp", color = LabColors.scopeText, fontSize = 12.sp)
-            Text("RMS $rms", color = LabColors.scopeText, fontSize = 12.sp)
-            Text("Freq $freq", color = LabColors.scopeText, fontSize = 12.sp)
-            Text("T $period", color = LabColors.scopeText, fontSize = 12.sp)
-            Text("Duty $duty", color = LabColors.scopeText, fontSize = 12.sp)
-            Text("Avg $vAvg", color = LabColors.scopeText, fontSize = 12.sp)
-            if (cfg.showCursors) {
-                val dt = abs(cfg.cursorB - cfg.cursorA) * cfg.windowSec
-                val invDt = if (dt > 1e-12) formatEngineering(1.0 / dt, "Hz") else "--"
-                Text("\u0394T ${formatEngineering(dt, "s")} ($invDt)", color = LabColors.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)).background(Color(0xFF30363D)).padding(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("CH" + (activeIdx + 1), color = LabColors.scopeTraces[activeIdx], fontSize = 10.sp, fontWeight = FontWeight.Black)
+            listOf("VPP" to pp, "RMS" to rms, "FREQ" to freq, "PERIOD" to period, "DUTY" to duty).forEach { pair ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(pair.first, color = Color(0xFF929DA5), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(pair.second, color = Color(0xFFE1E7EA), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
