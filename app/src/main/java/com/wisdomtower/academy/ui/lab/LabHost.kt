@@ -55,6 +55,11 @@ import kotlinx.coroutines.launch
 private const val LAB_EDIT_LOCKED_MESSAGE =
     "Enroll in any ECE package (Year 1-5) to build and edit circuits."
 
+/** True while the Lab needs the whole screen, so the app header hides. */
+object LabChrome {
+    var fullScreen by mutableStateOf(false)
+}
+
 /**
  * The Virtual Lab as one screen: the board stays on screen and the library and
  * manuals slide up over it as drawers. Only the bench scope is full screen.
@@ -80,10 +85,10 @@ fun LabHost(
     var docKind by rememberSaveable { mutableStateOf<String?>(null) }
     var docKey by rememberSaveable { mutableStateOf<String?>(null) }
     var purchaseScope by remember { mutableStateOf<String?>(null) }
-    var showGames by rememberSaveable { mutableStateOf(false) }
 
     val isBenchScope = page == "bench_scope"
     LaunchedEffect(isBenchScope) {
+        LabChrome.fullScreen = isBenchScope
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         if (isBenchScope) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -98,6 +103,7 @@ fun LabHost(
 
     DisposableEffect(activity) {
         onDispose {
+            LabChrome.fullScreen = false
             vm.pause()
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             WindowCompat.getInsetsController(activity.window, activity.window.decorView)
@@ -194,19 +200,6 @@ fun LabHost(
                 onOpenExampleDoc = { example -> openDoc("example", example.id) },
                 modifier = Modifier.fillMaxSize()
             )
-        }
-
-        if (!isBenchScope && !showGames) {
-            androidx.compose.material3.FilledTonalButton(
-                onClick = {
-                    vm.pause()
-                    showGames = true
-                },
-                modifier = Modifier.align(Alignment.CenterEnd)
-            ) { Text("Games") }
-        }
-        if (showGames) {
-            com.wisdomtower.academy.ui.labgames.LabGamesScreen(onBack = { showGames = false })
         }
 
         val drawerOpen = page == "home" || page == "doc"

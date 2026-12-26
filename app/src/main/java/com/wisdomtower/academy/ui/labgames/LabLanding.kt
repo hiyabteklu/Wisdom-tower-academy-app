@@ -5,6 +5,7 @@ import android.provider.Settings
 import android.view.MotionEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.wisdomtower.academy.ui.lab.LabColors
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -43,7 +45,7 @@ fun LabLanding(onOpenWorkspace: () -> Unit, onOpenGames: () -> Unit) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Lab", color = LabColors.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp)
@@ -59,7 +61,8 @@ fun LabLanding(onOpenWorkspace: () -> Unit, onOpenGames: () -> Unit) {
 
 @Composable
 private fun LabCard(title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier, preview: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SCREEN).padding(12.dp)) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SCREEN)
+        .border(1.dp, WisdomGlassBorder, RoundedCornerShape(24.dp)).padding(12.dp)) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             preview()
             // Sits above the preview so a tap anywhere opens the card.

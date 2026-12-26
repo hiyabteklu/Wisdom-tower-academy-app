@@ -1,6 +1,15 @@
 package com.wisdomtower.academy.ui.lab3
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -130,21 +139,6 @@ fun Lab3Screen(
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Lab3TopBar(
-                name = circuit.name,
-                status = "t = ${formatEngineering(sim.simTimeSec, "s")} · ${Lab2SpeedPresets.format(sim.simTimePerRealSec)}",
-                isError = false,
-                canUndo = canUndo,
-                onBack = {
-                    controller.pause()
-                    onExit()
-                },
-                onUndo = { editor.undo() },
-                onMenu = { showMenu = true },
-                onScope = if (sim.scopeState.visible) null else {
-                    { controller.mutateScope { setScopeVisible(true) } }
-                }
-            )
             Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
                 Lab3Board(
                     circuit = circuit,
@@ -210,6 +204,27 @@ fun Lab3Screen(
                         showLibrary = true
                     }
                 )
+                Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                    Lab3RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Exit lab") {
+                        controller.pause()
+                        onExit()
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!sim.scopeState.visible) {
+                        FilledTonalButton(onClick = { controller.mutateScope { setScopeVisible(true) } }) {
+                            Text("Scope")
+                        }
+                    }
+                    if (canUndo) {
+                        Lab3RoundButton(Icons.AutoMirrored.Filled.Undo, "Undo") { editor.undo() }
+                    }
+                    Lab3RoundButton(Icons.Default.MoreVert, "Menu") { showMenu = true }
+                }
                 sim.snapshot.error?.let { Lab3ErrorCard(it, Modifier.align(Alignment.TopCenter)) }
             }
         }

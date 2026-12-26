@@ -40,7 +40,6 @@ data class Lab3Marks(
 private fun BoardViewport.at(gx: Float, gy: Float) = Offset(gridToScreenX(gx), gridToScreenY(gy))
 
 fun DrawScope.lab3DrawGrid(viewport: BoardViewport) {
-    drawRect(Lab2Colors.boardBase)
     val dotR = (viewport.cellPx * 0.068f).coerceIn(1.3f, 3f)
     for (gy in floor(viewport.screenToGridY(0f)).toInt()..ceil(viewport.screenToGridY(size.height)).toInt()) {
         for (gx in floor(viewport.screenToGridX(0f)).toInt()..ceil(viewport.screenToGridX(size.width)).toInt()) {

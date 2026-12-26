@@ -2198,7 +2198,7 @@ fun MainScreen(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                if (selectedIndex != 2) {
+                if (!(selectedIndex == 2 && com.wisdomtower.academy.ui.lab.LabChrome.fullScreen)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2215,7 +2215,7 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        if (activeStudyUrl != null) {
+                        if (activeStudyUrl != null && selectedIndex != 2) {
                             IconButton(
                                 onClick = {
                                     performWisdomHaptic(view, WisdomHaptic.Tick)
@@ -2272,7 +2272,7 @@ fun MainScreen(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Crossfade(
-                                targetState = activeStudyUrl != null,
+                                targetState = activeStudyUrl != null && selectedIndex != 2,
                                 animationSpec = tween(WisdomMotion.QuickMs, easing = WisdomMotion.MoveFadeEasing),
                                 label = "topBarTitle"
                             ) { inStudy ->
