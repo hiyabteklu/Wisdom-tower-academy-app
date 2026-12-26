@@ -4,7 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -15,16 +17,14 @@ import com.wisdomtower.academy.data.lab.NodeBuilder
 import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.view.BoardViewport
-import com.wisdomtower.academy.ui.lab2.Lab2Colors
 
 /** A probe tip being dragged; [position] is relative to the board box. */
 data class Lab3TipDrag(val channel: Int, val position: Offset)
 
-private val CoaxColor = Color(0xFF15181C)
-private val CoaxEdge = Color(0xFF8A929A)
+private val Coax = Color(0xFF6E767E)
 private val RedLead = Color(0xFFE53935)
 
-/** Coax from each instrument jack, split into a red and a black lead. Takes no touches. */
+/** A thin lead plugged into each used socket, ending in a signal tip and a ground lead. Takes no touches. */
 @Composable
 fun Lab3Cables(
     circuit: LabCircuit,
@@ -39,24 +39,27 @@ fun Lab3Cables(
         if (cameraTick < 0) return@Canvas
         val ground = circuit.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }
             ?.let { lab3PinOffset(circuit, viewport, PinRef(it.id, 0)) }
-        fun screen(cell: Offset) = Offset(viewport.gridToScreenX(cell.x), viewport.gridToScreenY(cell.y))
-        val width = BENCH_WIDTH_DP / BENCH_CELL_DP
+        // Screen pixels for one panel unit at the current zoom.
+        val unit = viewport.cellPx / BENCH_CELL_DP / 2f
+
+        /** Screen position of a socket given in panel units on an instrument. */
+        fun socket(instrument: Offset, x: Int, y: Int) = Offset(
+            viewport.gridToScreenX(instrument.x + x / 2f / BENCH_CELL_DP),
+            viewport.gridToScreenY(instrument.y + (BENCH_HANDLE_DP + y / 2f) / BENCH_CELL_DP)
+        )
 
         if (scopeShown) {
-            val bottom = (BENCH_SCOPE_HEIGHT_DP + BENCH_HANDLE_DP) / BENCH_CELL_DP
             for ((channel, ref) in probes) {
                 val tip = if (drag != null && drag.channel == channel) drag.position
                 else lab3PinOffset(circuit, viewport, ref) ?: continue
-                val jack = screen(bench.scope + Offset(width * (channel + 1) / 5f, bottom))
-                lead(jack, tip, ground, Lab2Colors.traceColors[channel])
+                lead(socket(bench.scope, SCOPE_JACK_X[channel], SCOPE_JACK_Y), tip, ground, unit, Lab3TraceColors[channel])
             }
         }
 
         val source = lab3Source(circuit) ?: return@Canvas
         val pin: PinRef? = lab3ProbePin(circuit, source.id)
         val tip = pin?.let { lab3PinOffset(circuit, viewport, it) } ?: return@Canvas
-        val bottom = (bench.generatorHeightDp + BENCH_HANDLE_DP) / BENCH_CELL_DP
-        lead(screen(bench.generator + Offset(width / 2f, bottom)), tip, ground, BenchGold)
+        lead(socket(bench.generator, GEN_OUT_X, GEN_OUT_Y), tip, ground, unit, BenchGold)
     }
 }
 
@@ -69,18 +72,30 @@ private fun DrawScope.curve(from: Offset, to: Offset, color: Color, width: Float
     drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round))
 }
 
-private fun DrawScope.lead(jack: Offset, tip: Offset, ground: Offset?, band: Color) {
-    val split = jack + (tip - jack) * 0.65f
-    curve(jack, split, CoaxEdge, 7.dp.toPx())
-    curve(jack, split, CoaxColor, 5.dp.toPx())
-    curve(split, tip, RedLead, 3.dp.toPx())
+/** BNC plug seated on the socket at [at]; returns where the cable leaves it. */
+private fun DrawScope.plug(at: Offset, unit: Float, band: Color): Offset {
+    fun piece(top: Float, width: Float, height: Float, color: Color) = drawRoundRect(
+        color,
+        topLeft = Offset(at.x - width * unit / 2f, at.y + top * unit),
+        size = Size(width * unit, height * unit),
+        cornerRadius = CornerRadius(5f * unit)
+    )
+    drawCircle(Color(0xFF787D84), 23f * unit, at)
+    drawCircle(Color(0xFFD5D8DD), 18f * unit, at)
+    piece(0f, 30f, 30f, Color(0xFFAEB3BA))
+    piece(24f, 34f, 8f, band)
+    piece(30f, 26f, 24f, Color(0xFF22262B))
+    return Offset(at.x, at.y + 52f * unit)
+}
+
+private fun DrawScope.lead(socket: Offset, tip: Offset, ground: Offset?, unit: Float, band: Color) {
+    val start = plug(socket, unit, band)
+    val split = start + (tip - start) * 0.75f
+    curve(start, split, Coax, 1.8.dp.toPx())
+    curve(split, tip, RedLead, 1.3.dp.toPx())
     if (ground != null) {
-        curve(split, ground, CoaxEdge, 4.dp.toPx())
-        curve(split, ground, CoaxColor, 2.5.dp.toPx())
-        drawCircle(CoaxEdge, 6.dp.toPx(), ground)
-        drawCircle(CoaxColor, 4.5.dp.toPx(), ground)
+        curve(split, ground, Coax, 1.dp.toPx())
+        drawCircle(Coax, 2.5.dp.toPx(), ground)
     }
-    drawCircle(band, 5.dp.toPx(), jack)
-    drawCircle(band, 5.dp.toPx(), split)
-    drawCircle(RedLead, 6.dp.toPx(), tip)
+    drawCircle(RedLead, 3.dp.toPx(), tip)
 }

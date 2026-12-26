@@ -185,7 +185,7 @@ fun DrawScope.lab3DrawMarks(circuit: LabCircuit, viewport: BoardViewport, marks:
     if (marks.showProbeMarks) {
         for ((channel, ref) in marks.probes) {
             val pos = lab3PinOffset(circuit, viewport, ref) ?: continue
-            drawCircle(Lab2Colors.traceColors[channel], 8f * density, pos, style = Stroke(3f * density))
+            drawCircle(Lab3TraceColors[channel], 8f * density, pos, style = Stroke(3f * density))
         }
     }
 }

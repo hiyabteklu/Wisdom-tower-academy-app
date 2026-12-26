@@ -38,8 +38,8 @@ import kotlin.math.roundToInt
 
 /** Instrument design sizes in dp. One grid cell equals [BENCH_CELL_DP] of instrument. */
 const val BENCH_CELL_DP = 24f
-const val BENCH_WIDTH_DP = 480f
-const val BENCH_SCOPE_HEIGHT_DP = 360f
+const val BENCH_WIDTH_DP = SCOPE_FACE_WIDTH / 2f
+const val BENCH_SCOPE_HEIGHT_DP = SCOPE_FACE_HEIGHT / 2f
 const val BENCH_HANDLE_DP = 22f
 
 fun lab3Source(circuit: LabCircuit) = circuit.parts.firstOrNull { part ->
@@ -50,24 +50,32 @@ fun lab3Source(circuit: LabCircuit) = circuit.parts.firstOrNull { part ->
 class Lab3BenchLayout {
     var scope by mutableStateOf(Offset.Zero)
     var generator by mutableStateOf(Offset.Zero)
-    var generatorHeightDp by mutableFloatStateOf(280f)
+    var generatorHeightDp by mutableFloatStateOf(320f)
     private var placedFor: String? = null
 
     fun reset() {
         placedFor = null
     }
 
-    /** Puts the instruments side by side above the circuit, once per circuit. */
+    /**
+     * Puts the instruments above the circuit, once per circuit. The generator sits lower and
+     * to the right so it never covers the scope sockets and both stay large on a phone.
+     */
     fun placeIfNeeded(target: GridBounds, circuit: LabCircuit) {
         if (placedFor == circuit.name) return
         placedFor = circuit.name
         val width = BENCH_WIDTH_DP / BENCH_CELL_DP
-        val height = (BENCH_SCOPE_HEIGHT_DP + BENCH_HANDLE_DP) / BENCH_CELL_DP
-        val total = if (lab3Source(circuit) != null) width * 2 + 1f else width
+        val scopeHeight = (BENCH_SCOPE_HEIGHT_DP + BENCH_HANDLE_DP) / BENCH_CELL_DP
+        val hasSource = lab3Source(circuit) != null
+        val shift = width * 0.55f
+        val total = if (hasSource) width + shift else width
+        val height = if (hasSource) {
+            scopeHeight + 1f + (generatorHeightDp + BENCH_HANDLE_DP) / BENCH_CELL_DP
+        } else scopeHeight
         val left = target.centerX - total / 2f
         val top = target.minY - height - 3f
         scope = Offset(left, top)
-        generator = Offset(left + width + 1f, top)
+        generator = Offset(left + shift, top + scopeHeight + 1f)
     }
 
     fun bounds(scopeShown: Boolean, hasSource: Boolean): GridBounds? {

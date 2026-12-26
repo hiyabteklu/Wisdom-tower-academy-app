@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -181,9 +180,7 @@ fun Lab3Screen(
                             state = sim.scopeState,
                             tick = sim.renderTick,
                             onUserScaled = onUserScaled,
-                            onGraphBounds = {},
-                            onSettings = { showScopeSheet = true },
-                            modifier = Modifier.fillMaxWidth().requiredHeight(BENCH_SCOPE_HEIGHT_DP.dp)
+                            onSettings = { showScopeSheet = true }
                         )
                     }
                 }
@@ -196,7 +193,7 @@ fun Lab3Screen(
                         onMoveEnd = ::benchMoved,
                         onHeightDp = { bench.generatorHeightDp = it }
                     ) {
-                        Lab3Generator(vm, Modifier.fillMaxWidth())
+                        Lab3Generator(vm)
                     }
                 }
                 Lab3Cables(circuit, viewport, cameraTick, probes, editor.tipDrag, bench, sim.scopeState.visible)

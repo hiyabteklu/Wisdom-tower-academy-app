@@ -18,7 +18,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -30,6 +32,8 @@ import com.wisdomtower.academy.ui.lab2.Lab2Colors
 import com.wisdomtower.academy.ui.lab2.Lab2ScopeState
 import com.wisdomtower.academy.ui.lab2.Lab2SimController
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 
 /** The scope screen: traces, pinch to zoom, one-finger crosshair. */
@@ -39,6 +43,7 @@ fun Lab3Graph(
     controller: Lab2SimController,
     state: Lab2ScopeState,
     tick: Long,
+    panDiv: Float,
     onUserScaled: () -> Unit,
     modifier: Modifier
 ) {
@@ -46,7 +51,7 @@ fun Lab3Graph(
     val connected = state.channels.filter { it.isConnected }
     val voltDiv = (connected.firstOrNull { it.index == state.activeChannel } ?: connected.firstOrNull())?.voltDiv ?: 2.0
 
-    Box(modifier.background(Lab2Colors.scopeScreenBg)) {
+    Box(modifier.background(Color(0xFF07141C))) {
         Canvas(
             Modifier.fillMaxSize().pointerInput(controller) {
                 awaitEachGesture {
@@ -99,14 +104,28 @@ fun Lab3Graph(
             }
         ) {
             if (tick < 0L) return@Canvas
-            for (i in 0..10) {
-                val x = size.width * i / 10f
-                drawLine(Lab2Colors.scopeGrid, Offset(x, 0f), Offset(x, size.height))
+            val engine = controller.core.scopeEngine
+            val config = controller.core.toEngineConfig(state)
+            val window = config.windowSec
+            val columns = (size.width / 2f).toInt().coerceIn(50, 800)
+            val newest = engine.computeWindowStart(config)
+            val shifted = max(0.0, (newest ?: 0.0) - panDiv * config.timeDivSec)
+            // Whole bins only, so the trace slides without shimmering.
+            val bin = window / columns
+            val start = floor(shifted / bin) * bin
+
+            // The graticule travels with the signal: each vertical line is a fixed moment.
+            val dots = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))
+            var line = ceil(start / config.timeDivSec) * config.timeDivSec
+            while (line <= start + window) {
+                val x = ((line - start) / window).toFloat() * size.width
+                drawLine(Lab2Colors.scopeGrid, Offset(x, 0f), Offset(x, size.height), pathEffect = dots)
+                line += config.timeDivSec
             }
             for (i in 0..8) {
                 val y = size.height * i / 8f
-                val color = if (i == 4) Lab2Colors.scopeAxis else Lab2Colors.scopeGrid
-                drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = if (i == 4) 2f else 1f)
+                if (i == 4) drawLine(Lab2Colors.scopeAxis, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
+                else drawLine(Lab2Colors.scopeGrid, Offset(0f, y), Offset(size.width, y), pathEffect = dots)
             }
             if (state.showCrosshair) {
                 for (frac in listOf(state.crosshairA, state.crosshairB)) {
@@ -114,12 +133,8 @@ fun Lab3Graph(
                     drawLine(Lab2Colors.scopeTrigger, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.5.dp.toPx())
                 }
             }
+            if (newest == null) return@Canvas
 
-            val engine = controller.core.scopeEngine
-            val config = controller.core.toEngineConfig(state)
-            val start = engine.computeWindowStart(config) ?: return@Canvas
-            val window = config.windowSec
-            val columns = (size.width / 2f).toInt().coerceIn(50, 800)
             val low = FloatArray(columns)
             val high = FloatArray(columns)
             val has = BooleanArray(columns)
@@ -139,15 +154,16 @@ fun Lab3Graph(
                     path.lineTo(x, yOf(high[c]))
                     last = c
                 }
-                val color = Lab2Colors.traceColors[ch.index]
-                drawPath(path, color, style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round))
+                val color = Lab3TraceColors[ch.index]
+                drawPath(path, color.copy(alpha = 0.25f), style = Stroke(width = 4.dp.toPx(), join = StrokeJoin.Round))
+                drawPath(path, color, style = Stroke(width = 1.6.dp.toPx(), join = StrokeJoin.Round))
 
                 val buffer = engine.buffers[ch.index]
                 if (buffer.size > 0 && ch.coupling.name == "DC") {
                     val frac = ((buffer.latestTime() - start) / window).toFloat()
                     if (frac in 0f..1f) {
                         val v = buffer.valueAt(buffer.size - 1).toFloat()
-                        drawCircle(color, 4.dp.toPx(), Offset(frac * size.width, yOf(if (ch.inverted) -v else v)))
+                        drawCircle(color, 3.dp.toPx(), Offset(frac * size.width, yOf(if (ch.inverted) -v else v)))
                     }
                 }
             }
@@ -161,33 +177,53 @@ fun Lab3Graph(
                 modifier = Modifier.align(Alignment.Center)
             )
         }
-        Row(Modifier.align(Alignment.TopStart), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        val small = 10.sp
+        Text(
+            if (state.running) "WISDOM  Trig'd" else "WISDOM  Stop",
+            color = if (state.running) Color(0xFFB8F27C) else Color(0xFFFF9A8F),
+            fontSize = small,
+            modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
+        )
+        Text(
+            "M ${formatEngineering(state.timeDivSec, "s")}",
+            color = Color(0xFFD5E4EA),
+            fontSize = small,
+            modifier = Modifier.align(Alignment.TopCenter).padding(4.dp)
+        )
+        val engine = controller.core.scopeEngine
+        Text(
+            if (tick < 0L) "" else "t ${formatEngineering(engine.latestTime(), "s")}",
+            color = Color(0xFFD5E4EA),
+            fontSize = small,
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+        )
+        val top = formatEngineering(voltDiv * 4, "V")
+        Text(top, color = Lab2Colors.scopeMuted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 3.dp, bottom = 70.dp))
+        Text("-$top", color = Lab2Colors.scopeMuted, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 3.dp, top = 70.dp))
+        Row(Modifier.align(Alignment.BottomStart)) {
             connected.forEach { ch ->
                 Text(
-                    "CH${ch.index + 1}",
-                    color = Lab2Colors.traceColors[ch.index],
-                    fontSize = 12.sp,
+                    "CH${ch.index + 1} ${formatEngineering(ch.voltDiv, "V")}",
+                    color = Lab3TraceColors[ch.index],
+                    fontSize = small,
                     fontWeight = if (ch.index == state.activeChannel) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier
                         .combinedClickable(
                             onClick = { controller.mutateScope { selectChannel(ch.index) } },
                             onLongClick = { controller.mutateScope { disconnectProbeTip(ch.index) } }
                         )
-                        .padding(horizontal = 12.dp, vertical = 16.dp)
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
                 )
             }
         }
-        val top = formatEngineering(voltDiv * 4, "V")
-        Text(top, color = Lab2Colors.scopeMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.TopEnd).padding(3.dp))
-        Text("0 V", color = Lab2Colors.scopeMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterEnd).padding(3.dp))
-        Text("-$top", color = Lab2Colors.scopeMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp))
         val gap = abs(state.crosshairB - state.crosshairA) * state.windowSec
-        Text(
-            formatEngineering(state.windowSec, "s") +
-                if (state.showCrosshair) "   Δt ${formatEngineering(gap, "s")}" else "",
-            color = Lab2Colors.scopeMuted,
-            fontSize = 10.sp,
-            modifier = Modifier.align(Alignment.BottomStart).padding(3.dp)
-        )
+        if (state.showCrosshair) {
+            Text(
+                "Δt ${formatEngineering(gap, "s")}",
+                color = Lab2Colors.scopeMuted,
+                fontSize = small,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+            )
+        }
     }
 }

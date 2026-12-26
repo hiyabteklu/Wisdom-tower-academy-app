@@ -52,7 +52,7 @@ fun Lab3ScopeSheet(
         ) {
             for (ch in state.channels.filter { it.isConnected }) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("CH${ch.index + 1}", color = Lab2Colors.traceColors[ch.index], modifier = Modifier.weight(1f))
+                    Text("CH${ch.index + 1}", color = Lab3TraceColors[ch.index], modifier = Modifier.weight(1f))
                     Lab3SheetButton("−") {
                         onUserScaled()
                         controller.mutateScope { stepVoltDiv(ch.index, -1) }
