@@ -20,6 +20,8 @@
     "geometry.venn": {"options": ["id"], "items": {"set": ["label"], "both": ["label"]}},
     "circuit.loop": {"options": ["id"], "items": {"source": ["label"], "comp": ["type","label","group"]}},
     "computing.array": {"options": ["id"], "items": {"cell": ["value"]}},
-    "language.sentence": {"options": ["id"], "items": {"word": ["text","role"]}}
+    "language.sentence": {"options": ["id"], "items": {"word": ["text","role"]}},
+    "optics.lens": {"options": ["id","f","u","h"], "items": {}},
+    "thermo.pv": {"options": ["id","close"], "items": {"state": ["v","p","to","label"]}}
   }
 }

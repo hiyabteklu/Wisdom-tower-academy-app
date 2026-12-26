@@ -13,7 +13,7 @@ assert.strictEqual(Object.keys(good.scenes).length, types);
 assert.strictEqual((good.script.match(/kitstep:/g) || []).length, types);
 assert.deepStrictEqual(compile(src + "#@fig geometry.venn\n#@+ set\nSpoken.\n#@fig bad.type").errors.map((e) => e.line - src.split("\n").length), [0, 3]);
 
-for (const bad of ["#@fig graph.nothing", "#@fig geometry.triangle a=1 b=1 c=9", "#@step f13 label a", "#@step f7 flow demand", "#@step f0 focus nowhere"]) {
+for (const bad of ["#@fig graph.nothing", "#@fig geometry.triangle a=1 b=1 c=9", "#@step f13 label a", "#@step f7 spin demand", "#@step f0 focus nowhere"]) {
   const found = compile(src + bad).errors;
   assert.strictEqual(found.length, 1, bad);
   assert.strictEqual(found[0].line, src.split("\n").length, bad);

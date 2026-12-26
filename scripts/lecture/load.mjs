@@ -10,8 +10,10 @@ for (const f of ["lecture-kits.js", "lecture-kits-more.js", ...folder.map((f) =>
   vm.runInContext(readFileSync(new URL(f, notes), "utf8"), box, { filename: f });
 
 export function compile(src) {
-  let script = src, from = src.split("\n").map((_, i) => i + 1);
-  const scenes = {}, errors = [];
+  // label, value, move and flow steps are checked as "show" steps, which keeps one line per line
+  const actions = box.wtActions.compile(src);
+  let script = actions.check, from = src.split("\n").map((_, i) => i + 1);
+  const scenes = {}, errors = [...actions.errors];
   for (const kit of [box.wtKitBase, box.wtKitsMore, box.wtKits]) {
     const out = kit.compile(script), input = script.split("\n"), next = [];
     const bad = new Set(out.errors.map((e) => e.line)), made = out.script.split("\n");
@@ -28,7 +30,7 @@ export function compile(src) {
     Object.assign(scenes, out.scenes);
   }
   // one clear message for a step action the player does not have
-  src.split("\n").forEach((l, i) => {
+  actions.check.split("\n").forEach((l, i) => {
     const m = l.trim().match(/^#@step\s+\S+\s+(\S+)/);
     if (!m || /^(show|hide|focus|reset)$/.test(m[1])) return;
     for (let k = errors.length - 1; k >= 0; k--) if (errors[k].line === i + 1) errors.splice(k, 1);
