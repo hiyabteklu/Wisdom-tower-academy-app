@@ -10,12 +10,15 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Speaks with the downloaded voice. One thread prepares sentences while another plays them. */
+/** Speaks with the downloaded voice. Lines prepared earlier are played from the phone's storage. */
 object NaturalVoice {
     private class Chunk(val pcm: ShortArray, val rate: Int)
 
@@ -55,11 +58,60 @@ object NaturalVoice {
         }
     }
 
+    /** Makes one line and saves it: sample rate, then 16-bit samples. Blocks, so call it from a worker thread. */
+    fun render(context: Context, text: String, out: File): Boolean {
+        val c = context.applicationContext
+        return try {
+            synth.submit(Callable {
+                if (!proven) VoiceStore.setRisky(c, true)
+                try {
+                    val engine = load(c)
+                    var chunks = pieces(text).map { make(c, engine, it, 1f) }
+                    var rate = chunks.first().rate
+                    // half the samples of a 44 kHz voice is enough for speech and halves the storage
+                    if (rate >= 44100) {
+                        chunks = chunks.map { chunk ->
+                            Chunk(ShortArray(chunk.pcm.size / 2) { ((chunk.pcm[2 * it] + chunk.pcm[2 * it + 1]) / 2).toShort() }, rate / 2)
+                        }
+                        rate /= 2
+                    }
+                    val bytes = ByteBuffer.allocate(4 + chunks.sumOf { it.pcm.size } * 2).order(ByteOrder.LITTLE_ENDIAN)
+                    bytes.putInt(rate)
+                    chunks.forEach { chunk -> chunk.pcm.forEach { bytes.putShort(it) } }
+                    out.parentFile?.mkdirs()
+                    val part = File(out.path + ".part")
+                    part.writeBytes(bytes.array())
+                    part.renameTo(out)
+                } finally {
+                    VoiceStore.setRisky(c, false)
+                }
+            }).get()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun read(file: File): Chunk {
+        val bytes = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+        val rate = bytes.int
+        val samples = bytes.asShortBuffer()
+        return Chunk(ShortArray(samples.remaining()).also { samples.get(it) }, rate)
+    }
+
     /** onDone is called from a background thread, and never for a line that was stopped. */
     fun speak(context: Context, text: String, speed: Float, onDone: (Boolean) -> Unit) {
         val mine = token.incrementAndGet()
         val c = context.applicationContext
         val queue = LinkedBlockingQueue<Chunk>()
+        val saved = VoiceStore.selected?.let { LectureAudio.file(c, it, text) }
+        if (saved != null && saved.isFile) {
+            player.execute {
+                queue.put(runCatching { read(saved) }.getOrElse { saved.delete(); failed })
+                queue.put(end)
+                play(mine, queue, speed, onDone)
+            }
+            return
+        }
         synth.execute {
             try {
                 if (token.get() != mine) return@execute
@@ -84,7 +136,7 @@ object NaturalVoice {
                 queue.put(failed)
             }
         }
-        player.execute { play(mine, queue, onDone) }
+        player.execute { play(mine, queue, 1f, onDone) }
     }
 
     /** Audio for one piece of text, taken from what was prepared earlier when possible. */
@@ -126,10 +178,7 @@ object NaturalVoice {
     private fun upcoming(c: Context, text: String): List<String> {
         val saved = File(c.filesDir, "lectures").listFiles().orEmpty().sortedByDescending { it.lastModified() }
         for (file in saved) {
-            val lines = file.readLines().map { it.trim() }.filter {
-                it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("@show") &&
-                    !it.startsWith("@draw") && !it.startsWith("@ask")
-            }
+            val lines = LectureAudio.lines(file.readText())
             val i = lines.indexOf(text)
             if (i >= 0) return lines.subList(i + 1, minOf(lines.size, i + 7))
         }
@@ -141,6 +190,7 @@ object NaturalVoice {
         tts?.let { if (loadedId == id) return it }
         tts?.release()
         tts = null
+        ready.clear()
         if (!libsLoaded) {
             val engine = VoiceStore.engineDir(c)
             System.load(File(engine, "libonnxruntime.so").absolutePath)
@@ -198,12 +248,12 @@ object NaturalVoice {
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build()
             )
-            .setBufferSizeInBytes(maxOf(min, 8192))
+            .setBufferSizeInBytes(maxOf(min * 2, 16384))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
     }
 
-    private fun play(mine: Int, queue: LinkedBlockingQueue<Chunk>, onDone: (Boolean) -> Unit) {
+    private fun play(mine: Int, queue: LinkedBlockingQueue<Chunk>, speed: Float, onDone: (Boolean) -> Unit) {
         var track: AudioTrack? = null
         var frames = 0
         var waited = 0
@@ -223,6 +273,7 @@ object NaturalVoice {
                 }
                 val t = track ?: newTrack(chunk.rate).also {
                     track = it
+                    if (speed != 1f) runCatching { it.playbackParams = it.playbackParams.setSpeed(speed) }
                     it.play()
                 }
                 var offset = 0
@@ -236,7 +287,7 @@ object NaturalVoice {
             val t = track
             if (ok && t != null) {
                 t.stop() // stream mode: what is already written still plays
-                var left = frames * 1000L / t.sampleRate + 1000L
+                var left = (frames * 1000L / t.sampleRate / speed).toLong() + 1000L
                 while (token.get() == mine && t.playbackHeadPosition < frames && left > 0) {
                     Thread.sleep(30)
                     left -= 30

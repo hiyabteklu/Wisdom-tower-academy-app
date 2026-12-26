@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Lecture voice: keep preparing the audio in the background -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Planner reminders (native Study Planner): rebuilt after a restart -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Exact class-schedule / academic-calendar reminders. User-granted special permission (NOT USE_EXACT_ALARM):
@@ -50,6 +54,11 @@
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.MyApplication" />
+
+        <service
+            android:name=".ui.study.voice.PrepareAudioService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- Native Study Planner reminders: alarm receiver and the receiver that rebuilds the alarms -->
         <receiver

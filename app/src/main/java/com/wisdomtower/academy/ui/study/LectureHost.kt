@@ -1,7 +1,10 @@
 package com.wisdomtower.academy.ui.study
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -9,12 +12,33 @@ import android.speech.tts.UtteranceProgressListener
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.core.content.ContextCompat
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
+import com.wisdomtower.academy.ui.study.voice.LectureAudio
 import com.wisdomtower.academy.ui.study.voice.NaturalVoice
 import com.wisdomtower.academy.ui.study.voice.VoiceDialog
 import com.wisdomtower.academy.ui.study.voice.VoiceSheet
@@ -213,15 +237,67 @@ private suspend fun fetchLecture(context: Context, id: String): String? = withCo
     }
 }
 
+/** The floating "Prepare voice" button with its progress. */
+@Composable
+private fun PrepareVoiceChip(resourceId: String, script: String) {
+    val context = LocalContext.current
+    val lines = remember(script) { LectureAudio.lines(script) }
+    val running = LectureAudio.runningId
+    val saved by produceState(0, lines, running, LectureAudio.done, VoiceSheet.open) {
+        value = withContext(Dispatchers.IO) {
+            VoiceStore.init(context.applicationContext)
+            val voice = VoiceStore.selected ?: return@withContext 0
+            lines.count { LectureAudio.file(context, voice, it).isFile }
+        }
+    }
+    // the service starts even if notifications are refused; the button still shows the progress
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        LectureAudio.start(context, resourceId)
+    }
+    val label = when {
+        running == resourceId -> "Preparing ${LectureAudio.done}/${LectureAudio.total} · Stop"
+        running != null -> "Preparing another lesson…"
+        lines.isNotEmpty() && saved == lines.size -> "Voice ready ✓"
+        else -> "Prepare voice $saved/${lines.size}"
+    }
+    Popup(alignment = Alignment.TopEnd, offset = IntOffset(-24, 24)) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xEE1B1F27),
+            modifier = Modifier.clickable {
+                when {
+                    running == resourceId -> LectureAudio.cancel(context)
+                    running != null -> Unit
+                    !VoiceStore.selectedReady(context) -> {
+                        Toast.makeText(context, "Download and choose a voice first", Toast.LENGTH_LONG).show()
+                        VoiceSheet.phoneSettings = {}
+                        VoiceSheet.open = true
+                    }
+                    saved == lines.size -> Toast.makeText(context, "Press Play lecture", Toast.LENGTH_SHORT).show()
+                    Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else -> LectureAudio.start(context, resourceId)
+                }
+            }
+        ) {
+            Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+        }
+    }
+}
+
 /** Adds the lecture button to the open note, only when a lesson exists for it. */
 @Composable
 fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean) {
     val context = LocalContext.current
+    var lesson by remember(resourceId) { mutableStateOf<String?>(null) }
+    lesson?.let { PrepareVoiceChip(resourceId, it) }
     if (VoiceSheet.open) VoiceDialog()
     DisposableEffect(Unit) { onDispose { VoiceSheet.open = false } }
     LaunchedEffect(resourceId, pageReady) {
         if (!pageReady) return@LaunchedEffect
         val script = fetchLecture(context, resourceId) ?: return@LaunchedEffect
+        lesson = script
         val js = withContext(Dispatchers.IO) {
             context.assets.open("notes/lecture.js").bufferedReader().use { it.readText() }
         }
