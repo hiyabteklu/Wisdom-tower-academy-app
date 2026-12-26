@@ -1,0 +1,13 @@
+#@section optics.lens
+#@fig optics.lens id=o1 f=10 u=30 h=8
+Look at this lens.
+#@step o1 focus image
+This is the image.
+#@section thermo.pv
+#@fig thermo.pv id=p1
+#@+ state label=A v=1 p=4 to=isothermal
+#@+ state label=B v=4 p=1
+#@+ state label=C v=1 p=1
+Look at this cycle.
+#@step p1 focus path1
+This path is at constant temperature.
