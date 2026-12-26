@@ -380,6 +380,8 @@ fun NotesReaderScreen(
         )
     }
 
+    LectureHost(resourceId, webRef, pageReady)
+
     // imePadding: the tutor composer is at the end of the note page; the keyboard must not cover it.
     Box(modifier = modifier.fillMaxSize().imePadding()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
@@ -510,6 +512,7 @@ private fun NoteWebView(body: String, startFrac: Float, chatJson: String, bridge
                     settings.blockNetworkLoads = true
                     settings.domStorageEnabled = false
                     addJavascriptInterface(bridge, "WTBridge")
+                    attachLectureVoice(this)
                     webViewClient = object : WebViewClient() {
                         // BG-LOADING: hide the page until the glass script has run, the native backdrop shows meanwhile
                         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
@@ -532,6 +535,7 @@ private fun NoteWebView(body: String, startFrac: Float, chatJson: String, bridge
             },
             onRelease = {
                 it.removeJavascriptInterface("WTBridge")
+                releaseLectureVoice(it)
                 if (webRef[0] === it) webRef[0] = null
                 it.destroy()
             }

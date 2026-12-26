@@ -1,0 +1,188 @@
+package com.wisdomtower.academy.ui.study
+
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import com.wisdomtower.academy.BuildConfig
+import com.wisdomtower.academy.data.auth.AuthStateManager
+import java.io.File
+import java.io.IOException
+import java.util.Locale
+import java.util.WeakHashMap
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+/** The phone's own speech engine, offered to the note page as `window.WTVoice`. */
+class LectureVoice(private val web: WebView) {
+    private val main = Handler(Looper.getMainLooper())
+    private var tts: TextToSpeech? = null
+    private var state = 0 // 0 starting, 1 ready, -1 no usable voice
+    private var pending: Triple<String, String, Float>? = null
+
+    @JavascriptInterface
+    fun speak(id: String, text: String, rate: Float) {
+        main.post {
+            when {
+                tts == null -> { pending = Triple(id, text, rate); start() }
+                state == 0 -> pending = Triple(id, text, rate)
+                state < 0 -> done(id, false)
+                else -> say(id, text, rate)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun stop() {
+        main.post { pending = null; tts?.stop() }
+    }
+
+    @JavascriptInterface
+    fun keepAwake(on: Boolean) {
+        main.post { web.keepScreenOn = on }
+    }
+
+    @JavascriptInterface
+    fun openVoiceSettings() {
+        main.post {
+            runCatching {
+                web.context.startActivity(
+                    Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+            // start again next time, so a newly chosen voice is used
+            release()
+        }
+    }
+
+    private fun start() {
+        state = 0
+        tts = TextToSpeech(web.context.applicationContext) { status ->
+            main.post {
+                val engine = tts ?: return@post
+                val ok = status == TextToSpeech.SUCCESS && engine.setLanguage(Locale.US) >= TextToSpeech.LANG_AVAILABLE
+                state = if (ok) 1 else -1
+                if (ok) {
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String) {}
+                        override fun onDone(utteranceId: String) { main.post { done(utteranceId, true) } }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String) { main.post { done(utteranceId, false) } }
+                    })
+                }
+                pending?.let { (id, text, rate) -> if (ok) say(id, text, rate) else done(id, false) }
+                pending = null
+            }
+        }
+    }
+
+    private fun say(id: String, text: String, rate: Float) {
+        val engine = tts ?: return
+        engine.setSpeechRate(rate)
+        if (engine.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) done(id, false)
+    }
+
+    private fun done(id: String, ok: Boolean) {
+        web.evaluateJavascript("window.wtVoiceDone&&window.wtVoiceDone(${JSONObject.quote(id)},$ok);", null)
+    }
+
+    fun release() {
+        pending = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+    }
+}
+
+private val voices = WeakHashMap<WebView, LectureVoice>()
+
+/** Must run before loadUrl, otherwise the page does not see the interface. */
+fun attachLectureVoice(web: WebView) {
+    val voice = LectureVoice(web)
+    voices[web] = voice
+    web.addJavascriptInterface(voice, "WTVoice")
+}
+
+fun releaseLectureVoice(web: WebView) {
+    web.removeJavascriptInterface("WTVoice")
+    voices.remove(web)?.release()
+}
+
+private val lectureHttp = OkHttpClient.Builder()
+    .connectTimeout(6, TimeUnit.SECONDS)
+    .readTimeout(15, TimeUnit.SECONDS)
+    .build()
+
+/** The lesson text of one note, through the checked door `rpc/open_lecture`. Saved copy only when offline. */
+private suspend fun fetchLecture(context: Context, id: String): String? = withContext(Dispatchers.IO) {
+    val saved = File(File(context.filesDir, "lectures").apply { mkdirs() }, "$id.wtl")
+    fun cached() = if (saved.isFile) saved.readText() else null
+    try {
+        AuthStateManager.refreshIfNeeded()
+        val token = AuthStateManager.currentUser.value?.accessToken
+        if (token.isNullOrBlank()) return@withContext null
+        val body = JSONObject().put("p_id", id).put("p_client_version", BuildConfig.VERSION_CODE)
+            .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+        val key = BuildConfig.NEXT_PUBLIC_SUPABASE_ANON_KEY.trim()
+        val request = Request.Builder()
+            .url(BuildConfig.NEXT_PUBLIC_SUPABASE_URL.trim().trimEnd('/') + "/rest/v1/rpc/open_lecture")
+            .addHeader("apikey", key)
+            .addHeader("Authorization", "Bearer $token")
+            .post(body)
+            .build()
+        lectureHttp.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return@withContext null
+            val answer = JSONObject(resp.body?.string().orEmpty())
+            if (answer.optString("status") == "ok") {
+                answer.optString("script").also { saved.writeText(it) }
+            } else {
+                saved.delete()
+                null
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        cached()
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/** Adds the lecture button to the open note, only when a lesson exists for it. */
+@Composable
+fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean) {
+    val context = LocalContext.current
+    LaunchedEffect(resourceId, pageReady) {
+        if (!pageReady) return@LaunchedEffect
+        val script = fetchLecture(context, resourceId) ?: return@LaunchedEffect
+        val js = withContext(Dispatchers.IO) {
+            context.assets.open("notes/lecture.js").bufferedReader().use { it.readText() }
+        }
+        var done = false
+        var tries = 0
+        while (!done && tries++ < 30) {
+            webRef[0]?.evaluateJavascript(
+                "(function(){var n=document.getElementById('note');if(!n||!n.childElementCount)return false;\n" +
+                    js + "\n;window.wtLectureInit(${JSONObject.quote(script)});return true})()"
+            ) { if (it == "true") done = true }
+            delay(500L)
+        }
+    }
+}
