@@ -1,0 +1,27 @@
+#@section circuit.loop
+#@fig circuit.loop id=c1
+#@+ source label=12V
+#@+ comp id=S type=switch
+#@+ comp id=R1 type=resistor group=p
+#@+ comp id=C1 type=capacitor group=p
+#@+ comp id=L1 type=inductor
+#@+ comp id=H1 type=lamp
+Look at this circuit.
+#@step c1 focus R1
+This resistor is in parallel.
+#@section computing.array
+#@fig computing.array id=a1
+#@+ cell value=7
+#@+ cell value=3
+#@+ cell value=9
+Look at this array.
+#@step a1 focus cell2
+This is the second cell.
+#@section language.sentence
+#@fig language.sentence id=s1
+#@+ word text=Abebe role=subject
+#@+ word text=reads role=verb
+#@+ word text=books role=object
+Look at this sentence.
+#@step s1 focus word2
+This is the verb.
