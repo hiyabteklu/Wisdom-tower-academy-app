@@ -5,6 +5,7 @@
  *                     Put it just above the spoken line it belongs to. Extra items: "focus n" (keep card / row n, dim the
  *                     others, for flow, table and versus drawings) and "clear".
  * "#@emoji 🤔"        big, fades away, and adds a short thinking pause after that spoken line.
+ * Quiz questions (@ask) are centred with a circling gold border and the rest dims until an answer or the play button.
  *
  * Items appear one after another. [c] is an optional colour: gold cyan pink green red violet orange white grey.
  *   line|arrow|flow x1 y1 x2 y2 [c]        curve x1 y1 cx cy x2 y2 [c]     path [c] SVG-path-data
@@ -58,8 +59,8 @@
       if (k === "wait") { t += x; return; }
       if (k === "line") out += stroke("M" + x + " " + y + "L" + v[2] + " " + v[3], c, t);
       else if (k === "arrow") {
-        var a = Math.atan2(v[3] - y, v[2] - x), tip = function (s) { return (v[2] - 9 * Math.cos(a + s)).toFixed(1) + " " + (v[3] - 9 * Math.sin(a + s)).toFixed(1); };
-        out += stroke("M" + x + " " + y + "L" + v[2] + " " + v[3] + "M" + tip(0.5) + "L" + v[2] + " " + v[3] + "L" + tip(-0.5), c, t);
+        var a = Math.atan2(v[3] - y, v[2] - x), tipAt = function (s) { return (v[2] - 9 * Math.cos(a + s)).toFixed(1) + " " + (v[3] - 9 * Math.sin(a + s)).toFixed(1); };
+        out += stroke("M" + x + " " + y + "L" + v[2] + " " + v[3] + "M" + tipAt(0.5) + "L" + v[2] + " " + v[3] + "L" + tipAt(-0.5), c, t);
       } else if (k === "flow") out += '<path class="live" d="M' + x + " " + y + "L" + v[2] + " " + v[3] + '" fill="none" stroke="' + c + '" stroke-width="3" stroke-dasharray="8 6"/>';
       else if (k === "curve") out += stroke("M" + x + " " + y + "Q" + v[2] + " " + v[3] + " " + v[4] + " " + v[5], c, t);
       else if (k === "path") { if (!PATH.test(rest)) return; out += stroke(rest, c, t); }
@@ -93,7 +94,7 @@
   }
 
   /* ---- working on what is already on the screen ---- */
-  var lesson = null, scroller = null, tip = null, think = false;
+  var lesson = null, scroller = null, tip = null, think = false, quiz = null;
 
   function overlay(spec) {
     var pics = lesson.querySelectorAll(".pic"), pic = pics[pics.length - 1];
@@ -117,25 +118,56 @@
     art.appendChild(g);
   }
 
-  /* keep the newest thing a little below the middle, without pushing the drawing being explained off the top */
+  /* keep the newest thing a little below the middle, without pushing the drawing being explained off the top;
+   * an open quiz is put in the middle */
   function aim(original) {
     return function (options) {
-      if (!tip || !tip.isConnected) return original(options);
+      var target = quiz && quiz.isConnected ? quiz : tip;
+      if (!target || !target.isConnected) return original(options);
       var h = scroller.clientHeight, base = scroller.getBoundingClientRect().top - scroller.scrollTop;
-      var box = tip.getBoundingClientRect(), bottom = box.bottom - base, want = bottom - h * 0.62;
-      var pics = lesson.querySelectorAll(".beat:not(.ahead) .pic"), pic = pics[pics.length - 1];
-      if (pic) {
-        var top = pic.getBoundingClientRect().top - base;
-        if (bottom - top <= h - 90) want = Math.min(want, top - 60);
+      var box = target.getBoundingClientRect(), bottom = box.bottom - base, want = bottom - h * 0.62;
+      if (target === quiz) {
+        want = box.top - base - Math.max(60, (h - box.height) / 2);
+      } else {
+        var pics = lesson.querySelectorAll(".beat:not(.ahead) .pic"), pic = pics[pics.length - 1];
+        if (pic) {
+          var top = pic.getBoundingClientRect().top - base;
+          if (bottom - top <= h - 90) want = Math.min(want, top - 60);
+        }
+        want = Math.max(want, bottom - h + 90);
       }
-      want = Math.max(want, bottom - h + 90);
       original({ top: Math.max(0, want), behavior: "smooth" });
     };
   }
 
+  /* the quiz spotlight: question and choices in one frame, the rest of the screen dimmed */
+  function clearQuiz() {
+    if (quiz) quiz.classList.remove("on");
+    quiz = null;
+  }
+  function frameQuiz(choices) {
+    var question = choices.previousElementSibling;
+    if (!question || !question.classList.contains("question")) return;
+    clearQuiz();
+    var frame = document.createElement("div");
+    frame.className = "wtquiz on";
+    choices.parentNode.insertBefore(frame, question);
+    frame.appendChild(question);
+    frame.appendChild(choices);
+    frame.insertAdjacentHTML("beforeend", '<svg class="ring" aria-hidden="true"><rect pathLength="100" rx="18"/></svg>');
+    quiz = tip = frame;
+    requestAnimationFrame(function () { scroller.scrollTo({}); });
+  }
+
   function seen(node) {
     if (node.nodeType !== 1 || !node.parentNode || !node.parentNode.classList || !node.parentNode.classList.contains("beat")) return;
-    if (!node.classList.contains("emoji")) { tip = node; return; }
+    if (node.classList.contains("wtquiz")) return;
+    if (!node.classList.contains("emoji")) {
+      if (node.classList.contains("choices")) { frameQuiz(node); return; }
+      if (!node.classList.contains("question")) clearQuiz();
+      tip = node;
+      return;
+    }
     var text = node.textContent, live = !node.parentNode.classList.contains("still");
     if (text.indexOf("fxon:") === 0) {
       node.style.display = "none";
@@ -153,9 +185,22 @@
     style.textContent = ".lesson{padding:120px 0 520px!important}" +
       ".emoji{position:fixed!important;left:0;right:0;top:30%;margin:0!important;z-index:5;pointer-events:none;font-size:140px!important;animation:wtfxemoji 2s ease-out both!important}" +
       ".still .emoji{display:none!important}" +
-      "@keyframes wtfxemoji{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1.25)}30%,70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-70px) scale(1.1)}}";
+      "@keyframes wtfxemoji{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1.25)}30%,70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-70px) scale(1.1)}}" +
+      ".wtquiz{position:relative;padding:16px 14px 4px;margin:10px 0 24px;border-radius:18px}" +
+      ".wtquiz .ring{display:none;position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 0 6px #fde047) drop-shadow(0 0 14px #f59e0b)}" +
+      ".wtquiz .ring rect{x:2px;y:2px;width:calc(100% - 4px);height:calc(100% - 4px);fill:none;stroke:#fde047;stroke-width:4px;stroke-linecap:round;stroke-dasharray:30 20}" +
+      ".wtquiz.on{z-index:4;box-shadow:0 0 0 4000px rgba(0,0,0,.74),inset 0 0 0 1px rgba(253,224,71,.45)}" +
+      ".wtquiz.on .ring{display:block}" +
+      ".wtquiz.on .ring rect{animation:wtfxrun 2.4s linear infinite!important}" +
+      /* the dimmed surround is dark by day too, so the frame keeps a solid page colour of its own */
+      ".day .wtquiz.on{background:#faf8f2}" +
+      "@keyframes wtfxrun{to{stroke-dashoffset:-100}}";
     host.shadowRoot.appendChild(style);
     scroller.scrollTo = aim(scroller.scrollTo.bind(scroller));
+    /* an answer, the play button or close lifts the dimming */
+    host.shadowRoot.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest('.choices button,.main,[aria-label="Close lecture"]')) clearQuiz();
+    }, true);
     new MutationObserver(function (changes) {
       changes.forEach(function (c) { Array.prototype.forEach.call(c.addedNodes, seen); });
     }).observe(lesson, { childList: true, subtree: true });
