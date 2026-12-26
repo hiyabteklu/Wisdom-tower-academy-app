@@ -22,6 +22,12 @@
     "computing.array": {"options": ["id"], "items": {"cell": ["value"]}},
     "language.sentence": {"options": ["id"], "items": {"word": ["text","role"]}},
     "optics.lens": {"options": ["id","f","u","h"], "items": {}},
-    "thermo.pv": {"options": ["id","close"], "items": {"state": ["v","p","to","label"]}}
+    "thermo.pv": {"options": ["id","close"], "items": {"state": ["v","p","to","label"]}},
+    "digital.truth": {"options": ["id","f"], "items": {}},
+    "digital.kmap": {"options": ["id","vars","ones","dc"], "items": {"group": ["cells"]}},
+    "digital.timing": {"options": ["id"], "items": {"signal": ["name","bits"]}},
+    "digital.states": {"options": ["id"], "items": {"state": ["label"], "edge": ["from","to","label"]}},
+    "control.bode": {"options": ["id","gain","poles","zeros"], "items": {}},
+    "control.loop": {"options": ["id","g","h"], "items": {}}
   }
 }
