@@ -71,8 +71,15 @@ fun VoiceDialog() {
                     Column(Modifier.fillMaxWidth()) {
                         Text(v.name, style = MaterialTheme.typography.titleMedium)
                         Text(v.description, style = MaterialTheme.typography.bodySmall)
-                        if (v.minRamMb > 0 && ram < v.minRamMb * 0.85) {
-                            Text("May be slow on this phone.", style = MaterialTheme.typography.bodySmall)
+                        if (v.minRamMb > 0) {
+                            // phones report a bit less RAM than printed on the box
+                            val weak = ram < v.minRamMb * 0.85
+                            Text(
+                                "Needs ${v.minRamMb / 1000} GB RAM or more. This phone: about ${(ram + 1023) / 1024} GB." +
+                                    if (weak) " It may be slow or fail here." else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (weak) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         when {
                             VoiceStore.downloading == v.id -> {

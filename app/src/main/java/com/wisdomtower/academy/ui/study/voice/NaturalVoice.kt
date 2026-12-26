@@ -7,6 +7,7 @@ import android.media.AudioTrack
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
 import java.util.concurrent.ArrayBlockingQueue
@@ -99,6 +100,15 @@ object NaturalVoice {
             libsLoaded = true
         }
         val dir = VoiceStore.voiceDir(c, id)
+        val model = if (File(dir, "tts.json").isFile) supertonic(dir) else vits(dir)
+        return OfflineTts(OfflineTtsConfig(model)).also {
+            tts = it
+            loadedId = id
+        }
+    }
+
+    /** The light and standard voices (Piper). */
+    private fun vits(dir: File): OfflineTtsModelConfig {
         val model = checkNotNull(dir.listFiles()?.firstOrNull { it.name.endsWith(".onnx") })
         val tokens = File(dir, "tokens.txt")
         val data = File(dir, "espeak-ng-data")
@@ -106,10 +116,22 @@ object NaturalVoice {
         val vits = OfflineTtsVitsModelConfig(
             model = model.absolutePath, tokens = tokens.absolutePath, dataDir = data.absolutePath
         )
-        return OfflineTts(OfflineTtsConfig(OfflineTtsModelConfig(vits = vits, numThreads = 2))).also {
-            tts = it
-            loadedId = id
-        }
+        return OfflineTtsModelConfig(vits = vits, numThreads = 2)
+    }
+
+    /** The elite voice (Supertonic 3). A missing file would crash the native code, so check first. */
+    private fun supertonic(dir: File): OfflineTtsModelConfig {
+        fun path(name: String) = File(dir, name).also { check(it.isFile) }.absolutePath
+        val config = OfflineTtsSupertonicModelConfig(
+            durationPredictor = path("duration_predictor.int8.onnx"),
+            textEncoder = path("text_encoder.int8.onnx"),
+            vectorEstimator = path("vector_estimator.int8.onnx"),
+            vocoder = path("vocoder.int8.onnx"),
+            ttsJson = path("tts.json"),
+            unicodeIndexer = path("unicode_indexer.bin"),
+            voiceStyle = path("voice.bin")
+        )
+        return OfflineTtsModelConfig(supertonic = config, numThreads = 4)
     }
 
     private fun newTrack(rate: Int): AudioTrack {
