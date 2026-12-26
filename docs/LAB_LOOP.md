@@ -13,7 +13,7 @@ LAB_REWORK.md and all older lab plans are void. Do not read them.
 - [x] S1 `docs/lab3/S1.md` shell, board, run clock (pushed, not compiled)
 - [x] S2 `docs/lab3/S2.md` oscilloscope pane (pushed, not compiled)
 - [x] S3 `docs/lab3/S3.md` select, probes, coax cables (pushed, not compiled)
-- [ ] S4 `docs/lab3/S4.md` wiring, delete, drag
+- [x] S4 `docs/lab3/S4.md` wiring, delete, drag (pushed, not compiled)
 - [ ] S5 `docs/lab3/S5.md` current dots, voltage colours
 - [ ] S6 `docs/lab3/S6.md` library, value knob, scope settings
 - [ ] S7 `docs/lab3/S7.md` final review, then the owner's single test
@@ -24,3 +24,4 @@ LAB_REWORK.md and all older lab plans are void. Do not read them.
 - 2026-12-26: owner's order: three slices per agent, one test at the end.
 - 2026-12-26: S2 NOT compiled. Scope pane wired in. Op-amp test checks average (-5 V) because the example's source is DC. Engine calls are synchronized; direct `buffers` reads in the UI are not (lab2 pattern).
 - 2026-12-26: S3 NOT compiled. The Value button is not there yet: add it in S6 with the value knob (Lab3Actions.kt). Cables cross the readout table on their way down.
+- 2026-12-26: S4 NOT compiled. A wire with N bends takes N+1 Undo taps. Ask the owner if open-ended wires are wanted.

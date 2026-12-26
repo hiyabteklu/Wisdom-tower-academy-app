@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -41,13 +43,16 @@ fun BoxScope.Lab3Actions(
     val wireId by vm.selectedWireId.collectAsState()
     val pin by vm.selectedPin.collectAsState()
     val part = circuit.parts.firstOrNull { it.id == partId && it.type != NodeBuilder.JUNCTION_TYPE }
+    val wiring = editor.wireStart != null
+    val canDelete = partId != null || wireId != null || editor.isJoint(pin)
 
     Column(
         Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (partId != null || wireId != null || pin != null) {
+        if (wiring || partId != null || wireId != null || pin != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (wiring) Lab3RoundButton(Icons.Default.Close, "Cancel wire") { editor.cancelAll() }
                 Lab3RoundButton(Icons.Default.Timeline, "Scope") { editor.probeSelection() }
                 if (part != null) {
                     Lab3RoundButton(Icons.Default.RotateRight, "Rotate") { vm.rotateSelected() }
@@ -73,6 +78,7 @@ fun BoxScope.Lab3Actions(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Lab3RoundButton(Icons.Default.CenterFocusStrong, "Fit", onClick = onFit)
+        if (canDelete) Lab3RoundButton(Icons.Default.Delete, "Delete") { editor.delete() }
         Lab3RoundButton(Icons.Default.Add, "Add", primary = true, onClick = onAdd)
     }
 }

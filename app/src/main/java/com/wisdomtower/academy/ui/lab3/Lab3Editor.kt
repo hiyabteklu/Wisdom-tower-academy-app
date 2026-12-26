@@ -4,12 +4,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import com.wisdomtower.academy.data.lab.NodeBuilder
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.view.BoardViewport
 import com.wisdomtower.academy.ui.lab.LabViewModel
 import com.wisdomtower.academy.ui.lab2.Lab2SimController
+import kotlin.math.roundToInt
 
-/** Turns taps and drags into selection and probe actions. */
+/**
+ * Turns taps and drags into selection, wiring, moving and probing.
+ * A wire in progress lives only here; the circuit changes when it reaches a pin or wire.
+ */
 class Lab3Editor(
     private val vm: LabViewModel,
     private val controller: Lab2SimController,
@@ -28,21 +33,65 @@ class Lab3Editor(
         bends = emptyList()
     }
 
+    /** The X button: drops the preview and the selection. */
+    fun cancelAll() {
+        cancel()
+        vm.clearSelection()
+    }
+
     fun undo() {
         cancel()
         vm.undo()
     }
 
+    fun isJoint(ref: PinRef?): Boolean =
+        ref != null && vm.circuit.value.parts.any { it.id == ref.partId && it.type == NodeBuilder.JUNCTION_TYPE }
+
+    fun delete() {
+        val pin = vm.selectedPin.value
+        if (pin != null && isJoint(pin)) vm.selectPart(pin.partId)
+        cancel()
+        vm.deleteSelected()
+        vm.clearSelection()
+    }
+
     fun tap(hit: Lab3Hit) {
+        val start = wireStart
+        if (start != null) {
+            when (hit) {
+                is Lab3Hit.Pin -> if (hit.ref == start) cancelAll() else finish(start, hit)
+                is Lab3Hit.Wire -> finish(start, hit)
+                is Lab3Hit.Empty -> {
+                    val bend = hit.gx to hit.gy
+                    if (bends.lastOrNull() != bend) bends = bends + bend
+                }
+                is Lab3Hit.Part -> {
+                    cancel()
+                    vm.selectPart(hit.id)
+                }
+            }
+            return
+        }
         when (hit) {
             is Lab3Hit.Pin -> {
                 vm.clearSelection()
                 vm.tapPin(hit.ref)
+                wireStart = hit.ref
             }
             is Lab3Hit.Part -> vm.selectPart(hit.id)
             is Lab3Hit.Wire -> vm.selectWire(hit.id)
             is Lab3Hit.Empty -> vm.clearSelection()
         }
+    }
+
+    /** Replays the preview into the ViewModel. Each bend is its own undo step. */
+    private fun finish(start: PinRef, end: Lab3Hit) {
+        val path = bends
+        cancel()
+        vm.startWiringFromPin(start)
+        for ((x, y) in path) vm.tapEmptyDot(x, y)
+        if (end is Lab3Hit.Pin) vm.tapPin(end.ref)
+        if (end is Lab3Hit.Wire) vm.tapWire(end.id, end.gx, end.gy)
     }
 
     /** The pin the Scope button would probe, if anything is selected. */
@@ -54,20 +103,60 @@ class Lab3Editor(
     }
 
     fun probeSelection() {
-        selectionPin()?.let { lab3Probe(controller, it) }
+        val target = selectionPin() ?: return
+        cancel()
+        lab3Probe(controller, target)
     }
 
+    /** A probe tip wins over the part under it; anything else pans (null). */
     fun dragStart(start: Offset, hitAt: (Offset) -> Lab3Hit): Lab3Drag? {
         val scope = controller.core.scopeState
-        if (!scope.visible) return null
         val circuit = vm.circuit.value
-        val channel = scope.channels.firstOrNull { ch ->
-            val id = ch.partId
-            if (!ch.isConnected || id == null) return@firstOrNull false
-            val pos = lab3PinOffset(circuit, viewport, PinRef(id, ch.pin))
-            pos != null && (pos - start).getDistance() <= 26f * density
-        }?.index ?: return null
-        return tipDragger(channel, hitAt)
+        if (scope.visible) {
+            val probe = scope.channels.firstOrNull { ch ->
+                val id = ch.partId
+                if (!ch.isConnected || id == null) return@firstOrNull false
+                val pos = lab3PinOffset(circuit, viewport, PinRef(id, ch.pin))
+                pos != null && (pos - start).getDistance() <= 26f * density
+            }
+            if (probe != null) return tipDragger(probe.index, hitAt)
+        }
+        return when (val hit = hitAt(start)) {
+            is Lab3Hit.Pin -> partDragger(hit.ref.partId)
+            is Lab3Hit.Part -> partDragger(hit.id)
+            else -> null
+        }
+    }
+
+    private fun partDragger(id: String): Lab3Drag? {
+        val part = vm.circuit.value.parts.firstOrNull { it.id == id } ?: return null
+        val startX = part.x
+        val startY = part.y
+        return object : Lab3Drag {
+            private var total = Offset.Zero
+            private var started = false
+
+            override fun move(position: Offset, delta: Offset) {
+                total += delta
+                val x = startX + (total.x / viewport.cellPx).roundToInt()
+                val y = startY + (total.y / viewport.cellPx).roundToInt()
+                val now = vm.circuit.value.parts.firstOrNull { it.id == id } ?: return
+                if (now.x == x && now.y == y) return
+                if (!started) {
+                    started = true
+                    vm.beginDragSnapshot()
+                }
+                vm.movePart(id, x, y)
+            }
+
+            override fun end(position: Offset) {
+                if (started) vm.endDrag()
+            }
+
+            override fun cancel() {
+                if (started) vm.endDrag()
+            }
+        }
     }
 
     private fun tipDragger(channel: Int, hitAt: (Offset) -> Lab3Hit) = object : Lab3Drag {
