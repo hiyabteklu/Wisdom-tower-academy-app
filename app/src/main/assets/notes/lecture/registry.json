@@ -28,6 +28,11 @@
     "digital.timing": {"options": ["id"], "items": {"signal": ["name","bits"]}},
     "digital.states": {"options": ["id"], "items": {"state": ["label"], "edge": ["from","to","label"]}},
     "control.bode": {"options": ["id","gain","poles","zeros"], "items": {}},
-    "control.loop": {"options": ["id","g","h"], "items": {}}
+    "control.loop": {"options": ["id","g","h"], "items": {}},
+    "computing.flowchart": {"options": ["id"], "items": {"step": ["type","label","no"]}},
+    "computing.code": {"options": ["id"], "items": {"line": ["text","indent"]}},
+    "computing.list": {"options": ["id"], "items": {"node": ["value"]}},
+    "computing.tree": {"options": ["id","values"], "items": {}},
+    "computing.network": {"options": ["id","path"], "items": {"node": [], "link": ["from","to","cost"]}}
   }
 }
