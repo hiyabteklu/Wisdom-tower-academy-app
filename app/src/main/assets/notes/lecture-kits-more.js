@@ -1,8 +1,13 @@
-/* More figure kits, loaded after lecture-kits.js: data.bars, graph.market, mechanics.freebody.
+/* More figure kits, loaded after lecture-kits.js: data.bars, graph.market, mechanics.freebody,
+ * blocks.compare, blocks.causes, blocks.mindmap.
  *   #@fig data.bars id=b            #@+ bar label=Teff value=30
  *   #@fig graph.market id=m         #@+ demand p=10 slope=-1   #@+ supply p=2 slope=1   #@+ shift curve=demand by=2
  *   #@fig mechanics.freebody id=f   #@+ force angle=270 size=50 label=mg   #@+ resultant
- * Part names: bar1.., demand, supply, eq, shifted, eq2, force1.., resultant. #@step works as for other figures. */
+ *   #@fig blocks.compare   #@+ side label=Needs points="food; water"
+ *   #@fig blocks.causes    #@+ cause label=..  #@+ event label=..  #@+ effect label=..
+ *   #@fig blocks.mindmap   #@+ centre label=..  #@+ branch label=..
+ * Part names: side1.., cause1.., event, effect1.., centre, branch1..,
+ * bar1.., demand, supply, eq, shifted, eq2, force1.., resultant. #@step works as for other figures. */
 (function (root) {
   var INK = ["#67e8f9", "#fde047", "#f9a8d4", "#86efac", "#c4b5fd", "#fdba74"];
   function args(s) {
@@ -16,7 +21,46 @@
   function line(x1, y1, x2, y2, c, w) { return '<path d="M' + r(x1) + " " + r(y1) + "L" + r(x2) + " " + r(y2) + '" fill="none" stroke="' + c + '" stroke-width="' + (w || 2.4) + '" stroke-linecap="round" pathLength="100" stroke-dasharray="100" style="animation:wtdraw .8s ease-out both"/>'; }
   function part(id, body) { return '<g data-part="' + id + '">' + body + "</g>"; }
 
+  function box(cx, cy, w, h, label, c) {
+    var lines = [""], per = Math.floor(w / 5.6);
+    String(label || "").split(/\s+/).forEach(function (word) { var l = lines[lines.length - 1]; if (l && (l + " " + word).length > per) lines.push(word); else lines[lines.length - 1] = l ? l + " " + word : word; });
+    var long = Math.max.apply(null, lines.map(function (l) { return l.length; })), size = Math.min(10, (w - 4) / (long * 0.56 || 1), (h - 2) / (lines.length * 1.15));
+    if (!label || size < 6) throw new Error("label missing or too long: " + label);
+    return '<rect x="' + r(cx - w / 2) + '" y="' + r(cy - h / 2) + '" width="' + r(w) + '" height="' + r(h) + '" rx="6" fill="#0f172a" stroke="' + c + '" stroke-width="2"/>' +
+      lines.map(function (l, i) { return text(cx, cy + (i - (lines.length - 1) / 2) * size * 1.15 + size * 0.35, l, "#e2e8f0").replace('font-size="10"', 'font-size="' + r(size) + '"'); }).join("");
+  }
+
   var TYPES = {
+    "blocks.compare": function (items) {
+      if (items.length < 2 || items.length > 3) throw new Error("compare needs 2 or 3 sides");
+      var w = 300 / items.length;
+      return items.map(function (it, i) {
+        if (it._[0] !== "side") throw new Error("unknown item " + it._[0]);
+        var x = (i + 0.5) * w, c = INK[i], points = String(it.points || "").split(";").filter(Boolean);
+        if (points.length > 4) throw new Error("4 points at most per side");
+        return part("side" + (i + 1), box(x, 18, w - 8, 28, it.label, c) + points.map(function (p, j) { return box(x, 52 + j * 30, w - 8, 26, p.trim(), "#475569"); }).join(""));
+      }).join("");
+    },
+    "blocks.causes": function (items) {
+      var g = { event: [], cause: [], effect: [] };
+      items.forEach(function (it) { if (!g.hasOwnProperty(it._[0])) throw new Error("unknown item " + it._[0]); g[it._[0]].push(it); });
+      if (g.event.length !== 1 || g.cause.length > 4 || g.effect.length > 4) throw new Error("need one event, up to 4 causes and 4 effects");
+      function side(kind, x, from, to) {
+        return g[kind].map(function (it, i) {
+          var y = 80 + (i - (g[kind].length - 1) / 2) * 38;
+          return part(kind + (i + 1), box(x, y, 84, 32, it.label, kind === "cause" ? INK[0] : INK[3]) + line(from, kind === "cause" ? y : 80, to, kind === "cause" ? 80 : y, "#94a3b8", 1.6));
+        }).join("");
+      }
+      return side("cause", 44, 86, 110) + part("event", box(150, 80, 80, 44, g.event[0].label, INK[1])) + side("effect", 256, 190, 214);
+    },
+    "blocks.mindmap": function (items) {
+      var mid = items.filter(function (it) { return it._[0] === "centre"; }), b = items.filter(function (it) { return it._[0] === "branch"; });
+      if (mid.length !== 1 || !b.length || b.length > 6 || b.length + 1 !== items.length) throw new Error("need one centre and 1 to 6 branches");
+      return b.map(function (it, i) {
+        var a = Math.PI + (i + 0.5) * 2 * Math.PI / b.length, x = 150 + 105 * Math.cos(a), y = 80 + 60 * Math.sin(a);
+        return part("branch" + (i + 1), line(150, 80, x, y, INK[i], 1.6) + box(x, y, 84, 30, it.label, INK[i]));
+      }).join("") + part("centre", box(150, 80, 78, 36, mid[0].label, "#e2e8f0"));
+    },
     "data.bars": function (items) {
       if (!items.length || items.length > 8) throw new Error("use 1 to 8 bars");
       var v = items.map(function (it) { var n = num(it.value, "bar value"); if (n < 0) throw new Error("bar value cannot be negative"); return n; });
