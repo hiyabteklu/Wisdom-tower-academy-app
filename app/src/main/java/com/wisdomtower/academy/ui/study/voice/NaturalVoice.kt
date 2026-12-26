@@ -286,11 +286,19 @@ object NaturalVoice {
             }
             val t = track
             if (ok && t != null) {
-                t.stop() // stream mode: what is already written still plays
-                var left = (frames * 1000L / t.sampleRate / speed).toLong() + 1000L
-                while (token.get() == mine && t.playbackHeadPosition < frames && left > 0) {
+                // wait BEFORE stop(): stop() resets the playback position, so waiting after it never finishes early
+                var last = -1
+                var stuck = 0
+                while (token.get() == mine && t.playbackHeadPosition < frames && stuck < 20) {
+                    val head = t.playbackHeadPosition
+                    stuck = if (head == last) stuck + 1 else 0
+                    last = head
                     Thread.sleep(30)
-                    left -= 30
+                }
+                if (token.get() == mine) {
+                    t.stop()
+                    // lets the last samples leave the speaker or headphones
+                    Thread.sleep(150)
                 }
             }
         } catch (e: Exception) {
