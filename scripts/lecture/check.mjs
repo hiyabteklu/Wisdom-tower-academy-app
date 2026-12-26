@@ -1,15 +1,12 @@
 // Checks a lesson file: node scripts/lecture/check.mjs lesson.wtl
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
+import { compile } from "./load.mjs";
 
 const notes = new URL("../../app/src/main/assets/notes/", import.meta.url);
 const reg = JSON.parse(readFileSync(new URL("lecture/registry.json", notes), "utf8"));
-const box = {};
-vm.createContext(box);
-vm.runInContext(readFileSync(new URL("lecture-kits.js", notes), "utf8"), box);
 
 const src = readFileSync(process.argv[2], "utf8");
-const problems = [...box.wtKits.compile(src).errors];
+const problems = compile(src).errors;
 const lines = src.split("\n").map((l) => l.trim());
 let kit = null;
 lines.forEach((l, i) => {

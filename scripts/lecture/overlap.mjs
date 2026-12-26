@@ -1,20 +1,18 @@
 // Reports figure labels that collide or leave the canvas: node scripts/lecture/overlap.mjs lesson.wtl
 // Text width is estimated (0.56 of font size per character), so look at anything it reports.
 import { readFileSync } from "node:fs";
-import vm from "node:vm";
-
-const box = {};
-vm.createContext(box);
-vm.runInContext(readFileSync(new URL("../../app/src/main/assets/notes/lecture-kits.js", import.meta.url), "utf8"), box);
+import { compile } from "./load.mjs";
 
 let count = 0;
-const { scenes } = box.wtKits.compile(readFileSync(process.argv[2], "utf8"));
+const { scenes } = compile(readFileSync(process.argv[2], "utf8"));
 for (const [name, scene] of Object.entries(scenes)) {
-  const texts = [...scene().matchAll(/<text x="([^"]+)" y="([^"]+)"[^>]*?font-size="([^"]+)"[^>]*?text-anchor="(\w+)"[^>]*>([^<]*)<\/text>/g)]
-    .map(([, x, y, size, anchor, t]) => {
+  const texts = [...scene().matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)]
+    .map(([, attrs, t]) => {
+      const get = (k) => attrs.match(new RegExp(`(?:^| )${k}="([^"]+)"`))?.[1];
+      const x = +get("x"), y = +get("y"), size = +get("font-size"), anchor = get("text-anchor");
       const w = t.replace(/&\w+;/g, "_").length * size * 0.56;
       const left = x - (anchor === "middle" ? w / 2 : anchor === "end" ? w : 0);
-      return { t, left, right: left + w, top: y - size * 0.8, bottom: +y + size * 0.2 };
+      return { t, left, right: left + w, top: y - size * 0.8, bottom: y + size * 0.2 };
     })
     .filter((b) => b.t);
   texts.forEach((a, i) => {

@@ -10,6 +10,11 @@
 <script src="lecture.js"></script>
 <script src="lecture-fx.js"></script>
 <script src="lecture-kits.js"></script>
+<!-- same order as LectureHost.kt; add each new file in notes/lecture/ here -->
+<script src="lecture-kits-more.js"></script>
+<script src="lecture/00-base.js"></script>
+<script src="lecture/digital.js"></script>
+<script src="lecture/geometry.js"></script>
 <script>
   document.getElementById("f").onchange = async (e) => {
     window.wtLectureInit(await e.target.files[0].text());
