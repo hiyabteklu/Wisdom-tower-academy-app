@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.data.content.LectureOfflineStore
+import com.wisdomtower.academy.ui.study.voice.LectureAudio
 import com.wisdomtower.academy.ui.study.voice.LectureMusic
 import com.wisdomtower.academy.ui.study.voice.NaturalVoice
 import com.wisdomtower.academy.ui.study.voice.VoiceDialog
@@ -53,8 +54,44 @@ class LectureVoice(private val web: WebView) {
     private var pending: Triple<String, String, Float>? = null
     private var current: String? = null
 
+    /** The open lesson, for "Generate audio". */
+    @Volatile
+    var lectureId: String? = null
+
     init {
         VoiceStore.init(web.context.applicationContext)
+    }
+
+    /** Starts or stops making the whole lesson's audio. It carries on in the background. */
+    @JavascriptInterface
+    fun prepare() {
+        main.post {
+            val context = web.context.applicationContext
+            val id = lectureId ?: return@post
+            when {
+                !VoiceStore.selectedReady(context) -> {
+                    VoiceSheet.phoneSettings = { openPhoneSettings() }
+                    VoiceSheet.open = true
+                }
+                LectureAudio.runningId == id -> LectureAudio.cancel(context)
+                LectureAudio.runningId == null -> LectureAudio.start(context, id)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun prepareState(): String {
+        val context = web.context.applicationContext
+        val id = lectureId ?: return "Generate audio"
+        val running = LectureAudio.runningId
+        if (running == id) return "Making ${LectureAudio.done}/${LectureAudio.total} \u00b7 Stop"
+        if (running != null) return "Busy with another lesson"
+        val voice = VoiceStore.selected ?: return "Generate audio"
+        val script = File(context.filesDir, "lectures/$id.wtl")
+        if (!script.isFile) return "Generate audio"
+        val lines = LectureAudio.lines(script.readText())
+        val ready = lines.isNotEmpty() && lines.all { LectureAudio.file(context, voice, it).isFile }
+        return if (ready) "Audio ready \u2713" else "Generate audio"
     }
 
     @JavascriptInterface
@@ -268,6 +305,7 @@ fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean)
     LaunchedEffect(resourceId, pageReady) {
         if (!pageReady) return@LaunchedEffect
         val script = fetchLecture(context, resourceId) ?: return@LaunchedEffect
+        webRef[0]?.let { voices[it]?.lectureId = resourceId }
         val js = withContext(Dispatchers.IO) {
             (listOf("notes/lecture.js", "notes/lecture-tour.js", "notes/lecture-fx.js", "notes/lecture-kits.js", "notes/lecture-kits-more.js") + context.assets.list("notes/lecture").orEmpty().filter { it.endsWith(".js") }.sorted().map { "notes/lecture/$it" }).joinToString("\n;\n") { name ->
                 context.assets.open(name).bufferedReader().use { it.readText() }

@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Build
+import android.os.PowerManager
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
@@ -18,9 +20,13 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Speaks with the downloaded voice. Lines prepared earlier are played from the phone's storage. */
+/** Speaks with the downloaded voice. Every line made is saved, so it is made only once. */
 object NaturalVoice {
     private class Chunk(val pcm: ShortArray, val rate: Int)
+
+    private const val THREADS = 2
+    private const val AHEAD = 2
+    private const val MAX_SAVED = 1024L * 1024 * 1024
 
     private val end = Chunk(ShortArray(0), 0)
     private val failed = Chunk(ShortArray(0), 0)
@@ -33,9 +39,7 @@ object NaturalVoice {
     private var loadedId: String? = null
     private var libsLoaded = false
     private var proven = false
-    private val ready = object : LinkedHashMap<String, Chunk>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Chunk>) = size > 60
-    }
+    private var saves = 0
 
     @Volatile
     private var broken = false
@@ -54,40 +58,81 @@ object NaturalVoice {
             tts = null
             loadedId = null
             proven = false
-            ready.clear()
         }
     }
 
-    /** Makes one line and saves it: sample rate, then 16-bit samples. Blocks, so call it from a worker thread. */
+    /** True when Android says the phone is getting hot (Android 10 and newer). */
+    private fun hot(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return false
+        val power = c.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
+    }
+
+    /** Makes one line and saves it. Blocks and rests between lines, so call it from a worker thread. */
     fun render(context: Context, text: String, out: File): Boolean {
         val c = context.applicationContext
         return try {
-            synth.submit(Callable {
+            var waited = 0
+            while (hot(c) && waited++ < 12) Thread.sleep(5000)
+            var took = 0L
+            val ok = synth.submit(Callable {
+                if (out.isFile) return@Callable true
+                val start = System.currentTimeMillis()
                 if (!proven) VoiceStore.setRisky(c, true)
                 try {
-                    val engine = load(c)
-                    var chunks = pieces(text).map { make(c, engine, it, 1f) }
-                    var rate = chunks.first().rate
-                    // half the samples of a 44 kHz voice is enough for speech and halves the storage
-                    if (rate >= 44100) {
-                        chunks = chunks.map { chunk ->
-                            Chunk(ShortArray(chunk.pcm.size / 2) { ((chunk.pcm[2 * it] + chunk.pcm[2 * it + 1]) / 2).toShort() }, rate / 2)
-                        }
-                        rate /= 2
-                    }
-                    val bytes = ByteBuffer.allocate(4 + chunks.sumOf { it.pcm.size } * 2).order(ByteOrder.LITTLE_ENDIAN)
-                    bytes.putInt(rate)
-                    chunks.forEach { chunk -> chunk.pcm.forEach { bytes.putShort(it) } }
-                    out.parentFile?.mkdirs()
-                    val part = File(out.path + ".part")
-                    part.writeBytes(bytes.array())
-                    part.renameTo(out)
+                    produce(c, load(c), text, out, { true }, {})
                 } finally {
                     VoiceStore.setRisky(c, false)
+                    took = System.currentTimeMillis() - start
                 }
             }).get()
+            // a short rest keeps the phone cooler during long preparation
+            Thread.sleep(took / 2)
+            ok
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /** Generates a line piece by piece at normal speed and saves it when complete. */
+    private fun produce(
+        c: Context, engine: OfflineTts, text: String, out: File,
+        alive: () -> Boolean, emit: (Chunk) -> Unit
+    ): Boolean {
+        val chunks = mutableListOf<Chunk>()
+        for (piece in pieces(text)) {
+            if (!alive()) return false
+            val chunk = make(c, engine, piece)
+            chunks.add(chunk)
+            emit(chunk)
+        }
+        if (chunks.isEmpty()) return false
+        save(c, out, chunks)
+        return true
+    }
+
+    /** Sample rate, then 16-bit samples. */
+    private fun save(c: Context, out: File, chunks: List<Chunk>) {
+        runCatching {
+            val bytes = ByteBuffer.allocate(4 + chunks.sumOf { it.pcm.size } * 2).order(ByteOrder.LITTLE_ENDIAN)
+            bytes.putInt(chunks.first().rate)
+            chunks.forEach { chunk -> chunk.pcm.forEach { bytes.putShort(it) } }
+            out.parentFile?.mkdirs()
+            val part = File(out.path + ".part")
+            part.writeBytes(bytes.array())
+            part.renameTo(out)
+            if (++saves % 25 == 0) trim(c)
+        }
+    }
+
+    /** Keeps saved audio under the limit by deleting what was used longest ago. */
+    private fun trim(c: Context) {
+        val files = File(c.filesDir, "lecture_audio").walk().filter { it.isFile }.toList().sortedBy { it.lastModified() }
+        var total = files.sumOf { it.length() }
+        for (file in files) {
+            if (total <= MAX_SAVED) break
+            total -= file.length()
+            file.delete()
         }
     }
 
@@ -95,54 +140,66 @@ object NaturalVoice {
         val bytes = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
         val rate = bytes.int
         val samples = bytes.asShortBuffer()
+        file.setLastModified(System.currentTimeMillis())
         return Chunk(ShortArray(samples.remaining()).also { samples.get(it) }, rate)
     }
+
+    private fun readOrFail(file: File): Chunk = runCatching { read(file) }.getOrElse { file.delete(); failed }
 
     /** onDone is called from a background thread, and never for a line that was stopped. */
     fun speak(context: Context, text: String, speed: Float, onDone: (Boolean) -> Unit) {
         val mine = token.incrementAndGet()
         val c = context.applicationContext
         val queue = LinkedBlockingQueue<Chunk>()
-        val saved = VoiceStore.selected?.let { LectureAudio.file(c, it, text) }
-        if (saved != null && saved.isFile) {
+        val out = VoiceStore.selected?.let { LectureAudio.file(c, it, text) }
+        val saved = out?.isFile == true
+        if (saved) {
             player.execute {
-                queue.put(runCatching { read(saved) }.getOrElse { saved.delete(); failed })
+                queue.put(readOrFail(out!!))
                 queue.put(end)
                 play(mine, queue, speed, onDone)
             }
-            return
         }
         synth.execute {
-            try {
-                if (token.get() != mine) return@execute
-                if (!proven) VoiceStore.setRisky(c, true)
-                val engine = load(c)
-                for (piece in pieces(text)) {
-                    if (token.get() != mine) break
-                    queue.put(make(c, engine, piece, speed))
-                }
-                if (!proven) VoiceStore.setRisky(c, false)
-                queue.put(end)
-                // while this line plays, prepare the next ones so there is no wait between lines
-                runCatching {
-                    for (piece in upcoming(c, text).flatMap { pieces(it) }) {
-                        if (token.get() != mine) break
-                        val key = "$speed|$piece"
-                        if (key !in ready) ready[key] = make(c, engine, piece, speed)
+            if (!saved) {
+                try {
+                    if (token.get() != mine) return@execute
+                    val file = checkNotNull(out)
+                    if (file.isFile) {
+                        // made while this line was waiting its turn
+                        queue.put(readOrFail(file))
+                    } else {
+                        if (!proven) VoiceStore.setRisky(c, true)
+                        produce(c, load(c), text, file, { token.get() == mine }) { queue.put(it) }
+                        if (!proven) VoiceStore.setRisky(c, false)
                     }
+                    queue.put(end)
+                } catch (t: Throwable) {
+                    VoiceStore.setRisky(c, false)
+                    queue.put(failed)
+                    return@execute
                 }
-            } catch (t: Throwable) {
-                VoiceStore.setRisky(c, false)
-                queue.put(failed)
             }
+            prepareAhead(c, text, mine)
         }
-        player.execute { play(mine, queue, 1f, onDone) }
+        if (!saved) player.execute { play(mine, queue, speed, onDone) }
     }
 
-    /** Audio for one piece of text, taken from what was prepared earlier when possible. */
-    private fun make(c: Context, engine: OfflineTts, piece: String, speed: Float): Chunk {
-        ready["$speed|$piece"]?.let { return it }
-        val audio = engine.generate(piece, speed)
+    /** While this line plays, make the next ones, unless the phone is getting hot. */
+    private fun prepareAhead(c: Context, text: String, mine: Int) {
+        runCatching {
+            for (line in upcoming(c, text)) {
+                if (token.get() != mine || hot(c)) break
+                val id = VoiceStore.selected ?: break
+                val file = LectureAudio.file(c, id, line)
+                // a started line is finished, because it is usually the next one to be heard
+                if (!file.isFile) produce(c, load(c), line, file, { true }, {})
+            }
+        }
+    }
+
+    private fun make(c: Context, engine: OfflineTts, piece: String): Chunk {
+        val audio = engine.generate(piece, 1f)
         if (!proven) {
             proven = true
             VoiceStore.setRisky(c, false)
@@ -150,7 +207,10 @@ object NaturalVoice {
         val pcm = ShortArray(audio.samples.size) {
             (audio.samples[it].coerceIn(-1f, 1f) * 32767).toInt().toShort()
         }
-        return Chunk(pcm, audio.sampleRate)
+        // half the samples of a 44 kHz voice is enough for speech and halves the storage
+        if (audio.sampleRate < 44100) return Chunk(pcm, audio.sampleRate)
+        val half = ShortArray(pcm.size / 2) { ((pcm[2 * it] + pcm[2 * it + 1]) / 2).toShort() }
+        return Chunk(half, audio.sampleRate / 2)
     }
 
     /** Sentences, with long ones cut at commas so the first sound comes sooner. */
@@ -180,7 +240,7 @@ object NaturalVoice {
         for (file in saved) {
             val lines = LectureAudio.lines(file.readText())
             val i = lines.indexOf(text)
-            if (i >= 0) return lines.subList(i + 1, minOf(lines.size, i + 7))
+            if (i >= 0) return lines.subList(i + 1, minOf(lines.size, i + 1 + AHEAD))
         }
         return emptyList()
     }
@@ -190,7 +250,6 @@ object NaturalVoice {
         tts?.let { if (loadedId == id) return it }
         tts?.release()
         tts = null
-        ready.clear()
         if (!libsLoaded) {
             val engine = VoiceStore.engineDir(c)
             System.load(File(engine, "libonnxruntime.so").absolutePath)
@@ -214,7 +273,7 @@ object NaturalVoice {
         val vits = OfflineTtsVitsModelConfig(
             model = model.absolutePath, tokens = tokens.absolutePath, dataDir = data.absolutePath
         )
-        return OfflineTtsModelConfig(vits = vits, numThreads = 4)
+        return OfflineTtsModelConfig(vits = vits, numThreads = THREADS)
     }
 
     /** The elite voice (Supertonic 3). A missing file would crash the native code, so check first. */
@@ -229,7 +288,7 @@ object NaturalVoice {
             unicodeIndexer = path("unicode_indexer.bin"),
             voiceStyle = path("voice.bin")
         )
-        return OfflineTtsModelConfig(supertonic = config, numThreads = 4)
+        return OfflineTtsModelConfig(supertonic = config, numThreads = THREADS)
     }
 
     private fun newTrack(rate: Int): AudioTrack {
