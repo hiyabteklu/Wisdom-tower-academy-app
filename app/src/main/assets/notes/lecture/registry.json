@@ -1,6 +1,6 @@
 {
-  "commands": ["section","title","write","tex","pop","emoji","recap","circle","strike","underline","ring","mark","zoom","sfx","clear","draw","art","fx","on","choice","show","fig","step"],
-  "draw": ["formula","steps","story","flow","cycle","vs","bars","big","eq","table","check","gauge","pins","scope","sketch","plot","clipping","circuit","transfer","bode","slew","triangle","spikes"],
+  "commands": ["section","title","write","tex","pop","emoji","recap","circle","strike","underline","ring","mark","zoom","sfx","clear","draw","art","fx","on","choice","show","fig","step","sim","cam","call","back","card"],
+  "draw": ["none","formula","steps","story","flow","cycle","vs","bars","big","eq","table","check","gauge","pins","scope","sketch","plot","clipping","circuit","transfer","bode","slew","triangle","spikes"],
   "sfx": ["tick","click","pop","whoosh","swipe","thud","punch","zap","ding","riser","wrong","win"],
   "kits": {
     "graph.function": {"options": ["id","x","y"], "items": {"curve": ["f","color","label"], "point": ["x","label","color","on"], "tangent": ["x","label","color","on"], "area": ["from","to","label","color","on"]}},
