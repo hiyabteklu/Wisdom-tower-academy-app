@@ -2,6 +2,7 @@ package com.wisdomtower.academy.ui.bread3d
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -11,7 +12,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONObject
 
 /*
- * Shows assets/multimeter.html unchanged and adds behaviour on top of it.
+ * Shows assets/multimeter.html and adds behaviour on top of it.
  * Pass the measured value in [reading]. [onMode] reports the dial position.
  * The dial angle to mode mapping is read off the printed face; check it.
  */
@@ -20,7 +21,7 @@ private const val METER_JS = """
   if (window.meter) return;
   var css = document.createElement('style');
   css.textContent = 'html,body{background:transparent!important;overflow:hidden}.hint{display:none}' +
-    '.stage{min-height:100vh;padding:0}.instrument{width:min(100vw,62vh)!important}svg{touch-action:none}';
+    '.stage{min-height:0;padding:0;display:block}.instrument{width:100vw!important}svg{touch-action:none}';
   document.head.appendChild(css);
   var angles = [0,29,57,86,102,116,139,155,172,187,203,220,240,272,297,322];
   var modes = ['OFF','DCV_600m','DCV','NCV','ACV_750','ACV_600','ACV','uA','mA_6','mA_60','A20','TEMP','HZ','DIODE','OHM','OHM_60M'];
@@ -126,6 +127,7 @@ internal fun MultimeterFace(reading: String, modifier: Modifier = Modifier, onMo
         modifier = modifier,
         factory = { context ->
             WebView(context).apply {
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(Color.TRANSPARENT)
                 settings.javaScriptEnabled = true
                 addJavascriptInterface(MeterBridge(this) { mode }, "Meter")
