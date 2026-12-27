@@ -1,46 +1,43 @@
-# Plan: the Books hub becomes Videos (2026-12-27)
+# Plan: the Books hub becomes Videos (revised 2026-12-27)
 
 ## Owner's order
 - Everywhere in the app, "Books" is now "Videos".
-- Each video gets a proper Download button (real progress, percentage, then a check) and a Play button, in the same style as notes.
+- A "video" is a **scripted animated lesson** (the Play lecture player), NOT an MP4 file. No video upload, no MP4 player, no ExoPlayer.
+- The player and its settings (voice model, voice, music, speed and the rest) move out of Short Notes into Videos.
+- Each lesson gets a Download button (real progress, percentage, then a check) and a Play button, in the style of notes.
 - Update all documents to match.
 
 ## Rules
 - Work on `main`, small commits, one per task. No branches.
-- No Supabase access: do not write SQL or migrations, do not edit edge functions, do not invent tables or columns.
+- No Supabase access: no SQL, migrations, edge function changes or invented tables.
 - Do not touch `ui/labgames/`, `ui/bread3d/` or `website-reference/`.
-- Do not add push or schedule triggers to workflows. Do not change versionCode.
-- CI runs `scripts/restore_mainactivity.py` before building. Read it before editing `MainActivity.kt`, or the edit may be overwritten.
+- Do not change the lesson scripts, the player's drawing behaviour, or versionCode.
+- Do not add push or schedule triggers to workflows.
+- CI runs `scripts/restore_mainactivity.py` before building. Read it before editing `MainActivity.kt`.
 - Do not call anything done until it builds and has been seen on a phone.
 
-## Database facts (checked 2026-12-27)
-- Table `learning_resources`. Allowed hubs include both `books` and `videos`.
-- Allowed `content_type`: `pdf`, `markdown`, `video_url`, `quiz`, `exam`, `flashcard_deck`. There is no `video`.
-- There are 87 rows in hub `books` (all `pdf`) and 0 rows in hub `videos`.
+## Facts (checked 2026-12-27)
+- Lessons live in table `lecture_lessons` (`resource_id`, `script`, `published`, `engine_version`, `min_client_version`, `status`).
+- `resource_id` points at a `short-notes` markdown row. There are 6 lessons today: Applied Electronics II ch1-ch5 and Economics ch4 (ECE Year 3, Sem 1).
+- Only admins can read the table directly. Students get lessons through whatever the current player code calls: reuse that exactly.
+- All old `books` rows were deleted (PDF storage no longer exists). Life Savers still use PDFs.
 
-## Decisions
-- The Videos card reads hub id `videos`. Never relabel or move `books` rows: they are PDFs.
-- `books` rows are hidden from students, not deleted.
-- An uploaded video is saved as `hub = videos`, `content_type = video_url`, `storage_path = appwrite-paid:<FILE_ID>`, with `size_bytes`.
-- Life Savers, notes and every other hub stay exactly as they are (Life Savers still use PDFs).
-
-## Server contract (not built yet, done outside AI Studio)
-- Same function `paid-pdf-upload`, same headers, 5 MB chunks, 50 MB total.
-- Today it accepts PDF only. It will also accept `.mp4`. Until then a video upload fails with "Only PDF files are allowed"; show the server message as it is.
-- `x-file-name` must keep the `.mp4` ending.
+## Code to read first
+`ui/study/LectureHost.kt`, `ui/study/NotesReaderScreen.kt`, `ui/study/voice/` (all files), `assets/notes/lecture*.js`, `ui/settings/SettingsScreen.kt`, `ui/settings/DisplaySection.kt`, `docs/LECTURE_ENGINE_STATUS.md`.
 
 ## Tasks
-- [ ] 1. List every use of "book", "Book", "BOOKS" and hub `books` in `app/src` (start: `PackagesData.kt`, `CodeCover.kt`, `OpenCard.kt`, `EceCourseRow.kt`, `HubItemListScreen.kt`, `StudyWorkspaceScreen.kt`, `LearningScreen.kt`, `HomeScreen.kt`, `ContentAccess.kt`, `ResourceCatalogIndex.kt`, `CourseContentScreen.kt`, `OnboardingV2.kt`, `BroadcastComposerScreen.kt`, `NotificationsScreen.kt`, `SettingsScreen.kt`, `GuidesScreen.kt`). Separate hub meaning from other meanings (notebook, textbook as a source) and leave the others alone.
-- [ ] 2. Replace the Books card, labels, icons, counts ("5 videos"), empty states, search, status and progress text with Videos. Access rules for a paid package stay the same.
-- [ ] 3. Admin: Course Content > Videos uploads an `.mp4` from the phone. Reuse `PaidPdfPicker.kt` and `PaidPdfUploader.kt`. Reject files over 50 MB before uploading.
-- [ ] 4. Video list: title, chapter, file size before download, Download button with the `DownloadGauge` percentage, then check and Play. Reuse `OfflineDownloadManager.kt` / `BookFileStore.kt`, but stream to disk (never load the whole file in memory) and remove any PDF-only check for videos. Support cancel, retry and delete.
-- [ ] 5. Player: AndroidX Media3 (ExoPlayer). Fullscreen, rotate, seek, 0.75x to 2x speed, resume position. Keep FLAG_SECURE. Hide the app's top and bottom bars while playing.
-- [ ] 6. Downloads stay in app-private storage with the same protection books have. Never expose a shareable file or a permanent URL.
-- [ ] 7. Tests: update unit tests that mention books.
-- [ ] 8. Docs: update every file in `docs/` and the README that describes Books as a current feature. Do not rewrite history or release notes.
+- [ ] 1. List every use of the Books hub in `app/src`, and every entry point to the player and its settings.
+- [ ] 2. Replace the Books card, labels, icons, counts ("5 videos"), empty states, search and status text with Videos. Same paid-package access rules.
+- [ ] 3. Videos list: per course, one row per note that has a published lesson (title, chapter). Keep the note's `hub` as `short-notes`. Empty courses say "Videos coming soon". If listing lessons needs a server query that does not exist, stop and describe what you need.
+- [ ] 4. Play opens the existing player fullscreen. Remove "Play lecture" from the notes reader.
+- [ ] 5. Move voice, voice-model download, music and player settings into Videos. Keep users' saved choices and already downloaded voice models.
+- [ ] 6. Download: save the script and what it needs for offline play in app-private storage, with `DownloadGauge` progress, size shown first, cancel, retry and delete.
+- [ ] 7. Update unit tests.
+- [ ] 8. Update `docs/` and the README where they describe current features. Leave history and release notes.
+- [ ] 9. Admin: remove Books PDF upload from Course Content. Keep Life Saver upload.
 
 ## Done when
 - No user-facing "Books" remains.
-- A student with the package can download an mp4, see the percentage, and play it in airplane mode.
-- A student without the package cannot.
+- A student with the package can download a lesson and play it in airplane mode; one without the package cannot.
+- Short notes still open and read normally.
 - Actions > Lab check passes.
