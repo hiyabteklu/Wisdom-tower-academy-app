@@ -1,18 +1,16 @@
 # Kitten nano test
 
-Students are not affected: separate release tag and separate app branch (`kitten-test`). Do not merge.
+## Status, 2026-12-27
 
-## Slices
+- PR #143 merged `kitten-test` into `main`. Harmless: the Kitten path only runs when a voice folder has `voices.bin`,
+  and the app on `main` still downloads from `voices-v1`.
+- `publish-kitten-test.yml` is now in `wisdom-tower-releases`. Whether its run succeeded was not checked.
+- Music loop uploaded to `main`.
+- **Still broken:** `publish-voices.yml` in `wisdom-tower-releases` still packs Libri fp16.
+  `docs/tts/publish-voices.yml` here now holds the full Libri version: copy it over and run it.
 
-- [x] K1. Branch `kitten-test`: `Tts.kt` loads a Kitten voice when `voices.bin` is beside the model. Not built yet.
-- [ ] K2. Owner: in `wisdom-tower-releases`, add `.github/workflows/publish-kitten-test.yml`
-  (copy of `docs/tts/publish-kitten-test.yml`) and run it.
-- [ ] K3. Owner, on branch `kitten-test` only:
-  - `ui/study/voice/VoiceStore.kt`: `voices-v1/voices.json` to `voices-kitten-test/voices.json`
-  - `app/build.gradle.kts`: `versionName = "1.1.3"` to `"1.1.3-kitten"` (keeps the real release APK from being overwritten)
-- [ ] K4. Owner: run **Build Release APK** with branch `kitten-test`, install, download, listen.
-- [ ] K5. Before going back: tap **Delete download** on the test voice, then install the normal APK.
+## To try Kitten
 
-## Separate and still open
-
-Restore full Libri on `voices-v1` (step 3b in `VOICE_SIZE_PLAN.md`).
+On branch `kitten-test` only: in `VoiceStore.kt` use `voices-kitten-test/voices.json`; in `app/build.gradle.kts`
+set `versionName` to `1.1.3-kitten`; then run Build Release APK on that branch.
+Before going back to the normal APK, delete the test voice download.

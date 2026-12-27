@@ -26,7 +26,7 @@ jobs:
           base=https://github.com/k2-fsa/sherpa-onnx/releases/download
           curl -fL --retry 3 -o engine.tar.bz2 "$base/v$SHERPA/sherpa-onnx-v$SHERPA-android.tar.bz2"
           mkdir engine && tar xjf engine.tar.bz2 -C engine
-          v=vits-piper-en_US-libritts_r-medium-fp16
+          v=vits-piper-en_US-libritts_r-medium
           curl -fL --retry 3 -o "$v.tar.bz2" "$base/tts-models/$v.tar.bz2"
           tar xjf "$v.tar.bz2"
       - name: Zip and write voices.json
@@ -60,11 +60,9 @@ jobs:
                   libs.append((found[0], lib))
               engines[abi] = pack(f"engine-{abi}.zip", libs)
 
-          root = Path("vits-piper-en_US-libritts_r-medium-fp16")
-          # English only needs the English espeak dictionary
+          root = Path("vits-piper-en_US-libritts_r-medium")
           files = [(p, p.relative_to(root).as_posix()) for p in sorted(root.rglob("*"))
-                   if p.is_file() and "test_wavs" not in p.parts
-                   and not (p.name.endswith("_dict") and p.name != "en_dict")]
+                   if p.is_file() and "test_wavs" not in p.parts]
           libri = {"id": "libri", "name": "Standard: Libri",
                    "description": "Fuller, smoother English voice.",
                    "engine": "sherpa", "minRamMb": 3000}
