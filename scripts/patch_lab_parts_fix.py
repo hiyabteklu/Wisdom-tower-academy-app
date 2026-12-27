@@ -32,18 +32,37 @@ gates += ["schmitt_not", "schmitt_nand"]
 gates += [f"ic_{n}" for n in (
     7401, 7402, 7404, 7408, 7409, 7410, 7411, 7414, 7420, 7421, 7424, 7427,
     7432, 7440, 7486, 4001, 4002, 4011, 4012, 4025, 4030, 4071, 4072, 4081, 4093)]
-flops = ["ff_d", "ff_jk", "ff_t", "latch_sr", "sipo_4", "piso_4",
-         "ic_4013", "ic_4043", "ic_7493"]
 
+families = {
+    "logic_gates": gates,
+    "flip_flops": ["ff_d", "ff_jk", "ff_t", "latch_sr", "sipo_4", "piso_4",
+                   "ic_4013", "ic_4043", "ic_7493", "ic_4017"],
+    "switch": ["push_switch", "dpdt_switch"],
+    "opamp": ["opamp_railed"],
+    "inductor": ["transformer_ct"],
+    "meters": ["frequency_meter"],
+    "io_and_indicators": ["bulb", "fourteen_seg", "led_bar"],
+    "special_sources": ["device_battery", "solar_cell", "audio_input", "microphone",
+                        "noise_source", "am_source", "fm_source", "wobbulator", "antenna"],
+    "sensors": ["photoresistor"] + [f"sensor_{s}" for s in (
+        "pressure", "gyro", "light", "magnetic", "proximity", "temperature", "humidity")],
+    "protection": ["varistor", "spark_gap"],
+    "special_diodes": ["varactor", "photodiode", "tunnel_diode", "rgb_led"],
+    "thyristors": ["scr", "diac", "triac"],
+    "special_transistors": ["darlington_npn", "darlington_pnp", "optocoupler", "triode"],
+    "controlled_sources": ["vcvs", "vccs", "ccvs", "cccs"],
+    "regulators": ["reg_7805", "reg_7812", "reg_78xx", "reg_ams1117", "tl431"],
+    "combinational": ["mux_2", "demux_2", "full_adder", "bcd_7seg", "ic_7485", "ic_4511"],
+    "analog_ics": ["adc_4", "dac_4", "ad633", "monostable",
+                   "ic_4016", "ic_4051", "ic_4052", "ic_4053"],
+    "other_parts": ["memristor", "crystal", "dc_motor", "junction"],
+}
 
-def branch(types, family):
-    return "    " + ", ".join(f'"{t}"' for t in types) + f' -> "{family}"\n'
-
-
-extra = (branch(gates, "logic_gates")
-         + branch(flops, "flip_flops")
-         + branch(["push_switch", "dpdt_switch"], "switch")
-         + branch(["opamp_railed"], "opamp"))
+# bcd_7seg moves from flip_flops to combinational
+replace(DOC, ', "bcd_7seg" -> "flip_flops"', ' -> "flip_flops"')
+extra = "".join(
+    "    " + ", ".join(f'"{t}"' for t in types) + f' -> "{family}"\n'
+    for family, types in families.items())
 replace(DOC, "    else -> partType\n", extra + "    else -> partType\n")
 
 # 2. Zener: setting is the voltage at 5 mA. 3. LED: clamp follows the junction.
