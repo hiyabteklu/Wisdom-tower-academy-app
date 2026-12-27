@@ -148,8 +148,8 @@ private fun fit(type: String, pins: List<BoardPoint>, meshes: List<GlbMesh>): Li
 }
 
 /**
- * The Blender breadboard laid under the holes. It finds its own orientation and scale
- * from the two long red rail lines, which are 18 hole pitches apart.
+ * The Blender breadboard laid under the holes. It finds its own orientation, scale and centre
+ * from the two long red rail lines: 18 hole pitches apart, midway at z = -1.25.
  */
 internal fun boardModel(meshes: List<GlbMesh>): Model = boards.getOrPut(meshes) {
     val (low, high) = limits(meshes)
@@ -162,19 +162,22 @@ internal fun boardModel(meshes: List<GlbMesh>): Model = boards.getOrPut(meshes) 
     val hand = if ((up - long + 3) % 3 == 1) 1f else -1f
 
     val lines = ArrayList<Pair<Float, Float>>() // cross offset, height
+    var start = Float.MAX_VALUE
+    var end = -Float.MAX_VALUE
     meshes.forEach { m ->
         val picture = m.texture
         var i = 0
         while (i + 23 < m.data.size) {
-            val starts = intArrayOf(i, i + 8, i + 16)
-            val length = starts.maxOf { m.data[it + long] } - starts.minOf { m.data[it + long] }
-            if (length > size[long] * 0.3f) {
+            val corners = intArrayOf(i, i + 8, i + 16)
+            val from = corners.minOf { m.data[it + long] }
+            val to = corners.maxOf { m.data[it + long] }
+            if (to - from > size[long] * 0.3f) {
                 var r = m.color[0]
                 var g = m.color[1]
                 var b = m.color[2]
                 if (picture != null) {
-                    val u = starts.sumOf { m.data[it + 6].toDouble() }.toFloat() / 3
-                    val v = starts.sumOf { m.data[it + 7].toDouble() }.toFloat() / 3
+                    val u = corners.sumOf { m.data[it + 6].toDouble() }.toFloat() / 3
+                    val v = corners.sumOf { m.data[it + 7].toDouble() }.toFloat() / 3
                     val pixel = picture.getPixel(
                         ((u - floor(u)) * (picture.width - 1)).toInt(),
                         ((v - floor(v)) * (picture.height - 1)).toInt()
@@ -184,9 +187,11 @@ internal fun boardModel(meshes: List<GlbMesh>): Model = boards.getOrPut(meshes) 
                     b *= android.graphics.Color.blue(pixel) / 255f
                 }
                 if (r > 0.55f && g < 0.3f && b < 0.3f) {
+                    start = min(start, from)
+                    end = max(end, to)
                     lines.add(
-                        starts.sumOf { m.data[it + cross].toDouble() }.toFloat() / 3 - mid[cross] to
-                            starts.sumOf { m.data[it + up].toDouble() }.toFloat() / 3
+                        corners.sumOf { m.data[it + cross].toDouble() }.toFloat() / 3 - mid[cross] to
+                            corners.sumOf { m.data[it + up].toDouble() }.toFloat() / 3
                     )
                 }
             }
@@ -199,21 +204,27 @@ internal fun boardModel(meshes: List<GlbMesh>): Model = boards.getOrPut(meshes) 
     val far = lines.map { it.first * hand * top }.filter { it > 0 }
     var scale = 31.5f / size[long]
     var turn = 1f
+    var pairMid = 0f
+    var shift = 0f
+    var centre = mid[long]
     if (near.isNotEmpty() && far.isNotEmpty()) {
         val a = -near.average().toFloat()
         val b = far.average().toFloat()
         scale = 18f / (a + b)
         // The row A side has its red line farther from the middle; it belongs at -z.
         if (b > a) turn = -1f
+        pairMid = (b - a) / 2
+        shift = -1.25f
+        centre = (start + end) / 2
     }
     val surface = if (lines.isEmpty()) high[up] else lines.map { it.second }.average().toFloat()
 
     val shaped = meshes.map { m ->
         val out = m.data.copyOf()
         for (i in out.indices step 8) {
-            out[i] = (m.data[i + long] - mid[long]) * scale * turn
+            out[i] = (m.data[i + long] - centre) * scale * turn
             out[i + 1] = (m.data[i + up] - surface) * scale * top
-            out[i + 2] = (m.data[i + cross] - mid[cross]) * scale * hand * top * turn
+            out[i + 2] = ((m.data[i + cross] - mid[cross]) * hand * top - pairMid) * scale * turn + shift
             out[i + 3] = m.data[i + 3 + long] * turn
             out[i + 4] = m.data[i + 3 + up] * top
             out[i + 5] = m.data[i + 3 + cross] * hand * top * turn
