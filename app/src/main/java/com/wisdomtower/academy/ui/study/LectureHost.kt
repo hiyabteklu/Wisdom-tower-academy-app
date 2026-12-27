@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
+import com.wisdomtower.academy.data.content.LectureOfflineStore
 import com.wisdomtower.academy.ui.study.voice.LectureMusic
 import com.wisdomtower.academy.ui.study.voice.NaturalVoice
 import com.wisdomtower.academy.ui.study.voice.VoiceDialog
@@ -61,24 +62,26 @@ class LectureVoice(private val web: WebView) {
         main.post {
             current = id
             val context = web.context.applicationContext
+            // the speed chosen in Videos settings, read for every line so a change applies at once
+            val pace = rate * LectureOfflineStore.playbackSpeed(context)
             NaturalVoice.stop()
             if (NaturalVoice.usable(context)) {
                 pending = null
                 tts?.stop()
-                NaturalVoice.speak(context, text, rate) { ok ->
+                NaturalVoice.speak(context, text, pace) { ok ->
                     main.post {
                         if (current == id) {
                             if (ok) {
                                 done(id, true)
                             } else {
                                 Toast.makeText(context, "Using the phone voice", Toast.LENGTH_SHORT).show()
-                                phoneSpeak(id, text, rate)
+                                phoneSpeak(id, text, pace)
                             }
                         }
                     }
                 }
             } else {
-                phoneSpeak(id, text, rate)
+                phoneSpeak(id, text, pace)
             }
         }
     }

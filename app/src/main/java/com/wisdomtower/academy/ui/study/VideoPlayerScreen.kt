@@ -56,6 +56,7 @@ import com.wisdomtower.academy.ui.study.voice.VoiceDialog
 import com.wisdomtower.academy.ui.study.voice.VoiceGate
 import com.wisdomtower.academy.ui.study.voice.VoiceGateScreen
 import com.wisdomtower.academy.ui.study.voice.VoiceSheet
+import com.wisdomtower.academy.ui.theme.AppBackdrop
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
@@ -68,8 +69,8 @@ import org.json.JSONObject
 
 /**
  * Fullscreen player for one scripted animated lesson (Videos hub).
- * Reuses the existing [LectureVoice] bridge, [VoiceDialog], [VoiceGateScreen], [LectureMusic],
- * and the unmodified player scripts under `assets/notes/lecture*.js` and `assets/notes/lecture/`.
+ * The lesson runs on the SAME local page as the notes reader (`notes/index.html`), because the player needs that page's
+ * maths renderer (KaTeX), text renderer (WTRich), styles and fonts. The app background shows through it.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -78,6 +79,7 @@ fun VideoPlayerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    SecureContentCaptureProtection()
     val context = LocalContext.current
     var loadResult by remember(lesson.resourceId) { mutableStateOf<LectureOpenResult?>(null) }
     var retryToken by remember { mutableStateOf(0) }
@@ -86,17 +88,14 @@ fun VideoPlayerScreen(
     var jsBundle by remember { mutableStateOf<String?>(null) }
 
     BackHandler {
-        val web = webRef[0]
         if (showSettings) {
             showSettings = false
         } else if (VoiceSheet.open) {
             VoiceSheet.open = false
         } else if (VoiceGate.open) {
             VoiceGate.open = false
-        } else if (web != null) {
-            web.evaluateJavascript("window.wtLectureClose&&window.wtLectureClose()", null)
-            onBack()
         } else {
+            webRef[0]?.evaluateJavascript("window.wtLectureClose&&window.wtLectureClose()", null)
             onBack()
         }
     }
@@ -148,12 +147,13 @@ fun VideoPlayerScreen(
 
     val current = loadResult
     val bundle = jsBundle
-    val initialSpeed = remember(lesson.resourceId) { LectureOfflineStore.playbackSpeed(context) }
 
-    Box(modifier = modifier.fillMaxSize().background(Color(0xFF070B14))) {
+    Box(modifier = modifier.fillMaxSize()) {
+        // The background chosen in Settings (black or transparent), as in the notes reader.
+        AtmosphereBackground(modifier = Modifier.fillMaxSize())
+
         when {
             current == null || (current is LectureOpenResult.Ok && bundle == null) -> {
-                AtmosphereBackground(modifier = Modifier.fillMaxSize())
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -171,29 +171,13 @@ fun VideoPlayerScreen(
 
             current is LectureOpenResult.Ok && bundle != null -> {
                 val scriptLiteral = remember(current.script) { JSONObject.quote(current.script) }
-                val shellHtml = remember {
-                    """
-                    <!DOCTYPE html>
-                    <html>
-                    <head>
-                    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-                    <style>
-                      html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #070B14; overflow: hidden; }
-                      #note { position: relative; width: 100%; height: 100%; }
-                      .wt-lec-start { display: none !important; }
-                    </style>
-                    </head>
-                    <body>
-                      <div id="note"><span></span></div>
-                    </body>
-                    </html>
-                    """.trimIndent()
-                }
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().statusBarsPadding(),
                     factory = { ctx ->
                         WebView(ctx).apply {
-                            setBackgroundColor(android.graphics.Color.parseColor("#070B14"))
+                            setBackgroundColor(AppBackdrop.webViewColor(ctx))
+                            alpha = 0f
+                            postDelayed({ alpha = 1f }, 4000)
                             settings.javaScriptEnabled = true
                             settings.allowFileAccess = true
                             settings.blockNetworkLoads = true
@@ -201,15 +185,18 @@ fun VideoPlayerScreen(
                             settings.mediaPlaybackRequiresUserGesture = false
                             attachLectureVoice(this)
                             webViewClient = object : WebViewClient() {
+                                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                    AppBackdrop.hidePageUntilReady(view)
+                                }
+
                                 override fun onPageFinished(view: WebView, url: String?) {
-                                    // Load the exact existing lecture scripts unmodified, initialise, and start fullscreen.
+                                    AppBackdrop.clearPageBackground(view)
                                     view.evaluateJavascript(
                                         "(function(){\n" +
+                                            "var n=document.getElementById('note');if(n){n.innerHTML='<span></span>';}\n" +
                                             bundle + "\n;" +
                                             "if(window.wtLectureInit){window.wtLectureInit($scriptLiteral);}\n" +
-                                            "window.__wtDefaultRate=$initialSpeed;\n" +
                                             "if(window.wtLecturePlay){window.wtLecturePlay();}\n" +
-                                            "if(window.wtTourShow){window.wtTourShow();}\n" +
                                             "})();",
                                         null
                                     )
@@ -218,7 +205,7 @@ fun VideoPlayerScreen(
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
                             }
                             webRef[0] = this
-                            loadDataWithBaseURL("file:///android_asset/notes/", shellHtml, "text/html", "UTF-8", null)
+                            loadUrl("file:///android_asset/notes/index.html")
                         }
                     },
                     onRelease = { web ->
@@ -268,30 +255,15 @@ fun VideoPlayerScreen(
             }
         }
 
-        // Minimal top-right controls so users can always close or open Videos settings.
+        // Top-LEFT, because the lesson page has its own "Change voice" button at the top right.
         Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(Alignment.TopStart)
                 .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = { showSettings = true },
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)), CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = "Video settings",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
             IconButton(
                 onClick = {
                     webRef[0]?.evaluateJavascript("window.wtLectureClose&&window.wtLectureClose()", null)
@@ -310,6 +282,21 @@ fun VideoPlayerScreen(
                     modifier = Modifier.size(20.dp)
                 )
             }
+            IconButton(
+                onClick = { showSettings = true },
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)), CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Video settings",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
@@ -321,7 +308,6 @@ private fun PlayerStatusCard(
     buttonLabel: String,
     onAction: () -> Unit
 ) {
-    AtmosphereBackground(modifier = Modifier.fillMaxSize())
     Box(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         contentAlignment = Alignment.Center
