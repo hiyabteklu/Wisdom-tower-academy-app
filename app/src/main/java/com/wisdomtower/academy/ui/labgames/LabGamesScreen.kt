@@ -122,7 +122,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
             if (mode == 0) Chips(PARTS.map { it.label }, selected) { selected = it }
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (mode == 3) {
-                    AndroidView(factory = { BreadView(it) }, modifier = Modifier.fillMaxSize())
+                    com.wisdomtower.academy.ui.bread3d.BreadGame()
                 } else {
                     AndroidView(
                         factory = { GlbView(it) },
