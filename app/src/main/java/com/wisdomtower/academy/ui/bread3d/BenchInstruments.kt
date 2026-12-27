@@ -136,6 +136,17 @@ internal fun InstrumentPanel(
             }
         }
     }
+
+    // The multimeter hangs under the generator and moves with it. 1427/885 is the drawing's shape.
+    if (crop == GENERATOR_CROP) {
+        val meterWidth = width * 0.6f
+        MultimeterFace(
+            reading = "0.000",
+            modifier = Modifier
+                .offset { IntOffset(at.x.roundToInt(), (at.y + height).roundToInt()) }
+                .size(with(density) { meterWidth.toDp() }, with(density) { (meterWidth * 1427f / 885f).toDp() })
+        )
+    }
 }
 
 /** A coax lead between an instrument and the board. */
