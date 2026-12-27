@@ -4,6 +4,7 @@
 package com.k2fsa.sherpa.onnx
 
 import androidx.annotation.Keep
+import java.io.File
 
 @Keep
 data class OfflineTtsVitsModelConfig(
@@ -113,9 +114,20 @@ data class OfflineTtsConfig(
 @Keep
 class GeneratedAudio(val samples: FloatArray, val sampleRate: Int)
 
+/** KITTEN TEST: a voice folder with voices.bin beside the model is a Kitten model, not a Piper one. */
+private fun kittenIfPresent(config: OfflineTtsConfig): OfflineTtsConfig {
+    val vits = config.model.vits
+    val voices = File(File(vits.model).parentFile, "voices.bin")
+    if (vits.model.isEmpty() || !voices.isFile) return config
+    val kitten = OfflineTtsKittenModelConfig(
+        model = vits.model, voices = voices.absolutePath, tokens = vits.tokens, dataDir = vits.dataDir
+    )
+    return config.copy(model = config.model.copy(vits = OfflineTtsVitsModelConfig(), kitten = kitten))
+}
+
 @Keep
 class OfflineTts(config: OfflineTtsConfig) {
-    private var ptr: Long = newFromFile(config)
+    private var ptr: Long = newFromFile(kittenIfPresent(config))
 
     init {
         require(ptr != 0L) { "Voice could not be loaded" }
