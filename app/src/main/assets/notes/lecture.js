@@ -8,8 +8,8 @@
 (function () {
 if (window.wtLectureInit) return;
 var beats = [], at = 0, built = -1, playing = false, waiting = false, ended = false, following = true;
-var token = 0, rate = 1, silent = false, sfx = true, began = 0, timer = 0, clock = 0, hideTimer = 0, frame = 0;
-var host, ui, stage, scroller, lesson, hud, top1, head, fill, knob, ticks, nowT, allT, playBtn, liveBtn, note1, startBtn, watcher;
+var peak = 0, token = 0, rate = 1, silent = false, sfx = true, began = 0, timer = 0, clock = 0, hideTimer = 0, frame = 0;
+var host, ui, stage, scroller, lesson, hud, top1, fill, knob, nowT, allT, playBtn, liveBtn, note1, startBtn, watcher;
 var pending = [], audio = null, out = null, noise = null, box = null, variant = 0, dragging = false;
 var scenes = window.wtArtScenes = {};
 var INK = ["#67e8f9", "#fde047", "#f9a8d4", "#86efac", "#c4b5fd", "#fdba74"];
@@ -619,12 +619,12 @@ function playAt(i, scroll) {
   halt();
   flush();
   at = Math.max(0, Math.min(beats.length - 1, i));
+  if (scroll) peak = 0;
   ended = false; waiting = false;
   var b = beats[at], fresh = !b.node, mine = "w" + (++token);
   ensure(at);
   build(at, true);
-  head.textContent = b.section;
-  if (scroll || fresh) {
+    if (scroll || fresh) {
     following = true;
     liveBtn.style.display = "none";
     if (scroll) scrollToBeat(b);
@@ -684,7 +684,11 @@ function total() { return beats.reduce(function (s, b) { return s + b.dur; }, 0)
 function startOf(i) { var s = 0; for (var j = 0; j < i; j++) s += beats[j].dur; return s; }
 function nowAt() {
   if (ended) return total();
-  return startOf(at) + (playing ? Math.min(beats[at].dur * 0.96, (Date.now() - began) / 1000 * rate) : 0);
+  if (!playing) return startOf(at);
+  /* slows down near the end of a long line, but never stands still */
+  var d = beats[at].dur, t = (Date.now() - began) / 1000 * rate;
+  if (t > d * 0.8) t = d * (1 - 0.2 * Math.exp(-(t - d * 0.8) / (d * 0.2)));
+  return startOf(at) + t;
 }
 function beatAt(t) {
   var s = 0;
@@ -698,19 +702,13 @@ function stamp(t) {
 function progress(preview) {
   var all = total() || 1, t = typeof preview === "number" ? preview : nowAt();
   if (dragging && typeof preview !== "number") return;
+  /* never steps backwards by itself */
+  if (playing && typeof preview !== "number") t = peak = Math.max(t, peak);
   var f = Math.max(0, Math.min(1, t / all));
   fill.style.transform = "scaleX(" + f + ")";
   knob.style.left = (100 * f) + "%";
   nowT.textContent = stamp(t);
   allT.textContent = stamp(all);
-}
-function marks() {
-  var all = total() || 1, s = 0;
-  ticks.innerHTML = "";
-  beats.forEach(function (b) {
-    if (b.mark && s > 0) ticks.appendChild(el("i")).style.left = (100 * s / all) + "%";
-    s += b.dur;
-  });
 }
 /* jump to a beat; keeps playing or paused as it was */
 function seek(i) {
@@ -718,6 +716,7 @@ function seek(i) {
   i = Math.max(0, Math.min(beats.length - 1, i));
   initAudio();
   sound("whoosh");
+  peak = 0;
   if (was) return playAt(i, true);
   halt();
   flush();
@@ -725,8 +724,7 @@ function seek(i) {
   ended = false; waiting = false;
   ensure(i);
   build(i, false);
-  head.textContent = beats[i].section;
-  say("");
+    say("");
   following = true;
   liveBtn.style.display = "none";
   scrollToBeat(beats[i]);
@@ -790,16 +788,16 @@ var CSS = ":host{all:initial}*{box-sizing:border-box}" +
   ".question{font-size:22px;text-align:center;margin:18px 0 12px}.choices{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}" +
   ".choices button{font:600 15px Roboto,sans-serif;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:14px;padding:12px}" +
   ".choices button.right{background:#15803d;border-color:#15803d;color:#fff}.choices button.bad{background:#b91c1c;border-color:#b91c1c;color:#fff}" +
-  "button{cursor:pointer}.top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--dock);border-bottom:1px solid var(--line);transition:transform .25s,opacity .25s}" +
-  ".top.off{transform:translateY(-100%);opacity:0;pointer-events:none}.head{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 14px Roboto,sans-serif;color:var(--soft);text-align:center}" +
+  "button{cursor:pointer}.top{position:absolute;right:0;top:0;padding:8px 10px;transition:opacity .35s}" +
+  ".top.off{opacity:0;pointer-events:none}.top .chip{background:var(--dock)}" +
   ".chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:18px;min-width:52px;height:34px;padding:0 12px;font:700 13px Roboto,sans-serif}" +
-  ".hud{position:absolute;left:0;right:0;bottom:0;padding:4px 14px 10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--dock);border-top:1px solid var(--line);transition:transform .25s,opacity .25s}" +
-  ".hud.off{transform:translateY(100%);opacity:0;pointer-events:none}.note{display:none;text-align:center;font:600 13px Roboto,sans-serif;color:var(--gold);padding:4px 0}" +
+  ".hud{position:absolute;left:0;right:0;bottom:0;padding:4px 14px 10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));transition:opacity .35s;text-shadow:0 0 6px var(--dock)}" +
+  ".hud.off{opacity:0;pointer-events:none}.note{display:none;text-align:center;font:600 13px Roboto,sans-serif;color:var(--gold);padding:4px 0}" +
   ".bar{position:relative;height:28px;touch-action:none}.rail{position:absolute;left:0;right:0;top:11px;height:6px;border-radius:6px;background:var(--line);overflow:hidden}" +
   ".fill{height:100%;background:var(--cyan);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}" +
-  ".ticks i{position:absolute;top:11px;width:2px;height:6px;background:var(--dock)}.knob{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--gold);transition:left .25s linear}" +
+  ".knob{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--gold);transition:left .25s linear}" +
   ".times{display:flex;justify-content:space-between;font:600 11px Roboto,sans-serif;color:var(--soft);margin-top:-3px}" +
-  ".row{display:flex;align-items:center;justify-content:space-between}.round{border:0;background:transparent;color:var(--ink);width:52px;height:52px;padding:10px}.round svg{width:32px;height:32px;display:block}" +
+  ".row{display:flex;align-items:center;justify-content:space-between}.round{border:0;background:transparent;color:var(--ink);width:52px;height:52px;padding:10px;filter:drop-shadow(0 0 5px var(--dock))}.round svg{width:32px;height:32px;display:block}" +
   ".main{width:68px;height:68px;padding:0;border-radius:50%;background:#6d28d9;color:#fff;display:flex;align-items:center;justify-content:center}.main svg{width:36px;height:36px}.main:active,.round:active{transform:scale(.9)}" +
   ".golive{display:none;position:absolute;left:50%;bottom:158px;transform:translateX(-50%);white-space:nowrap;border:0;border-radius:20px;padding:9px 16px;background:#0e7490;color:#fff;font:700 13px Roboto,sans-serif}" +
   "@keyframes wtin{from{opacity:0;transform:translateY(12px) scale(.9)}to{opacity:1;transform:none}}" +
@@ -840,6 +838,7 @@ function close() {
   }
 }
 function open() {
+  if (window.WTVoice && window.WTVoice.needsVoice && window.WTVoice.needsVoice()) return window.WTVoice.askVoice();
   var root = document.getElementById("root");
   if (root) root.style.visibility = "hidden";
   startBtn.style.display = "none";
@@ -848,8 +847,7 @@ function open() {
   silent = false;
   if (window.WTVoice && window.WTVoice.lectureOpen) window.WTVoice.lectureOpen(true);
   initAudio();
-  marks();
-  playAt(ended ? 0 : at, true);
+    playAt(ended ? 0 : at, true);
   wake();
 }
 
@@ -863,6 +861,9 @@ function build_ui() {
   startBtn = el("button", "", "\u25B6 Play lecture");
   startBtn.style.cssText = "position:fixed;right:14px;bottom:16px;z-index:20;border:0;border-radius:24px;padding:14px 20px;font:700 15px Roboto,sans-serif;color:#fff;background:#6d28d9;box-shadow:0 4px 16px rgba(0,0,0,.35)";
   startBtn.onclick = open;
+  startBtn.id = "wtplay";
+  window.wtLecturePlay = open;
+  window.wtLectureClose = close;
   host = document.createElement("div");
   host.id = "wtlecture";
   host.style.cssText = "display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:30";
@@ -879,11 +880,9 @@ function build_ui() {
   lesson = scroller.appendChild(el("div", "lesson"));
 
   top1 = stage.appendChild(el("div", "top"));
-  top1.appendChild(button("chip", "\u2715", close, "Close lecture"));
-  head = top1.appendChild(el("div", "head"));
-  top1.appendChild(button("chip", "Voice", function () { pause(); silent = false; if (window.WTVoice) window.WTVoice.openVoiceSettings(); }));
+top1.appendChild(button("chip", "Change voice", function () { pause(); silent = false; if (window.WTVoice) window.WTVoice.openVoiceSettings(); }));
 
-  liveBtn = stage.appendChild(button("golive", "Back to where it is playing", function () {
+liveBtn = stage.appendChild(button("golive", "Back to where it is playing", function () {
     following = true;
     liveBtn.style.display = "none";
     if (beats[at].node) scrollToBeat(beats[at]);
@@ -895,24 +894,17 @@ function build_ui() {
   var bar = hud.appendChild(el("div", "bar"));
   var rail = bar.appendChild(el("div", "rail"));
   fill = rail.appendChild(el("div", "fill"));
-  ticks = bar.appendChild(el("div", "ticks"));
-  knob = bar.appendChild(el("div", "knob"));
+    knob = bar.appendChild(el("div", "knob"));
   var times = hud.appendChild(el("div", "times"));
   nowT = times.appendChild(el("span"));
   allT = times.appendChild(el("span"));
   var row = hud.appendChild(el("div", "row"));
-  var speed = row.appendChild(button("chip", "1x", function () {
-    rate = rate >= 1.5 ? 0.75 : rate + 0.25;
-    speed.textContent = rate + "x";
-    if (playing) playAt(at); else progress();
-  }, "Speed"));
   var back = row.appendChild(button("round", "", function () { skip(-15); }, "Back 15 seconds"));
   back.innerHTML = svgIcon("back");
   playBtn = row.appendChild(button("round main", "", toggle));
   var next = row.appendChild(button("round", "", function () { skip(15); }, "Forward 15 seconds"));
   next.innerHTML = svgIcon("next");
-  row.appendChild(button("chip", "SFX on", function (b) { sfx = !sfx; b.textContent = sfx ? "SFX on" : "SFX off"; sound("pop"); }));
-
+  
   /* tap or drag anywhere on the bar to jump there, back or ahead */
   var spot = 0;
   function point(e) {
