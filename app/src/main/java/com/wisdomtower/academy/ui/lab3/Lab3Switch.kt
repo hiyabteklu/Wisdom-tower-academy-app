@@ -20,6 +20,9 @@ private const val USE_LAB3 = true
 /** "landing", "workspace" or "games". Kept here so the full-screen bench scope returns to the workspace. */
 private var labSection by mutableStateOf("landing")
 
+/** True on the Lab's first page, where the app keeps its bottom navigation. */
+val labIsOnLanding: Boolean get() = labSection == "landing"
+
 @Composable
 fun LabScreenSwitch(
     vm: LabViewModel,

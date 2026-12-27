@@ -335,13 +335,16 @@ class VaristorDevice(
     override val isNonlinear: Boolean get() = true
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
         val v = mna.nodeV(guess, n1) - mna.nodeV(guess, n2)
-        val r = if (abs(v) > clampV) 10.0 else 1e7
-        mna.stampConductance(n1, n2, 1.0 / r)
+        if (abs(v) > clampV) {
+            mna.stampConductance(n1, n2, 0.1)
+            mna.stampCurrent(n2, n1, (if (v > 0) clampV else -clampV) * 0.1)
+        } else {
+            mna.stampConductance(n1, n2, 1e-7)
+        }
     }
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
-        val r = if (abs(v) > clampV) 10.0 else 1e7
-        return v / r
+        return if (abs(v) > clampV) (v - (if (v > 0) clampV else -clampV)) * 0.1 else v * 1e-7
     }
 }
 

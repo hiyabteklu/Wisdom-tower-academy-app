@@ -50,6 +50,7 @@ private class PartRenderer : GLSurfaceView.Renderer {
     @Volatile var yaw = 0f
     @Volatile var pitch = 25f
     @Volatile var zoom = 1f
+    @Volatile var clear = floatArrayOf(0.11f, 0.12f, 0.15f)
     private var program = 0
     private var aspect = 1f
     private var radius = 1f
@@ -119,7 +120,7 @@ private class PartRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         if (dirty) { dirty = false; upload() }
-        GLES20.glClearColor(0.11f, 0.12f, 0.15f, 1f)
+        GLES20.glClearColor(clear[0], clear[1], clear[2], 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glUseProgram(program)
@@ -164,6 +165,10 @@ internal class GlbView(context: Context) : GLSurfaceView(context) {
     private var lastX = 0f
     private var lastY = 0f
     private var pinched = false
+
+    fun setBackdrop(gray: Float) {
+        renderer.clear = floatArrayOf(gray, gray, gray)
+    }
     private val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             renderer.zoom = (renderer.zoom * detector.scaleFactor).coerceIn(0.5f, 5f)

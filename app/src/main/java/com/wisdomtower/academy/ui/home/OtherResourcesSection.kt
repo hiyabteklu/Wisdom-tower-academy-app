@@ -57,6 +57,8 @@ import com.wisdomtower.academy.ui.theme.AnimatedCounter
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
+import androidx.compose.foundation.layout.aspectRatio
+import com.wisdomtower.academy.ui.packages.CodeCover
 import com.wisdomtower.academy.ui.theme.Motion
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
@@ -278,71 +280,27 @@ private fun ResourceDirectoryTile(
             label = "resourceArrowNudge"
         )
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (wide) Modifier else Modifier.height(108.dp))
                 .clip(shape)
                 .background(WisdomGlassFill)
                 .background(resCardFill())
                 .border(BorderStroke(1.dp, resCardBorder(pressed)), shape)
         ) {
-            if (wide) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    SilverIconChip(icon = tile.icon, size = 40.dp, iconSize = 19.dp)
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = tile.title,
-                            fontFamily = OutfitFontFamily,
-                            fontSize = 15.sp.atLeastPhysicalSp(13.5f),
-                            lineHeight = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WisdomInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        SubtleMetaPill(text = tile.meta)
-                    }
-                    SilverCircleArrow(nudge = arrowNudge)
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 13.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        SilverIconChip(icon = tile.icon, size = 36.dp, iconSize = 18.dp)
-                        SilverCircleArrow(nudge = arrowNudge)
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = tile.title,
-                            fontFamily = OutfitFontFamily,
-                            fontSize = 14.5.sp.atLeastPhysicalSp(13f),
-                            lineHeight = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = WisdomInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        SubtleMetaPill(text = tile.meta)
-                    }
-                }
+            CodeCover(
+                label = tile.title.uppercase(Locale.US),
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                SubtleMetaPill(text = tile.meta)
+                SilverCircleArrow(nudge = arrowNudge)
             }
         }
     }

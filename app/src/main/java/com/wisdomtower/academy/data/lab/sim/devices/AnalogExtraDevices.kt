@@ -159,7 +159,7 @@ class DcMotorDevice(
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
         val g = 1.0 / rArm.coerceAtLeast(0.5)
         mna.stampConductance(nPos, nNeg, g)
-        mna.stampCurrent(nPos, nNeg, omega * ke * g)
+        mna.stampCurrent(nNeg, nPos, omega * ke * g)
     }
     override fun commit(sol: DoubleArray, time: Double, dt: Double) {
         val v = (if (nPos > 0) sol[nPos - 1] else 0.0) - (if (nNeg > 0) sol[nNeg - 1] else 0.0)

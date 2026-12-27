@@ -201,7 +201,8 @@ class AnalogMuxDevice(
     override val partId: String,
     private val groups: List<Pair<Int, IntArray>>,
     private val selectPins: IntArray,
-    private val enablePin: Int
+    private val enablePin: Int,
+    private val selectPerGroup: Boolean = false
 ) : SimDevice {
     override val isNonlinear: Boolean get() = true
 
@@ -211,8 +212,9 @@ class AnalogMuxDevice(
         selectPins.forEachIndexed { bit, node ->
             if (mna.nodeV(guess, node) >= LOGIC_THRESH) selected = selected or (1 shl bit)
         }
-        groups.forEach { (common, channels) ->
-            val channel = channels.getOrNull(selected) ?: return@forEach
+        groups.forEachIndexed { g, (common, channels) ->
+            val index = if (selectPerGroup) (selected shr g) and 1 else selected
+            val channel = channels.getOrNull(index) ?: return@forEachIndexed
             mna.stampConductance(common, channel, 1.0 / 150.0)
         }
     }
@@ -242,7 +244,7 @@ internal fun buildIcDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? {
         "ic_4053" -> AnalogMuxDevice(
             part.id,
             listOf(n(0) to intArrayOf(n(1), n(2)), n(3) to intArrayOf(n(4), n(5)), n(6) to intArrayOf(n(7), n(8))),
-            intArrayOf(n(9), n(10), n(11)), n(12)
+            intArrayOf(n(9), n(10), n(11)), n(12), selectPerGroup = true
         )
         "ic_7493" -> Counter4Device(part.id, n(0), n(1), intArrayOf(n(2), n(3), n(4), n(5)))
         "ic_4511" -> BcdTo7SegDevice(part.id, intArrayOf(n(0), n(1), n(2), n(3)), IntArray(7) { n(4 + it) })

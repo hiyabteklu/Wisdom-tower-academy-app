@@ -37,14 +37,14 @@ where $I_L$ is the load current, currents are in amperes and $P_Z$ is in watts. 
 
 A real Zener is rated at a stated test current, and near that current it sits close to its printed voltage. It has a power rating and drifts with temperature.
 
-==In this simulator the breakdown voltage comes out about 0.8 V above the Zener V setting.== With the setting at $5.1\,\text{V}$ you will read about $5.9\,\text{V}$ at around $10\,\text{mA}$. Calculate with $5.9\,\text{V}$ when comparing with the meter.
+In this simulator the reverse voltage equals the Zener V setting at $5\,\text{mA}$ and changes only slightly at other currents.
 
 ## Measure it here
 
 1. Place a $12\,\text{V}$ source and a $470\,\Omega$ resistor.
 2. Connect the Zener **cathode** to the resistor and its anode to ground. Add a ground to the source.
 3. Set Zener V to $5.1\,\text{V}$ and put CH1 on the cathode at $2\,\text{V/div}$.
-4. CH1 reads about $5.94\,\text{V}$, nearly $3$ divisions.
+4. CH1 reads about $5.1\,\text{V}$, about $2.5$ divisions.
 5. Add $1\,\text{k}\Omega$ across the Zener. The voltage barely changes.
 6. Lower the source to $8\,\text{V}$. It still regulates, with less Zener current.
 
@@ -85,4 +85,4 @@ The nearby value $240\,\Omega$ gives a little extra current.
 2. What happens to $I_Z$ when the load draws more? **Answer:** It decreases.
 3. When is Zener power largest? **Answer:** With no load and the highest supply.
 4. Which effect dominates at $12\,\text{V}$? **Answer:** Avalanche.
-5. What does a $5.1\,\text{V}$ setting read here at about $10\,\text{mA}$? **Answer:** About $5.9\,\text{V}$.
+5. What does a $5.1\,\text{V}$ setting read here at $5\,\text{mA}$? **Answer:** $5.1\,\text{V}$.

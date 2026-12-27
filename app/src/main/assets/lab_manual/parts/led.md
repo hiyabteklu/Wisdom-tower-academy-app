@@ -46,7 +46,6 @@ $$R = \frac{V_s - V_F}{I}$$
 - Real forward voltage depends on colour, roughly $1.8$ to $3.3\,\text{V}$.
 - Real LEDs tolerate only a small reverse voltage, often about $5\,\text{V}$.
 - In our model, changing $n$ changes the forward voltage. It does not select a true colour.
-- Keep $n$ at $2.0$ or below. Well above that, the model barely conducts, which is a limit of the simulator and not of real LEDs.
 
 ## Measure it here
 

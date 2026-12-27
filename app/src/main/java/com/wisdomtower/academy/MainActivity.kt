@@ -2407,14 +2407,14 @@ fun MainScreen(
                 }
             },
             bottomBar = {
-                if (selectedIndex != 2 && !isKeyboardVisible && !com.wisdomtower.academy.ui.games.common.GameFullScreen.active) {
+                if ((selectedIndex != 2 || com.wisdomtower.academy.ui.lab3.labIsOnLanding) && !isKeyboardVisible && !com.wisdomtower.academy.ui.games.common.GameFullScreen.active) {
                     AliveBottomNav(
                         items = items,
                         selectedIndex = selectedIndex,
                         reselectable = selectedPackage != null,
                         onItemSelected = { index, _ ->
                             if (index == 2) {
-                                labReturnTab = selectedIndex
+                                if (selectedIndex != 2) labReturnTab = selectedIndex
                                 packageOriginTab = 0
                                 resetOverlays()
                                 stopNavigationLoading(forceImmediate = true)

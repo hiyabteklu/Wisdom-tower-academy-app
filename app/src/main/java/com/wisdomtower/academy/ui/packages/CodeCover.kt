@@ -228,7 +228,11 @@ private val CoverMagenta = Color(0xFFFF1FD2)
 private val VerifiedBlue = Color(0xFF1D9BF0)
 
 @Composable
-fun CodeCover(label: String, modifier: Modifier = Modifier.fillMaxSize()) {
+fun CodeCover(
+    label: String,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    art: (DrawScope.() -> Unit)? = null
+) {
     val context = LocalContext.current
     val text = label.substringBefore(HUB_MARK)
     val hub = label.substringAfter(HUB_MARK, "").ifEmpty { null }
@@ -260,7 +264,12 @@ fun CodeCover(label: String, modifier: Modifier = Modifier.fillMaxSize()) {
             if (hub != null && hub in HUB_ICONS) drawHubIcons(w, h, hub, iconA, iconB)
             drawGoldBand(w, h)
             drawLogo(w, h, logoPaint)
-            drawGlitchTitle(text, titlePaint, w, h)
+            if (art == null) {
+                drawGlitchTitle(text, titlePaint, w, h)
+            } else {
+                art()
+                drawGlitchTitle(text, titlePaint, w, h, h * 0.135f, 0.115f)
+            }
             if (hub != null) drawVerifiedBadge(w, h, verified)
         }
     }
@@ -377,14 +386,21 @@ private fun DrawScope.drawLogo(w: Float, h: Float, paint: Paint) {
  * of the width (Outfit Black is wider than the Canva font). Longer titles wrap into lines and shrink until they fit 80
  * percent of the width and 70 percent of the height. An optional caption (after a newline) is one smaller line below.
  */
-private fun DrawScope.drawGlitchTitle(label: String, paint: Paint, w: Float, h: Float) {
+private fun DrawScope.drawGlitchTitle(
+    label: String,
+    paint: Paint,
+    w: Float,
+    h: Float,
+    centerY: Float = h * 0.425f,
+    capFraction: Float = 0.205f
+) {
     val bounds = Rect()
     paint.letterSpacing = TITLE_LETTER_SPACING
     paint.textScaleX = 1f
     paint.textSize = 100f
     paint.getTextBounds("E", 0, 1, bounds)
     val capRatio = bounds.height() / 100f
-    val referenceCap = h * 0.205f
+    val referenceCap = h * capFraction
     paint.textSize = referenceCap / capRatio
     val squeeze = ((w * 0.62f) / paint.measureText(CODE_COVER_REFERENCE_LABEL)).coerceIn(0.4f, 1f)
     paint.textScaleX = squeeze
@@ -433,7 +449,7 @@ private fun DrawScope.drawGlitchTitle(label: String, paint: Paint, w: Float, h: 
     }
 
     val cx = w * 0.485f
-    val top = h * 0.425f - blockHeight(lines.size, cap) / 2f
+    val top = centerY - blockHeight(lines.size, cap) / 2f
     drawIntoCanvas { canvas ->
         val native = canvas.nativeCanvas
         fun glitchLine(text: String, letterCap: Float, baseline: Float) {

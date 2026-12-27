@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -19,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.wisdomtower.academy.ui.lab.LabColors
+import com.wisdomtower.academy.ui.packages.CodeCover
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
@@ -38,82 +42,79 @@ import kotlin.math.sin
 
 private val SCREEN = Color(0xFF1C1F26)
 
-/** First page of the Lab tab: two large cards. */
+/** First page of the Lab tab: two code-cover cards. */
 @Composable
 fun LabLanding(onOpenWorkspace: () -> Unit, onOpenGames: () -> Unit) {
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Lab", color = LabColors.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-            LabCard("Lab workspace", "Build circuits and read them on the scope", onOpenWorkspace, Modifier.weight(1f)) {
-                WorkspaceArt()
+            LabCard("Build circuits and read them on the scope", onOpenWorkspace) {
+                CodeCover("LAB WORKSPACE") { drawScopeArt() }
             }
-            LabCard("Circuit simulation games", "Explore the parts in 3D and name them", onOpenGames, Modifier.weight(1f)) {
-                SpinningParts()
+            LabCard("Explore the parts in 3D and name them", onOpenGames) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    CodeCover("CIRCUIT GAMES") { }
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp)
+                            .offset(y = maxHeight * 0.25f).height(maxHeight * 0.55f)
+                    ) { SpinningParts() }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LabCard(title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier, preview: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SCREEN)
-        .border(1.dp, WisdomGlassBorder, RoundedCornerShape(24.dp)).padding(12.dp)) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            preview()
-            // Sits above the preview so a tap anywhere opens the card.
+private fun LabCard(subtitle: String, onClick: () -> Unit, cover: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SCREEN)
+            .border(1.dp, WisdomGlassBorder, RoundedCornerShape(24.dp))
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            cover()
+            // Sits above the cover so a tap anywhere opens the card.
             Box(Modifier.matchParentSize().clickable(onClick = onClick))
         }
-        Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(top = 8.dp)) {
-            Text(title, color = LabColors.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(subtitle, color = LabColors.secondary, fontSize = 12.sp)
-        }
+        Text(
+            subtitle,
+            color = LabColors.secondary,
+            fontSize = 13.sp,
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp)
+        )
     }
 }
 
-/** A scope with two traces above a resistor, a capacitor and an LED. */
-@Composable
-private fun WorkspaceArt() {
-    Canvas(Modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val u = h / 100f
-        val scope = h * 0.62f
-        drawRoundRect(Color(0xFF07131D), size = Size(w, scope), cornerRadius = CornerRadius(5 * u))
-        for (i in 1..9) drawLine(Color(0x22FFFFFF), Offset(w * i / 10, 0f), Offset(w * i / 10, scope))
-        for (i in 1..5) drawLine(Color(0x22FFFFFF), Offset(0f, scope * i / 6), Offset(w, scope * i / 6))
-        val sine = Path()
-        val square = Path()
-        for (i in 0..120) {
-            val x = w * i / 120
-            val s = sin(i / 120f * 4 * PI).toFloat()
-            val a = scope * 0.34f - s * scope * 0.22f
-            val b = scope * 0.74f - (if (s >= 0) 1 else -1) * scope * 0.13f
-            if (i == 0) { sine.moveTo(x, a); square.moveTo(x, b) } else { sine.lineTo(x, a); square.lineTo(x, b) }
+/** A scope with a sine and a square trace, drawn in the middle of the cover. */
+private fun DrawScope.drawScopeArt() {
+    val left = size.width * 0.06f
+    val w = size.width * 0.88f
+    val top = size.height * 0.25f
+    val h = size.height * 0.55f
+    drawRoundRect(Color(0xFF07131D), Offset(left, top), Size(w, h), CornerRadius(h * 0.06f))
+    for (i in 1..9) drawLine(Color(0x22FFFFFF), Offset(left + w * i / 10, top), Offset(left + w * i / 10, top + h))
+    for (i in 1..3) drawLine(Color(0x22FFFFFF), Offset(left, top + h * i / 4), Offset(left + w, top + h * i / 4))
+    val sine = Path()
+    val square = Path()
+    for (i in 0..120) {
+        val x = left + w * i / 120
+        val s = sin(i / 120f * 4 * PI).toFloat()
+        val a = top + h * 0.3f - s * h * 0.2f
+        val b = top + h * 0.74f - (if (s >= 0) 1 else -1) * h * 0.13f
+        if (i == 0) {
+            sine.moveTo(x, a)
+            square.moveTo(x, b)
+        } else {
+            sine.lineTo(x, a)
+            square.lineTo(x, b)
         }
-        drawPath(sine, Color(0xFFFFD54A), style = Stroke(1.6f * u))
-        drawPath(square, Color(0xFF4FC3F7), style = Stroke(1.6f * u))
-
-        val y = h * 0.82f
-        drawLine(Color(0xFF2BC48A), Offset(w * 0.04f, y), Offset(w * 0.96f, y), 1.4f * u)
-        // Resistor
-        drawRoundRect(Color(0xFFD9B98C), Offset(w * 0.14f, y - 6 * u), Size(w * 0.2f, 12 * u), CornerRadius(5 * u))
-        listOf(Color(0xFF8D4B2A), Color(0xFF222222), Color(0xFFD32F2F)).forEachIndexed { i, band ->
-            drawRect(band, Offset(w * (0.18f + 0.04f * i), y - 6 * u), Size(w * 0.018f, 12 * u))
-        }
-        // Capacitor
-        drawRoundRect(Color(0xFF2F5BD0), Offset(w * 0.46f, y - 13 * u), Size(13 * u, 24 * u), CornerRadius(3 * u))
-        drawRect(Color(0xFFB9C4D6), Offset(w * 0.46f, y - 13 * u), Size(13 * u, 4 * u))
-        // LED
-        val led = Offset(w * 0.78f, y - 3 * u)
-        drawCircle(Color(0x44FF5252), 15 * u, led)
-        drawCircle(Color(0xFFFF4040), 8 * u, led)
-        drawCircle(Color(0xAAFFFFFF), 2.2f * u, led + Offset(-2.5f * u, -2.5f * u))
     }
+    drawPath(sine, Color(0xFFFFD54A), style = Stroke(h * 0.028f))
+    drawPath(square, Color(0xFF4FC3F7), style = Stroke(h * 0.028f))
 }
 
 /** One real 3D part at a time, turned by code. */
@@ -121,30 +122,29 @@ private fun WorkspaceArt() {
 private fun SpinningParts() {
     val context = LocalContext.current
     var view by remember { mutableStateOf<GlbView?>(null) }
-    var label by remember { mutableStateOf("") }
 
-    AndroidView(factory = { GlbView(it).also { created -> view = created } }, modifier = Modifier.fillMaxSize())
-    Text(label, color = LabColors.secondary, fontSize = 11.sp)
+    AndroidView(factory = { GlbView(it).also { created ->
+        created.setBackdrop(0.055f)
+        view = created
+    } }, modifier = Modifier.fillMaxSize())
 
     LaunchedEffect(view) {
         val target = view ?: return@LaunchedEffect
         val parts = withContext(Dispatchers.IO) {
             listOf(
-                "led" to "LED",
-                "capacitor_electrolytic" to "Electrolytic capacitor",
-                "resistor_axial" to "Resistor",
-                "inductor_radial" to "Inductor",
-                "to220" to "TO-220 package"
-            ).mapNotNull { (file, name) ->
+                "led", "resistor_axial", "resistor_axial_blue", "capacitor_electrolytic",
+                "capacitor_ceramic", "capacitor_film", "inductor_radial", "diode_switching",
+                "to92", "to220", "push_button", "breadboard"
+            ).mapNotNull { file ->
                 runCatching {
                     val bytes = context.assets.open("lab_games/parts/$file.glb").use { it.readBytes() }
-                    name to readGlb(bytes, keepLayout = false)
+                    readGlb(bytes, keepLayout = false)
                 }.getOrNull()
             }
         }
         if (parts.isEmpty()) return@LaunchedEffect
         val animate = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-        val step = 2f * context.resources.displayMetrics.density
+        val step = 9f * context.resources.displayMetrics.density
         val start = SystemClock.uptimeMillis()
         var x = 0f
         // GlbView rotates on drag, so one held "finger" moving sideways turns the model.
@@ -156,12 +156,10 @@ private fun SpinningParts() {
         drag(MotionEvent.ACTION_DOWN)
         var index = 0
         while (true) {
-            val (name, meshes) = parts[index % parts.size]
-            label = name
-            target.show(meshes)
+            target.show(parts[index % parts.size])
             if (!animate) break
-            repeat(150) {
-                delay(33)
+            repeat(70) {
+                delay(16)
                 x += step
                 drag(MotionEvent.ACTION_MOVE)
             }

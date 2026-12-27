@@ -98,14 +98,18 @@ class DiodeDevice(
     private val nVt = emissionN * vt
     private val vCrit = nVt * ln(nVt / (1.41421356 * isSat)).coerceAtLeast(0.4)
     private var lastI = 0.0
+    // Breakdown knee chosen so the reverse current is 5 mA at exactly zenerV.
+    private val vBreak = if (zenerV > 0.0) zenerV - vt * 1.4 * ln(0.005 / isSat) else 0.0
+    // Forward clamp must sit above the knee, or high-n LEDs never conduct.
+    private val vMax = maxOf(2.5, vCrit + 4.0 * nVt)
 
     private fun eval(vd: Double): Pair<Double, Double> {
-        val vClamped = vd.coerceIn(-120.0, 2.5)
+        val vClamped = vd.coerceIn(-120.0, vMax)
         val eFwd = exp((vClamped / nVt).coerceIn(-40.0, 80.0))
         var id = isSat * (eFwd - 1.0) - photoCurrent
         var gd = (isSat * eFwd / nVt).coerceAtLeast(1e-12)
-        if (zenerV > 0.0 && vClamped < -zenerV + 0.5) {
-            val eRev = safeExp((-vClamped - zenerV) / (vt * 1.4))
+        if (zenerV > 0.0 && vClamped < -vBreak + 0.5) {
+            val eRev = safeExp((-vClamped - vBreak) / (vt * 1.4))
             id -= isSat * (eRev - 1.0)
             gd += isSat * eRev / (vt * 1.4)
         }
@@ -124,10 +128,10 @@ class DiodeDevice(
         val vOld = (if (nAnode > 0) prevGuess[nAnode - 1] else 0.0) - (if (nCathode > 0) prevGuess[nCathode - 1] else 0.0)
         val vNew = (if (nAnode > 0) nextGuess[nAnode - 1] else 0.0) - (if (nCathode > 0) nextGuess[nCathode - 1] else 0.0)
         // Reverse breakdown needs its own limiter (mirrored about -zenerV) or Newton-Raphson oscillates.
-        val lim = if (zenerV > 0.0 && vNew < minOf(0.0, -zenerV + 0.5)) {
+        val lim = if (zenerV > 0.0 && vNew < minOf(0.0, -vBreak + 0.5)) {
             val nVz = vt * 1.4
             val vZenerCrit = nVz * ln(nVz / (1.41421356 * isSat))
-            -(limitPnVoltage(-vNew - zenerV, -vOld - zenerV, nVz, vZenerCrit) + zenerV)
+            -(limitPnVoltage(-vNew - vBreak, -vOld - vBreak, nVz, vZenerCrit) + vBreak)
         } else {
             limitPnVoltage(vNew, vOld, nVt, vCrit)
         }
@@ -285,7 +289,7 @@ class ScrDevice(
         val vk = if (nK > 0) sol[nK - 1] else 0.0
         val vg = if (nG > 0) sol[nG - 1] else 0.0
         if (!latched && va > vk + 0.7 && vg > vk + 0.65) latched = true
-        else if (latched && va <= vk + 0.05) latched = false
+        else if (latched && va <= vk + 0.0025) latched = false
     }
 
     override fun reset() { latched = false }
@@ -302,13 +306,11 @@ class BreakdownDevice(
     override val isNonlinear: Boolean get() = true
     private var conducting = false
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
-        val v = abs(mna.nodeV(guess, n1) - mna.nodeV(guess, n2))
-        val on = conducting || v >= vBreak
-        mna.stampConductance(n1, n2, 1.0 / (if (on) rOn else 1e10))
+        mna.stampConductance(n1, n2, 1.0 / (if (conducting) rOn else 1e10))
     }
     override fun commit(sol: DoubleArray, time: Double, dt: Double) {
         val v = abs((if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0))
-        conducting = if (conducting) v > vBreak * 0.25 else v >= vBreak
+        conducting = if (conducting) v / rOn > 0.001 else v >= vBreak
     }
     override fun reset() { conducting = false }
 }
