@@ -45,16 +45,14 @@ private const val PHOTO_SCRIM_ALPHA = 0.35f
 private const val PHOTO_MAX_SIDE = 1280
 
 /**
- * DAY MODE IS SWITCHED ON (owner order 2026-10-19: "the transparent button becomes our day mode button, night mode is
- * the dark"). true: Settings offers Night (the dark look) and Day. The Transparent picture is no longer offered and a
- * saved Transparent choice falls back to Night. Nothing was deleted: the Transparent picture option and its file are
- * still in the code and assets, just unreachable. To switch day mode off again, change true to false (that brings back
- * Night + Transparent). See docs/DAY_MODE_PLAN.md section 7.
+ * LIGHT (DAY) MODE IS OFF FOR THIS RELEASE (owner order 2026-12-27: comment light mode out until it is fixed for the
+ * next release). false: Settings offers Night and Transparent only, and a saved Day choice falls back to Transparent.
+ * All day-mode code is still here. To bring it back, change false to true. See docs/DAY_MODE_PLAN.md section 7.
  */
-private const val DAY_MODE_OFFERED = true
+private const val DAY_MODE_OFFERED = false
 
 /**
- * The backgrounds the code knows. Offered today: Night, Day and Transparent (see [AppBackground.options]).
+ * The backgrounds the code knows. Offered: see [AppBackground.options] (Day only when [DAY_MODE_OFFERED]).
  *
  * Night is the old Dark look (the constant is still named [Black] on purpose: the saved choice is the constant NAME, so
  * keeping it means a phone that already saved Dark keeps it). Day draws no picture: it is only the Day colour plus two
@@ -99,7 +97,7 @@ enum class AppBackgroundOption(
     ),
 
     /**
-     * DAY-IVORY2 day look (ON, see [DAY_MODE_OFFERED]): light warm ivory page E9E5DC, a pale sky glow at the top (DDEBF3)
+     * DAY-IVORY2 day look (see [DAY_MODE_OFFERED]): light warm ivory page E9E5DC, a pale sky glow at the top (DDEBF3)
      * and a champagne glow at the bottom (F1E3C4). No picture. [isLight] is true, so the day tokens apply everywhere.
      * The sage version (page A9C6C1, glows E3F1F5 0.45 and 7FA8A2 0.40) looked muddy and inverse and was replaced.
      */
@@ -323,7 +321,7 @@ private fun DrawScope.drawBackdrop(opt: AppBackgroundOption, w: Float, h: Float)
  * and exposed as Compose state, so every [AtmosphereBackground] redraws the moment [select] is used. Since D1 it also
  * decides day or night for the whole app: see [AppThemeMode].
  * Default: Transparent (the [AppBackgroundOption.Photo2] look), since O1 (owner order 2026-10-23: "by default, the
- * transparent mode should be the mode, not dark"). A phone that already saved Night or Day keeps that choice; only a
+ * transparent mode should be the mode, not dark"). A phone that already saved an offered choice keeps it; only a
  * phone with no saved choice, or a saved name that is not offered, gets the default. Only the options in [options] can
  * be chosen or loaded.
  *
