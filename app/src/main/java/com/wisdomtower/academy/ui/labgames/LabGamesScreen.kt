@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.wisdomtower.academy.ui.bread3d.BreadView
 import com.wisdomtower.academy.ui.lab.LabColors
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
@@ -46,7 +47,7 @@ private val PARTS = listOf(
     Part("breadboard", "Breadboard", "Builds circuits without soldering.")
 )
 
-/** Lab Games: every part in 3D, the full set, and a naming game. */
+/** Lab Games: every part in 3D, the full set, a naming game and the 3D breadboard. */
 @Composable
 fun LabGamesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -100,16 +101,20 @@ fun LabGamesScreen(onBack: () -> Unit) {
                 }
                 Text("Games", color = LabColors.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
-            Chips(listOf("Parts", "Full set", "Name that part"), mode) { mode = it }
+            Chips(listOf("Parts", "Full set", "Name that part", "Breadboard"), mode) { mode = it }
             if (mode == 0) Chips(PARTS.map { it.label }, selected) { selected = it }
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                AndroidView(
-                    factory = { GlbView(it) },
-                    update = { it.show(meshes) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (meshes.isEmpty()) {
-                    Text(if (failed) "Could not load this model." else "Loading...", color = LabColors.secondary)
+                if (mode == 3) {
+                    AndroidView(factory = { BreadView(it) }, modifier = Modifier.fillMaxSize())
+                } else {
+                    AndroidView(
+                        factory = { GlbView(it) },
+                        update = { it.show(meshes) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    if (meshes.isEmpty()) {
+                        Text(if (failed) "Could not load this model." else "Loading...", color = LabColors.secondary)
+                    }
                 }
             }
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -147,7 +152,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
                     }
                 }
                 Text("Drag to rotate, pinch to zoom.", color = LabColors.secondary, fontSize = 12.sp)
-                Text(credit, color = LabColors.secondary, fontSize = 10.sp)
+                if (mode != 3) Text(credit, color = LabColors.secondary, fontSize = 10.sp)
             }
         }
     }
