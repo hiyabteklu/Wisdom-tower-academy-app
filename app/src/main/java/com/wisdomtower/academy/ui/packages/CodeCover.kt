@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Verified
@@ -129,7 +130,9 @@ private val HUB_ICONS: Map<String, Pair<ImageVector, ImageVector>> = mapOf(
     "exams" to (Icons.Default.Timer to Icons.Default.EmojiEvents),
     "life-savers" to (Icons.Default.Favorite to Icons.Default.LocalFireDepartment),
     "references" to (Icons.Default.Bookmarks to Icons.Default.Link),
-    "videos" to (Icons.Default.Videocam to Icons.Default.PlayArrow)
+    "videos" to (Icons.Default.Videocam to Icons.Default.PlayArrow),
+    "games-match" to (Icons.Default.Style to Icons.Default.Link),
+    "games-defense" to (Icons.Default.Shield to Icons.Default.LocalFireDepartment)
 )
 
 fun codeCoverUri(id: String): String = CODE_COVER_SCHEME + id

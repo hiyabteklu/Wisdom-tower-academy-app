@@ -71,4 +71,4 @@ Click behaviour, chapter counts, level picker, locks, purchase screen, game scre
 - Checked in Day, Night and Transparent themes.
 
 ## Status
-Planned. Not implemented.
+Implemented in `ui/games/GamePreviewCard.kt` and `ui/packages/CodeCover.kt` (2026-12-27). Not pulled, committed, pushed, CI-checked, or tested on a phone (no `.git`, JDK, Gradle, or GitHub access in this container).
