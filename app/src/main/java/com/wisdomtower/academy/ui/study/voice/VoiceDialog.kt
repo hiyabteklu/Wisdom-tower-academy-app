@@ -52,7 +52,7 @@ object VoiceSheet {
     var phoneSettings: () -> Unit = {}
 }
 
-private fun totalRamMb(c: Context): Long {
+internal fun totalRamMb(c: Context): Long {
     val info = ActivityManager.MemoryInfo()
     (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
     return info.totalMem / (1024 * 1024)
@@ -169,7 +169,7 @@ private fun LibriCard(c: Context, voice: VoiceInfo?, loading: Boolean, ram: Long
                     color = Accent,
                     trackColor = Line
                 )
-                TextButton(onClick = { VoiceStore.cancel() }) { Text("Cancel", color = Soft) }
+                TextButton(onClick = { VoiceStore.cancel(c) }) { Text("Cancel", color = Soft) }
             }
             voice.id in VoiceStore.installed -> {
                 if (VoiceStore.selected == voice.id) InUse()
