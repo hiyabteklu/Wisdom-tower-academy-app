@@ -779,12 +779,21 @@ private fun Stage(
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Chip("3D Parts") { onBackToParts() }
-            KITS.forEach { kit -> Chip("+ " + kit.label) { add(board, kit)?.let(onBoard) } }
+            PartStrip(
+                files = KITS.map { kit ->
+                    if (kit.type == "spst_switch") "switch"
+                    else fileFor(PlacedPart("icon", kit.type, kit.columns.map { Hole.Main('a', 1 + it) }, kit.params))
+                },
+                names = KITS.map { it.label },
+                library = library,
+                onPick = { add(board, KITS[it])?.let(onBoard) },
+                modifier = Modifier.weight(1f)
+            )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(
