@@ -60,6 +60,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Keeps the lecture voice download going while the app is in the background -->
+        <service
+            android:name=".ui.study.voice.VoiceDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Native Study Planner reminders: alarm receiver and the receiver that rebuilds the alarms -->
         <receiver
             android:name=".data.reminders.PlannerReminderReceiver"
