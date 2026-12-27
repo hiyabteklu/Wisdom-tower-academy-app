@@ -1,10 +1,7 @@
 package com.wisdomtower.academy.ui.study
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -12,36 +9,21 @@ import android.speech.tts.UtteranceProgressListener
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.core.content.ContextCompat
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
-import com.wisdomtower.academy.ui.study.voice.LectureAudio
 import com.wisdomtower.academy.ui.study.voice.LectureMusic
 import com.wisdomtower.academy.ui.study.voice.NaturalVoice
 import com.wisdomtower.academy.ui.study.voice.VoiceDialog
+import com.wisdomtower.academy.ui.study.voice.VoiceGate
+import com.wisdomtower.academy.ui.study.voice.VoiceGateScreen
 import com.wisdomtower.academy.ui.study.voice.VoiceSheet
 import com.wisdomtower.academy.ui.study.voice.VoiceStore
 import java.io.File
@@ -126,6 +108,23 @@ class LectureVoice(private val web: WebView) {
             web.keepScreenOn = on
             // the player calls this on every play and pause, so the music follows the lecture
             LectureMusic.play(web.context.applicationContext, on)
+        }
+    }
+
+    @JavascriptInterface
+    fun needsTour(): Boolean = VoiceStore.needsTour(web.context.applicationContext)
+
+    @JavascriptInterface
+    fun tourDone() = VoiceStore.tourDone(web.context.applicationContext)
+
+    @JavascriptInterface
+    fun needsVoice(): Boolean = VoiceStore.needsVoice(web.context.applicationContext)
+
+    @JavascriptInterface
+    fun askVoice() {
+        main.post {
+            VoiceGate.listen = { web.evaluateJavascript("window.wtLecturePlay&&window.wtLecturePlay()", null) }
+            VoiceGate.open = true
         }
     }
 
@@ -252,69 +251,24 @@ private suspend fun fetchLecture(context: Context, id: String): String? = withCo
     }
 }
 
-/** The floating "Prepare voice" button with its progress. */
-@Composable
-private fun PrepareVoiceChip(resourceId: String, script: String) {
-    val context = LocalContext.current
-    val lines = remember(script) { LectureAudio.lines(script) }
-    val running = LectureAudio.runningId
-    val saved by produceState(0, lines, running, LectureAudio.done, VoiceSheet.open) {
-        value = withContext(Dispatchers.IO) {
-            VoiceStore.init(context.applicationContext)
-            val voice = VoiceStore.selected ?: return@withContext 0
-            lines.count { LectureAudio.file(context, voice, it).isFile }
-        }
-    }
-    // the service starts even if notifications are refused; the button still shows the progress
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        LectureAudio.start(context, resourceId)
-    }
-    val label = when {
-        running == resourceId -> "Preparing ${LectureAudio.done}/${LectureAudio.total} · Stop"
-        running != null -> "Preparing another lesson…"
-        lines.isNotEmpty() && saved == lines.size -> "Voice ready ✓"
-        else -> "Prepare voice $saved/${lines.size}"
-    }
-    Popup(alignment = Alignment.TopEnd, offset = IntOffset(-24, 24)) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xEE1B1F27),
-            modifier = Modifier.clickable {
-                when {
-                    running == resourceId -> LectureAudio.cancel(context)
-                    running != null -> Unit
-                    !VoiceStore.selectedReady(context) -> {
-                        Toast.makeText(context, "Download and choose a voice first", Toast.LENGTH_LONG).show()
-                        VoiceSheet.phoneSettings = {}
-                        VoiceSheet.open = true
-                    }
-                    saved == lines.size -> Toast.makeText(context, "Press Play lecture", Toast.LENGTH_SHORT).show()
-                    Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
-                        context, Manifest.permission.POST_NOTIFICATIONS
-                    ) != PackageManager.PERMISSION_GRANTED -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else -> LectureAudio.start(context, resourceId)
-                }
-            }
-        ) {
-            Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-        }
-    }
-}
-
 /** Adds the lecture button to the open note, only when a lesson exists for it. */
 @Composable
 fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean) {
     val context = LocalContext.current
-    var lesson by remember(resourceId) { mutableStateOf<String?>(null) }
-    if (!lectureShowing) lesson?.let { PrepareVoiceChip(resourceId, it) }
+    // the player has no close button: the phone's Back closes it
+    BackHandler(enabled = lectureShowing) {
+        webRef[0]?.evaluateJavascript("window.wtLectureClose&&window.wtLectureClose()", null)
+    }
     if (VoiceSheet.open) VoiceDialog()
-    DisposableEffect(Unit) { onDispose { VoiceSheet.open = false; lectureShowing = false; LectureMusic.release() } }
+    if (VoiceGate.open) VoiceGateScreen()
+    DisposableEffect(Unit) {
+        onDispose { VoiceSheet.open = false; VoiceGate.open = false; lectureShowing = false; LectureMusic.release() }
+    }
     LaunchedEffect(resourceId, pageReady) {
         if (!pageReady) return@LaunchedEffect
         val script = fetchLecture(context, resourceId) ?: return@LaunchedEffect
-        lesson = script
         val js = withContext(Dispatchers.IO) {
-            (listOf("notes/lecture.js", "notes/lecture-fx.js", "notes/lecture-kits.js", "notes/lecture-kits-more.js") + context.assets.list("notes/lecture").orEmpty().filter { it.endsWith(".js") }.sorted().map { "notes/lecture/$it" }).joinToString("\n;\n") { name ->
+            (listOf("notes/lecture.js", "notes/lecture-tour.js", "notes/lecture-fx.js", "notes/lecture-kits.js", "notes/lecture-kits-more.js") + context.assets.list("notes/lecture").orEmpty().filter { it.endsWith(".js") }.sorted().map { "notes/lecture/$it" }).joinToString("\n;\n") { name ->
                 context.assets.open(name).bufferedReader().use { it.readText() }
             }
         }
@@ -323,7 +277,7 @@ fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean)
         while (!done && tries++ < 30) {
             webRef[0]?.evaluateJavascript(
                 "(function(){var n=document.getElementById('note');if(!n||!n.childElementCount)return false;\n" +
-                    js + "\n;window.wtLectureInit(${JSONObject.quote(script)});return true})()"
+                    js + "\n;window.wtLectureInit(${JSONObject.quote(script)});window.wtTourShow&&window.wtTourShow();return true})()"
             ) { if (it == "true") done = true }
             delay(500L)
         }
