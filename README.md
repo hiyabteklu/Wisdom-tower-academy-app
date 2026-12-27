@@ -8,7 +8,7 @@ Then read [docs/NATIVE_APP_BRIEF.md](docs/NATIVE_APP_BRIEF.md) and [docs/ARCHITE
 
 ## What this app is
 
-- Native Compose screens (Home, Packages, Learning, Account, Settings, Guides) with native learning hubs (books, notes, flashcards, question banks, exams); a WebView shell is kept as fallback (see `docs/NATIVE_CONTENT_PLAN.md`)
+- Native Compose screens (Home, Packages, Learning, Account, Settings, Guides) with native learning hubs (videos, notes, flashcards, question banks, exams); a WebView shell is kept as fallback (see `docs/NATIVE_CONTENT_PLAN.md`)
 - Fixed top bar: menu · "Wisdom Tower Academy" · notifications
 - Notification bell opens the notifications page (not Settings / Account)
 - Clean status-bar area (no overlap with clock/battery)

@@ -26,15 +26,18 @@
 `ui/study/LectureHost.kt`, `ui/study/NotesReaderScreen.kt`, `ui/study/voice/` (all files), `assets/notes/lecture*.js`, `ui/settings/SettingsScreen.kt`, `ui/settings/DisplaySection.kt`, `docs/LECTURE_ENGINE_STATUS.md`.
 
 ## Tasks
-- [ ] 1. List every use of the Books hub in `app/src`, and every entry point to the player and its settings.
-- [ ] 2. Replace the Books card, labels, icons, counts ("5 videos"), empty states, search and status text with Videos. Same paid-package access rules.
-- [ ] 3. Videos list: per course, one row per note that has a published lesson (title, chapter). Keep the note's `hub` as `short-notes`. Empty courses say "Videos coming soon". If listing lessons needs a server query that does not exist, stop and describe what you need.
-- [ ] 4. Play opens the existing player fullscreen. Remove "Play lecture" from the notes reader.
-- [ ] 5. Move voice, voice-model download, music and player settings into Videos. Keep users' saved choices and already downloaded voice models.
-- [ ] 6. Download: save the script and what it needs for offline play in app-private storage, with `DownloadGauge` progress, size shown first, cancel, retry and delete.
-- [ ] 7. Update unit tests.
-- [ ] 8. Update `docs/` and the README where they describe current features. Leave history and release notes.
-- [ ] 9. Admin: remove Books PDF upload from Course Content. Keep Life Saver upload.
+- [x] 1. List every use of the Books hub in `app/src`, and every entry point to the player and its settings.
+- [x] 2. Replace the Books card, labels, icons, counts ("5 videos"), empty states, search and status text with Videos. Same paid-package access rules. (Internal lock ID `"books"` kept so paid-package locks stay intact.)
+- [x] 3. Videos list: per course, one row per note that has a published lesson (title, chapter) via `public.list_lectures()`. Empty courses say "Videos coming soon". Outdated downloads flagged by comparing `updated_at`.
+- [x] 4. Play opens the existing player fullscreen (`VideoPlayerScreen.kt`). Removed "Play lecture" / `LectureHost` from `NotesReaderScreen.kt`.
+- [x] 5. Move voice, voice-model download, music and player settings into Videos (`VideosSettingsDialog`). Removed music toggles from `DisplaySection.kt` and `SettingsScreen.kt`. Saved preferences and downloaded voice models preserved.
+- [x] 6. Download: save the script and metadata (including `updated_at`) for offline play in app-private storage (`LectureOfflineStore.kt`), with `DownloadGauge` progress, size shown first, cancel, retry, update, and delete.
+- [x] 7. Update unit tests (`LectureRepositoryTest.kt`; `EceScopeTest.kt` keeps testing internal `"books"` route).
+- [x] 8. Update `docs/` (`LECTURE_ENGINE_STATUS.md`) and `README.md` where they describe current features. History and release notes untouched.
+- [x] 9. Admin: remove Books PDF upload from `CourseContentScreen.kt`. Life Saver PDF upload kept.
+
+## Status note (2026-12-27)
+- Code written for Tasks 1–9; **NOT compiled, NOT unit-tested, NOT verified on a phone, and NOT committed** (this container has no JDK, Gradle, `kotlinc`, emulator, or `.git`).
 
 ## Done when
 - No user-facing "Books" remains.

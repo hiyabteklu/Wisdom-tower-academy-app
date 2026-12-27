@@ -144,7 +144,7 @@ private fun buildHubEntries(items: List<LearningResource>, soonChapters: List<In
 }
 
 /**
- * Native list of the items inside one learning hub of one course (books, notes, flashcards, question banks, exams).
+ * Native list of the items inside one learning hub of one course (notes, flashcards, question banks, exams, life savers).
  * Rows, per-item Download button, "Download all (n)" / "Remove saved (n)", offline marks, granular admin locks
  * (lock icon + "Coming soon" / "Package required" pop-up) and the S2 light list (counts from `item_count`) are unchanged;
  * see the git history of this file for the full F4 / F4b / GLASS / D6b / GRANULAR LOCKS / SECURITY S2 notes.
@@ -355,7 +355,7 @@ fun HubItemListScreen(
                 !loggedIn -> item(key = "hub_list_signin") {
                     WisdomMessageCard( // S6-msgcard: card and Sign in pill in one
                         title = "Sign in to open",
-                        message = "Create a free account to unlock books, notes, questions, and exams. " +
+                        message = "Create a free account to unlock videos, notes, questions, and exams. " +
                             "No payment required for registered students.",
                         showSignIn = true
                     )
@@ -695,7 +695,7 @@ private fun ItemRow(
         else -> null
     }
     val typeLabel = when (hubId) {
-        "books" -> "BOOK"
+        "books" -> "VIDEO"
         "short-notes" -> "NOTES"
         "flashcards" -> "FLASHCARDS"
         "question-banks" -> "QUESTION BANK"

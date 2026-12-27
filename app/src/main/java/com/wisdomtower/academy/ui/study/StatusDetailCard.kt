@@ -416,7 +416,7 @@ private fun sdChapterLabel(chapter: Int?): String = if (chapter == null) "Genera
 
 /** The six Learning Hub names (permanent, owner rule 2026-10-11) plus videos; unknown ids are shown as stored. */
 private fun sdHubLabel(hub: String): String = when (hub) {
-    "books" -> "Books"
+    "books" -> "Videos"
     "short-notes" -> "Short Notes"
     "videos" -> "Videos"
     "flashcards" -> "Flashcards"

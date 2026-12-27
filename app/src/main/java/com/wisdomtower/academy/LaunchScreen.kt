@@ -57,7 +57,7 @@ import kotlinx.coroutines.delay
 
 private val launchLines = listOf(
     "There's a better way to learn",
-    "Books, notes, exams. One tap.",
+    "Videos, notes, exams. One tap.",
     "Your AI tutor, always ready.",
     "Grade 9 to graduation."
 )
@@ -116,7 +116,7 @@ fun AcademyLaunchScreen(
     )
     val percentInt = (animatedFraction * 100f).toInt().coerceIn(1, 100)
     val resolvedStage = stageText ?: when {
-        percentInt < 28 -> "Getting your books ready"
+        percentInt < 28 -> "Getting your videos ready"
         percentInt < 56 -> "Getting your notes ready"
         percentInt < 86 -> "Getting your exams ready"
         else -> "Almost ready"

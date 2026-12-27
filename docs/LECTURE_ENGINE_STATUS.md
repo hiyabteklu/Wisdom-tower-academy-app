@@ -5,7 +5,7 @@ Latest owner instruction: **finish the whole plan**, pushing every slice. Follow
 ## Written
 
 - 55 figure types; the full list is `lecture/registry.json`, usage notes are at the top of each kit file.
-- Kotlin loader is built: `LectureHost.kt` loads every `lecture/*.js` in name order.
+- Kotlin loader is built: `VideoPlayerScreen.kt` (Videos hub) reuses `LectureVoice` (`LectureHost.kt`) and loads every `lecture/*.js` in name order; lessons are listed by `public.list_lectures()` and opened by `open_lecture`.
 - Supabase (done): lesson columns, `open_lecture` minimum-version check, `lecture_assets`, `lecture_kit_requests`, private bucket `lecture-assets`.
 - Test figures for the 29 newest types are appended to the Chapter 4 production lesson (section `Drawing test`; remove it after testing).
 - Verified (2026-12-26): `registry.test.mjs` matches all 55 types; `engine.test.mjs` compiles all 55 types and their test steps.

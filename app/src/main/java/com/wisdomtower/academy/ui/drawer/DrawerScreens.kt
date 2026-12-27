@@ -855,7 +855,7 @@ private val FAQ_ENTRIES: List<FaqEntry> = listOf(
             FaqPart.Group(
                 "Learning material",
                 listOf(
-                    "Books, short notes and flashcards",
+                    "Videos, short notes and flashcards",
                     "Question banks and an exam for every chapter",
                     "Real past-year exams, fully worked",
                     "Formula sheets and summaries"

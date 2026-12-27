@@ -47,6 +47,8 @@ import com.wisdomtower.academy.data.games.GameSetsRepository
 import com.wisdomtower.academy.data.games.GameSetsResult
 import com.wisdomtower.academy.ui.games.GamePreviewCard
 import com.wisdomtower.academy.ui.games.GameTabScreen
+import com.wisdomtower.academy.data.content.LectureLesson
+import com.wisdomtower.academy.data.content.LectureRepository
 import com.wisdomtower.academy.ui.packages.NATIVE_LEARNING_HUBS
 import com.wisdomtower.academy.ui.packages.NativeLearningHub
 import com.wisdomtower.academy.ui.packages.OpenCard
@@ -88,6 +90,7 @@ private sealed interface WorkspaceView {
     data class Note(val item: LearningResource) : WorkspaceView
     data class Cards(val item: LearningResource) : WorkspaceView
     data class Quiz(val item: LearningResource, val isExam: Boolean, val hubId: String) : WorkspaceView
+    data class VideoPlayer(val lesson: LectureLesson) : WorkspaceView
     data class Game(val game: String) : WorkspaceView
 }
 
@@ -179,7 +182,7 @@ internal fun safeHubUrl(basePath: String, hubId: String): String {
 }
 
 /**
- * Course page (the hub cards: Books, Short Notes, Flashcards ...).
+ * Course page (the hub cards: Videos, Short Notes, Flashcards ...).
  * COMPACT HEADER (owner request 2026-10-22): no back arrow and no title + subtitle block. ONE small muted line names the
  * course; the semester / package is already known from the previous screen. Back = phone back key / gesture
  * ([BackHandler] below handles the native study views, the app handles leaving this page).
@@ -236,11 +239,21 @@ fun StudyWorkspaceScreen(
     LaunchedEffect(contentScope) {
         if (contentScope != null) {
             val saved = LearningContentRepository.getHubCountsSaved(context, contentScope)
-            if (saved != null && hubCounts.isEmpty()) hubCounts = saved
+            val savedVideos = LectureRepository.countSavedForScope(context, contentScope)
+            val initialCounts = buildMap {
+                saved?.let { putAll(it) }
+                savedVideos?.let { put("books", it) }
+            }
+            if (initialCounts.isNotEmpty() && hubCounts.isEmpty()) hubCounts = initialCounts
             val fresh = LearningContentRepository.getHubCounts(context, contentScope)
+            val freshVideos = LectureRepository.countForScope(context, contentScope)
+            val merged = buildMap {
+                putAll(if (fresh.isNotEmpty()) fresh else hubCounts)
+                if (freshVideos != null) put("books", freshVideos)
+            }
             // An empty answer (failed read, nothing saved) never wipes counts that are already on the cards.
-            if (fresh.isNotEmpty() && fresh != hubCounts) hubCounts = fresh
-            else if (fresh.isEmpty() && hubCounts.isEmpty()) hubCounts = fresh
+            if (merged.isNotEmpty() && merged != hubCounts) hubCounts = merged
+            else if (merged.isEmpty() && hubCounts.isEmpty()) hubCounts = merged
         }
     }
     LaunchedEffect(contentScope, showGameCards) {
@@ -366,6 +379,7 @@ fun StudyWorkspaceScreen(
             is WorkspaceView.Pdf -> WorkspaceView.HubList(open.hubId)
             is WorkspaceView.Note -> WorkspaceView.HubList("short-notes")
             is WorkspaceView.Cards -> WorkspaceView.HubList("flashcards")
+            is WorkspaceView.VideoPlayer -> WorkspaceView.HubList("books")
             else -> null
         }
     }
@@ -391,23 +405,40 @@ fun StudyWorkspaceScreen(
     val subView: @Composable (WorkspaceView, String) -> Unit = { shown, contentScope ->
         val modifier = Modifier
         when (shown) {
-            is WorkspaceView.HubList -> HubItemListScreen(
-                scopePath = contentScope,
-                hubId = shown.hubId,
-                hubName = NATIVE_LEARNING_HUBS.firstOrNull { it.id == shown.hubId }?.name ?: shown.hubId,
-                courseTitle = title,
-                onBack = { if (entranceUrl != null || uatHubDirect) onBack() else view = null },
-                onOpenItem = { item ->
-                    when (item.contentType) {
-                        "pdf" -> view = WorkspaceView.Pdf(item, shown.hubId)
-                        "markdown" -> view = WorkspaceView.Note(item)
-                        "flashcard_deck" -> view = WorkspaceView.Cards(item)
-                        "quiz" -> view = WorkspaceView.Quiz(item, false, shown.hubId)
-                        "exam" -> view = WorkspaceView.Quiz(item, true, shown.hubId)
-                    }
-                },
-                modifier = modifier,
-                locks = locks
+            is WorkspaceView.HubList -> if (shown.hubId == "books") {
+                VideosListScreen(
+                    scopePath = contentScope,
+                    courseTitle = title,
+                    locks = locks,
+                    onBack = { if (entranceUrl != null || uatHubDirect) onBack() else view = null },
+                    onPlayLesson = { lesson -> view = WorkspaceView.VideoPlayer(lesson) },
+                    modifier = modifier
+                )
+            } else {
+                HubItemListScreen(
+                    scopePath = contentScope,
+                    hubId = shown.hubId,
+                    hubName = NATIVE_LEARNING_HUBS.firstOrNull { it.id == shown.hubId }?.name ?: shown.hubId,
+                    courseTitle = title,
+                    onBack = { if (entranceUrl != null || uatHubDirect) onBack() else view = null },
+                    onOpenItem = { item ->
+                        when (item.contentType) {
+                            "pdf" -> view = WorkspaceView.Pdf(item, shown.hubId)
+                            "markdown" -> view = WorkspaceView.Note(item)
+                            "flashcard_deck" -> view = WorkspaceView.Cards(item)
+                            "quiz" -> view = WorkspaceView.Quiz(item, false, shown.hubId)
+                            "exam" -> view = WorkspaceView.Quiz(item, true, shown.hubId)
+                        }
+                    },
+                    modifier = modifier,
+                    locks = locks
+                )
+            }
+
+            is WorkspaceView.VideoPlayer -> VideoPlayerScreen(
+                lesson = shown.lesson,
+                onBack = { view = WorkspaceView.HubList("books") },
+                modifier = modifier
             )
 
             is WorkspaceView.Pdf -> PdfReaderScreen(
@@ -528,7 +559,7 @@ fun StudyWorkspaceScreen(
                             val count = hubCounts[hub.id]
                             val subtitle = when {
                                 count == null || count <= 0 -> null
-                                hub.id == "books" -> "$count ${if (count == 1) "book" else "books"}"
+                                hub.id == "books" -> "$count ${if (count == 1) "video" else "videos"}"
                                 hub.id == "short-notes" -> "$count ${if (count == 1) "note" else "notes"}"
                                 hub.id == "flashcards" -> "$count ${if (count == 1) "deck" else "decks"}"
                                 hub.id == "question-banks" -> "$count ${if (count == 1) "bank" else "banks"}"

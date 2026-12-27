@@ -122,7 +122,7 @@ private val COURSE_LABELS = mapOf(
 
 /** Two faint icons per hub, chosen to say what is inside the card (native Material icons, no emoji). */
 private val HUB_ICONS: Map<String, Pair<ImageVector, ImageVector>> = mapOf(
-    "books" to (Icons.AutoMirrored.Filled.MenuBook to Icons.Default.Description),
+    "books" to (Icons.Default.Videocam to Icons.Default.PlayArrow),
     "short-notes" to (Icons.Default.Edit to Icons.Default.Folder),
     "flashcards" to (Icons.Default.Style to Icons.Default.Psychology),
     "question-banks" to (Icons.Default.Quiz to Icons.Default.CheckCircle),

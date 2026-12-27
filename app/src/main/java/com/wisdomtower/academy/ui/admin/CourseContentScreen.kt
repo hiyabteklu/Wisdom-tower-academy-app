@@ -478,7 +478,7 @@ private fun ContentEditor(
 ) {
     val isNew = initial.id.isEmpty()
     val hub = initial.hub
-    val hasFile = hub == "books" || hub == "life-savers" || hub == "videos"
+    val hasFile = hub == "life-savers" || hub == "videos"
     val hasBody = hub == "short-notes" || hub == "videos"
     val hasMeta = hub == "flashcards" || hub == "question-banks" || hub == "exams"
 
@@ -556,7 +556,6 @@ private fun ContentEditor(
                     "Appwrite File ID " +
                         when (hub) {
                             "life-savers" -> "(for Life Saver PDFs)"
-                            "books" -> "(for Book PDFs)"
                             else -> "(optional file)"
                         }
                 )
@@ -571,8 +570,8 @@ private fun ContentEditor(
                     placeholder = "Paste file ID from Appwrite Console"
                 )
             }
-            if (hub == "life-savers" || hub == "books") {
-                // Single Bucket (2026-12-19): both hubs upload into the private bucket `paid-pdfs` (50 MB max).
+            if (hub == "life-savers") {
+                // Single Bucket (2026-12-19): Life Savers upload into the private bucket `paid-pdfs` (50 MB max).
                 item(key = "pdfPick") {
                     PaidPdfPicker(
                         onUploaded = { id, size ->
@@ -585,7 +584,7 @@ private fun ContentEditor(
             item(key = "fileHelp") {
                 Text(
                     text = when (hub) {
-                        "life-savers", "books" ->
+                        "life-savers" ->
                             "Choose the PDF from your phone (private bucket, up to 50 MB). " +
                                 "Wait for 100%, then tap Save. It is paid until you unlock it. " +
                                 "Or paste a File ID from Appwrite \u2192 Storage \u2192 paid-pdfs."

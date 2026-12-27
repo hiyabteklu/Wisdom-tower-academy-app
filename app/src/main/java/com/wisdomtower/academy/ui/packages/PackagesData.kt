@@ -45,7 +45,7 @@ data class NativeSubject(
 
 // Exact copy of CORE_PACKAGE_INCLUDES in website-reference/src/data/packages.ts
 val CORE_INCLUDES = listOf(
-    "Official Textbooks & Comprehensive Reference Books",
+    "Animated Video Lessons & Guided Walkthroughs",
     "Chapter-by-Chapter Short Notes & Key Summaries",
     "Extensive Chapter Question Banks",
     "Mock & Model Practice Exams",
@@ -384,8 +384,8 @@ data class NativeLearningHub(
 val NATIVE_LEARNING_HUBS = listOf(
     NativeLearningHub(
         id = "books",
-        name = "Books",
-        description = "Core textbooks and curated reading lists",
+        name = "Videos",
+        description = "Animated scripted lessons and walkthroughs",
         accentColor = WisdomAccentSky,
         assetImage = codeCoverUri("hubs/books")
     ),

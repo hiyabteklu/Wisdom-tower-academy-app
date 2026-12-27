@@ -34,7 +34,7 @@ fun hubLockKey(scopePath: String, hub: String): String = "hub:$scopePath:$hub"
 
 /** The learning hubs shown on every subject (resourceHubs in academy.ts; videos is not shown there). */
 private val HUBS: List<Pair<String, String>> = listOf(
-    "books" to "Books",
+    "books" to "Videos",
     "short-notes" to "Short Notes",
     "flashcards" to "Flashcards",
     "question-banks" to "Question Banks",

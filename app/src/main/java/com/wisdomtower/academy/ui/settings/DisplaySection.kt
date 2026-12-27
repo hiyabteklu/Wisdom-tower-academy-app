@@ -21,16 +21,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wisdomtower.academy.ui.study.voice.LectureMusic
 import com.wisdomtower.academy.ui.theme.AppBackground
 import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
@@ -95,37 +90,6 @@ fun DisplayThemeSection() {
                 }
             }
         )
-        LectureMusicRow()
-    }
-}
-
-/** Switch for the soft music under lectures. On until the student turns it off. */
-@Composable
-private fun LectureMusicRow() {
-    val context = LocalContext.current
-    val view = LocalView.current
-    var on by remember { mutableStateOf(LectureMusic.enabled(context)) }
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(WisdomInk.copy(alpha = 0.03f))
-            .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
-            .toggleable(value = on, role = Role.Switch) {
-                performWisdomHaptic(view, WisdomHaptic.Tick)
-                on = it
-                LectureMusic.setEnabled(context, it)
-            }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = "Lecture Background Music", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-            Text(text = "Soft music while a lecture plays", fontSize = 12.sp, color = WisdomMuted)
-        }
-        Switch(checked = on, onCheckedChange = null)
     }
 }
 
