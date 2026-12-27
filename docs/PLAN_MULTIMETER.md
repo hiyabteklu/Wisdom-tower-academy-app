@@ -1,20 +1,15 @@
-# Multimeter and game workspace: remaining work
+# Lab game and multimeter: remaining work
 
-Lab check passed before the meter size fix. The fix has not been built or seen on a phone.
+## Lab game
+No instruments or probes (scope, function generator, multimeter). Removed from `LabGamesScreen.kt`; do not add them back.
 
-## Game workspace redesign (`ui/labgames/LabGamesScreen.kt`)
-Asked for by Hiyab, not done:
+Asked for, not done:
 - Small component icons pass slowly right to left along the top. Tap one to put it in the workspace, then drag it onto the breadboard.
-- Dragged parts snap magnetically to the nearest breadboard holes. Picking up and moving must be easy.
+- Dragged parts snap to the nearest breadboard holes.
 - Tapping an icon can also open the part fullscreen in 3D.
-- Remove the bulb from the icon list (not true 3D). Keep it only on breadboard circuits.
-- Board, scope, generator and meter zoom and pan together as one wide workspace.
-- Each instrument has a visible handle and can be moved off screen in any direction. Scroll left and right.
-- Workspace opens small and zooms in on every open.
-- Scope and function generator must look exactly like the ones in the simulation lab (the game shows cropped parts of them).
+- Bulb only on breadboard circuits, not in the icon list.
+- Board zooms and pans in a wide workspace. Opens small and zooms in on every open.
 
-## Meter
-- Probes, with cables to the meter jacks.
-- Real readings from `sim.pinVoltage` / `sim.partCurrent`. AC needs RMS. Resistance and continuity need their own test.
-- Use the same meter in the simulation lab, replacing the old DMM.
-- Check the angle-to-mode lists in `ui/bread3d/MultimeterFace.kt`.
+## Multimeter (simulation lab only)
+- `assets/multimeter.html` and `ui/bread3d/MultimeterFace.kt` exist but are not used on any screen.
+- Needs probes, real readings, and to replace the old DMM in the simulation lab.
