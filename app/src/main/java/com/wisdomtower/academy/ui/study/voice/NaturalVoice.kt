@@ -20,13 +20,12 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Speaks with the downloaded voice. Every line made is saved, so it is made only once. */
+/** Speaks with the downloaded voice. Every line made is saved and kept, so it is made only once. */
 object NaturalVoice {
     private class Chunk(val pcm: ShortArray, val rate: Int)
 
     private const val THREADS = 2
     private const val AHEAD = 2
-    private const val MAX_SAVED = 1024L * 1024 * 1024
 
     private val end = Chunk(ShortArray(0), 0)
     private val failed = Chunk(ShortArray(0), 0)
@@ -39,7 +38,6 @@ object NaturalVoice {
     private var loadedId: String? = null
     private var libsLoaded = false
     private var proven = false
-    private var saves = 0
 
     @Volatile
     private var broken = false
@@ -94,7 +92,7 @@ object NaturalVoice {
         }
     }
 
-    /** Generates a line piece by piece at normal speed and saves it when complete. */
+    /** Generates a line piece by piece at normal speed. True only when the whole line was saved. */
     private fun produce(
         c: Context, engine: OfflineTts, text: String, out: File,
         alive: () -> Boolean, emit: (Chunk) -> Unit
@@ -107,40 +105,28 @@ object NaturalVoice {
             emit(chunk)
         }
         if (chunks.isEmpty()) return false
-        save(c, out, chunks)
-        return true
+        return save(out, chunks)
     }
 
-    /** Sample rate, then 16-bit samples. */
-    private fun save(c: Context, out: File, chunks: List<Chunk>) {
-        runCatching {
+    /** Sample rate, then 16-bit samples. False when it could not be written, for example on a full phone. */
+    private fun save(out: File, chunks: List<Chunk>): Boolean {
+        val part = File(out.path + ".part")
+        val ok = runCatching {
             val bytes = ByteBuffer.allocate(4 + chunks.sumOf { it.pcm.size } * 2).order(ByteOrder.LITTLE_ENDIAN)
             bytes.putInt(chunks.first().rate)
             chunks.forEach { chunk -> chunk.pcm.forEach { bytes.putShort(it) } }
             out.parentFile?.mkdirs()
-            val part = File(out.path + ".part")
             part.writeBytes(bytes.array())
             part.renameTo(out)
-            if (++saves % 25 == 0) trim(c)
-        }
-    }
-
-    /** Keeps saved audio under the limit by deleting what was used longest ago. */
-    private fun trim(c: Context) {
-        val files = File(c.filesDir, "lecture_audio").walk().filter { it.isFile }.toList().sortedBy { it.lastModified() }
-        var total = files.sumOf { it.length() }
-        for (file in files) {
-            if (total <= MAX_SAVED) break
-            total -= file.length()
-            file.delete()
-        }
+        }.getOrDefault(false)
+        if (!ok) part.delete()
+        return ok
     }
 
     private fun read(file: File): Chunk {
         val bytes = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
         val rate = bytes.int
         val samples = bytes.asShortBuffer()
-        file.setLastModified(System.currentTimeMillis())
         return Chunk(ShortArray(samples.remaining()).also { samples.get(it) }, rate)
     }
 
