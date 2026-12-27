@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Multimeter</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 38%,#34383b 0,#171a1d 48%,#090b0d 100%);font-family:Inter,Arial,sans-serif}.stage{min-height:100vh;display:grid;place-items:center;padding:28px 16px}.instrument{width:min( min(100%, 590px), calc((100vh - 56px)*.62));height:auto;filter:drop-shadow(0 28px 28px #0009)}svg{display:block;width:100%;height:auto;overflow:visible}[data-control]{cursor:pointer;outline:none;transition:filter .12s ease}[data-control]:focus-visible{filter:drop-shadow(0 0 5px #8bdcff)}[data-control]:active{filter:brightness(1.12)}.hint{position:fixed;bottom:12px;left:0;right:0;text-align:center;color:#aeb4b8;font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.6;pointer-events:none}@media(max-height:700px){.stage{padding:12px}.instrument{width:min( min(100%, 430px), calc((100vh - 24px)*.62))}}
+</style></head><body><main class="stage"><div class="instrument"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 885 1427" width="885" height="1427" role="img" aria-labelledby="title desc">
+<title id="title">Multimeter</title><desc id="desc">A realistic red handheld digital multimeter with LCD, selector dial, function buttons and four input sockets.</desc>
+<defs>
+ <linearGradient id="red" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#a91d1c"/><stop offset=".12" stop-color="#ed3935"/><stop offset=".48" stop-color="#ff625a"/><stop offset=".82" stop-color="#e93430"/><stop offset="1" stop-color="#9f1919"/></linearGradient>
+ <linearGradient id="redFace" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#ff776e"/><stop offset=".35" stop-color="#f33d38"/><stop offset="1" stop-color="#c51e20"/></linearGradient>
+ <linearGradient id="black" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#343638"/><stop offset=".3" stop-color="#17191a"/><stop offset="1" stop-color="#090b0c"/></linearGradient>
+ <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c6e0e9"/><stop offset="1" stop-color="#a7cbd9"/></linearGradient>
+ <linearGradient id="dial" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#484a49"/><stop offset=".28" stop-color="#202222"/><stop offset=".75" stop-color="#080909"/><stop offset="1" stop-color="#353736"/></linearGradient>
+ <linearGradient id="yellow" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe45a"/><stop offset="1" stop-color="#e8a900"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8cddff"/><stop offset="1" stop-color="#36a8df"/></linearGradient>
+ <radialGradient id="socket"><stop offset="0" stop-color="#050606"/><stop offset=".56" stop-color="#101213"/><stop offset=".75" stop-color="#45494a"/><stop offset=".87" stop-color="#080909"/><stop offset="1" stop-color="#292c2d"/></radialGradient>
+ <filter id="shadow" x="-30%" y="-20%" width="160%" height="150%"><feGaussianBlur stdDeviation="18"/></filter>
+ <filter id="drop" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".5"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<ellipse cx="444" cy="1355" rx="292" ry="32" fill="#000" opacity=".19" filter="url(#shadow)"/>
+<path d="M200 185 Q205 174 242 168 Q438 133 644 168 Q681 174 693 199 Q729 273 724 420 L715 1195 Q710 1300 672 1333 Q630 1360 444 1360 Q256 1360 213 1334 Q174 1308 170 1205 L160 420 Q153 267 200 185Z" fill="url(#red)" filter="url(#drop)"/>
+<path d="M205 194 Q215 183 250 179 Q440 148 635 180 Q666 185 680 208 Q711 286 707 426 L699 1191 Q695 1285 663 1310 Q624 1338 444 1338 Q264 1338 225 1312 Q192 1288 190 1195 L180 423 Q175 282 205 194Z" fill="url(#redFace)" stroke="#ff827a" stroke-width="5"/>
+<path d="M209 220 Q222 198 260 194 Q440 166 624 195 Q662 201 673 229" fill="none" stroke="#ff9b90" stroke-width="9" opacity=".45"/>
+<path d="M221 242 Q231 220 263 218 Q442 190 622 218 Q662 224 669 252 L665 1248 Q663 1280 635 1287 Q443 1310 250 1287 Q224 1283 221 1252Z" fill="#101213" stroke="#711b1c" stroke-width="7"/>
+<path d="M231 250 Q241 230 270 228 Q443 203 616 229 Q651 234 657 259 L653 1239 Q650 1268 628 1273 Q443 1294 258 1274 Q237 1271 235 1241Z" fill="url(#black)" stroke="#55595a" stroke-width="2"/>
+<path d="M239 301 Q239 286 254 285 L630 285 Q647 286 647 304 L646 548 Q646 562 632 563 L251 563 Q238 562 238 548Z" fill="#080a0b" stroke="#484c4e" stroke-width="3"/>
+<rect x="242" y="307" width="387" height="228" rx="2" fill="url(#lcd)" stroke="#111" stroke-width="3"/>
+<g fill="#101719" font-family="Arial, sans-serif">
+ <text x="493" y="344" font-size="27" font-weight="bold">V</text>
+ <text x="254" y="458" font-size="25" font-weight="bold">DC</text>
+ <path d="M284 357 l17 0 -13 24 17 -1 -26 43 8 -31 -16 2Z" fill="#11191b"/>
+ <path d="M268 321 a16 16 0 1 0 18 25 a18 18 0 1 1 -18 -25 M266 321 l-1 19 15 -9" fill="#172327"/>
+ <text x="300" y="497" font-size="132" font-weight="300" letter-spacing="-8">599.9</text>
+</g>
+<rect x="253" y="270" width="145" height="31" rx="2" fill="#d95b31" stroke="#9c3b23" stroke-width="2"/><text x="325" y="292" text-anchor="middle" font-family="Arial" font-size="17" font-weight="bold" letter-spacing=".5" fill="#f7f1e8">MULTIMETER</text>
+<path d="M438 243 l-18 19 h36Z" fill="#e9eceb"/><text x="438" y="274" text-anchor="middle" font-family="Arial" font-size="18" font-weight="bold" fill="#e8e8e4">NCV</text>
+<g font-family="Arial" font-size="16" font-weight="bold" text-anchor="middle" fill="#e7e7e2"><text x="274" y="586">SELECT</text><text x="382" y="586">△ MAX/MIN</text><text x="497" y="586">HOLD /☼</text></g>
+<g id="button-select" data-control="select" role="button" tabindex="0" aria-label="Select button"><rect x="229" y="596" width="81" height="53" rx="13" fill="#050606" opacity=".8"/><rect x="232" y="595" width="76" height="49" rx="12" fill="url(#yellow)" stroke="#6b4e00" stroke-width="3"/><path d="M241 601 Q270 592 299 601" fill="none" stroke="#fff4a6" stroke-width="3" opacity=".55"/></g>
+<g id="button-max-min" data-control="max-min" role="button" tabindex="0" aria-label="Maximum minimum button"><rect x="339" y="596" width="84" height="51" rx="12" fill="#050606" opacity=".8"/><rect x="342" y="596" width="78" height="47" rx="11" fill="#666b6c" stroke="#090a0a" stroke-width="3"/><path d="M350 601 Q380 594 412 601" stroke="#c6c8c6" stroke-width="2" fill="none" opacity=".5"/></g>
+<g id="button-hold" data-control="hold" role="button" tabindex="0" aria-label="Hold and backlight button"><rect x="455" y="596" width="83" height="51" rx="12" fill="#050606" opacity=".8"/><rect x="458" y="596" width="77" height="47" rx="11" fill="url(#blue)" stroke="#123e55" stroke-width="3"/><path d="M466 601 Q496 594 528 601" stroke="#e5f8ff" stroke-width="2" fill="none" opacity=".6"/></g>
+<g id="transistor-socket" data-control="transistor-socket">
+ <g font-family="Arial" font-size="13" fill="#e6e4d9" font-weight="bold"><text x="577" y="601">C</text><text x="603" y="592">B NPN</text><text x="625" y="603">E</text></g>
+ <circle cx="605" cy="625" r="25" fill="#080a0b" stroke="#4d5050" stroke-width="3"/><circle cx="605" cy="625" r="18" fill="#191c1d" stroke="#070808" stroke-width="2"/>
+ <g fill="#c2a84a"><circle cx="595" cy="615" r="3.5"/><circle cx="615" cy="615" r="3.5"/><circle cx="595" cy="635" r="3.5"/><circle cx="615" cy="635" r="3.5"/></g>
+ <g font-family="Arial" font-size="12"><text x="576" y="646" fill="#d7c25c">E</text><text x="626" y="646" fill="#d7c25c">C</text><text x="594" y="662" fill="#e7d26b">b PNP</text><text x="575" y="678" fill="#e7d26b">-))) / NCV</text></g>
+</g>
+<g font-family="Arial, sans-serif" fill="#e5e5df" font-weight="bold" font-size="17">
+ <text x="230" y="704" font-size="26" font-style="italic">True</text><text x="230" y="731" font-size="23" font-style="italic">RMS</text>
+ <text x="260" y="765" font-size="22">Ω</text><text x="260" y="796">600k</text><text x="260" y="825">60k</text><text x="260" y="855">6k</text><text x="235" y="867">600</text>
+ <text x="254" y="927" font-size="18">hFE</text><text x="253" y="1000" font-size="18">10M</text><text x="253" y="1022" font-size="18">Hz</text>
+ <text x="365" y="677">△ F-</text><text x="380" y="697">100</text><text x="380" y="715">mF</text>
+ <text x="338" y="729" font-size="16">60M</text><text x="430" y="702">OFF</text><text x="500" y="701">600m</text><text x="521" y="726">.6</text>
+ <text x="548" y="765" font-size="18">60</text><text x="579" y="795" font-size="18">600</text><text x="587" y="825" font-size="18">1000</text><text x="590" y="857">NCV</text>
+ <text x="600" y="896" font-size="18">750</text><text x="601" y="927" font-size="18">600</text><text x="606" y="967" font-size="18">60</text><text x="608" y="995">V~</text><text x="587" y="1018" fill="#d6c15d">Hz</text>
+ <text x="465" y="1058">600m</text><text x="419" y="1081">60m</text><text x="488" y="1081">6m</text><text x="544" y="1058">600μ</text>
+ <text x="366" y="1095">20</text><text x="325" y="1024" fill="#d6c15d">°C °F</text>
+</g>
+<g stroke="#deded8" stroke-width="2" fill="none"><path d="M245 884 q16 -10 28 0 q-12 10 -28 0Z"/><path d="M252 879 l10 10 m0 -10 l-10 10"/><path d="M255 949 q10 -18 20 0 q-10 18 -20 0Z"/></g>
+<circle cx="443" cy="866" r="151" fill="#080909" stroke="#4b4e4d" stroke-width="8" filter="url(#drop)"/>
+<circle cx="443" cy="866" r="137" fill="url(#dial)" stroke="#090a0a" stroke-width="5"/>
+<circle cx="443" cy="866" r="124" fill="none" stroke="#555957" stroke-width="2" opacity=".35"/>
+<g id="selector-knob" data-control="rotary-selector" role="slider" tabindex="0" aria-label="Rotary measurement selector" aria-valuemin="0" aria-valuemax="18" aria-valuenow="11">
+ <g transform="rotate(52 443 866)" filter="url(#drop)">
+  <path d="M426 753 Q443 741 460 753 L474 886 Q472 914 443 927 Q414 914 412 886Z" fill="#080909" stroke="#080a0a" stroke-width="5"/>
+  <path d="M431 759 Q443 751 455 759 L466 882 Q466 902 443 914 Q420 902 420 882Z" fill="url(#dial)" stroke="#5a5d5b" stroke-width="2"/>
+  <path d="M436 767 L450 767 L459 877 Q458 889 443 899 Q428 889 427 877Z" fill="#343837" opacity=".7"/>
+  <path d="M432 762 Q443 757 454 762" stroke="#777b78" stroke-width="3" fill="none" opacity=".6"/>
+ </g>
+</g>
+<g fill="#deded6"><circle cx="443" cy="716" r="3.5"/><circle cx="512" cy="739" r="3.5"/><circle cx="556" cy="793" r="3.5"/><circle cx="584" cy="857" r="3.5"/><circle cx="584" cy="895" r="3.5"/><circle cx="579" cy="932" r="3.5"/><circle cx="557" cy="997" r="3.5"/><circle cx="526" cy="1047" r="3.5"/><circle cx="470" cy="1069" r="3.5"/><circle cx="418" cy="1070" r="3.5"/><circle cx="365" cy="1052" r="3.5"/><circle cx="326" cy="1008" r="3.5"/><circle cx="300" cy="950" r="3.5"/><circle cx="294" cy="861" r="3.5"/><circle cx="312" cy="800" r="3.5"/><circle cx="351" cy="749" r="3.5"/></g>
+<g stroke="#e0e0d8" stroke-width="2" fill="none" opacity=".8"><path d="M443 713 L443 735 M510 737 L500 756 M575 845 L555 849 M585 956 L563 950 M540 1040 L527 1025 M367 1050 L379 1032 M296 887 L319 887 M326 778 L344 792"/></g>
+<g font-family="Arial" fill="#e8e8e1" font-size="19" font-weight="bold"><text x="401" y="1120" font-size="24">A⎓</text><text x="547" y="1058" font-size="17">μ</text></g>
+<g font-family="Arial" fill="#e5e5dd" font-weight="bold">
+ <text x="320" y="1097" font-size="17">mA</text><text x="320" y="1116" font-size="17">μA</text><text x="547" y="1097" font-size="17">VΩ</text>
+ <text x="535" y="1116" font-size="16">))) Hz</text><text x="574" y="1116" font-size="15">°C</text>
+ <text x="325" y="1187" font-size="20">20A</text><text x="493" y="1225" font-size="26" fill="#c2a33d">COM</text>
+ <text x="354" y="1138" font-size="10">FUSED</text><text x="346" y="1150" font-size="10">600mA Max</text>
+ <text x="493" y="1170" font-size="11">CAT III 1000V</text><text x="493" y="1184" font-size="11">CAT IV 600V</text>
+ <text x="352" y="1253" font-size="10">FUSED</text><text x="352" y="1264" font-size="10">20A Max</text><text x="352" y="1275" font-size="10">10sec Max EACH 15 min</text>
+</g>
+<g fill="none" stroke="#e4d18b" stroke-width="2"><path d="M402 1154 l13 22 h-26Z"/><path d="M603 1148 l13 22 h-26Z"/><path d="M404 1205 l13 22 h-26Z"/></g><g fill="#e4d18b" font-family="Arial" font-size="14" font-weight="bold"><text x="402" y="1171" text-anchor="middle">!</text><text x="603" y="1165" text-anchor="middle">!</text><text x="404" y="1222" text-anchor="middle">!</text></g>
+<g fill="none" stroke="#ddd" stroke-width="2"><path d="M541 1164 v-42 q0 -8 9 -8 h14"/><path d="M540 1224 v-25 q0 -9 10 -9 h11"/><path d="M338 1167 h31 q10 0 10 10 v45 h110 q10 0 10 10"/><path d="M338 1232 v-8 q0 -10 10 -10 h145"/></g>
+<g id="socket-ma" data-control="input-ma" role="button" tabindex="0" aria-label="Milliamp input socket"><circle cx="275" cy="1118" r="37" fill="url(#socket)" stroke="#050606" stroke-width="4"/><circle cx="275" cy="1118" r="24" fill="#080a0b" stroke="#55595a" stroke-width="4"/><circle cx="275" cy="1118" r="14" fill="#030404"/></g>
+<g id="socket-v-omega" data-control="input-voltage-resistance" role="button" tabindex="0" aria-label="Voltage resistance input socket"><circle cx="600" cy="1118" r="37" fill="url(#socket)" stroke="#050606" stroke-width="4"/><circle cx="600" cy="1118" r="24" fill="#080a0b" stroke="#55595a" stroke-width="4"/><circle cx="600" cy="1118" r="14" fill="#030404"/></g>
+<g id="socket-20a" data-control="input-20a" role="button" tabindex="0" aria-label="20 amp input socket"><circle cx="275" cy="1225" r="37" fill="url(#socket)" stroke="#050606" stroke-width="4"/><circle cx="275" cy="1225" r="24" fill="#080a0b" stroke="#55595a" stroke-width="4"/><circle cx="275" cy="1225" r="14" fill="#030404"/></g>
+<g id="socket-com" data-control="input-com" role="button" tabindex="0" aria-label="Common input socket"><circle cx="600" cy="1225" r="37" fill="url(#socket)" stroke="#050606" stroke-width="4"/><circle cx="600" cy="1225" r="24" fill="#080a0b" stroke="#55595a" stroke-width="4"/><circle cx="600" cy="1225" r="14" fill="#030404"/></g>
+<g stroke="#e5e5df" stroke-width="2" fill="none"><path d="M505 1210 v17 m-12 0 h24 m-19 5 h14 m-9 5 h4"/></g>
+</svg></div></main><div class="hint">Multimeter · visual interface preview</div>
+</body></html>
