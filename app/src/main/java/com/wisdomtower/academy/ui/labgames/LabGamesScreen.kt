@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.wisdomtower.academy.ui.bread3d.BreadView
+import com.wisdomtower.academy.ui.drawer.TermsScreen
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import com.wisdomtower.academy.ui.lab.LabColors
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
@@ -51,11 +54,7 @@ private val PARTS = listOf(
 @Composable
 fun LabGamesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val credit = remember {
-        runCatching {
-            context.assets.open("$PARTS_PATH/CREDITS.txt").bufferedReader().use { it.readText().trim() }
-        }.getOrDefault("")
-    }
+    var showCredits by remember { mutableStateOf(false) }
     var mode by remember { mutableIntStateOf(0) }
     var selected by remember { mutableIntStateOf(0) }
     var question by remember { mutableIntStateOf(PARTS.indices.random()) }
@@ -90,6 +89,15 @@ fun LabGamesScreen(onBack: () -> Unit) {
         value = loaded.getOrDefault(emptyList())
     }
 
+    if (showCredits) {
+        BackHandler { showCredits = false }
+        TermsScreen(
+            onBack = { showCredits = false },
+            modifier = Modifier.statusBarsPadding().navigationBarsPadding()
+        )
+        return
+    }
+
     BackHandler(onBack = onBack)
 
     Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
@@ -100,6 +108,15 @@ fun LabGamesScreen(onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LabColors.title)
                 }
                 Text("Games", color = LabColors.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { showCredits = true }) {
+                    Box(
+                        Modifier.size(26.dp).border(1.dp, LabColors.secondary, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("!", color = LabColors.secondary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
             }
             Chips(listOf("Parts", "Full set", "Name that part", "Breadboard"), mode) { mode = it }
             if (mode == 0) Chips(PARTS.map { it.label }, selected) { selected = it }
@@ -152,7 +169,6 @@ fun LabGamesScreen(onBack: () -> Unit) {
                     }
                 }
                 Text("Drag to rotate, pinch to zoom.", color = LabColors.secondary, fontSize = 12.sp)
-                if (mode != 3) Text(credit, color = LabColors.secondary, fontSize = 10.sp)
             }
         }
     }

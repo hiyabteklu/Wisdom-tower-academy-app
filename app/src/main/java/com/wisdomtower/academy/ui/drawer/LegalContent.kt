@@ -170,7 +170,8 @@ val TERMS_DOCUMENT = LegalDocument(
     summaryItems = listOf(
         "Personal use:" to "The materials are for your own study. Please do not copy, share or resell them.",
         "Honest practice:" to "Take timed exams and join leaderboards fairly, so results mean something.",
-        "Keep your account safe:" to "Your account is yours alone. Do not share your sign-in details."
+        "Keep your account safe:" to "Your account is yours alone. Do not share your sign-in details.",
+        "3D component models:" to "\"[CC0] Set of Electronic Components\" by literallylara (Sketchfab), licensed CC Attribution. Modified: split into separate parts, recentred, textures resized."
     ),
     sections = listOf(
         LegalSection(
