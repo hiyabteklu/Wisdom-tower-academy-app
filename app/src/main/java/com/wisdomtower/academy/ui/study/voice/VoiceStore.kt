@@ -7,15 +7,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,13 +50,22 @@ object VoiceStore {
         private set
     var message by mutableStateOf<String?>(null)
         private set
+    var downloadedBytes by mutableStateOf(0L)
+        private set
+    var totalBytes by mutableStateOf(0L)
+        private set
+    var bytesPerSecond by mutableStateOf(0L)
+        private set
+    /** What the download is waiting for or doing, when it is not simply receiving. */
+    var status by mutableStateOf<String?>(null)
+        private set
 
     private var started = false
     private var job: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
     private val abi: String? =
@@ -85,7 +97,23 @@ object VoiceStore {
             choose(c, null)
             message = "The better voice did not work last time, so the phone voice is on."
         }
+        // a download that was cut off (app closed, phone restarted) carries on
+        if (p.contains("wanted")) VoiceDownloadService.start(c.applicationContext)
     }
+
+    fun needsTour(c: Context) = !prefs(c).getBoolean("tour_done", false)
+
+    fun tourDone(c: Context) {
+        prefs(c).edit().putBoolean("tour_done", true).apply()
+    }
+
+    fun allowPhone(c: Context) {
+        prefs(c).edit().putBoolean("phone_ok", true).apply()
+    }
+
+    /** True when Play should first offer Libri. */
+    fun needsVoice(c: Context) = supported && !selectedReady(c) && downloading == null &&
+        !prefs(c).getBoolean("phone_ok", false) && installed.none { it.contains("libri", ignoreCase = true) }
 
     fun setRisky(c: Context, on: Boolean) {
         prefs(c).edit().putBoolean("risky", on).commit()
@@ -142,45 +170,114 @@ object VoiceStore {
     fun downloadSize(c: Context, v: VoiceInfo): Long =
         v.pack.size + if (engineReady(c)) 0L else catalogue?.engine?.size ?: 0L
 
-    fun download(context: Context, voice: VoiceInfo) {
-        if (job?.isActive == true) return
+    fun download(context: Context, voice: VoiceInfo) = want(context, voice.id)
+
+    /** Remembers the wish first, so it survives a closed app. "libri" works before the list has loaded. */
+    fun want(context: Context, id: String) {
         val c = context.applicationContext
-        val list = catalogue ?: return
-        downloading = voice.id
-        progress = 0f
+        prefs(c).edit().putString("wanted", id).apply()
         message = null
-        job = scope.launch {
-            try {
-                val parts = buildList {
-                    if (!engineReady(c)) add(list.engine to engineDir(c))
-                    add(voice.pack to voiceDir(c, voice.id))
-                }
-                val need = parts.sumOf { it.first.size + it.first.installed } + 100L * 1024 * 1024
-                if (root(c).usableSpace < need) {
-                    message = "Not enough space. Free about ${need / 1_000_000} MB and try again."
-                    return@launch
-                }
-                val total = parts.sumOf { it.first.size }.coerceAtLeast(1L)
-                var before = 0L
-                for ((pack, dir) in parts) {
-                    install(c, pack, dir) { got -> progress = (before + got).toFloat() / total }
-                    before += pack.size
-                }
-                refresh(c)
-                choose(c, voice.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                message = "Download stopped. Tap Download to continue."
-            } finally {
-                downloading = null
-            }
-        }
+        resume(c)
+        VoiceDownloadService.start(c)
     }
 
-    fun cancel() {
+    /** Starts or continues the wanted download and keeps trying until it is finished or cancelled. */
+    @Synchronized
+    fun resume(context: Context) {
+        val c = context.applicationContext
+        init(c)
+        val wanted = prefs(c).getString("wanted", null) ?: return
+        if (!supported || job?.isActive == true) return
+        downloading = wanted
+        progress = 0f
+        downloadedBytes = 0L
+        totalBytes = 0L
+        bytesPerSecond = 0L
+        status = "Connecting\u2026"
+        val next = scope.launch(start = CoroutineStart.LAZY) {
+            val me = currentCoroutineContext()[Job]
+            var wait = 2_000L
+            var badFiles = 0
+            try {
+                while (true) {
+                    val had = downloadedBytes
+                    try {
+                        if (catalogue == null) loadCatalogue(c)
+                        val list = catalogue ?: throw IOException("no list")
+                        val voice = list.voices.firstOrNull { it.id == wanted }
+                            ?: list.voices.firstOrNull { it.id.contains(wanted, true) || it.name.contains(wanted, true) }
+                        if (voice == null) {
+                            message = "This voice is not available right now."
+                            break
+                        }
+                        downloading = voice.id
+                        val parts = buildList {
+                            if (!engineReady(c)) add(list.engine to engineDir(c))
+                            if (!voiceReady(c, voice.id)) add(voice.pack to voiceDir(c, voice.id))
+                        }
+                        val have = parts.sumOf { File(root(c), "${it.second.name}.zip.part").length() }
+                        val need = parts.sumOf { it.first.size + it.first.installed } - have + 100L * 1024 * 1024
+                        if (parts.isNotEmpty() && root(c).usableSpace < need) {
+                            message = "Not enough space. Free about ${need / 1_000_000} MB and try again."
+                            break
+                        }
+                        totalBytes = parts.sumOf { it.first.size }.coerceAtLeast(1L)
+                        var before = 0L
+                        var mark = System.currentTimeMillis()
+                        var markBytes = -1L
+                        for ((pack, dir) in parts) {
+                            install(c, pack, dir) { got ->
+                                status = if (got >= pack.size) "Installing\u2026" else null
+                                downloadedBytes = before + got
+                                progress = downloadedBytes.toFloat() / totalBytes
+                                val now = System.currentTimeMillis()
+                                if (markBytes < 0) {
+                                    markBytes = downloadedBytes
+                                    mark = now
+                                } else if (now - mark >= 1000) {
+                                    bytesPerSecond = (downloadedBytes - markBytes) * 1000 / (now - mark)
+                                    markBytes = downloadedBytes
+                                    mark = now
+                                }
+                            }
+                            before += pack.size
+                        }
+                        refresh(c)
+                        choose(c, voice.id)
+                        break
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (e.message == "checksum" && ++badFiles >= 3) {
+                            message = "The download keeps arriving damaged. Please try again later."
+                            break
+                        }
+                        // anything received means the line works, so retry quickly
+                        if (downloadedBytes > had) wait = 2_000L
+                        bytesPerSecond = 0L
+                        status = "Weak connection. Resuming by itself\u2026"
+                        delay(wait)
+                        wait = (wait * 2).coerceAtMost(30_000L)
+                    }
+                }
+                prefs(c).edit().remove("wanted").apply()
+            } finally {
+                if (job === me) {
+                    downloading = null
+                    status = null
+                }
+            }
+        }
+        job = next
+        next.start()
+    }
+
+    fun cancel(c: Context) {
+        prefs(c).edit().remove("wanted").apply()
         job?.cancel()
+        job = null
         downloading = null
+        status = null
     }
 
     fun delete(c: Context, id: String) {
@@ -203,11 +300,12 @@ object VoiceStore {
                 var got = if (resume) part.length() else 0L
                 java.io.FileOutputStream(part, resume).use { out ->
                     val input = r.body!!.byteStream()
-                    val buffer = ByteArray(64 * 1024)
+                    val buffer = ByteArray(8 * 1024)
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val n = input.read(buffer)
                         if (n < 0) break
+                        currentCoroutineContext().ensureActive()
                         out.write(buffer, 0, n)
                         got += n
                         onBytes(got)
@@ -215,6 +313,8 @@ object VoiceStore {
                 }
             }
         }
+        if (part.length() < pack.size) throw IOException("cut off")
+        onBytes(pack.size)
         val digest = MessageDigest.getInstance("SHA-256")
         part.inputStream().use { input ->
             val buffer = ByteArray(64 * 1024)
