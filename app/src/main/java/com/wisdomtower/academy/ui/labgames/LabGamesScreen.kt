@@ -100,6 +100,12 @@ fun LabGamesScreen(onBack: () -> Unit) {
 
     BackHandler(onBack = onBack)
 
+    if (mode == 3) {
+        BackHandler { mode = 0 }
+        com.wisdomtower.academy.ui.bread3d.BreadStudio(onBack = { mode = 0 })
+        return
+    }
+
     Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -118,11 +124,11 @@ fun LabGamesScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            Chips(listOf("Parts", "Full set", "Name that part", "Breadboard"), mode) { mode = it }
+            Chips(listOf("Parts", "Name that part", "Breadboard"), listOf(0, 2, 3).indexOf(mode)) { mode = listOf(0, 2, 3)[it] }
             if (mode == 0) Chips(PARTS.map { it.label }, selected) { selected = it }
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (mode == 3) {
-                    com.wisdomtower.academy.ui.bread3d.BreadGame()
+                    Unit
                 } else {
                     AndroidView(
                         factory = { GlbView(it) },

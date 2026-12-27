@@ -7,6 +7,7 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import com.wisdomtower.academy.ui.labgames.GlbMesh
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGLConfig
@@ -232,10 +233,13 @@ uniform mat4 vp;
 uniform mat4 model;
 attribute vec3 pos;
 attribute vec3 normal;
+attribute vec2 uv;
+varying vec2 vUv;
 varying vec3 n;
 void main() {
   vec3 a = model[0].xyz; vec3 b = model[1].xyz; vec3 c = model[2].xyz;
   n = a * (normal.x / dot(a, a)) + b * (normal.y / dot(b, b)) + c * (normal.z / dot(c, c));
+  vUv = uv;
   gl_Position = vp * model * vec4(pos, 1.0);
 }
 """
@@ -245,35 +249,45 @@ precision mediump float;
 uniform vec3 color;
 uniform float glow;
 uniform float alpha;
+uniform sampler2D tex;
+uniform float textured;
+varying vec2 vUv;
 varying vec3 n;
 void main() {
   vec3 N = normalize(n);
   vec3 L = normalize(vec3(0.4, 0.85, 0.35));
   float d = max(dot(N, L), 0.0);
   float s = pow(max(dot(N, normalize(L + vec3(0.0, 0.8, 0.5))), 0.0), 40.0);
-  vec3 lit = color * (0.42 + 0.62 * d) + vec3(0.25 * s);
-  gl_FragColor = vec4(mix(lit, color * 1.25, glow), alpha);
+  vec3 base = color * mix(vec3(1.0), texture2D(tex, vUv).rgb, textured);
+  vec3 lit = base * (0.42 + 0.62 * d) + vec3(0.25 * s);
+  gl_FragColor = vec4(mix(lit, base * 1.6, glow), alpha);
 }
 """
 
+internal class Model(val meshes: List<GlbMesh>, val matrix: FloatArray, val glow: Float)
+
 private class GameRenderer : GLSurfaceView.Renderer {
     @Volatile var items: List<Item> = emptyList()
+    @Volatile var models: List<Model> = emptyList()
     @Volatile var yaw = 90f
-    @Volatile var pitch = 58f
-    @Volatile var zoom = 1.4f
+    @Volatile var pitch = 68f
+    @Volatile var zoom = 1.6f
+    @Volatile var panX = 0f
+    @Volatile var panY = 0f
     private var program = 0
     private var aspect = 1f
     private var buffers = IntArray(3)
     private var counts = IntArray(3)
+    private val uploaded = java.util.IdentityHashMap<GlbMesh, IntArray>()
 
     fun camera(ratio: Float): FloatArray {
         val radius = 20f
         val distance = radius / sin(Math.toRadians(17.5)).toFloat() / min(ratio, 1f) / zoom
         val projection = FloatArray(16)
-        Matrix.perspectiveM(projection, 0, 35f, ratio, max(distance - radius * 1.5f, 1f), distance + radius * 2f)
+        Matrix.perspectiveM(projection, 0, 35f, ratio, max(distance - radius * 2f, 1f), distance + radius * 3f)
         val view = FloatArray(16)
         Matrix.setIdentityM(view, 0)
-        Matrix.translateM(view, 0, 0f, 0f, -distance)
+        Matrix.translateM(view, 0, panX * distance * 0.63f, panY * distance * 0.63f, -distance)
         Matrix.rotateM(view, 0, pitch, 1f, 0f, 0f)
         Matrix.rotateM(view, 0, yaw, 0f, 1f, 0f)
         return FloatArray(16).also { Matrix.multiplyMM(it, 0, projection, 0, view, 0) }
@@ -288,14 +302,38 @@ private class GameRenderer : GLSurfaceView.Renderer {
             GLES20.glAttachShader(program, shader)
         }
         GLES20.glLinkProgram(program)
+        uploaded.clear()
         GLES20.glGenBuffers(3, buffers, 0)
         meshes().forEachIndexed { i, data ->
-            val floats = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            floats.put(data).position(0)
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffers[i])
-            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.size * 4, floats, GLES20.GL_STATIC_DRAW)
+            fill(buffers[i], data)
             counts[i] = data.size / 6
         }
+    }
+
+    private fun fill(buffer: Int, data: FloatArray) {
+        val floats = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        floats.put(data).position(0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer)
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, data.size * 4, floats, GLES20.GL_STATIC_DRAW)
+    }
+
+    private fun upload(mesh: GlbMesh): IntArray = uploaded.getOrPut(mesh) {
+        val id = IntArray(1)
+        GLES20.glGenBuffers(1, id, 0)
+        val vbo = id[0]
+        fill(vbo, mesh.data)
+        var texture = 0
+        mesh.texture?.let { bitmap ->
+            GLES20.glGenTextures(1, id, 0)
+            texture = id[0]
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
+        }
+        intArrayOf(vbo, texture)
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -312,43 +350,66 @@ private class GameRenderer : GLSurfaceView.Renderer {
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "vp"), 1, false, camera(aspect), 0)
         val pos = GLES20.glGetAttribLocation(program, "pos")
         val normal = GLES20.glGetAttribLocation(program, "normal")
+        val uv = GLES20.glGetAttribLocation(program, "uv")
         val model = GLES20.glGetUniformLocation(program, "model")
         val color = GLES20.glGetUniformLocation(program, "color")
         val glow = GLES20.glGetUniformLocation(program, "glow")
         val alpha = GLES20.glGetUniformLocation(program, "alpha")
+        val textured = GLES20.glGetUniformLocation(program, "textured")
         GLES20.glEnableVertexAttribArray(pos)
         GLES20.glEnableVertexAttribArray(normal)
-        val (solid, clear) = items.partition { it.alpha >= 1f }
-        for (list in listOf(solid, clear)) {
-            if (list === clear) {
-                GLES20.glEnable(GLES20.GL_BLEND)
-                GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-                GLES20.glDepthMask(false)
-            } else GLES20.glDisable(GLES20.GL_BLEND)
-            list.forEach {
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffers[it.shape])
-                GLES20.glVertexAttribPointer(pos, 3, GLES20.GL_FLOAT, false, 24, 0)
-                GLES20.glVertexAttribPointer(normal, 3, GLES20.GL_FLOAT, false, 24, 12)
-                GLES20.glUniformMatrix4fv(model, 1, false, it.model, 0)
-                GLES20.glUniform3fv(color, 1, it.color, 0)
-                GLES20.glUniform1f(glow, it.glow)
-                GLES20.glUniform1f(alpha, it.alpha)
-                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, counts[it.shape])
+        fun draw(list: List<Item>) = list.forEach {
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffers[it.shape])
+            GLES20.glVertexAttribPointer(pos, 3, GLES20.GL_FLOAT, false, 24, 0)
+            GLES20.glVertexAttribPointer(normal, 3, GLES20.GL_FLOAT, false, 24, 12)
+            GLES20.glUniformMatrix4fv(model, 1, false, it.model, 0)
+            GLES20.glUniform3fv(color, 1, it.color, 0)
+            GLES20.glUniform1f(glow, it.glow)
+            GLES20.glUniform1f(alpha, it.alpha)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, counts[it.shape])
+        }
+        val (solid, see) = items.partition { it.alpha >= 1f }
+        GLES20.glDisable(GLES20.GL_BLEND)
+        if (uv >= 0) GLES20.glDisableVertexAttribArray(uv)
+        GLES20.glUniform1f(textured, 0f)
+        draw(solid)
+        if (uv >= 0) GLES20.glEnableVertexAttribArray(uv)
+        models.forEach { placed ->
+            placed.meshes.forEach { mesh ->
+                val ids = upload(mesh)
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ids[0])
+                GLES20.glVertexAttribPointer(pos, 3, GLES20.GL_FLOAT, false, 32, 0)
+                GLES20.glVertexAttribPointer(normal, 3, GLES20.GL_FLOAT, false, 32, 12)
+                if (uv >= 0) GLES20.glVertexAttribPointer(uv, 2, GLES20.GL_FLOAT, false, 32, 24)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[1])
+                GLES20.glUniform1f(textured, if (ids[1] == 0) 0f else 1f)
+                GLES20.glUniformMatrix4fv(model, 1, false, placed.matrix, 0)
+                GLES20.glUniform3fv(color, 1, mesh.color, 0)
+                GLES20.glUniform1f(glow, placed.glow)
+                GLES20.glUniform1f(alpha, 1f)
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, mesh.data.size / 8)
             }
         }
+        if (uv >= 0) GLES20.glDisableVertexAttribArray(uv)
+        GLES20.glUniform1f(textured, 0f)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glDepthMask(false)
+        draw(see)
     }
 }
 
-/** Drag to turn, pinch to zoom, tap a hole. */
+/** Drag from a hole or part to work on it; drag beside the board to turn; two fingers move and zoom. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 internal class BreadGameView(context: Context) : GLSurfaceView(context) {
-    var onHole: (Hole) -> Unit = {}
+    var onDown: (Hole) -> Boolean = { false }
+    var onDrag: (Hole?) -> Unit = {}
+    var onUp: (Hole?, Boolean) -> Unit = { _, _ -> }
     private val renderer = GameRenderer()
     private var lastX = 0f
     private var lastY = 0f
-    private var downX = 0f
-    private var downY = 0f
-    private var moved = false
+    private var claimed = false
+    private var two = false
     private val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             renderer.zoom = (renderer.zoom * detector.scaleFactor).coerceIn(0.8f, 6f)
@@ -363,13 +424,13 @@ internal class BreadGameView(context: Context) : GLSurfaceView(context) {
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
-    fun show(items: List<Item>) {
+    fun show(items: List<Item>, models: List<Model>) {
         renderer.items = items
+        renderer.models = models
         requestRender()
     }
 
-    /** The hole nearest to where the tap's ray meets the board surface. */
-    private fun holeAt(x: Float, y: Float): Hole? {
+    fun holeAt(x: Float, y: Float): Hole? {
         val inverse = FloatArray(16)
         if (!Matrix.invertM(inverse, 0, renderer.camera(width.toFloat() / max(height, 1)), 0)) return null
         fun unproject(z: Float): FloatArray {
@@ -384,32 +445,49 @@ internal class BreadGameView(context: Context) : GLSurfaceView(context) {
         val px = a[0] + (b[0] - a[0]) * t
         val pz = a[2] + (b[2] - a[2]) * t
         fun distance(h: Hole) = h.position().let { hypot(it.x - px, it.z - pz) }
-        return allHoles().minByOrNull { distance(it) }?.takeIf { distance(it) < 0.7f }
+        return allHoles().minByOrNull { distance(it) }?.takeIf { distance(it) < 0.8f }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         parent?.requestDisallowInterceptTouchEvent(true)
         pinch.onTouchEvent(event)
+        var x = 0f
+        var y = 0f
+        for (i in 0 until event.pointerCount) {
+            x += event.getX(i) / event.pointerCount
+            y += event.getY(i) / event.pointerCount
+        }
         val density = resources.displayMetrics.density
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = event.x
-                downY = event.y
-                moved = false
+                two = false
+                claimed = holeAt(x, y)?.let(onDown) ?: false
             }
-            MotionEvent.ACTION_POINTER_DOWN -> moved = true
-            MotionEvent.ACTION_MOVE -> {
-                if (hypot(event.x - downX, event.y - downY) > 8 * density) moved = true
-                if (moved && event.pointerCount == 1 && !pinch.isInProgress) {
-                    renderer.yaw += (event.x - lastX) / density * 0.5f
-                    renderer.pitch = (renderer.pitch + (event.y - lastY) / density * 0.5f).coerceIn(20f, 89f)
-                    requestRender()
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                two = true
+                if (claimed) onUp(null, false)
+                claimed = false
+            }
+            MotionEvent.ACTION_MOVE -> if (claimed) onDrag(holeAt(x, y)) else {
+                if (event.pointerCount > 1) {
+                    renderer.panX += (x - lastX) / max(height, 1)
+                    renderer.panY -= (y - lastY) / max(height, 1)
+                } else if (!two) {
+                    renderer.yaw += (x - lastX) / density * 0.5f
+                    renderer.pitch = (renderer.pitch + (y - lastY) / density * 0.5f).coerceIn(25f, 89f)
                 }
+                requestRender()
             }
-            MotionEvent.ACTION_UP -> if (!moved) holeAt(event.x, event.y)?.let { onHole(it) }
+            MotionEvent.ACTION_UP -> if (claimed) onUp(holeAt(x, y), y > height)
+            MotionEvent.ACTION_CANCEL -> if (claimed) onUp(null, false)
         }
-        lastX = event.x
-        lastY = event.y
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
+            val rest = if (event.actionIndex == 0) 1 else 0
+            x = event.getX(rest)
+            y = event.getY(rest)
+        }
+        lastX = x
+        lastY = y
         return true
     }
 }
@@ -423,4 +501,13 @@ internal fun probeItems(hole: Hole, hex: Long): List<Item> {
     val end = P(p.x + 2.2f, 4f, p.z + 2.6f)
     return listOf(rod(tip, P(p.x + 0.2f, 0.7f, p.z + 0.2f), 0.08f, METAL), rod(P(p.x + 0.2f, 0.7f, p.z + 0.2f), grip, 0.28f, color),
         rod(grip, end, 0.14f, rgb(0x202226L)))
+}
+
+internal fun leadItem(x1: Float, y1: Float, z1: Float, x2: Float, y2: Float, z2: Float): Item =
+    rod(P(x1, y1, z1), P(x2, y2, z2), 0.08f, METAL)
+
+internal fun haloItem(holes: List<Hole>, glow: Float): Item {
+    val a = holes.first().position()
+    val b = holes.last().position()
+    return block((a.x + b.x) / 2, 2.2f, (a.z + b.z) / 2, 3.6f, 3.6f, 3.6f, rgb(0xFF3B30L), SPHERE, 1f, 0.25f * glow)
 }
