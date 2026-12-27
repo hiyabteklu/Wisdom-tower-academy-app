@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Lab fixes: chapter mapping, Zener voltage, high-n LED. All edits succeed or nothing is written."""
+"""Lab fixes: chapter mapping, Zener voltage, high-n LED, DC motor back-EMF, SCR holding,
+varistor, DIAC, spark gap, 4053. All edits succeed or nothing is written."""
 from pathlib import Path
 import sys
 
@@ -21,7 +22,7 @@ def replace(path, old, new):
     files[path] = files[path].replace(old, new)
 
 
-if "val vBreak" in Path(SIM).read_text(encoding="utf-8"):
+if "val vBreak = if" in Path(SIM).read_text(encoding="utf-8"):
     sys.exit("Already applied.")
 
 # 1. Part types -> chapter files
@@ -91,6 +92,55 @@ replace(ZENER,
 replace(LED,
         "- Keep $n$ at $2.0$ or below. Well above that, the model barely conducts, which is a limit of the simulator and not of real LEDs.\n",
         "")
+
+# 4. DC motor back-EMF sign. 5. SCR stays on with small loads.
+replace(BASE + "data/lab/sim/devices/AnalogExtraDevices.kt",
+        "mna.stampCurrent(nPos, nNeg, omega * ke * g)", "mna.stampCurrent(nNeg, nPos, omega * ke * g)")
+replace(SIM, "else if (latched && va <= vk + 0.05) latched = false",
+        "else if (latched && va <= vk + 0.0025) latched = false")
+
+# 6. Varistor clamps instead of flickering.
+PAS = BASE + "data/lab/sim/devices/PassiveDevices.kt"
+replace(PAS, """        val r = if (abs(v) > clampV) 10.0 else 1e7
+        mna.stampConductance(n1, n2, 1.0 / r)
+""", """        if (abs(v) > clampV) {
+            mna.stampConductance(n1, n2, 0.1)
+            mna.stampCurrent(n2, n1, (if (v > 0) clampV else -clampV) * 0.1)
+        } else {
+            mna.stampConductance(n1, n2, 1e-7)
+        }
+""")
+replace(PAS, """        val r = if (abs(v) > clampV) 10.0 else 1e7
+        return v / r
+""", """        return if (abs(v) > clampV) (v - (if (v > 0) clampV else -clampV)) * 0.1 else v * 1e-7
+""")
+
+# 7. DIAC and spark gap: stay on until the current drops below 1 mA.
+replace(SIM, """        val v = abs(mna.nodeV(guess, n1) - mna.nodeV(guess, n2))
+        val on = conducting || v >= vBreak
+        mna.stampConductance(n1, n2, 1.0 / (if (on) rOn else 1e10))
+""", """        mna.stampConductance(n1, n2, 1.0 / (if (conducting) rOn else 1e10))
+""")
+replace(SIM, "conducting = if (conducting) v > vBreak * 0.25 else v >= vBreak",
+        "conducting = if (conducting) v / rOn > 0.001 else v >= vBreak")
+
+# 8. 4053: each of the three switches has its own select pin.
+IC = BASE + "data/lab/sim/devices/IcDevices.kt"
+replace(IC, """    private val enablePin: Int
+) : SimDevice {
+    override val isNonlinear: Boolean get() = true
+""", """    private val enablePin: Int,
+    private val selectPerGroup: Boolean = false
+) : SimDevice {
+    override val isNonlinear: Boolean get() = true
+""")
+replace(IC, """        groups.forEach { (common, channels) ->
+            val channel = channels.getOrNull(selected) ?: return@forEach
+""", """        groups.forEachIndexed { g, (common, channels) ->
+            val index = if (selectPerGroup) (selected shr g) and 1 else selected
+            val channel = channels.getOrNull(index) ?: return@forEachIndexed
+""")
+replace(IC, "intArrayOf(n(9), n(10), n(11)), n(12)\n", "intArrayOf(n(9), n(10), n(11)), n(12), selectPerGroup = true\n")
 
 for path, text in files.items():
     Path(path).write_text(text, encoding="utf-8")
