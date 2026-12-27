@@ -751,6 +751,7 @@ private fun Stage(
     val leads = ArrayList<Item>()
     val extra = ArrayList<Item>()
     val models = ArrayList<Model>()
+    library["breadboard"]?.let { models.add(boardModel(it)) }
     board.parts.forEach { p ->
         val a = p.holes.first().position()
         val b = p.holes.last().position()
@@ -762,15 +763,18 @@ private fun Stage(
             leads.add(leadItem(b.x, 0f, b.z, x, 0.4f, z))
             extra.addAll(if (p.type == "bulb") bulbItems(x, z, glow) else switchItems(x, z, p.id in closed))
         } else {
-            library[fileFor(p)]?.let { models.add(mountedModel(p, it, if (p.type == "led") glow else 0f, p.id == held, leads)) }
+            val shaped = library[fileFor(p)]?.let { fittedModel(p, it, if (p.type == "led") glow else 0f, p.id == held) }
+            if (shaped != null) models.add(shaped)
+            else extra.addAll(breadScene(BreadBoard().copy(parts = listOf(p)), Solved(emptyMap()), null, emptySet(), p.id == held, power)
+                .drop(breadScene(BreadBoard(), Solved(emptyMap()), null, emptySet(), false, power).size))
             if (p.type == "led" && glow > 0f) extra.add(haloItem(p.holes, glow))
         }
-        if (p.id == selected) extra.add(haloItem(p.holes, 0.5f))
+        if (p.id == selected) p.holes.forEach { extra.add(ringItem(it)) }
     }
-    wireStart?.let { extra.add(haloItem(listOf(it), 0.8f)) }
+    wireStart?.let { extra.add(ringItem(it)) }
     val base = breadScene(board.copy(parts = emptyList()), Solved(emptyMap()), null, emptySet(), held != null, power)
     val batteryEnd = breadScene(BreadBoard(), Solved(emptyMap()), null, emptySet(), false, power).size
-    val scene = (if (wave != null) base.filterIndexed { i, _ -> i < batteryEnd - 9 || i >= batteryEnd } else base) +
+    val scene = (if (wave != null) base.filterIndexed { i, _ -> i < batteryEnd - 9 || i >= batteryEnd } else base).drop(if (library["breadboard"] != null) boardItemCount else 0) +
         leads + extra
 
     Column(Modifier.fillMaxSize()) {
@@ -807,7 +811,7 @@ private fun Stage(
                                 return@grab true
                             }
                         }
-                        if (wave == null && near(x, y, -19f, 2f, -8f, 48f)) {
+                        if (wave == null && near(x, y, 19f, 2f, -8f, 48f)) {
                             power = !power
                             return@grab true
                         }

@@ -71,20 +71,21 @@ private fun baseBoard(): List<Item> {
 }
 
 private val BASE by lazy { baseBoard() }
+internal val boardItemCount: Int get() = BASE.size
 
 internal fun breadScene(board: BreadBoard, solved: Solved, first: Hole?, burnt: Set<String>, pressed: Boolean, power: Boolean): List<Item> {
     val out = ArrayList<Item>(BASE)
     fun top(h: Hole, y: Float = 0f) = h.position().let { P(it.x, y, it.z) }
 
     // 9 V battery beside the board, leads into the top rails.
-    out.add(block(-19f, 0.9f, -8f, 3.2f, 2.6f, 4.4f, rgb(0x23262C)))
-    out.add(block(-19f, 1.6f, -8f, 3.25f, 0.8f, 4.45f, rgb(0xD4AF37)))
-    out.add(block(-18.2f, 2.35f, -9f, 0.8f, 0.4f, 0.8f, METAL, CYLINDER))
-    out.add(block(-18.2f, 2.35f, -7f, 1f, 0.4f, 1f, METAL, CYLINDER))
-    out.add(block(-19f, 2.3f, -6.1f, 0.5f, 0.2f, 0.5f, rgb(0x39E36B), SPHERE, if (power) 1f else 0f))
+    out.add(block(19f, 0.9f, -8f, 3.2f, 2.6f, 4.4f, rgb(0x23262C)))
+    out.add(block(19f, 1.6f, -8f, 3.25f, 0.8f, 4.45f, rgb(0xD4AF37)))
+    out.add(block(18.2f, 2.35f, -9f, 0.8f, 0.4f, 0.8f, METAL, CYLINDER))
+    out.add(block(18.2f, 2.35f, -7f, 1f, 0.4f, 1f, METAL, CYLINDER))
+    out.add(block(19f, 2.3f, -6.1f, 0.5f, 0.2f, 0.5f, rgb(0x39E36B), SPHERE, if (power) 1f else 0f))
     listOf(Triple(Hole.Rail(RailId.TOP_PLUS, 1), -9f, 0xD32F2FL), Triple(Hole.Rail(RailId.TOP_MINUS, 1), -7f, 0x15171AL)).forEach {
         val end = top(it.first, 1.4f)
-        out.add(rod(P(-18.2f, 2.4f, it.second), end, 0.16f, rgb(it.third)))
+        out.add(rod(P(18.2f, 2.4f, it.second), end, 0.16f, rgb(it.third)))
         out.add(rod(end, top(it.first), 0.12f, METAL))
     }
 
@@ -160,7 +161,7 @@ internal fun breadScene(board: BreadBoard, solved: Solved, first: Hole?, burnt: 
                 out.add(rod(along(-half), along(half), 0.32f, rgb(0x17181BL)))
                 out.add(rod(along(half * 0.45f), along(half * 0.75f), 0.34f, METAL))
             }
-            "npn" -> {
+            "npn", "reg_7805" -> {
                 val pins = part.holes.map { top(it) }
                 val mx = pins.map { it.x }.average().toFloat()
                 val mz = pins.map { it.z }.average().toFloat()
