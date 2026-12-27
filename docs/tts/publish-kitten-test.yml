@@ -1,0 +1,63 @@
+name: Publish Kitten test voice
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      SHERPA: "1.13.8"
+      TAG: voices-kitten-test
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download, pack and publish
+        run: |
+          set -euo pipefail
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          curl -fL --retry 3 -o engine.tar.bz2 "$base/v$SHERPA/sherpa-onnx-v$SHERPA-android.tar.bz2"
+          mkdir engine && tar xjf engine.tar.bz2 -C engine
+          curl -fL --retry 3 -o voice.tar.bz2 "$base/tts-models/kitten-nano-en-v0_8-int8.tar.bz2"
+          tar xjf voice.tar.bz2
+          cat > pack.py <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+
+          repo, tag = os.environ["GITHUB_REPOSITORY"], os.environ["TAG"]
+          Path("out").mkdir()
+
+          def pack(name, files):
+              path = Path("out") / name
+              with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+                  for src, arc in files:
+                      z.write(src, arc)
+              return {
+                  "url": f"https://github.com/{repo}/releases/download/{tag}/{name}",
+                  "sizeBytes": path.stat().st_size,
+                  "installedBytes": sum(Path(s).stat().st_size for s, _ in files),
+                  "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+              }
+
+          engines = {}
+          for abi in ("arm64-v8a", "armeabi-v7a"):
+              libs = []
+              for lib in ("libonnxruntime.so", "libsherpa-onnx-jni.so"):
+                  found = [p for p in Path("engine").rglob(lib) if p.parent.name == abi]
+                  if len(found) != 1:
+                      raise SystemExit(f"{lib} for {abi}: found {len(found)}")
+                  libs.append((found[0], lib))
+              engines[abi] = pack(f"engine-{abi}.zip", libs)
+
+          root = Path("kitten-nano-en-v0_8-int8")
+          files = [(p, p.relative_to(root).as_posix()) for p in sorted(root.rglob("*"))
+                   if p.is_file() and "test_wavs" not in p.parts]
+          # the name contains Libri so the current voice screen shows it
+          voice = {"id": "kitten", "name": "Libri test (Kitten)", "description": "Test voice.",
+                   "engine": "sherpa", "minRamMb": 2000}
+          voice.update(pack("voice-kitten.zip", files))
+          manifest = {"sherpaVersion": os.environ["SHERPA"], "engines": engines, "voices": [voice]}
+          Path("out/voices.json").write_text(json.dumps(manifest, indent=2))
+          PY
+          python3 pack.py
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --latest=false --prerelease \
+            --title "Kitten test voice" --notes "Test only. Kitten TTS is Apache-2.0; espeak-ng data is GPL-3.0."
