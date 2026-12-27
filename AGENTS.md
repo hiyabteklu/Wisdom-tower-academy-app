@@ -1,5 +1,11 @@
 # Agents: start here
 
+## HARD RULE: NEVER CREATE A BRANCH
+- Never create a branch by any means: not with git, the GitHub API, a pull request, a script or a workflow (including "Apply pending patches", which creates one).
+- Commit and push straight to `main`. Do not open pull requests or use old side branches.
+- If something cannot be done on `main`, stop and tell the owner.
+- This rule overrides any other doc in this repo.
+
 - Wisdom Tower Academy: native Android app (Kotlin, Compose), built by GitHub Actions. Backend: Supabase.
 - The live website is a separate repo (hiyabteklu/Wisdom-tower-academy).
 - Production app, public repo: never break the build; never commit secrets, keys or student data.
