@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.bread3d
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -10,40 +11,59 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.wisdomtower.academy.data.lab.sim.Simulator
 import com.wisdomtower.academy.ui.lab.LabColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-internal const val SUPPLY_VOLTS = 9.0
 private val PLUS = Hole.Rail(RailId.TOP_PLUS, 1)
 private val MINUS = Hole.Rail(RailId.TOP_MINUS, 1)
+private const val SAMPLES = 400
 
-private class Tool(val label: String, val type: String, val ohms: Double = 0.0)
+internal class Solved(val current: Map<String, Double>)
+
+private class Tool(val label: String, val type: String, val params: Map<String, Double> = emptyMap()) {
+    val pins get() = when (type) { "npn" -> 3; "probe1", "probe2", "remove", "pick" -> 1; else -> 2 }
+}
 
 private val TOOLS = listOf(
-    Tool("Wire", "wire"), Tool("220\u03a9", "resistor", 220.0), Tool("470\u03a9", "resistor", 470.0),
-    Tool("1k\u03a9", "resistor", 1000.0), Tool("10k\u03a9", "resistor", 10000.0),
-    Tool("LED", "led"), Tool("Button", "push_switch"), Tool("Remove", "erase")
+    Tool("Wire", "wire"), Tool("Pick up", "pick"), Tool("Remove", "remove"),
+    Tool("CH1 probe", "probe1"), Tool("CH2 probe", "probe2"),
+    Tool("220\u03a9", "resistor", mapOf("r" to 220.0)), Tool("470\u03a9", "resistor", mapOf("r" to 470.0)),
+    Tool("1k\u03a9", "resistor", mapOf("r" to 1000.0)), Tool("10k\u03a9", "resistor", mapOf("r" to 10000.0)),
+    Tool("100nF", "capacitor", mapOf("c" to 1e-7)), Tool("100\u00b5F", "capacitor", mapOf("c" to 1e-4, "pol" to 1.0)),
+    Tool("LED", "led"), Tool("Diode", "diode"), Tool("NPN", "npn", mapOf("beta" to 100.0)), Tool("Button", "push_switch")
 )
 
-private val GOALS = listOf(
-    "Light an LED safely (5 to 20 mA) using a resistor.",
-    "Make a button switch an LED on only while pressed.",
-    "Light two LEDs in series.",
-    "Light two LEDs in parallel, each with its own path."
+private val SOURCES = listOf("dc_source" to "DC 9 V", "ac_source" to "Sine", "square_source" to "Square", "triangle_source" to "Triangle")
+private val FREQS = listOf(1.0, 10.0, 100.0, 1000.0, 10000.0)
+private val AMPS = listOf(2.0, 5.0)
+
+private class Trace(val v: FloatArray) {
+    private val real = v.filter { !it.isNaN() }
+    val on = real.isNotEmpty()
+    val min = real.minOrNull() ?: 0f
+    val max = real.maxOrNull() ?: 0f
+    val avg = if (on) real.average().toFloat() else 0f
+    val pp = max - min
+}
+
+private class Frame(
+    val ledMa: Map<String, Double> = emptyMap(),
+    val burnt: Set<String> = emptySet(),
+    val ch1: FloatArray = FloatArray(SAMPLES) { Float.NaN },
+    val ch2: FloatArray = FloatArray(SAMPLES) { Float.NaN },
+    val failed: Boolean = false
 )
 
-internal class Solved(
-    val current: Map<String, Double>,
-    val overloaded: Set<String>,
-    val short: Boolean,
-    val node: (Hole) -> String
-)
-
-/** DC nodal solver for this slice: resistors, buttons and LEDs on a 9 V supply. */
-internal fun solveBread(board: BreadBoard, power: Boolean, pressed: Boolean, burnt: Set<String>): Solved {
+private fun roots(board: BreadBoard): (Hole) -> String {
     val parent = HashMap<String, String>()
     fun find(k: String): String {
         var c = k
@@ -54,142 +74,231 @@ internal fun solveBread(board: BreadBoard, power: Boolean, pressed: Boolean, bur
         val b = find(it.to.stripKey())
         if (a != b) parent[a] = b
     }
-    val node: (Hole) -> String = { find(it.stripKey()) }
-    val plus = node(PLUS)
-    val minus = node(MINUS)
-    if (!power || plus == minus) return Solved(emptyMap(), emptySet(), power && plus == minus, node)
-
-    val free = board.parts.flatMap { p -> p.holes.map(node) }.distinct().filter { it != plus && it != minus }
-    val at = free.withIndex().associate { it.value to it.index }
-    val on = HashSet<String>()
-    var volts = DoubleArray(free.size)
-    fun v(n: String) = if (n == plus) SUPPLY_VOLTS else if (n == minus) 0.0 else volts[at.getValue(n)]
-
-    repeat(40) {
-        val size = free.size
-        val m = Array(size) { r -> DoubleArray(size + 1).also { it[r] = 1e-9 } }
-        fun stamp(a: String, b: String, g: Double, source: Double) {
-            for ((x, y, s) in listOf(Triple(a, b, source), Triple(b, a, -source))) {
-                val r = at[x] ?: continue
-                m[r][r] += g
-                m[r][size] += s
-                val c = at[y]
-                if (c != null) m[r][c] -= g else m[r][size] += g * v(y)
-            }
-        }
-        board.parts.forEach { p ->
-            if (p.id in burnt) return@forEach
-            val a = node(p.holes[0])
-            val b = node(p.holes[1])
-            when (p.type) {
-                "resistor" -> stamp(a, b, 1.0 / (p.params["r"] ?: 470.0), 0.0)
-                "push_switch" -> stamp(a, b, if (pressed) 20.0 else 1e-9, 0.0)
-                "led" -> if (p.id in on) stamp(a, b, 1.0 / 15, 2.0 / 15) else stamp(a, b, 1e-9, 0.0)
-            }
-        }
-        for (i in 0 until size) {
-            var best = i
-            for (r in i + 1 until size) if (abs(m[r][i]) > abs(m[best][i])) best = r
-            val swap = m[i]; m[i] = m[best]; m[best] = swap
-            for (r in 0 until size) if (r != i && m[r][i] != 0.0) {
-                val f = m[r][i] / m[i][i]
-                for (c in i..size) m[r][c] -= f * m[i][c]
-            }
-        }
-        volts = DoubleArray(size) { m[it][size] / m[it][it] }
-        var changed = false
-        for (p in board.parts) {
-            if (p.type != "led" || p.id in burnt) continue
-            val drop = v(node(p.holes[0])) - v(node(p.holes[1]))
-            if (p.id !in on && drop > 2.0) { on.add(p.id); changed = true }
-            else if (p.id in on && drop < 2.0) { on.remove(p.id); changed = true }
-            if (changed) break
-        }
-        if (!changed) {
-            val current = HashMap<String, Double>()
-            val over = HashSet<String>()
-            board.parts.filter { it.id !in burnt }.forEach { p ->
-                val d = v(node(p.holes[0])) - v(node(p.holes[1]))
-                if (p.type == "led" && p.id in on) {
-                    current[p.id] = (d - 2.0) / 15
-                    if ((d - 2.0) / 15 > 0.030) over.add(p.id)
-                }
-                if (p.type == "resistor" && d * d / (p.params["r"] ?: 470.0) > 0.25) over.add(p.id)
-            }
-            return Solved(current, over, false, node)
-        }
-    }
-    return Solved(emptyMap(), emptySet(), false, node)
+    return { find(it.stripKey()) }
 }
 
-private fun passed(goal: Int, board: BreadBoard, burnt: Set<String>): Boolean {
-    val up = solveBread(board, true, false, burnt)
-    val down = solveBread(board, true, true, burnt)
-    if (up.short || down.short || up.overloaded.isNotEmpty() || down.overloaded.isNotEmpty()) return false
-    val leds = board.parts.filter { it.type == "led" }
-    fun lit(s: Solved, p: PlacedPart) = (s.current[p.id] ?: 0.0) > 0.001
-    val on = leds.filter { lit(up, it) }
-    val series = on.any { a -> on.any { b -> a !== b && up.node(a.holes[1]) == up.node(b.holes[0]) } }
-    return when (goal) {
-        0 -> on.any { (up.current[it.id] ?: 0.0) in 0.005..0.020 }
-        1 -> leds.any { !lit(up, it) && lit(down, it) }
-        2 -> series
-        else -> on.size >= 2 && !series && on.map { up.node(it.holes[0]) }.distinct().size >= 2
+private class Goal(val text: String, val help: String, val start: BreadBoard = BreadBoard(), val source: Int = 0,
+    val check: (BreadBoard, Frame) -> Boolean)
+
+private fun lit(f: Frame) = f.ledMa.values.any { it in 3.0..25.0 }
+private fun has(b: BreadBoard, type: String) = b.parts.any { it.type == type }
+private fun at(row: Char, col: Int) = Hole.Main(row, col)
+private fun faulty(reversed: Boolean, returnWire: Boolean) = BreadBoard(
+    parts = listOf(
+        PlacedPart("f1", "resistor", listOf(at('b', 5), at('b', 9)), mapOf("r" to 470.0)),
+        PlacedPart("f2", "led", if (reversed) listOf(at('c', 12), at('c', 9)) else listOf(at('c', 9), at('c', 12)))
+    ),
+    jumpers = listOf(Jumper(Hole.Rail(RailId.TOP_PLUS, 5), at('a', 5))) +
+        if (returnWire) listOf(Jumper(at('a', 12), Hole.Rail(RailId.TOP_MINUS, 12))) else emptyList()
+)
+
+private val GOALS = listOf(
+    Goal("Light an LED with a resistor.", "Red rail, wire, resistor, LED long leg, LED short leg, wire, blue rail.") { b, f -> lit(f) && has(b, "resistor") },
+    Goal("Switch an LED with a push button.", "Put the button in series with the resistor and LED, then hold it.") { b, f -> lit(f) && has(b, "push_switch") },
+    Goal("Charge a capacitor and watch it on CH1.", "10k from the red rail to the capacitor's + leg, \u2212 leg to blue, CH1 on the + column.") { b, f -> has(b, "capacitor") && has(b, "resistor") && Trace(f.ch1).max > 6f },
+    Goal("Half-wave rectifier: show the output on CH2.", "Sine source, diode from the red rail to a resistor to blue. Probe between diode and resistor.", source = 1) { b, f ->
+        val t = Trace(f.ch2); has(b, "diode") && t.max > 2f && t.min > -0.5f },
+    Goal("Low-pass filter: CH2 smaller than CH1.", "Sine at 1 kHz or more. 1k from red to a column, 100nF from it to blue. CH1 input, CH2 that column.", source = 1) { b, f ->
+        val i = Trace(f.ch1); val o = Trace(f.ch2); has(b, "capacitor") && i.pp > 1f && o.on && o.pp > 0.05f && o.pp < 0.75f * i.pp },
+    Goal("Use an NPN transistor to switch an LED.", "Pins are tapped C, B, E. LED and resistor to C, E to blue, B to red through 10k.") { b, f -> has(b, "npn") && lit(f) },
+    Goal("FAULT 1: this LED stays dark. Fix it.", "Check which way round the LED is.", faulty(true, true)) { _, f -> lit(f) },
+    Goal("FAULT 2: find why nothing lights.", "Follow the path from red to blue. Where does it stop?", faulty(false, false)) { _, f -> lit(f) }
+)
+
+/** The most useful thing to tell the student now, and the hole it is about. */
+private fun diagnose(board: BreadBoard, f: Frame, power: Boolean, goal: Goal): Pair<String, Hole?> {
+    val node = roots(board)
+    if (node(PLUS) == node(MINUS)) return "Short circuit: the red and blue rails are joined. Remove that link." to null
+    if (f.burnt.isNotEmpty()) {
+        val p = board.parts.firstOrNull { it.id in f.burnt }
+        if (p != null) return "A ${p.type} was damaged: too much current or wrong polarity. Remove it." to p.holes[0]
     }
+    if (!power) return "The power is off." to null
+    val pins = board.parts.flatMap { p -> p.holes.map { node(it) } }
+    val probes = board.jumpers
+    if (board.parts.isNotEmpty()) {
+        if (node(PLUS) !in pins) return "Nothing is connected to the red (+) rail." to PLUS
+        if (node(MINUS) !in pins) return "Nothing returns to the blue (0 V) rail." to MINUS
+    }
+    board.parts.forEach { p ->
+        if (p.holes.map(node).distinct().size < p.holes.size) return "Two legs of this ${p.type} are in joined holes, so it is bypassed." to p.holes[0]
+        p.holes.forEach { h ->
+            val n = node(h)
+            if (n != node(PLUS) && n != node(MINUS) && pins.count { it == n } == 1) return "This leg connects to nothing else (column ${h.column})." to h
+        }
+    }
+    board.parts.firstOrNull { it.type == "led" && (f.ledMa[it.id] ?: 0.0) < 0.1 && node(it.holes[1]) == node(PLUS) }
+        ?.let { return "This LED is the wrong way round." to it.holes[0] }
+    if (probes.isEmpty() && board.parts.isEmpty()) return goal.help to null
+    return goal.help to null
 }
 
-/** The playable breadboard: tap two holes to place the chosen part. */
+/** The playable breadboard. */
 @Composable
 fun BreadGame() {
+    var level by remember { mutableIntStateOf(0) }
     var board by remember { mutableStateOf(BreadBoard()) }
+    var history by remember { mutableStateOf(listOf<BreadBoard>()) }
     var tool by remember { mutableStateOf(TOOLS[0]) }
-    var first by remember { mutableStateOf<Hole?>(null) }
+    var picks by remember { mutableStateOf(listOf<Hole>()) }
+    var probe1 by remember { mutableStateOf<Hole?>(null) }
+    var probe2 by remember { mutableStateOf<Hole?>(null) }
     var power by remember { mutableStateOf(false) }
+    var source by remember { mutableIntStateOf(0) }
+    var freq by remember { mutableIntStateOf(3) }
+    var amp by remember { mutableIntStateOf(1) }
     var burnt by remember { mutableStateOf(emptySet<String>()) }
-    var goal by remember { mutableIntStateOf(0) }
-    var next by remember { mutableIntStateOf(0) }
-    var note by remember { mutableStateOf("") }
+    var frame by remember { mutableStateOf(Frame()) }
+    var hint by remember { mutableStateOf<Pair<String, Hole?>?>(null) }
+    var serial by remember { mutableIntStateOf(0) }
+    var scopeShown by remember { mutableStateOf(true) }
+    val previous = remember { arrayOfNulls<Simulator>(1) }
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
-    val solved = solveBread(board, power, pressed, burnt)
-    LaunchedEffect(solved.overloaded) { if (solved.overloaded.isNotEmpty()) burnt = burnt + solved.overloaded }
-    val done = power && passed(goal, board, burnt)
+    val goal = GOALS[level]
+    val ac = SOURCES[source].first != "dc_source"
 
-    fun tap(hole: Hole) {
-        note = ""
-        if (tool.type == "erase") {
-            val part = board.parts.firstOrNull { hole in it.holes }
-            board = if (part != null) board.remove(part.id)
-            else board.copy(jumpers = board.jumpers.filterNot { it.from == hole || it.to == hole })
-            return
+    LaunchedEffect(board, power, source, freq, amp, pressed, burnt, probe1, probe2) {
+        val kind = SOURCES[source].first
+        val supply = if (kind == "dc_source") mapOf("v" to if (power) 9.0 else 0.0)
+        else mapOf("amp" to if (power) AMPS[amp] else 0.0, "f" to FREQS[freq])
+        val live = board.parts.filter { it.id !in burnt }.map {
+            if (it.type == "push_switch") it.copy(params = mapOf("closed" to if (pressed) 1.0 else 0.0)) else it
         }
-        if (hole == PLUS || hole == MINUS || !board.isFree(hole)) {
-            note = "That hole is taken."
-            return
+        val full = board.copy(parts = listOf(PlacedPart("src", kind, listOf(PLUS, MINUS), supply)) + live)
+        val sim = withContext(Dispatchers.Default) {
+            Simulator(full.toCircuit()).also { s -> previous[0]?.let { s.carryStateFrom(it) } }
         }
-        val start = first
-        if (start == null) { first = hole; return }
-        first = null
-        if (start == hole) return
-        val placed = if (tool.type == "wire") board.connect(start, hole)
-        else board.place(PlacedPart("p${next++}", tool.type, listOf(start, hole), if (tool.ohms > 0) mapOf("r" to tool.ohms) else emptyMap()))
-        if (placed != null) board = placed
+        val dt = if (ac) 1.0 / FREQS[freq] / 200 else 0.001
+        sim.setTimeStep(dt)
+        previous[0] = sim
+        val node = roots(full)
+        fun pinAt(h: Hole?): Pair<String, Int>? {
+            if (h == null) return null
+            full.parts.forEach { p -> p.holes.forEachIndexed { i, x -> if (node(x) == node(h)) return p.id to i } }
+            return null
+        }
+        val a = pinAt(probe1)
+        val b = pinAt(probe2)
+        val one = FloatArray(SAMPLES) { Float.NaN }
+        val two = FloatArray(SAMPLES) { Float.NaN }
+        var tick = 0
+        while (true) {
+            val next = withContext(Dispatchers.Default) {
+                val steps = if (ac) SAMPLES else 33
+                val every = if (ac) 1 else 8
+                val ma = HashMap<String, Double>()
+                val watts = HashMap<String, Double>()
+                val over = HashSet<String>()
+                var ok = true
+                for (s in 0 until steps) {
+                    if (!sim.stepSingle()) { ok = false; break }
+                    live.forEach { p ->
+                        val d = sim.pinVoltage(p.id, 0) - sim.pinVoltage(p.id, 1)
+                        if (p.type == "led") {
+                            val i = if (d > 0) abs(sim.partCurrent(p.id)) * 1000 else 0.0
+                            if (i > 40) over.add(p.id)
+                            ma[p.id] = (ma[p.id] ?: 0.0) + i / steps
+                        }
+                        if (p.type == "resistor") watts[p.id] = (watts[p.id] ?: 0.0) + d * d / (p.params["r"] ?: 470.0) / steps
+                        if (p.params["pol"] == 1.0 && d < -1.0) over.add(p.id)
+                    }
+                    if (tick++ % every == 0) {
+                        System.arraycopy(one, 1, one, 0, SAMPLES - 1)
+                        System.arraycopy(two, 1, two, 0, SAMPLES - 1)
+                        one[SAMPLES - 1] = a?.let { sim.pinVoltage(it.first, it.second).toFloat() } ?: Float.NaN
+                        two[SAMPLES - 1] = b?.let { sim.pinVoltage(it.first, it.second).toFloat() } ?: Float.NaN
+                    }
+                }
+                watts.forEach { (id, w) -> if (w > 0.25) over.add(id) }
+                Frame(ma, over, one.copyOf(), two.copyOf(), !ok)
+            }
+            frame = next
+            if (next.burnt.isNotEmpty()) { burnt = burnt + next.burnt; break }
+            if (next.failed) break
+            delay(33)
+        }
     }
 
-    val scene = breadScene(board, solved, first, burnt, pressed, power)
+    fun change(next: BreadBoard) {
+        history = (history + board).takeLast(30)
+        board = next
+        hint = null
+    }
+
+    fun load(index: Int) {
+        level = index
+        board = GOALS[index].start
+        source = GOALS[index].source
+        history = emptyList(); picks = emptyList(); burnt = emptySet(); hint = null
+        probe1 = null; probe2 = null; power = false; previous[0] = null
+    }
+
+    fun tap(hole: Hole) {
+        hint = null
+        val part = board.parts.firstOrNull { hole in it.holes }
+        fun without() = if (part != null) board.remove(part.id)
+        else board.copy(jumpers = board.jumpers.filterNot { it.from == hole || it.to == hole })
+        when (tool.type) {
+            "probe1" -> probe1 = hole
+            "probe2" -> probe2 = hole
+            "remove" -> {
+                change(without())
+                if (part != null) burnt = burnt - part.id
+            }
+            "pick" -> if (part != null) {
+                tool = TOOLS.firstOrNull { it.type == part.type && it.params == part.params }
+                    ?: Tool(part.type, part.type, part.params)
+                change(without())
+                burnt = burnt - part.id
+            }
+            else -> {
+                if (hole == PLUS || hole == MINUS || !board.isFree(hole) || hole in picks) return
+                val all = picks + hole
+                if (all.size < tool.pins) { picks = all; return }
+                picks = emptyList()
+                val next = if (tool.type == "wire") board.connect(all[0], all[1])
+                else board.place(PlacedPart("p${level}_${serial++}", tool.type, all, tool.params))
+                if (next != null) change(next)
+            }
+        }
+    }
+
+    val scene = breadScene(board, Solved(frame.ledMa.mapValues { it.value / 1000 }), picks.lastOrNull() ?: hint?.second, burnt, pressed, power) +
+        (probe1?.let { probeItems(it, 0xF2C230L) } ?: emptyList()) + (probe2?.let { probeItems(it, 0x2FC4E8L) } ?: emptyList())
+    val one = Trace(frame.ch1)
+    val two = Trace(frame.ch2)
+    val done = power && goal.check(board, frame)
+    val next = if (picks.isEmpty()) "" else if (tool.type == "npn") listOf("", "Tap the Base hole.", "Tap the Emitter hole.")[picks.size] else "Tap the second hole."
     val status = when {
-        solved.short -> "Short circuit! The supply rails are joined."
-        burnt.isNotEmpty() -> "A part burned out. Remove it and check your resistor."
-        note.isNotEmpty() -> note
-        first != null -> if (tool.type == "led") "Now tap the hole for the short leg (\u2212)." else "Now tap the second hole."
+        frame.failed -> "Cannot solve this circuit. Check for a short."
         done -> "\u2713 Challenge passed!"
-        tool.type == "led" -> "Tap the hole for the long leg (+) first."
-        else -> solved.current.values.maxOrNull()?.let { "LED current: %.1f mA".format(it * 1000) } ?: "Rails: red is +9 V, blue is 0 V."
+        next.isNotEmpty() -> next
+        hint != null -> hint!!.first
+        burnt.isNotEmpty() -> "Something burned. Tap Hint."
+        tool.type == "led" || tool.type == "diode" || tool.params["pol"] == 1.0 -> "Tap the + / anode hole first."
+        else -> frame.ledMa.values.maxOrNull()?.let { "LED: %.1f mA".format(it) } ?: "Red rail is the source, blue is 0 V."
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        OutlinedButton(onClick = { goal = (goal + 1) % GOALS.size }, modifier = Modifier.fillMaxWidth()) {
-            Text("${goal + 1}/${GOALS.size}  ${GOALS[goal]}  \u203a", color = LabColors.title, fontSize = 12.sp)
+        OutlinedButton(onClick = { load((level + 1) % GOALS.size) }, modifier = Modifier.fillMaxWidth()) {
+            Text("${level + 1}/${GOALS.size}  ${goal.text}  \u203a", color = LabColors.title, fontSize = 12.sp)
+        }
+        if (scopeShown) {
+            val span = maxOf(abs(one.min), abs(one.max), abs(two.min), abs(two.max), 1f)
+            val scale = listOf(2f, 5f, 10f, 20f, 50f).firstOrNull { it >= span * 1.1f } ?: 100f
+            Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+                drawRect(Color(0xFF06140F))
+                for (i in 1..9) drawLine(Color(0x2200FFAA), Offset(size.width * i / 10, 0f), Offset(size.width * i / 10, size.height))
+                for (i in 1..3) drawLine(Color(0x2200FFAA), Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4))
+                listOf(frame.ch1 to Color(0xFFFFD54A), frame.ch2 to Color(0xFF4FC3F7)).forEach { (data, color) ->
+                    fun point(i: Int) = Offset(size.width * i / (SAMPLES - 1), size.height / 2 * (1 - data[i] / scale))
+                    for (i in 1 until SAMPLES) if (!data[i].isNaN() && !data[i - 1].isNaN()) drawLine(color, point(i - 1), point(i), 2.dp.toPx())
+                }
+            }
+            val meter = if (one.on && two.on) "  Meter CH1\u2212CH2 %.2f V".format(one.avg - two.avg) else ""
+            Text("%.1f V/div  CH1 %.2f Vpp %.2f Vdc  CH2 %.2f Vpp".format(scale / 2, one.pp, one.avg, two.pp) + meter,
+                color = LabColors.secondary, fontSize = 10.sp)
         }
         AndroidView(
             factory = { BreadGameView(it) },
@@ -199,16 +308,22 @@ fun BreadGame() {
         Text(status, color = LabColors.title, fontSize = 13.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TOOLS.forEach { t ->
-                if (t === tool) Button(onClick = {}) { Text(t.label) }
-                else OutlinedButton(onClick = { tool = t; first = null }) { Text(t.label, color = LabColors.title) }
+                if (t.label == tool.label) Button(onClick = {}) { Text(t.label) }
+                else OutlinedButton(onClick = { tool = t; picks = emptyList() }) { Text(t.label, color = LabColors.title) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = { power = !power }) { Text(if (power) "Power ON" else "Power OFF") }
-            Button(onClick = {}, interactionSource = press) { Text("Hold to press") }
-            OutlinedButton(onClick = { board = BreadBoard(); burnt = emptySet(); first = null; power = false }) {
-                Text("Clear", color = LabColors.title)
+            Button(onClick = {}, interactionSource = press) { Text("Hold button") }
+            Button(onClick = { hint = diagnose(board, frame.let { Frame(it.ledMa, burnt, it.ch1, it.ch2) }, power, goal) }) { Text("Hint") }
+            OutlinedButton(onClick = { source = (source + 1) % SOURCES.size }) { Text(SOURCES[source].second, color = LabColors.title) }
+            if (ac) {
+                OutlinedButton(onClick = { freq = (freq + 1) % FREQS.size }) { Text("${FREQS[freq].toInt()} Hz", color = LabColors.title) }
+                OutlinedButton(onClick = { amp = (amp + 1) % AMPS.size }) { Text("${AMPS[amp].toInt()} V peak", color = LabColors.title) }
             }
+            OutlinedButton(onClick = { history.lastOrNull()?.let { board = it; history = history.dropLast(1); burnt = emptySet() } }) { Text("Undo", color = LabColors.title) }
+            OutlinedButton(onClick = { load(level) }) { Text("Reset", color = LabColors.title) }
+            OutlinedButton(onClick = { scopeShown = !scopeShown }) { Text("Scope", color = LabColors.title) }
         }
     }
 }

@@ -141,6 +141,36 @@ internal fun breadScene(board: BreadBoard, solved: Solved, first: Hole?, burnt: 
                     out.add(block(cx, 1.8f, cz, 4.4f, 4.4f, 4.4f, rgb(0xFF3B30), SPHERE, 1f, 0.10f * glow))
                 }
             }
+            "capacitor" -> if (part.params["pol"] == 1.0) {
+                legs(P(cx - 0.2f, 0.5f, cz), P(cx + 0.2f, 0.5f, cz))
+                out.add(block(cx, 1.4f, cz, 1.5f, 1.9f, 1.5f, rgb(if (dead) 0x2A2A2AL else 0x1F4FA8L), CYLINDER))
+                out.add(block(cx, 2.38f, cz, 1.3f, 0.08f, 1.3f, METAL, CYLINDER))
+                val side = if (b.x >= a.x) 0.72f else -0.72f
+                out.add(block(cx + side, 1.4f, cz, 0.12f, 1.8f, 0.5f, rgb(0xD9DDE3L)))
+            } else {
+                legs(P(cx - 0.2f, 1.1f, cz), P(cx + 0.2f, 1.1f, cz))
+                out.add(block(cx, 1.4f, cz, 1.3f, 1.3f, 0.6f, rgb(0xE08A2EL), SPHERE))
+            }
+            "diode" -> {
+                val len = max(hypot(b.x - a.x, b.z - a.z), 1e-3f)
+                val half = 0.65f / len
+                fun along(t: Float) = P(cx + (b.x - a.x) * t, 0.8f, cz + (b.z - a.z) * t)
+                legs(along(-half), along(half))
+                out.add(rod(along(-half), along(half), 0.32f, rgb(0x17181BL)))
+                out.add(rod(along(half * 0.45f), along(half * 0.75f), 0.34f, METAL))
+            }
+            "npn" -> {
+                val pins = part.holes.map { top(it) }
+                val mx = pins.map { it.x }.average().toFloat()
+                val mz = pins.map { it.z }.average().toFloat()
+                pins.forEachIndexed { i, p ->
+                    val neck = P(mx + (i - 1) * 0.35f, 1.1f, mz)
+                    out.add(rod(p, P(p.x, 0.5f, p.z), 0.09f, METAL))
+                    out.add(rod(P(p.x, 0.5f, p.z), neck, 0.09f, METAL))
+                }
+                out.add(block(mx, 1.75f, mz, 1.5f, 1.4f, 1.2f, rgb(0x1A1B1EL), CYLINDER))
+                out.add(block(mx, 1.75f, mz + 0.5f, 1.3f, 1.4f, 0.25f, rgb(0x2A2C31L)))
+            }
             else -> {
                 legs(P(cx, 0.4f, cz), P(cx, 0.4f, cz))
                 out.add(block(cx, 0.65f, cz, 1.8f, 0.7f, 1.8f, rgb(0x1B1D21)))
@@ -382,4 +412,15 @@ internal class BreadGameView(context: Context) : GLSurfaceView(context) {
         lastY = event.y
         return true
     }
+}
+
+/** A scope probe clipped into a hole, with its lead running off the board. */
+internal fun probeItems(hole: Hole, hex: Long): List<Item> {
+    val p = hole.position()
+    val color = rgb(hex)
+    val tip = P(p.x, 0f, p.z)
+    val grip = P(p.x + 0.7f, 2.2f, p.z + 0.7f)
+    val end = P(p.x + 2.2f, 4f, p.z + 2.6f)
+    return listOf(rod(tip, P(p.x + 0.2f, 0.7f, p.z + 0.2f), 0.08f, METAL), rod(P(p.x + 0.2f, 0.7f, p.z + 0.2f), grip, 0.28f, color),
+        rod(grip, end, 0.14f, rgb(0x202226L)))
 }
