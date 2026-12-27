@@ -5,28 +5,36 @@ on:
       script:
         description: "Script file name"
         required: true
-        default: "patch_guides_screen.py"
-      branch:
-        description: "New branch name"
-        required: true
-        default: "fix/guides-screen"
+        default: "patch_lab_covers.py"
 permissions:
   contents: write
 jobs:
   patch:
     runs-on: ubuntu-latest
-    env:
-      SCRIPT: ${{ inputs.script }}
-      BRANCH: ${{ inputs.branch }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - run: python3 "scripts/$SCRIPT"
+      - env:
+          SCRIPT: ${{ inputs.script }}
+        run: python3 "scripts/$SCRIPT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 platforms;android-35 build-tools;35.0.0 platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+      - name: Placeholder Firebase file (not committed)
+        run: |
+          [ -f app/google-services.json ] || echo '{"project_info":{"project_number":"1","project_id":"ci"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.wisdomtower.academy"}},"api_key":[{"current_key":"ci"}]}],"configuration_version":"1"}' > app/google-services.json
+      - run: gradle compileReleaseKotlin -PpaidUi=true --no-daemon
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$BRANCH"
-          git add -A
-          git commit -m "Patch $SCRIPT"
-          git push --force origin "$BRANCH"
+          git add app/src
+          git commit -m "Patch ${{ inputs.script }}"
+          git push origin HEAD:main
