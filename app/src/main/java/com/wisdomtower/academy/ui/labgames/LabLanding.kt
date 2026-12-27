@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -89,22 +90,40 @@ private fun LabCard(subtitle: String, onClick: () -> Unit, cover: @Composable ()
     }
 }
 
-/** A scope with a sine and a square trace, drawn in the middle of the cover. */
+/** A bench oscilloscope drawn as a physical instrument: handle, case, screen, knobs, sockets, probes. */
 private fun DrawScope.drawScopeArt() {
-    val left = size.width * 0.06f
-    val w = size.width * 0.88f
-    val top = size.height * 0.25f
-    val h = size.height * 0.55f
-    drawRoundRect(Color(0xFF07131D), Offset(left, top), Size(w, h), CornerRadius(h * 0.06f))
-    for (i in 1..9) drawLine(Color(0x22FFFFFF), Offset(left + w * i / 10, top), Offset(left + w * i / 10, top + h))
-    for (i in 1..3) drawLine(Color(0x22FFFFFF), Offset(left, top + h * i / 4), Offset(left + w, top + h * i / 4))
+    val w = size.width
+    val h = size.height
+    fun box(x: Float, y: Float, bw: Float, bh: Float, r: Float, color: Color) =
+        drawRoundRect(color, Offset(w * x, h * y), Size(w * bw, h * bh), CornerRadius(h * r))
+
+    // shadow, handle, feet, case
+    box(0.135f, 0.285f, 0.755f, 0.53f, 0.05f, Color(0x88000000))
+    drawRoundRect(Color(0xFF5B616B), Offset(w * 0.30f, h * 0.225f), Size(w * 0.40f, h * 0.11f),
+        CornerRadius(h * 0.04f), style = Stroke(h * 0.022f))
+    box(0.18f, 0.77f, 0.08f, 0.04f, 0.01f, Color(0xFF2B2E34))
+    box(0.74f, 0.77f, 0.08f, 0.04f, 0.01f, Color(0xFF2B2E34))
+    drawRoundRect(
+        Brush.verticalGradient(listOf(Color(0xFFE9E6DC), Color(0xFFB9B5A8)), startY = h * 0.26f, endY = h * 0.79f),
+        Offset(w * 0.12f, h * 0.26f), Size(w * 0.76f, h * 0.53f), CornerRadius(h * 0.05f)
+    )
+
+    // screen in a dark bezel
+    val left = w * 0.165f
+    val top = h * 0.32f
+    val sw = w * 0.41f
+    val sh = h * 0.39f
+    box(0.145f, 0.295f, 0.45f, 0.44f, 0.03f, Color(0xFF34373E))
+    drawRoundRect(Color(0xFF06140F), Offset(left, top), Size(sw, sh), CornerRadius(h * 0.015f))
+    for (i in 1..7) drawLine(Color(0x2200FFAA), Offset(left + sw * i / 8, top), Offset(left + sw * i / 8, top + sh))
+    for (i in 1..3) drawLine(Color(0x2200FFAA), Offset(left, top + sh * i / 4), Offset(left + sw, top + sh * i / 4))
     val sine = Path()
     val square = Path()
-    for (i in 0..120) {
-        val x = left + w * i / 120
-        val s = sin(i / 120f * 4 * PI).toFloat()
-        val a = top + h * 0.3f - s * h * 0.2f
-        val b = top + h * 0.74f - (if (s >= 0) 1 else -1) * h * 0.13f
+    for (i in 0..100) {
+        val x = left + sw * i / 100
+        val s = sin(i / 100f * 4 * PI).toFloat()
+        val a = top + sh * 0.3f - s * sh * 0.2f
+        val b = top + sh * 0.74f - (if (s >= 0) 1 else -1) * sh * 0.13f
         if (i == 0) {
             sine.moveTo(x, a)
             square.moveTo(x, b)
@@ -113,57 +132,37 @@ private fun DrawScope.drawScopeArt() {
             square.lineTo(x, b)
         }
     }
-    drawPath(sine, Color(0xFFFFD54A), style = Stroke(h * 0.028f))
-    drawPath(square, Color(0xFF4FC3F7), style = Stroke(h * 0.028f))
-}
+    drawPath(sine, Color(0xFFFFD54A), style = Stroke(h * 0.012f))
+    drawPath(square, Color(0xFF4FC3F7), style = Stroke(h * 0.012f))
 
-/** One real 3D part at a time, turned by code. */
-@Composable
-private fun SpinningParts() {
-    val context = LocalContext.current
-    var view by remember { mutableStateOf<GlbView?>(null) }
+    // knobs
+    fun knob(x: Float, y: Float, r: Float, cap: Color) {
+        val c = Offset(w * x, h * y)
+        drawCircle(Color(0x55000000), h * r, Offset(c.x + h * 0.008f, c.y + h * 0.012f))
+        drawCircle(Color(0xFF3A3E46), h * r, c)
+        drawCircle(cap, h * r * 0.68f, c)
+        drawLine(Color.White, c, Offset(c.x + h * r * 0.45f, c.y - h * r * 0.45f), h * 0.008f)
+    }
+    knob(0.66f, 0.37f, 0.042f, Color(0xFFFFC83D))
+    knob(0.74f, 0.37f, 0.042f, Color(0xFF3FA9F5))
+    knob(0.82f, 0.37f, 0.042f, Color(0xFF8B919C))
+    knob(0.70f, 0.50f, 0.055f, Color(0xFF6B717C))
+    knob(0.80f, 0.50f, 0.055f, Color(0xFF6B717C))
 
-    AndroidView(factory = { GlbView(it).also { created ->
-        created.setBackdrop(0.055f)
-        view = created
-    } }, modifier = Modifier.fillMaxSize())
+    // buttons
+    listOf(Color(0xFFFFC83D), Color(0xFF3FA9F5), Color(0xFF39C27A), Color(0xFFE5484D)).forEachIndexed { i, color ->
+        box(0.632f + i * 0.055f, 0.59f, 0.04f, 0.035f, 0.008f, color)
+    }
 
-    LaunchedEffect(view) {
-        val target = view ?: return@LaunchedEffect
-        val parts = withContext(Dispatchers.IO) {
-            listOf(
-                "led", "resistor_axial", "resistor_axial_blue", "capacitor_electrolytic",
-                "capacitor_ceramic", "capacitor_film", "inductor_radial", "diode_switching",
-                "to92", "to220", "push_button", "breadboard"
-            ).mapNotNull { file ->
-                runCatching {
-                    val bytes = context.assets.open("lab_games/parts/$file.glb").use { it.readBytes() }
-                    readGlb(bytes, keepLayout = false)
-                }.getOrNull()
-            }
+    // sockets with probe leads
+    listOf(0.67f to Color(0xFFFFC83D), 0.79f to Color(0xFF3FA9F5)).forEach { (x, color) ->
+        val c = Offset(w * x, h * 0.70f)
+        val lead = Path().apply {
+            moveTo(c.x, c.y)
+            cubicTo(c.x, h * 0.82f, w * (x + 0.09f), h * 0.84f, w * (x + 0.14f), h * 0.76f)
         }
-        if (parts.isEmpty()) return@LaunchedEffect
-        val animate = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-        val step = 9f * context.resources.displayMetrics.density
-        val start = SystemClock.uptimeMillis()
-        var x = 0f
-        // GlbView rotates on drag, so one held "finger" moving sideways turns the model.
-        fun drag(action: Int) {
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, 0f, 0)
-            target.onTouchEvent(event)
-            event.recycle()
-        }
-        drag(MotionEvent.ACTION_DOWN)
-        var index = 0
-        while (true) {
-            target.show(parts[index % parts.size])
-            if (!animate) break
-            repeat(70) {
-                delay(16)
-                x += step
-                drag(MotionEvent.ACTION_MOVE)
-            }
-            index++
-        }
+        drawCircle(Color(0xFF777C85), h * 0.036f, c)
+        drawCircle(Color(0xFF22252B), h * 0.022f, c)
+        drawPath(lead, color, style = Stroke(h * 0.016f))
     }
 }

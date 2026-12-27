@@ -174,7 +174,7 @@ fun LabHost(
             page == "home" -> page = "board"
             else -> {
                 vm.pause()
-                onExit()
+                if (!com.wisdomtower.academy.ui.lab3.labBackToLanding()) onExit()
             }
         }
     }

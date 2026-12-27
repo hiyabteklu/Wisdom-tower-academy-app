@@ -44,7 +44,7 @@ void main() {
 
 private class Uploaded(val vbo: Int, val count: Int, val texture: Int, val color: FloatArray)
 
-private class PartRenderer : GLSurfaceView.Renderer {
+internal class PartRenderer : GLSurfaceView.Renderer {
     @Volatile var meshes: List<GlbMesh> = emptyList()
     @Volatile var dirty = false
     @Volatile var yaw = 0f
@@ -120,7 +120,7 @@ private class PartRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         if (dirty) { dirty = false; upload() }
-        GLES20.glClearColor(clear[0], clear[1], clear[2], 1f)
+        GLES20.glClearColor(clear[0], clear[1], clear[2], if (clear.size > 3) clear[3] else 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glUseProgram(program)

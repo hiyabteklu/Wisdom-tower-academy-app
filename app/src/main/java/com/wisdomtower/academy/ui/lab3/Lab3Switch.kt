@@ -23,6 +23,13 @@ private var labSection by mutableStateOf("landing")
 /** True on the Lab's first page, where the app keeps its bottom navigation. */
 val labIsOnLanding: Boolean get() = labSection == "landing"
 
+/** Back from the workspace or games returns to the two cards. False when already there. */
+fun labBackToLanding(): Boolean {
+    if (labSection == "landing") return false
+    labSection = "landing"
+    return true
+}
+
 @Composable
 fun LabScreenSwitch(
     vm: LabViewModel,
