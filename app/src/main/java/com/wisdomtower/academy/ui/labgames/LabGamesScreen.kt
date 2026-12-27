@@ -1,26 +1,72 @@
 package com.wisdomtower.academy.ui.labgames
 
-import android.opengl.Matrix
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.GLES20
+import android.provider.Settings
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.TextureView
+import android.view.View
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -28,7 +74,13 @@ import com.wisdomtower.academy.data.lab.scope.LabScopeEngine
 import com.wisdomtower.academy.data.lab.sim.Simulator
 import com.wisdomtower.academy.ui.bread3d.*
 import com.wisdomtower.academy.ui.lab.LabChrome
-import com.wisdomtower.academy.ui.lab.LabColors
+import com.wisdomtower.academy.ui.theme.AppBackground
+import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
+import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -41,11 +93,18 @@ private const val PARTS_PATH = "lab_games/parts"
 private class Part(val file: String, val label: String)
 
 private val PARTS = listOf(
-    Part("led", "LED"), Part("resistor_axial", "Resistor"), Part("resistor_axial_blue", "Resistor (blue)"),
-    Part("capacitor_ceramic", "Ceramic capacitor"), Part("capacitor_film", "Film capacitor"),
-    Part("capacitor_electrolytic", "Electrolytic capacitor"), Part("inductor_radial", "Inductor"),
-    Part("diode_switching", "Switching diode"), Part("to92", "TO-92 transistor"), Part("to220", "TO-220 regulator"),
-    Part("push_button", "Push button"), Part("breadboard", "Breadboard"), Part("switch", "Switch")
+    Part("led", "LED"),
+    Part("resistor_axial", "Resistor"),
+    Part("resistor_axial_blue", "Resistor (blue)"),
+    Part("capacitor_ceramic", "Ceramic capacitor"),
+    Part("capacitor_film", "Film capacitor"),
+    Part("capacitor_electrolytic", "Electrolytic capacitor"),
+    Part("inductor_radial", "Inductor"),
+    Part("diode_switching", "Switching diode"),
+    Part("to92", "TO-92 transistor"),
+    Part("to220", "TO-220 regulator"),
+    Part("push_button", "Push button"),
+    Part("breadboard", "Breadboard")
 )
 
 /** A part the user can add to a board; [columns] are pin offsets. */
@@ -91,13 +150,17 @@ private val HINTS = listOf(
 
 private typealias Library = Map<String, List<GlbMesh>>
 
-/** Lab Games: a drifting tray of 3D parts, then editable circuits. */
+/**
+ * Lab Games: follows the app theme (Transparent / Night / Day), showcases one big auto-rotating
+ * 3D component at a time (drag to rotate, pinch to zoom, looping swipe left/right), and offers a
+ * prominent "Build a circuit" action button leading to the interactive breadboard circuits.
+ */
 @Composable
 fun LabGamesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var building by remember { mutableStateOf(false) }
+    var partIndex by remember { mutableIntStateOf(0) }
     var page by remember { mutableIntStateOf(0) }
-    var inspect by remember { mutableStateOf<Int?>(null) }
     var version by remember { mutableIntStateOf(0) }
     val boards = remember { mutableStateMapOf<Int, BreadBoard>() }
     val library by produceState<Library>(emptyMap()) {
@@ -110,55 +173,240 @@ fun LabGamesScreen(onBack: () -> Unit) {
             }.toMap()
         }
     }
+    val showcaseParts = remember(library) { PARTS.filter { library.containsKey(it.file) } }
+    val animate = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }
 
     DisposableEffect(Unit) {
         LabChrome.fullScreen = true
         onDispose { LabChrome.fullScreen = false }
     }
     BackHandler {
-        if (inspect != null) inspect = null else if (building) building = false else onBack()
+        if (building) building = false else onBack()
     }
 
-    fun turn(by: Int) { page = (page + by).coerceIn(0, SLIDES.size - 1) }
+    fun stepPart(by: Int) {
+        if (showcaseParts.isEmpty()) return
+        partIndex = ((partIndex + by) % showcaseParts.size + showcaseParts.size) % showcaseParts.size
+    }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF1A1C21)).statusBarsPadding().navigationBarsPadding()) {
-        val chosen = inspect
-        if (library.isEmpty()) {
-            Text("Loading parts", color = LabColors.secondary, modifier = Modifier.align(Alignment.Center))
-        } else if (chosen != null) {
-            key("part", chosen) { Inspector(PARTS[chosen], library) }
-            FadingName(PARTS[chosen].label)
-            Chip("Close", Modifier.align(Alignment.TopEnd).padding(8.dp)) { inspect = null }
-        } else if (!building) {
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Tray(library) { inspect = it }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text("Tap a part to view it in 3D", color = LabColors.secondary, fontSize = 14.sp)
+    fun turnCircuit(by: Int) {
+        page = (page + by).coerceIn(0, SLIDES.size - 1)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Follows Night, Transparent, and Day automatically across the whole Lab Games section.
+        AtmosphereBackground(modifier = Modifier.fillMaxSize())
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            when {
+                library.isEmpty() || showcaseParts.isEmpty() -> {
+                    Text(
+                        text = "Loading 3D parts\u2026",
+                        color = WisdomMuted,
+                        fontSize = 14.sp,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
                 }
-                Chip("Build a circuit", Modifier.padding(16.dp)) { building = true }
-            }
-        } else {
-            val circuit = SLIDES[page]
-            key(page, version) {
-                val original = remember { circuit.board() }
-                Stage(
-                    circuit, boards[page] ?: original, HINTS.getOrElse(page) { "" }, library,
-                    onBoard = { boards[page] = it },
-                    onReset = { boards.remove(page); version++ },
-                    onFlick = ::turn
-                )
+
+                !building -> {
+                    val safeIndex = partIndex % showcaseParts.size
+                    val activePart = showcaseParts[safeIndex]
+                    val meshes = library[activePart.file].orEmpty()
+
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // Top bar with back button, component title, and position counter
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(WisdomInk.copy(alpha = 0.08f))
+                                    .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = WisdomInk,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = activePart.label,
+                                    color = WisdomInk,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = "${safeIndex + 1} / ${showcaseParts.size}",
+                                    color = WisdomMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            Spacer(modifier = Modifier.size(40.dp))
+                        }
+
+                        // Large single 3D component stage with auto-rotate, drag, pinch-zoom, and looping swipe
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            PartShowcaseAndroidView(
+                                meshes = meshes,
+                                animate = animate,
+                                onSwipe = ::stepPart,
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            // Left & right arrows for easy looping navigation alongside swipe
+                            NavChevronButton(
+                                forward = false,
+                                onClick = { stepPart(-1) },
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .padding(start = 12.dp)
+                            )
+                            NavChevronButton(
+                                forward = true,
+                                onClick = { stepPart(1) },
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = 12.dp)
+                            )
+                        }
+
+                        // Subtle dots indicating position inside the looping component carousel
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+                        ) {
+                            showcaseParts.indices.forEach { idx ->
+                                val selected = idx == safeIndex
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = if (selected) 18.dp else 6.dp, height = 6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (selected) WisdomCyan else WisdomInk.copy(alpha = 0.25f))
+                                        .clickable { partIndex = idx }
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Drag to rotate \u00B7 Pinch to zoom \u00B7 Swipe to browse",
+                            color = WisdomMuted,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                        )
+
+                        // Big, clean primary action button for building a circuit
+                        Button(
+                            onClick = { building = true },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = WisdomCyan,
+                                contentColor = WisdomDarkOnCyan
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 14.dp)
+                                .height(54.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Build,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Build your own circuit",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    val circuit = SLIDES[page]
+                    key(page, version) {
+                        val original = remember { circuit.board() }
+                        Stage(
+                            circuit = circuit,
+                            board = boards[page] ?: original,
+                            hint = HINTS.getOrElse(page) { "" },
+                            library = library,
+                            onBackToParts = { building = false },
+                            onBoard = { boards[page] = it },
+                            onReset = { boards.remove(page); version++ },
+                            onFlick = ::turnCircuit
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
+private fun NavChevronButton(forward: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(WisdomInk.copy(alpha = 0.08f))
+            .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
+    ) {
+        Icon(
+            imageVector = if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            contentDescription = if (forward) "Next component" else "Previous component",
+            tint = WisdomInk,
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+@Composable
 private fun Chip(label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
     Text(
-        label, color = Color.White, fontSize = 14.sp,
-        modifier = modifier.clip(RoundedCornerShape(18.dp))
-            .background(if (active) Color(0xFF2F7D5B) else Color(0xFF2C3038))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp)
+        text = label,
+        color = if (active) WisdomDarkOnCyan else WisdomInk,
+        fontSize = 13.5.sp,
+        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+        modifier = modifier
+            .clip(shape)
+            .background(if (active) WisdomCyan else WisdomInk.copy(alpha = 0.10f))
+            .border(BorderStroke(1.dp, if (active) WisdomCyan else WisdomBorderWhite), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     )
 }
 
@@ -171,106 +419,214 @@ private fun BoxScope.FadingName(name: String) {
         visible = false
     }
     val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(500), label = "name")
-    Text(name, color = Color.White, fontSize = 14.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).alpha(alpha))
-}
-
-@Composable
-private fun PageArrow(forward: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Canvas(modifier.size(32.dp, 64.dp).clickable(onClick = onClick)) {
-        val tip = if (forward) size.width * 0.7f else size.width * 0.3f
-        val tail = if (forward) size.width * 0.3f else size.width * 0.7f
-        val color = Color.White.copy(alpha = 0.6f)
-        drawLine(color, Offset(tail, size.height * 0.32f), Offset(tip, size.height / 2), 4.dp.toPx(), StrokeCap.Round)
-        drawLine(color, Offset(tip, size.height / 2), Offset(tail, size.height * 0.68f), 4.dp.toPx(), StrokeCap.Round)
-    }
-}
-
-private fun partScene(part: Part, library: Library, group: FloatArray, size: Float, items: MutableList<Item>, models: MutableList<Model>) {
-    if (part.file == "switch") {
-        val own = group.copyOf()
-        val scale = size / 3.6f
-        Matrix.scaleM(own, 0, scale, scale, scale)
-        Matrix.translateM(own, 0, 0f, -0.6f, 0f)
-        items.addAll(transformed(switchItems(0f, 0f, true), own))
-    } else {
-        library[part.file]?.let { models.add(showcaseModel(it, group, size)) }
-    }
-}
-
-/** Small parts drifting right to left. A touch pauses the drift. */
-@Composable
-private fun Tray(library: Library, onPick: (Int) -> Unit) {
-    val density = LocalDensity.current.density
-    val gap = 6f
-    val total = PARTS.size * gap
-    var offset by remember { mutableFloatStateOf(total / 2 - 9f) }
-    val pausedUntil = remember { LongArray(1) }
-    val shapes = remember(library) {
-        PARTS.map { part ->
-            val group = FloatArray(16)
-            Matrix.setIdentityM(group, 0)
-            Matrix.rotateM(group, 0, 22f, 1f, 0f, 0f)
-            Matrix.rotateM(group, 0, 30f, 0f, 1f, 0f)
-            val items = ArrayList<Item>()
-            val models = ArrayList<Model>()
-            partScene(part, library, group, 4.5f, items, models)
-            items to models
-        }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(33)
-            if (System.currentTimeMillis() > pausedUntil[0]) offset = (offset + 0.05f) % total
-        }
-    }
-    fun place(i: Int) = ((i * gap - offset) % total + total) % total - total / 2
-    val items = ArrayList<Item>()
-    val models = ArrayList<Model>()
-    shapes.forEachIndexed { i, shape ->
-        val move = FloatArray(16)
-        Matrix.setIdentityM(move, 0)
-        Matrix.translateM(move, 0, place(i), 0f, 0f)
-        items.addAll(transformed(shape.first, move))
-        shape.second.forEach { m ->
-            val out = FloatArray(16)
-            Matrix.multiplyMM(out, 0, move, 0, m.matrix, 0)
-            models.add(Model(m.meshes, out, 0f))
-        }
-    }
-    AndroidView(
-        factory = { BenchView(it) },
-        update = { view ->
-            view.frame(BenchCamera(radius = 3f, yaw = 0f, pitch = 0f, orbit = false))
-            view.onGrab = { _, _ ->
-                pausedUntil[0] = System.currentTimeMillis() + 2500
-                false
-            }
-            view.onTap = { x, y ->
-                val near = PARTS.indices.mapNotNull { i ->
-                    view.screenOf(place(i), 0f, 0f)?.let { i to hypot(it.first - x, it.second - y) }
-                }.minByOrNull { it.second }
-                if (near != null && near.second < 56 * density) onPick(near.first)
-            }
-            view.show(items, models)
-        },
-        modifier = Modifier.fillMaxWidth().height(96.dp)
+    Text(
+        text = name,
+        color = WisdomInk,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(12.dp)
+            .alpha(alpha)
     )
 }
 
+/**
+ * Translucent OpenGL TextureView showing one large 3D GLB model over [AtmosphereBackground].
+ * Auto-rotates smoothly on open, pauses during touch interaction, supports drag-rotate,
+ * pinch-zoom, double-tap reset, and horizontal swipe left/right to loop through components.
+ */
+@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+private class PartShowcaseView(
+    context: Context,
+    private val animate: Boolean
+) : TextureView(context), TextureView.SurfaceTextureListener {
+
+    var onSwipe: (Int) -> Unit = {}
+
+    private val renderer = PartRenderer().apply {
+        clear = floatArrayOf(0f, 0f, 0f, 0f)
+        yaw = 28f
+        pitch = 20f
+        zoom = 1.0f
+    }
+
+    @Volatile private var running = false
+    @Volatile private var wide = 0
+    @Volatile private var high = 0
+    @Volatile private var interactPausedUntil = 0L
+    @Volatile private var currentMeshes: List<GlbMesh> = emptyList()
+    private var thread: Thread? = null
+
+    private val density = resources.displayMetrics.density
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private var lastX = 0f
+    private var lastY = 0f
+    private var pinched = false
+    private var lastTap = 0L
+
+    private val pinchDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(detector: ScaleGestureDetector): Boolean {
+            renderer.zoom = (renderer.zoom * detector.scaleFactor).coerceIn(0.55f, 4.5f)
+            interactPausedUntil = System.currentTimeMillis() + 2600L
+            return true
+        }
+    })
+
+    init {
+        isOpaque = false
+        surfaceTextureListener = this
+    }
+
+    fun show(meshes: List<GlbMesh>) {
+        if (currentMeshes === meshes) return
+        currentMeshes = meshes
+        renderer.meshes = meshes
+        renderer.yaw = 28f
+        renderer.pitch = 20f
+        renderer.zoom = 1.0f
+        renderer.dirty = true
+        interactPausedUntil = 0L
+    }
+
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        wide = width
+        high = height
+        running = true
+        thread = Thread { drawLoop(surface) }.also { it.start() }
+    }
+
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+        wide = width
+        high = height
+    }
+
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+        running = false
+        thread?.join(500)
+        thread = null
+        return true
+    }
+
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+
+    private fun drawLoop(surface: SurfaceTexture) {
+        val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+        val version = IntArray(2)
+        EGL14.eglInitialize(display, version, 0, version, 1)
+        val wanted = intArrayOf(
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
+            EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_DEPTH_SIZE, 16, EGL14.EGL_NONE
+        )
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val found = IntArray(1)
+        EGL14.eglChooseConfig(display, wanted, 0, configs, 0, 1, found, 0)
+        val config = configs[0] ?: return
+        val egl = EGL14.eglCreateContext(
+            display, config, EGL14.EGL_NO_CONTEXT,
+            intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0
+        )
+        val window = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        EGL14.eglMakeCurrent(display, window, window, egl)
+
+        renderer.clear = floatArrayOf(0f, 0f, 0f, 0f)
+        renderer.onSurfaceCreated(null, null)
+
+        while (running) {
+            if (windowVisibility == View.VISIBLE && wide > 0 && high > 0 && renderer.meshes.isNotEmpty()) {
+                renderer.onSurfaceChanged(null, wide, high)
+                GLES20.glViewport(0, 0, wide, high)
+                if (animate && System.currentTimeMillis() > interactPausedUntil) {
+                    renderer.yaw = (renderer.yaw + 0.65f) % 360f
+                }
+                renderer.onDrawFrame(null)
+                EGL14.eglSwapBuffers(display, window)
+            }
+            try {
+                Thread.sleep(16)
+            } catch (e: InterruptedException) {
+                break
+            }
+        }
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        EGL14.eglDestroySurface(display, window)
+        EGL14.eglDestroyContext(display, egl)
+        EGL14.eglReleaseThread()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        parent?.requestDisallowInterceptTouchEvent(true)
+        pinchDetector.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                lastX = event.x
+                lastY = event.y
+                downTime = event.eventTime
+                pinched = false
+                interactPausedUntil = System.currentTimeMillis() + 2600L
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                pinched = true
+                interactPausedUntil = System.currentTimeMillis() + 2600L
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount > 1) pinched = true
+                if (!pinched) {
+                    renderer.yaw += (event.x - lastX) / density * 0.65f
+                    renderer.pitch = (renderer.pitch + (event.y - lastY) / density * 0.55f).coerceIn(-85f, 85f)
+                    interactPausedUntil = System.currentTimeMillis() + 2600L
+                }
+                lastX = event.x
+                lastY = event.y
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!pinched) {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    val elapsed = event.eventTime - downTime
+                    if (elapsed < 340L && abs(dx) > 64f * density && abs(dx) > abs(dy) * 1.4f) {
+                        onSwipe(if (dx < 0f) 1 else -1)
+                    } else if (hypot(dx, dy) < 12f * density) {
+                        if (event.eventTime - lastTap < 300L) {
+                            renderer.yaw = 28f
+                            renderer.pitch = 20f
+                            renderer.zoom = 1.0f
+                            interactPausedUntil = 0L
+                        }
+                        lastTap = event.eventTime
+                    }
+                }
+                interactPausedUntil = System.currentTimeMillis() + 2600L
+            }
+        }
+        return true
+    }
+}
+
 @Composable
-private fun Inspector(part: Part, library: Library) {
-    val items = ArrayList<Item>()
-    val models = ArrayList<Model>()
-    val group = FloatArray(16)
-    Matrix.setIdentityM(group, 0)
-    partScene(part, library, group, 10f, items, models)
+private fun PartShowcaseAndroidView(
+    meshes: List<GlbMesh>,
+    animate: Boolean,
+    onSwipe: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
     AndroidView(
-        factory = { BenchView(it) },
-        update = { view ->
-            view.frame(BenchCamera(radius = 7f, yaw = 30f, pitch = 22f))
-            view.show(items, models)
+        factory = { ctx ->
+            PartShowcaseView(ctx, animate).apply {
+                this.onSwipe = onSwipe
+                show(meshes)
+            }
         },
-        modifier = Modifier.fillMaxSize()
+        update = { view ->
+            view.onSwipe = onSwipe
+            view.show(meshes)
+        },
+        modifier = modifier
     )
 }
 
@@ -321,10 +677,17 @@ private class Drag {
 
 @Composable
 private fun Stage(
-    circuit: BenchCircuit, board: BreadBoard, hint: String, library: Library,
-    onBoard: (BreadBoard) -> Unit, onReset: () -> Unit, onFlick: (Int) -> Unit
+    circuit: BenchCircuit,
+    board: BreadBoard,
+    hint: String,
+    library: Library,
+    onBackToParts: () -> Unit,
+    onBoard: (BreadBoard) -> Unit,
+    onReset: () -> Unit,
+    onFlick: (Int) -> Unit
 ) {
     val density = LocalDensity.current.density
+    val backdropBase = AppBackground.selected.base
     var closed by remember { mutableStateOf(emptySet<String>()) }
     var held by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -335,7 +698,6 @@ private fun Stage(
     var glows by remember { mutableStateOf(emptyMap<String, Float>()) }
     val previous = remember { arrayOfNulls<Simulator>(1) }
     val drag = remember { Drag() }
-    // Circuits that need a signal get it from a source that is not drawn.
     val wave = circuit.wave
 
     LaunchedEffect(board, power, closed, held) {
@@ -386,7 +748,6 @@ private fun Stage(
         }
     }
 
-    // 3D scene
     val leads = ArrayList<Item>()
     val extra = ArrayList<Item>()
     val models = ArrayList<Model>()
@@ -408,22 +769,24 @@ private fun Stage(
     }
     wireStart?.let { extra.add(haloItem(listOf(it), 0.8f)) }
     val base = breadScene(board.copy(parts = emptyList()), Solved(emptyMap()), null, emptySet(), held != null, power)
-    // The battery is the last nine items of an empty board; it is left out when a signal source drives.
     val batteryEnd = breadScene(BreadBoard(), Solved(emptyMap()), null, emptySet(), false, power).size
     val scene = (if (wave != null) base.filterIndexed { i, _ -> i < batteryEnd - 9 || i >= batteryEnd } else base) +
         leads + extra
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Chip("3D Parts") { onBackToParts() }
             KITS.forEach { kit -> Chip("+ " + kit.label) { add(board, kit)?.let(onBoard) } }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(
                 factory = { BenchView(it) },
                 update = { v ->
+                    v.setClearColor(backdropBase.red, backdropBase.green, backdropBase.blue)
                     v.frame(BenchCamera(radius = 13f, yaw = 90f, pitch = 62f, minPitch = 5f, maxPitch = 90f))
                     v.onFlick = onFlick
                     fun near(x: Float, y: Float, wx: Float, wy: Float, wz: Float, reach: Float): Boolean {
@@ -487,15 +850,28 @@ private fun Stage(
                 },
                 modifier = Modifier.fillMaxSize()
             )
-            PageArrow(forward = false, modifier = Modifier.align(Alignment.CenterStart)) { onFlick(-1) }
-            PageArrow(forward = true, modifier = Modifier.align(Alignment.CenterEnd)) { onFlick(1) }
+            NavChevronButton(
+                forward = false,
+                onClick = { onFlick(-1) },
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
+            )
+            NavChevronButton(
+                forward = true,
+                onClick = { onFlick(1) },
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
+            )
             FadingName(circuit.name)
             if (showHint || wiring) {
                 Text(
-                    if (wiring) "Tap two holes to add a wire. Tap a wire end to remove it." else hint,
-                    color = Color.White, fontSize = 13.sp,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 24.dp)
-                        .clip(RoundedCornerShape(12.dp)).background(Color(0xE62C3038)).padding(10.dp)
+                    text = if (wiring) "Tap two holes to add a wire. Tap a wire end to remove it." else hint,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 24.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xE62C3038))
+                        .padding(10.dp)
                 )
             }
         }

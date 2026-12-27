@@ -43,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -98,7 +97,7 @@ import kotlinx.coroutines.launch
  * Videos hub list for one course: shows published scripted animated lessons from `public.list_lectures()`,
  * enforces paid-package locks using the existing `"books"` hub locks, supports search, offline downloads
  * with [DownloadGauge] (size first, real progress, cancel, retry, delete, outdated badge), and houses
- * Videos settings (voice model download, voice selection, background music, and playback speed).
+ * Videos settings (voice model download, voice selection, and background music).
  */
 @Composable
 fun VideosListScreen(
@@ -528,17 +527,15 @@ private fun VideoLessonRow(
     }
 }
 
-/** Videos hub settings dialog: voice selection & model download, background music, and playback speed. */
+/** Videos hub settings dialog: voice selection & model download, and background music. */
 @Composable
 fun VideosSettingsDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     var musicOn by remember { mutableStateOf(LectureMusic.enabled(context)) }
-    var speed by remember { mutableFloatStateOf(LectureOfflineStore.playbackSpeed(context)) }
     val selectedVoiceLabel = remember(VoiceSheet.open, VoiceStore.selected) {
         if (VoiceStore.selected != null) "Libri (downloaded voice)" else "Phone voice"
     }
-    val speeds = listOf(0.85f, 1.0f, 1.25f, 1.5f)
     val shape = RoundedCornerShape(22.dp)
     val rowShape = RoundedCornerShape(14.dp)
 
@@ -559,7 +556,7 @@ fun VideosSettingsDialog(onDismiss: () -> Unit) {
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Voice, background music, and player preferences for animated lessons.",
+                text = "Voice and background music for animated lessons.",
                 color = WisdomMuted,
                 fontSize = 12.5.sp
             )
@@ -615,48 +612,6 @@ fun VideosSettingsDialog(onDismiss: () -> Unit) {
                     Text("Soft music while a video lesson plays", color = WisdomMuted, fontSize = 12.sp)
                 }
                 Switch(checked = musicOn, onCheckedChange = null)
-            }
-
-            // Default playback speed selector
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(rowShape)
-                    .background(WisdomInk.copy(alpha = 0.04f))
-                    .border(BorderStroke(1.dp, WisdomBorderWhite), rowShape)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Playback Speed", color = WisdomInk, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    speeds.forEach { option ->
-                        val selected = kotlin.math.abs(speed - option) < 0.01f
-                        val label = if (option == 1.0f) "1x" else "${option}x"
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (selected) WisdomCyan else WisdomInk.copy(alpha = 0.06f))
-                                .clickable {
-                                    performWisdomHaptic(view, WisdomHaptic.Tick)
-                                    speed = option
-                                    LectureOfflineStore.setPlaybackSpeed(context, option)
-                                }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (selected) WisdomDarkOnCyan else WisdomInk,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

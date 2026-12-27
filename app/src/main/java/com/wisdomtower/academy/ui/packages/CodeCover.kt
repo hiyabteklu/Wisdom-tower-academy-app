@@ -164,7 +164,7 @@ fun codeCoverText(model: Any?): String? {
                 group == "freshman" -> FRESHMAN_LABELS[stem] ?: words(stem)
                 group == "special-packages" -> specialPackageLabel(parts, stem)
                 group == "course" -> COURSE_LABELS[stem] ?: words(stem)
-                group == "hubs" -> words(stem) + HUB_MARK + stem
+                group == "hubs" -> (if (stem == "books") "VIDEOS" else words(stem)) + HUB_MARK + stem
                 group.startsWith("grade-") || group in setOf("remedial", "uat-hubs", "entrance", "entrance-subject", "entrance-year", "coc") ->
                     webLabel(group, stem)
                 else -> words(stem)
@@ -179,7 +179,7 @@ fun codeCoverText(model: Any?): String? {
     val stem = file.substringBeforeLast('.').replace(Regex("_[0-9a-f]{6}$"), "")
     return when (parts.first()) {
         "packages" -> PACKAGE_LABELS[stem] ?: words(stem)
-        "hubs" -> words(stem) + HUB_MARK + stem
+        "hubs" -> (if (stem == "books") "VIDEOS" else words(stem)) + HUB_MARK + stem
         "freshman" -> FRESHMAN_LABELS[stem] ?: words(stem)
         "academy" -> words(stem)
         "special-packages" -> specialPackageLabel(parts, stem)

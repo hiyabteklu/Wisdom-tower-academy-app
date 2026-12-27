@@ -369,16 +369,6 @@ object LectureOfflineStore {
         }
     }
 
-    /** Saved default playback speed multiplier for the Videos player (1.0f by default). */
-    fun playbackSpeed(context: Context): Float =
-        context.getSharedPreferences(SPEED_PREFS, Context.MODE_PRIVATE)
-            .getFloat(KEY_SPEED, 1.0f)
-            .coerceIn(0.75f, 2.0f)
-
-    fun setPlaybackSpeed(context: Context, speed: Float) {
-        context.getSharedPreferences(SPEED_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putFloat(KEY_SPEED, speed.coerceIn(0.75f, 2.0f))
-            .apply()
-    }
+    /** Playback speed is always 1x. */
+    fun playbackSpeed(@Suppress("UNUSED_PARAMETER") context: Context): Float = 1.0f
 }

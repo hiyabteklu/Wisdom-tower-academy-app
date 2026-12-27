@@ -114,6 +114,9 @@ private class BenchRenderer : GLSurfaceView.Renderer {
     @Volatile var zoom = 1f
     @Volatile var shiftX = 0f
     @Volatile var shiftY = 0f
+    @Volatile var clearR = 0.10f
+    @Volatile var clearG = 0.11f
+    @Volatile var clearB = 0.13f
     private var program = 0
     private var aspect = 1f
     private val buffers = IntArray(3)
@@ -193,7 +196,7 @@ private class BenchRenderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glDepthMask(true)
-        GLES20.glClearColor(0.10f, 0.11f, 0.13f, 1f)
+        GLES20.glClearColor(clearR, clearG, clearB, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glUseProgram(program)
@@ -304,6 +307,14 @@ internal class BenchView(context: Context) : GLSurfaceView(context) {
     private fun changed() {
         requestRender()
         post { onCamera() }
+    }
+
+    fun setClearColor(r: Float, g: Float, b: Float) {
+        if (renderer.clearR == r && renderer.clearG == g && renderer.clearB == b) return
+        renderer.clearR = r
+        renderer.clearG = g
+        renderer.clearB = b
+        requestRender()
     }
 
     fun show(items: List<Item>, models: List<Model>) {

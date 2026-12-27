@@ -62,26 +62,24 @@ class LectureVoice(private val web: WebView) {
         main.post {
             current = id
             val context = web.context.applicationContext
-            // the speed chosen in Videos settings, read for every line so a change applies at once
-            val pace = rate * LectureOfflineStore.playbackSpeed(context)
             NaturalVoice.stop()
             if (NaturalVoice.usable(context)) {
                 pending = null
                 tts?.stop()
-                NaturalVoice.speak(context, text, pace) { ok ->
+                NaturalVoice.speak(context, text, rate) { ok ->
                     main.post {
                         if (current == id) {
                             if (ok) {
                                 done(id, true)
                             } else {
                                 Toast.makeText(context, "Using the phone voice", Toast.LENGTH_SHORT).show()
-                                phoneSpeak(id, text, pace)
+                                phoneSpeak(id, text, rate)
                             }
                         }
                     }
                 }
             } else {
-                phoneSpeak(id, text, pace)
+                phoneSpeak(id, text, rate)
             }
         }
     }
