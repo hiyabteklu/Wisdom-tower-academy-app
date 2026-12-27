@@ -1,6 +1,13 @@
 package com.wisdomtower.academy.ui.lab3
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +47,7 @@ import kotlin.math.roundToInt
 const val BENCH_CELL_DP = 24f
 const val BENCH_WIDTH_DP = SCOPE_FACE_WIDTH / 2f
 const val BENCH_SCOPE_HEIGHT_DP = SCOPE_FACE_HEIGHT / 2f
-const val BENCH_HANDLE_DP = 22f
+const val BENCH_HANDLE_DP = 48f
 
 fun lab3Source(circuit: LabCircuit) = circuit.parts.firstOrNull { part ->
     part.type == "pulse_source" || FuncGenWave.entries.any { it.partType == part.type }
@@ -114,13 +121,15 @@ fun Lab3Instrument(
     val y = viewport.gridToScreenY(position.y).roundToInt()
     val move by rememberUpdatedState(onMove)
     val moveEnd by rememberUpdatedState(onMoveEnd)
+    var held by remember { mutableStateOf(false) }
     Column(
         Modifier
             .offset { IntOffset(x, y) }
             .wrapContentSize(Alignment.TopStart, unbounded = true)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = scale * if (held) 1.025f else 1f
+                scaleY = scale * if (held) 1.025f else 1f
+                translationY = if (held) -6.dp.toPx() * scale else 0f
                 transformOrigin = TransformOrigin(0f, 0f)
             }
             .requiredWidth(BENCH_WIDTH_DP.dp),
@@ -129,17 +138,44 @@ fun Lab3Instrument(
         Box(
             Modifier
                 .height(BENCH_HANDLE_DP.dp)
-                .requiredWidth(120.dp)
-                .background(Color(0xCC26313A), RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                .requiredWidth(300.dp)
                 .pointerInput(Unit) {
-                    detectDragGestures(onDragEnd = { moveEnd() }) { change, drag ->
+                    detectDragGestures(
+                        onDragStart = { held = true },
+                        onDragEnd = { held = false; moveEnd() },
+                        onDragCancel = { held = false; moveEnd() }
+                    ) { change, drag ->
                         change.consume()
                         move(Offset(drag.x / cellPx, drag.y / cellPx))
                     }
                 },
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.TopCenter
         ) {
-            Text("MOVE", color = Color.White, fontSize = 10.sp)
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val metal = Brush.verticalGradient(listOf(Color(0xFFD9DCE0), Color(0xFF8A9098)))
+                // Two posts bolted to the top of the case.
+                for (x in listOf(w * 0.07f, w * 0.87f)) {
+                    drawRoundRect(metal, Offset(x, h * 0.30f), Size(w * 0.06f, h * 0.70f), CornerRadius(5.dp.toPx()))
+                    drawRoundRect(Color(0xFF4A4F57), Offset(x - w * 0.015f, h * 0.84f),
+                        Size(w * 0.09f, h * 0.16f), CornerRadius(3.dp.toPx()))
+                }
+                // Rubber grip.
+                val grip = if (held) listOf(Color(0xFF59616D), Color(0xFF2C313A))
+                else listOf(Color(0xFF454B55), Color(0xFF17191E))
+                drawRoundRect(Brush.verticalGradient(grip, startY = 0f, endY = h * 0.62f),
+                    Offset(w * 0.04f, 0f), Size(w * 0.92f, h * 0.62f), CornerRadius(h * 0.31f))
+                drawLine(Color(0x55FFFFFF), Offset(w * 0.12f, h * 0.09f), Offset(w * 0.88f, h * 0.09f), 2.dp.toPx())
+                for (i in 0..4) {
+                    for (x in listOf(w * (0.17f + i * 0.028f), w * (0.72f + i * 0.028f))) {
+                        drawLine(Color(0x88000000), Offset(x, h * 0.15f), Offset(x, h * 0.48f), 3.dp.toPx())
+                    }
+                }
+            }
+            Box(Modifier.height((BENCH_HANDLE_DP * 0.62f).dp), contentAlignment = Alignment.Center) {
+                Text("MOVE", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            }
         }
         Box(Modifier.onSizeChanged { onHeightDp(it.height / density) }) { content() }
     }
