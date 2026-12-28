@@ -34,10 +34,10 @@ replacements = {
                 ManualCallout(9, 0.36f, 0.91f, "Channel input sockets", "CH1–CH4 are the colour-coded signal inputs. Connect a probe to the channel you intend to display; do not use a probe's ground clip on an unknown live point.")
             ),
             formulas = listOf(
-                "\$\$V_{\\\\text{pp}} = V_{\\\\max} - V_{\\\\min}\$\$",
-                "\$\$V_{\\\\text{rms}}(\\\\text{sine}) = \\\\frac{V_{\\\\text{pk}}}{\\\\sqrt{2}}\$\$",
-                "\$\$f = \\\\frac{1}{T}\$\$",
-                "\$\$V_{\\\\text{pp}} = (\\\\text{vertical divisions}) \\\\times (V/\\\\text{div})\$\$"
+                "\$\$V_{\\text{pp}} = V_{\\max} - V_{\\min}\$\$",
+                "\$\$V_{\\text{rms}}(\\text{sine}) = \\frac{V_{\\text{pk}}}{\\sqrt{2}}\$\$",
+                "\$\$f = \\frac{1}{T}\$\$",
+                "\$\$V_{\\text{pp}} = (\\text{vertical divisions}) \\times (V/\\text{div})\$\$"
             ),
             workedExample = "A sine wave spans 3 vertical divisions at 2 V/div. Its peak-to-peak value is 3 × 2 = 6 V, so its peak value is 3 V and its RMS value is about 2.12 V. If one cycle spans 4 divisions at 0.5 ms/div, its period is 2 ms and its frequency is 500 Hz.",
             mistakes = listOf(
@@ -78,9 +78,9 @@ replacements = {
                 ManualCallout(11, 0.52f, 0.91f, "Live output strip", "Confirms frequency, period, amplitude and waveform currently selected. Use it to check the signal before measuring the circuit.")
             ),
             formulas = listOf(
-                "\$\$T = \\\\frac{1}{f}\$\$",
-                "\$\$\\\\omega = 2\\\\pi f\$\$",
-                "\$\$V_{\\\\text{rms}} = \\\\frac{V_{\\\\text{pk}}}{\\\\sqrt{2}} \\\\quad (\\\\text{sine wave})\$\$"
+                "\$\$T = \\frac{1}{f}\$\$",
+                "\$\$\\omega = 2\\pi f\$\$",
+                "\$\$V_{\\text{rms}} = \\frac{V_{\\text{pk}}}{\\sqrt{2}} \\quad (\\text{sine wave})\$\$"
             ),
             workedExample = "Set a sine wave to 1 kHz and 4 V peak-to-peak. Its period is 1/1000 = 1 ms, its peak value is 2 V, and its RMS value is about 1.414 V. Connect OUTPUT 50Ω to the circuit input and confirm the waveform on the oscilloscope.",
             mistakes = listOf(
@@ -120,9 +120,9 @@ replacements = {
             ),
             formulas = listOf(
                 "\$\$V = V_A - V_B\$\$",
-                "\$\$I = \\\\frac{Q}{t}\$\$",
-                "\$\$R = \\\\frac{V}{I}\$\$",
-                "\$\$V_{\\\\text{rms}} = \\\\frac{V_{\\\\text{pk}}}{\\\\sqrt{2}} \\\\quad (\\\\text{sine wave})\$\$"
+                "\$\$I = \\frac{Q}{t}\$\$",
+                "\$\$R = \\frac{V}{I}\$\$",
+                "\$\$V_{\\text{rms}} = \\frac{V_{\\text{pk}}}{\\sqrt{2}} \\quad (\\text{sine wave})\$\$"
             ),
             workedExample = "A resistor has 5.00 V across it and carries 5.00 mA. Its resistance is R = 5.00/0.00500 = 1000 Ω = 1.00 kΩ. Measure the voltage in parallel, then measure the current in series using the correct current socket.",
             mistakes = listOf(
