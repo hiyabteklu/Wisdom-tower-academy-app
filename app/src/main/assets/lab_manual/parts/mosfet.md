@@ -48,7 +48,7 @@ MOSFETs most commonly fail as a drain-to-source short from over-voltage avalanch
 
 ## How this simulator simplifies real silicon
 
-`MosfetDevice` implements the Level-1 Shichman–Hodges equations on pins `0 = D`, `1 = G`, `2 = S` with defaults $V_{th} = 1.5\,\text{V}$, $k_p = 0.02\,\text{A/V}^2$, and fixed channel-length modulation $\lambda = 0.01\,\text{V}^{-1}$. It conducts **only when $V_{GS} > V_{th}$ and $V_{DS} \ge 0$** (for NMOS; mirrored for PMOS). The solver leaves out several real-world behaviors:
+MosfetDevice implements the Level-1 Shichman–Hodges equations on pins 0 = D, 1 = G, 2 = S with defaults $V_{th} = 1.5\,\text{V}$, $k_p = 0.02\,\text{A/V}^2$, and fixed channel-length modulation $\lambda = 0.01\,\text{V}^{-1}$. It conducts **only when $V_{GS} > V_{th}$ and $V_{DS} \ge 0$** (for NMOS; mirrored for PMOS). The circuit model leaves out several real-world behaviors:
 
 - **No gate capacitance ($C_{gs}$, $C_{gd}$):** transitions happen instantaneously with zero Miller plateau or driver current spikes.
 - **No body diode:** reverse current does not flow from source to drain in an NMOS.
@@ -57,8 +57,8 @@ MOSFETs most commonly fail as a drain-to-source short from over-voltage avalanch
 
 ## Measuring transfer behavior in the lab
 
-1. Connect a $10\,\text{V}$ supply through $R_D = 470\,\Omega$ to the drain `D` of an NMOS, and ground the source `S`.
-2. Drive gate `G` from a second DC source set to $2.5\,\text{V}$.
+1. Connect a $10\,\text{V}$ supply through $R_D = 470\,\Omega$ to the drain D of an NMOS, and ground the source S.
+2. Drive gate G from a second DC source set to $2.5\,\text{V}$.
 3. Read the drain node on CH1 ($2\,\text{V/div}$) or a voltmeter: it settles near $5.06\,\text{V}$, showing $I_D = (10 - 5.06)/470 \approx 10.5\,\text{mA}$.
 4. Lower the gate source to $1.0\,\text{V}$ (below $V_{th} = 1.5\,\text{V}$). The drain snaps all the way up to $10\,\text{V}$.
 

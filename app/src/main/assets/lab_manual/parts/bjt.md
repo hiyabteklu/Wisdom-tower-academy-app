@@ -12,7 +12,7 @@ When the base–emitter junction is forward biased by roughly $0.6$–$0.7\,\tex
 
 Small-signal general-purpose BJTs (such as the classic 2N3904/2N3906 or BC547/BC557 pairs) usually arrive in a black plastic **TO-92** package with one flat face and three inline leads, while medium-power parts occupy **TO-126** or **TO-220** packages with a metal mounting tab connected directly to the collector for heatsinking. Surface-mount equivalents typically use **SOT-23** or **SOT-223**. Pin order is *not* universal: a 2N3904 viewed with the flat face toward you and leads down reads E–B–C from left to right, whereas a BC547 reads C–B–E and a 2N2222A metal can places the emitter next to the package tab. Checking the datasheet or testing the two forward-biased diode drops with a multimeter in diode mode avoids wiring a part backwards.
 
-On a schematic the arrow always sits on the emitter and points in the direction of conventional current when forward biased: **pointing out** for NPN ("not pointing in") and **pointing in** for PNP. In a circuit designator BJTs use the prefix `Q`.
+On a schematic the arrow always sits on the emitter and points in the direction of conventional current when forward biased: **pointing out** for NPN ("not pointing in") and **pointing in** for PNP. In a circuit designator BJTs use the prefix Q.
 
 ## Ebers–Moll transport, current gain, and small-signal gain
 
@@ -42,14 +42,10 @@ Because $V_{BE}$ drops by roughly $-2\,\text{mV/}^\circ\text{C}$ at constant cur
 
 Common failures stem from omitting a base series resistor (dumping excessive current into the $V_{BE}$ junction and fusing its bond wire), exceeding $P_D$ without a heatsink (melting the die into a collector–emitter short), or driving an inductive relay coil without a flyback diode (the inductive voltage spike punches straight through $V_{CEO}$). A quick multimeter diode-mode test checks two separate forward drops (about $0.55$–$0.75\,\text{V}$ for silicon): B-to-E and B-to-C on NPN, E-to-B and C-to-B on PNP, with open readings in all other combinations including C-to-E in both directions.
 
-## What this simulator models and what it leaves out
+## Practical observation in the Virtual Lab
 
-`BjtDevice` implements a simplified Ebers–Moll transport model on pins `0 = C`, `1 = B`, `2 = E` with thermal voltage $V_T = 0.02585\,\text{V}$, fixed $I_S = 10^{-13}\,\text{A}$, and default $\beta = 100$. Because the solver sets forward and reverse gain equal ($\beta_F = \beta_R$), a transistor wired with collector and emitter swapped behaves identically here—whereas a real part exhibits a much lower reverse $\beta$ (often $1$–$5$) and breaks down near $5$–$7\,\text{V}$. Junction conductances $g_m$ and $g_o$ are clamped at $50.0\,\text{S}$ for numerical stability. The model omits the Early effect (output conductance is flat in the active region), junction capacitances ($C_{be}$, $C_{bc}$, so there is no Miller roll-off or turn-off storage-time delay), temperature dependence, saturation voltage floor (simulated $V_{CE(\text{sat})}$ can fall well below $0.1\,\text{V}$), and voltage/power breakdown.
-
-## Bench check inside the lab
-
-1. Place a $10\,\text{V}$ DC source, wire $470\,\text{k}\Omega$ from $+10\,\text{V}$ to `B`, wire $2.2\,\text{k}\Omega$ from $+10\,\text{V}$ to `C`, and ground `E` and the source return.
-2. Probe `C` with the voltmeter or CH1 at $2\,\text{V/div}$. Because $I_S = 10^{-13}\,\text{A}$ sets $V_{BE} \approx 0.613\,\text{V}$ near $2\,\text{mA}$, base current is $(10 - 0.613)/470\,\text{k}\Omega = 19.97\,\mu\text{A}$, collector current is $2.00\,\text{mA}$, and $V_C$ sits right near $5.61\,\text{V}$.
+1. Place a $10\,\text{V}$ DC source, wire $470\,\text{k}\Omega$ from $+10\,\text{V}$ to B, wire $2.2\,\text{k}\Omega$ from $+10\,\text{V}$ to C, and ground E and the source return.
+2. Probe C with the voltmeter or CH1 at $2\,\text{V/div}$. Because $I_S = 10^{-13}\,\text{A}$ sets $V_{BE} \approx 0.613\,\text{V}$ near $2\,\text{mA}$, base current is $(10 - 0.613)/470\,\text{k}\Omega = 19.97\,\mu\text{A}$, collector current is $2.00\,\text{mA}$, and $V_C$ sits right near $5.61\,\text{V}$.
 3. Reduce $R_B$ to $47\,\text{k}\Omega$. Base current climbs toward $199\,\mu\text{A}$, so $\beta I_B \approx 20\,\text{mA}$ easily exceeds the external limit $10/2.2\,\text{k}\Omega = 4.55\,\text{mA}$; the collector drops near $0\,\text{V}$ in deep saturation.
 
 ## Quantitative walkthroughs
