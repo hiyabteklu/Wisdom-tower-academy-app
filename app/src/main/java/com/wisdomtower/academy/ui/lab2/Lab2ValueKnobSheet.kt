@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -45,12 +48,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -115,9 +120,11 @@ fun Lab2ValueKnobDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.9f)
+                .imePadding()
                 .clip(RoundedCornerShape(24.dp))
                 .background(WisdomPopupFill)
                 .border(1.dp, WisdomGlassBorder, RoundedCornerShape(24.dp))
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -448,9 +455,14 @@ private fun Lab2RotaryDial(
     val titleColor = Lab2Colors.title
     val secondaryColor = Lab2Colors.secondary
 
+    val dialSize: Dp = minOf(
+        216.dp,
+        (LocalConfiguration.current.screenHeightDp * 0.30f).dp.coerceAtLeast(148.dp)
+    )
+
     Box(
         modifier = Modifier
-            .size(216.dp)
+            .size(dialSize)
             .clip(CircleShape)
             .pointerInput(param.key, sensitivity) {
                 awaitEachGesture {
@@ -530,7 +542,7 @@ private fun Lab2RotaryDial(
             },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(216.dp)) {
+        Canvas(modifier = Modifier.size(dialSize)) {
             val r = size.minDimension * 0.44f
             val center = Offset(size.width * 0.5f, size.height * 0.5f)
             val sweepTotal = 270f

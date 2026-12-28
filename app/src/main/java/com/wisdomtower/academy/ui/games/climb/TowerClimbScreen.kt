@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
@@ -330,6 +333,8 @@ private fun FloorSheet(
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(WisdomPopupFill)
                 .clickable { }
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
             Text(
@@ -359,7 +364,12 @@ private fun SealDialog(title: String, body: String, onDismiss: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Column(
-            Modifier.padding(32.dp).clip(RoundedCornerShape(16.dp)).background(WisdomPopupFill).padding(20.dp),
+            Modifier
+                .padding(32.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(WisdomPopupFill)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(Icons.Filled.Lock, contentDescription = null, tint = WisdomMuted)

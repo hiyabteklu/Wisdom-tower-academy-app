@@ -9,11 +9,13 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -204,87 +206,90 @@ fun ClimbPlayScreen(
                         }
                         val timeLeft = (state as? ClimbSessionState.Question)?.timeLeft
                             ?: ClimbRewards.SECONDS_PER_QUESTION.toFloat()
-                        Column(Modifier.fillMaxSize()) {
-                            FloorSceneCanvas(
-                                totalRungs = s.totalQuestions,
-                                currentRung = qIndex + if (state is ClimbSessionState.Reveal && state.wasCorrect) 1 else 0,
-                                phase = phase,
-                                correctFlash = correctFlash,
-                                modifier = Modifier.fillMaxWidth().height(180.dp)
-                            )
-                            ClimbHud(
-                                hearts = s.heartsRemaining(),
-                                maxHearts = s.maxHearts,
-                                timeLeft = timeLeft,
-                                maxTime = ClimbRewards.SECONDS_PER_QUESTION.toFloat(),
-                                streak = s.currentStreak(),
-                                questionIndex = qIndex,
-                                totalQuestions = s.totalQuestions,
-                                fiftyFifty = s.fiftyFiftyCharges(),
-                                extraTime = s.extraTimeCharges(),
-                                onFiftyFifty = {
-                                    if (s.usePowerUp(ClimbPowerUp.FiftyFifty)) {
-                                        GameAudio.play(GameAudio.Sfx.Tap); tick++
-                                    }
-                                },
-                                onExtraTime = {
-                                    if (s.usePowerUp(ClimbPowerUp.ExtraTime)) {
-                                        GameAudio.play(GameAudio.Sfx.Freeze); tick++
-                                    }
-                                },
-                                boss = s.isBoss
-                            )
-                            if (q != null) {
-                                val reveal = state as? ClimbSessionState.Reveal
-                                GameQuestionCard(
-                                    card = GameCardState(
-                                        id = q.id,
-                                        prompt = q.prompt,
-                                        choices = q.choices,
-                                        selected = selectedChoice,
-                                        enabled = reveal == null,
-                                        hidden = s.hiddenChoices(),
-                                        revealCorrect = if (reveal != null) q.correctIndex else null,
-                                        revealSolution = if (reveal != null) q.solution else null
-                                    ),
-                                    onPick = { idx ->
-                                        selectedChoice = idx
-                                        s.pick(idx)
-                                        val ok = idx == q.correctIndex
-                                        correctFlash = ok
-                                        if (ok) {
-                                            GameAudio.play(GameAudio.Sfx.Correct)
-                                            GameHaptics.correct(view, settings.vibrationOn)
-                                        } else {
-                                            GameAudio.play(GameAudio.Sfx.Wrong)
-                                            GameHaptics.wrong(view, settings.vibrationOn)
-                                            if (s.heartsRemaining() <= 0) {
-                                                GameHaptics.heartLost(view, settings.vibrationOn)
-                                            }
-                                            val climb = GameStore.getClimb(context, scopePath)
-                                            val existing = climb.attic.toMutableList()
-                                            if (existing.none { it.questionId == q.id }) {
-                                                existing.add(GameStore.AtticEntry(q.id, q.bankId, 0))
-                                                GameStore.setAttic(context, scopePath, existing)
-                                            }
-                                        }
-                                        tick++
-                                    },
-                                    modifier = Modifier.weight(1f).fillMaxWidth().padding(8.dp)
+                        BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
+                            val sceneHeight = minOf(180.dp, (maxHeight * 0.25f).coerceAtLeast(100.dp))
+                            Column(Modifier.fillMaxSize()) {
+                                FloorSceneCanvas(
+                                    totalRungs = s.totalQuestions,
+                                    currentRung = qIndex + if (state is ClimbSessionState.Reveal && state.wasCorrect) 1 else 0,
+                                    phase = phase,
+                                    correctFlash = correctFlash,
+                                    modifier = Modifier.fillMaxWidth().height(sceneHeight)
                                 )
-                            }
-                            if (state is ClimbSessionState.Reveal) {
-                                Box(Modifier.fillMaxWidth().padding(16.dp)) {
-                                    GamePrimaryButton(
-                                        label = "Got it",
-                                        onClick = {
-                                            s.acknowledge()
-                                            selectedChoice = -1
-                                            correctFlash = false
+                                ClimbHud(
+                                    hearts = s.heartsRemaining(),
+                                    maxHearts = s.maxHearts,
+                                    timeLeft = timeLeft,
+                                    maxTime = ClimbRewards.SECONDS_PER_QUESTION.toFloat(),
+                                    streak = s.currentStreak(),
+                                    questionIndex = qIndex,
+                                    totalQuestions = s.totalQuestions,
+                                    fiftyFifty = s.fiftyFiftyCharges(),
+                                    extraTime = s.extraTimeCharges(),
+                                    onFiftyFifty = {
+                                        if (s.usePowerUp(ClimbPowerUp.FiftyFifty)) {
+                                            GameAudio.play(GameAudio.Sfx.Tap); tick++
+                                        }
+                                    },
+                                    onExtraTime = {
+                                        if (s.usePowerUp(ClimbPowerUp.ExtraTime)) {
+                                            GameAudio.play(GameAudio.Sfx.Freeze); tick++
+                                        }
+                                    },
+                                    boss = s.isBoss
+                                )
+                                if (q != null) {
+                                    val reveal = state as? ClimbSessionState.Reveal
+                                    GameQuestionCard(
+                                        card = GameCardState(
+                                            id = q.id,
+                                            prompt = q.prompt,
+                                            choices = q.choices,
+                                            selected = selectedChoice,
+                                            enabled = reveal == null,
+                                            hidden = s.hiddenChoices(),
+                                            revealCorrect = if (reveal != null) q.correctIndex else null,
+                                            revealSolution = if (reveal != null) q.solution else null
+                                        ),
+                                        onPick = { idx ->
+                                            selectedChoice = idx
+                                            s.pick(idx)
+                                            val ok = idx == q.correctIndex
+                                            correctFlash = ok
+                                            if (ok) {
+                                                GameAudio.play(GameAudio.Sfx.Correct)
+                                                GameHaptics.correct(view, settings.vibrationOn)
+                                            } else {
+                                                GameAudio.play(GameAudio.Sfx.Wrong)
+                                                GameHaptics.wrong(view, settings.vibrationOn)
+                                                if (s.heartsRemaining() <= 0) {
+                                                    GameHaptics.heartLost(view, settings.vibrationOn)
+                                                }
+                                                val climb = GameStore.getClimb(context, scopePath)
+                                                val existing = climb.attic.toMutableList()
+                                                if (existing.none { it.questionId == q.id }) {
+                                                    existing.add(GameStore.AtticEntry(q.id, q.bankId, 0))
+                                                    GameStore.setAttic(context, scopePath, existing)
+                                                }
+                                            }
                                             tick++
                                         },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.weight(1f).fillMaxWidth().padding(8.dp)
                                     )
+                                }
+                                if (state is ClimbSessionState.Reveal) {
+                                    Box(Modifier.fillMaxWidth().padding(16.dp)) {
+                                        GamePrimaryButton(
+                                            label = "Got it",
+                                            onClick = {
+                                                s.acknowledge()
+                                                selectedChoice = -1
+                                                correctFlash = false
+                                                tick++
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -309,12 +310,12 @@ fun NativeCoverPageScreen(
         // The style card above the preview is about 244 dp tall including gaps; the preview takes the rest of the
         // screen (never wider than the screen), so templates, colours, borders and the whole page fit together.
         val ratio = COVER_PAGE_W.toFloat() / COVER_PAGE_H.toFloat()
-        val previewH = (maxHeight.value - 244f).coerceIn(280f, 760f)
+        val previewH = (maxHeight.value - 244f).coerceIn(200f, 760f)
         val previewW = minOf(previewH * ratio, maxWidth.value - 24f)
 
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().imePadding(),
             contentPadding = PaddingValues(start = metrics.sideMargin, end = metrics.sideMargin, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

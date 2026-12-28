@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -133,6 +134,7 @@ fun StatusSavePictureButton(
     }
 
     val bmp = preview
+    val maxPreviewHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).dp.coerceIn(180.dp, 460.dp)
     if (bmp != null) {
         // recycle only after the preview has left the screen
         DisposableEffect(bmp) { onDispose { bmp.recycle() } }
@@ -145,7 +147,7 @@ fun StatusSavePictureButton(
                     contentDescription = "Preview of your weekly status picture",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 460.dp),
+                        .heightIn(max = maxPreviewHeight),
                     contentScale = ContentScale.Fit
                 )
             },

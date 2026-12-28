@@ -9,12 +9,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -91,45 +94,52 @@ fun VoiceGateScreen() {
     val ready = VoiceStore.selectedReady(c)
 
     Dialog(onDismissRequest = { close(false) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color(0xFF0B111D))
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .systemBarsPadding()
         ) {
-            when {
-                ready -> {
-                    Say("Libri is ready \u2713", 26, Accent, true)
-                    Say("Libri ተዘጋጅቷል", 18, Ink)
-                    Big("Play lecture") { close(true) }
-                }
-                VoiceStore.downloading != null -> {
-                    Gauge(VoiceStore.progress)
-                    Say("${kb(VoiceStore.downloadedBytes)} / ${kb(VoiceStore.totalBytes)}", 20, Ink, true)
-                    Say(VoiceStore.status ?: "${kb(VoiceStore.bytesPerSecond)}/s", 15, Accent)
-                    Say("You can go back to your notes while it downloads. Libri takes over by itself.", 15, Soft)
-                    Say("እየወረደ ሳለ ወደ ማስታወሻዎ መመለስ ይችላሉ። ሲጨርስ Libri በራሱ ይተካል።", 15, Soft)
-                    Big("Back to my notes") { close(false) }
-                    TextButton(onClick = { close(true) }) {
-                        Text("Listen now with the phone voice", color = Accent, fontSize = 14.sp)
+            val gaugeSize = minOf(230.dp, (maxHeight * 0.36f).coerceAtLeast(132.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when {
+                    ready -> {
+                        Say("Libri is ready \u2713", 26, Accent, true)
+                        Say("Libri ተዘጋጅቷል", 18, Ink)
+                        Big("Play lecture") { close(true) }
                     }
-                }
-                else -> {
-                    Say("Download Libri for better sound", 24, Ink, true)
-                    Say("ለተሻለ የድምፅ ጥራት Libri ያውርዱ", 20, Accent, true)
-                    Say("Your phone\u2019s own voice works, but it sounds robotic. Libri, our elite voice, is natural and clear.", 15, Soft)
-                    Say("የስልክዎን ድምፅ መጠቀም ይችላሉ፣ ግን እንደ ሮቦት ይሰማል። ለተፈጥሯዊና ጥራት ላለው ድምፅ ምርጡን Libri ያውርዱ።", 15, Soft)
-                    if (libri != null && libri.minRamMb > 0 && ram < libri.minRamMb * 0.85) {
-                        Say("This phone has little memory, so Libri may be slow here.", 13, Warning)
+                    VoiceStore.downloading != null -> {
+                        Gauge(VoiceStore.progress, gaugeSize)
+                        Say("${kb(VoiceStore.downloadedBytes)} / ${kb(VoiceStore.totalBytes)}", 20, Ink, true)
+                        Say(VoiceStore.status ?: "${kb(VoiceStore.bytesPerSecond)}/s", 15, Accent)
+                        Say("You can go back to your notes while it downloads. Libri takes over by itself.", 15, Soft)
+                        Say("እየወረደ ሳለ ወደ ማስታወሻዎ መመለስ ይችላሉ። ሲጨርስ Libri በራሱ ይተካል።", 15, Soft)
+                        Big("Back to my notes") { close(false) }
+                        TextButton(onClick = { close(true) }) {
+                            Text("Listen now with the phone voice", color = Accent, fontSize = 14.sp)
+                        }
                     }
-                    VoiceStore.message?.let { Say(it, 13, Warning) }
-                    val size = libri?.let { " \u00b7 ${(VoiceStore.downloadSize(c, it) + 999_999) / 1_000_000} MB" }.orEmpty()
-                    Big("Download Libri / Libri ያውርዱ$size") { start() }
-                    TextButton(onClick = { VoiceStore.allowPhone(c); close(true) }) {
-                        Text("Use phone voice (robotic)", color = Soft, fontSize = 13.sp)
+                    else -> {
+                        Say("Download Libri for better sound", 24, Ink, true)
+                        Say("ለተሻለ የድምፅ ጥራት Libri ያውርዱ", 20, Accent, true)
+                        Say("Your phone\u2019s own voice works, but it sounds robotic. Libri, our elite voice, is natural and clear.", 15, Soft)
+                        Say("የስልክዎን ድምፅ መጠቀም ይችላሉ፣ ግን እንደ ሮቦት ይሰማል። ለተፈጥሯዊና ጥራት ላለው ድምፅ ምርጡን Libri ያውርዱ።", 15, Soft)
+                        if (libri != null && libri.minRamMb > 0 && ram < libri.minRamMb * 0.85) {
+                            Say("This phone has little memory, so Libri may be slow here.", 13, Warning)
+                        }
+                        VoiceStore.message?.let { Say(it, 13, Warning) }
+                        val size = libri?.let { " \u00b7 ${(VoiceStore.downloadSize(c, it) + 999_999) / 1_000_000} MB" }.orEmpty()
+                        Big("Download Libri / Libri ያውርዱ$size") { start() }
+                        TextButton(onClick = { VoiceStore.allowPhone(c); close(true) }) {
+                            Text("Use phone voice (robotic)", color = Soft, fontSize = 13.sp)
+                        }
                     }
                 }
             }
@@ -162,8 +172,8 @@ private fun Big(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Gauge(progress: Float) {
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(230.dp)) {
+private fun Gauge(progress: Float, sizeDp: androidx.compose.ui.unit.Dp = 230.dp) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(sizeDp)) {
         Canvas(Modifier.fillMaxSize()) {
             val width = 18.dp.toPx()
             val box = Size(size.width - width, size.height - width)
@@ -171,6 +181,11 @@ private fun Gauge(progress: Float) {
             drawArc(Color(0x22FFFFFF), 135f, 270f, false, corner, box, style = Stroke(width, cap = StrokeCap.Round))
             drawArc(Accent, 135f, 270f * progress.coerceIn(0f, 1f), false, corner, box, style = Stroke(width, cap = StrokeCap.Round))
         }
-        Text(String.format(Locale.US, "%.1f%%", progress * 100), color = Ink, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+        Text(
+            String.format(Locale.US, "%.1f%%", progress * 100),
+            color = Ink,
+            fontSize = if (sizeDp < 180.dp) 30.sp else 42.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }

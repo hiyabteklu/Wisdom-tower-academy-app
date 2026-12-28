@@ -15,6 +15,8 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -431,7 +433,8 @@ fun CompetitionExamScreen(
                         "This will be reviewed by admins and may result in disqualification.",
                     fontSize = 12.5.sp,
                     color = WisdomMuted,
-                    lineHeight = 17.sp
+                    lineHeight = 17.sp,
+                    modifier = Modifier.verticalScroll(rememberScrollState())
                 )
             },
             confirmButton = {

@@ -9,11 +9,13 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -229,47 +231,50 @@ private fun DefensePlayHost(
                 }
             }
             is DefensePhase.Marching, is DefensePhase.Reveal -> {
-                Column(Modifier.fillMaxSize()) {
-                    DefenseCanvas(
-                        citadelHealth = engine.citadelHealth,
-                        lead = engine.leadEnemy(),
-                        silhouettes = engine.silhouettes(),
-                        wave = engine.wave,
-                        phase = phase,
-                        freezeActive = engine.freezeLeft > 0f,
-                        boltProgress = bolt,
-                        modifier = Modifier.fillMaxWidth().height(200.dp)
-                    )
-                    DefenseHud(
-                        score = engine.score, wave = engine.wave, streak = engine.streak,
-                        citadelHealth = engine.citadelHealth,
-                        chronos = engine.chronosCharges, logic = engine.logicCharges,
-                        fortify = engine.fortifyCharges, deflect = engine.deflectCharges,
-                        freezeLeft = engine.freezeLeft,
-                        onPowerUp = { type -> if (engine.usePowerUp(type)) tick++ }
-                    )
-                    val q = engine.currentQuestion()
-                    if (q != null) {
-                        val reveal = p as? DefensePhase.Reveal
-                        GameQuestionCard(
-                            card = GameCardState(
-                                id = q.id, prompt = q.prompt, choices = q.choices,
-                                selected = selected, enabled = reveal == null,
-                                hidden = engine.hiddenChoiceIndices(),
-                                revealCorrect = if (reveal != null) q.correctIndex else null,
-                                revealSolution = if (reveal != null) q.solution else null
-                            ),
-                            onPick = { idx -> selected = idx; engine.pick(idx); tick++ },
-                            modifier = Modifier.weight(1f).fillMaxWidth().padding(8.dp)
+                BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
+                    val canvasHeight = minOf(200.dp, (maxHeight * 0.28f).coerceAtLeast(110.dp))
+                    Column(Modifier.fillMaxSize()) {
+                        DefenseCanvas(
+                            citadelHealth = engine.citadelHealth,
+                            lead = engine.leadEnemy(),
+                            silhouettes = engine.silhouettes(),
+                            wave = engine.wave,
+                            phase = phase,
+                            freezeActive = engine.freezeLeft > 0f,
+                            boltProgress = bolt,
+                            modifier = Modifier.fillMaxWidth().height(canvasHeight)
                         )
-                    }
-                    if (p is DefensePhase.Reveal) {
-                        Box(Modifier.fillMaxWidth().padding(16.dp)) {
-                            GamePrimaryButton(
-                                "Next",
-                                onClick = { engine.acknowledgeReveal(); selected = -1; tick++ },
-                                modifier = Modifier.fillMaxWidth()
+                        DefenseHud(
+                            score = engine.score, wave = engine.wave, streak = engine.streak,
+                            citadelHealth = engine.citadelHealth,
+                            chronos = engine.chronosCharges, logic = engine.logicCharges,
+                            fortify = engine.fortifyCharges, deflect = engine.deflectCharges,
+                            freezeLeft = engine.freezeLeft,
+                            onPowerUp = { type -> if (engine.usePowerUp(type)) tick++ }
+                        )
+                        val q = engine.currentQuestion()
+                        if (q != null) {
+                            val reveal = p as? DefensePhase.Reveal
+                            GameQuestionCard(
+                                card = GameCardState(
+                                    id = q.id, prompt = q.prompt, choices = q.choices,
+                                    selected = selected, enabled = reveal == null,
+                                    hidden = engine.hiddenChoiceIndices(),
+                                    revealCorrect = if (reveal != null) q.correctIndex else null,
+                                    revealSolution = if (reveal != null) q.solution else null
+                                ),
+                                onPick = { idx -> selected = idx; engine.pick(idx); tick++ },
+                                modifier = Modifier.weight(1f).fillMaxWidth().padding(8.dp)
                             )
+                        }
+                        if (p is DefensePhase.Reveal) {
+                            Box(Modifier.fillMaxWidth().padding(16.dp)) {
+                                GamePrimaryButton(
+                                    "Next",
+                                    onClick = { engine.acknowledgeReveal(); selected = -1; tick++ },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                 }

@@ -29,7 +29,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
@@ -55,6 +57,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -278,6 +281,7 @@ fun LabDocScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp)
             ) {
                 LabDocCurveView(curve = curve, modifier = Modifier.fillMaxWidth())
@@ -345,10 +349,14 @@ private fun LabDocCurveView(
             val axisColor = LabColors.secondary.copy(alpha = 0.65f)
             val gridColor = LabColors.boardBorder.copy(alpha = 0.45f)
             val traceColor = LabColors.blue
+            val curveHeight = minOf(
+                260.dp,
+                (LocalConfiguration.current.screenHeightDp * 0.42f).dp.coerceAtLeast(160.dp)
+            )
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(260.dp)
+                    .height(curveHeight)
                     .clip(RoundedCornerShape(12.dp))
                     .background(LabColors.scopeScreenBg)
                     .padding(16.dp)

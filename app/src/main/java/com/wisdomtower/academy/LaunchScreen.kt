@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,10 +23,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -145,10 +150,11 @@ fun AcademyLaunchScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(background)
+            .systemBarsPadding()
             .semantics { contentDescription = "Wisdom Tower Academy, loading $percentInt percent" }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -160,15 +166,19 @@ fun AcademyLaunchScreen(
             },
         contentAlignment = Alignment.Center
     ) {
+        val compact = maxHeight < 520.dp
+        val haloSize = if (compact) (maxHeight * 0.34f).coerceIn(112.dp, 200.dp) else 200.dp
+        val loaderSize = (haloSize * 0.66f).coerceIn(76.dp, 132.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 32.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(200.dp)
+                    .size(haloSize)
                     .graphicsLayer {
                         alpha = appear.value
                         scaleX = 0.90f + 0.10f * appear.value
@@ -176,15 +186,15 @@ fun AcademyLaunchScreen(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                BrandSplashLoader(size = 132.dp)
+                BrandSplashLoader(size = loaderSize)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
 
             Box(
                 modifier = Modifier
-                    .height(32.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .heightIn(min = 32.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Crossfade(

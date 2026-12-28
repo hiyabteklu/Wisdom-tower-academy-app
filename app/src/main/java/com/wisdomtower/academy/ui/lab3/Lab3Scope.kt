@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -121,7 +123,8 @@ fun Lab3ScopePane(
                     "Tap a wire or part to probe it. The trace scrolls with time and the newest point " +
                         "stays at the right. Turn a knob by circling your finger around it. CH1 and CH2 knobs set " +
                         "volts/div, SEC/DIV sets the time scale and HORIZONTAL POSITION looks back in time. " +
-                        "RUN/STOP freezes the screen."
+                        "RUN/STOP freezes the screen.",
+                    modifier = Modifier.verticalScroll(rememberScrollState())
                 )
             }
         )

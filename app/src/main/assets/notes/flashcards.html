@@ -43,7 +43,8 @@
    * By day (html.wt-day, added by the day script) the same two hues are pale tints, because the day script turns the text
    * on these faces into dark ink. To go back to the old see-through navy: put the old gradient back on .face / .stk
    * (front and back were the same navy gradient, 131f38 / 0e172a / 0a101d). */
-  .slot { position: relative; height: 56vh; min-height: 300px; margin-bottom: 26px; cursor: pointer; }
+  .slot { position: relative; height: 56vh; height: clamp(220px, 56dvh, 480px); min-height: 220px; margin-bottom: 26px; cursor: pointer; }
+  @media (max-height: 600px) { .slot { height: clamp(190px, 44dvh, 300px); min-height: 190px; margin-bottom: 18px; } }
   .stk { position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 22px; border: 1px solid rgba(96,165,250,.28);
          background: transparent; isolation: isolate; transform-origin: 50% 100%; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
   .stk::before { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 21px; z-index: -1;
