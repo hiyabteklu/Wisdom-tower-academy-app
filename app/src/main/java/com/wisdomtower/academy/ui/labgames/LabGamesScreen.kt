@@ -13,6 +13,12 @@ import android.view.TextureView
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -336,18 +342,18 @@ fun LabGamesScreen(onBack: () -> Unit) {
                             ),
                             border = BorderStroke(1.dp, WisdomAccentSky.copy(alpha = 0.65f)),
                             modifier = Modifier
-                                .padding(vertical = 10.dp)
-                                .height(42.dp)
+                                .padding(top = 6.dp, bottom = 36.dp)
+                                .height(54.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Build,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Build your own circuit",
-                                fontSize = 12.5.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -376,20 +382,33 @@ fun LabGamesScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun NavChevronButton(forward: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun NavChevronButton(
+    forward: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    big: Boolean = false,
+    enabled: Boolean = true
+) {
+    val move = rememberInfiniteTransition(label = "arrow").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "nudge"
+    )
+    val strong = big && enabled
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
-            .size(44.dp)
+            .offset { IntOffset(if (strong) ((if (forward) 8 else -8).dp.toPx() * move.value).roundToInt() else 0, 0) }
+            .alpha(if (enabled) 1f else 0.3f)
+            .size(if (big) 52.dp else 44.dp)
             .clip(CircleShape)
-            .background(WisdomInk.copy(alpha = 0.08f))
+            .background(if (strong) WisdomCyan else WisdomInk.copy(alpha = 0.08f))
             .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
     ) {
         Icon(
             imageVector = if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
             contentDescription = if (forward) "Next component" else "Previous component",
-            tint = WisdomInk,
-            modifier = Modifier.size(28.dp)
+            tint = if (strong) WisdomDarkOnCyan else WisdomInk,
+            modifier = Modifier.size(if (big) 34.dp else 28.dp)
         )
     }
 }
@@ -868,11 +887,15 @@ private fun Stage(
             NavChevronButton(
                 forward = false,
                 onClick = { onFlick(-1) },
+                big = true,
+                enabled = circuit !== SLIDES.first(),
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
             )
             NavChevronButton(
                 forward = true,
                 onClick = { onFlick(1) },
+                big = true,
+                enabled = circuit !== SLIDES.last(),
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
             )
             FadingName(circuit.name)
