@@ -710,7 +710,7 @@ function playAt(i, scroll) {
   progress();
   say(silent || !window.WTVoice ? "No voice on this phone. Tap Voice to set one up." : "");
   window.wtVoiceDone = function (id, ok) {
-    if (id !== mine || !playing) return;
+    if (id !== mine || mine !== "w" + token || !playing) return;
     if (!ok) { silent = true; playAt(at); return; }
     done(b);
   };
