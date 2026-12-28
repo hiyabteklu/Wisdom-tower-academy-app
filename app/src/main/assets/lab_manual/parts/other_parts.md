@@ -1,60 +1,67 @@
-# DC Motor, Memristor, Crystal and Junction
+# DC Motor, Memristor, Crystal, and Wire Junction
 
-> The remaining special parts.
+> Four distinct electrical elements covering electromechanical motion (`dc_motor`), charge-dependent memory resistance (`memristor`), frequency control (`crystal`), and schematic topology (`junction`).
 
-## What they are
+## Four unrelated roles sharing the miscellaneous bin
 
-- **DC motor:** turns current into rotation.
-- **Memristor:** a resistor that remembers the charge that passed through it.
-- **Crystal:** a quartz resonator.
-- **Junction:** a dot that joins wires.
+### Brushed DC motor (`dc_motor`)
 
-## The equations
+Current flowing through copper armature windings inside a permanent magnetic field produces mechanical torque $\tau = K_t I$. The instant the rotor begins spinning, those exact same copper conductors cut back across the magnetic field and act as a generator—inducing an opposing **back-EMF** $E = K_e \omega$ proportional to angular speed $\omega$ ($\text{rad/s}$). In consistent SI units, $K_t = K_e$ numerically. Applying voltage $V$ across armature resistance $R$ drives current:
 
-Motor, with back-EMF $E = K_e\omega$:
+$$I = \frac{V - K_e \omega}{R}$$
 
-$$I = \frac{V - K_e\omega}{R}$$
+At standstill ($\omega = 0$), back-EMF is zero and the motor draws its huge **stall/starting current** $I_{\text{stall}} = V/R$. As the shaft accelerates, back-EMF grows and throttles current down automatically until electromagnetic torque matches friction plus external shaft load. On real hardware, always place a **flyback diode** across a unidirectional DC motor (or an H-bridge with clamp diodes for bidirectional drive) to absorb high-voltage inductive kickback from the winding inductance when switching off.
 
-Memristor, with state $x$ from $0$ to $1$:
+### Memristor (`memristor`)
 
-$$R = R_{off}(1 - x) + R_{on}x$$
+Proposed by Leon Chua in 1971 as the fourth fundamental two-terminal passive element alongside $R$, $C$, and $L$, a **memristor** ("memory resistor") alters its resistance based on the cumulative electric charge $q(t) = \int I\,dt$ that has flowed through it—and **retains** that resistance when power is turned off. Physical titanium-dioxide ($\text{TiO}_2$) thin-film devices shift oxygen vacancies between conductive and insulating regions under an electric field, tracing a distinctive pinched hysteresis loop on an AC $I$–$V$ plot.
 
-## Behaviour
+### Quartz crystal resonator (`crystal`)
 
-- **Motor:** draws the most current at start. As it speeds up the current falls.
-- **Memristor:** starts halfway. Current from pin 1 to pin 2 lowers its resistance. It changes slowly.
+A thin slice of piezoelectric quartz cut at a precise crystal angle vibrates mechanically at an extraordinarily stable natural frequency (typically $32.768\,\text{kHz}$ for watches or $4$–$40\,\text{MHz}$ for microcontrollers). Electrically, a real crystal behaves like a high-$Q$ ($Q = 10^4$ to $10^6$) series RLC branch shunted by holder capacitance $C_0$, giving part-per-million frequency accuracy far tighter than any RC oscillator.
 
-## Real parts and our model
+> **Critical simulator caveat:** `CrystalDevice` in `AnalogExtraDevices.kt` does **not** simulate a resonant RLC quartz crystal. It stamps a simplified time-varying conductance (`qFactor / 40.0` modulated by $\sin 2\pi f t$), acting roughly like a small fluctuating resistor of tens of ohms. **Do not use it to build or test Pierce/Colpitts crystal oscillators inside this simulator.**
 
-- The motor has fixed inertia and friction and no inductance.
-- The crystal model is **not** a resonator here. It behaves like a small resistor of about $40$ to $67\,\Omega$, so do not use it to study oscillators.
+### Wire junction (`junction`)
 
-## Measure it here
+A single-pin electrical tie node marking explicitly that crossing wires share one copper net. In schematic drawing, two lines crossing perpendicular **without** a junction dot stay completely insulated from one another; dropping a `junction` binds them together (`NoOpDevice` in the solver, purely topological).
 
-1. Connect $12\,\text{V}$ through an ammeter to the motor.
-2. It starts at $2.4\,\text{A}$ and settles near $1.92\,\text{A}$ at about $458$ RPM. This takes several seconds of simulated time, so use a larger time step.
+## Solver physics verified from `PassiveDevices.kt` and `AnalogExtraDevices.kt`
 
-## Worked examples
+- **`DcMotorDevice`:** defaults **$R = 5.0\,\Omega$**, **$K_e = K_t = 0.05\,\text{V/(rad/s)}$**, rotor inertia **$J = 0.005\,\text{kg}\cdot\text{m}^2$**, viscous friction **$b = 0.002\,\text{N}\cdot\text{m}\cdot\text{s/rad}$**, speed clamped to $\pm 5000\,\text{rad/s}$. Omits armature winding inductance (no inductive kickback spike) and commutator brush arc noise.
+- **`MemristorDevice`:** internal state $x \in [0, 1]$ initializes at **`0.5`** and updates every step by $\Delta x = I\,\Delta t \times 25.0$. Instantaneous resistance interpolates linearly between $R_{\text{off}}$ and $R_{\text{on}}$:
 
-### 1. Basic
+$$R(x) = R_{\text{off}}(1 - x) + R_{\text{on}} x$$
 
-Start current: $12/5 = 2.4\,\text{A}$.
+Current entering pin `1` toward pin `2` increases $x$, lowering resistance toward $R_{\text{on}}$; reversing current raises it back toward $R_{\text{off}}$.
+- **`CrystalDevice`:** simplified sinusoidal conductance modulator only (no piezoelectric resonance or phase shift).
 
-### 2. Exam style
+## Watching back-EMF reduce motor current live
 
-At $\omega = 48\,\text{rad/s}$ and $K_e = 0.05$: $I = (12 - 2.4)/5 = 1.92\,\text{A}$.
+1. Connect a $12.0\,\text{V}$ DC source in series with an `ammeter` across a default `dc_motor`.
+2. At $t = 0$, the shaft is stopped ($\omega = 0$), so current spikes immediately to **$2.40\,\text{A}$**.
+3. Let the simulation run several seconds (use a larger time step since the mechanical time constant is $\tau_m = JR/(bR + K_e^2) = 2.0\,\text{s}$). As the rotor accelerates toward $48\,\text{rad/s}$ ($\approx 458\,\text{RPM}$), back-EMF climbs to $2.40\,\text{V}$ and steady current settles smoothly at **$1.92\,\text{A}$**.
 
-### 3. Design
+## Worked calculations
 
-A memristor with $R_{on} = 100\,\Omega$ and $R_{off} = 10\,\text{k}\Omega$ starts at $5.05\,\text{k}\Omega$.
+### Complete DC motor steady-state check
 
-## Mistakes to watch for
+At steady speed ($\dot{\omega} = 0$), motor torque balances viscous friction: $K_e I = b\omega$. Substituting $I = (V - K_e \omega)/R$:
 
-- **A supply rated only for running current** cannot start a motor.
-- **Crossing wires without a junction** does not connect them.
+$$\omega_{\text{ss}} = \frac{K_e V}{b R + K_e^2} = \frac{0.05 \times 12.0}{(0.002)(5.0) + (0.05)^2} = \frac{0.60}{0.0125} = 48.0\,\text{rad/s}$$
 
-## Check yourself
+Converting to revolutions per minute:
 
-1. Why does motor current fall? **Answer:** Back-EMF grows.
-2. What does a memristor remember? **Answer:** Charge passed.
-3. What does a junction do? **Answer:** Connects wires.
+$$\text{RPM} = 48.0 \times \frac{60}{2\pi} = 458.4\,\text{RPM}$$
+
+Back-EMF reaches $E = 0.05 \times 48.0 = 2.40\,\text{V}$, so current settles at $I_{\text{ss}} = (12.0 - 2.40)/5.0 = 1.92\,\text{A}$. Checking power conservation: electrical input $12.0 \times 1.92 = 23.04\,\text{W}$ splits cleanly between copper heating ($I^2 R = 1.92^2 \times 5 = 18.43\,\text{W}$) and shaft friction power ($E I = b\omega^2 = 4.61\,\text{W}$).
+
+### Initial memristor resistance
+
+With $R_{\text{on}} = 100\,\Omega$, $R_{\text{off}} = 10\,\text{k}\Omega$, and initial state $x = 0.5$:
+
+$$R(0.5) = 10000(0.5) + 100(0.5) = 5.05\,\text{k}\Omega$$
+
+### Supply sizing lesson
+
+Powering a real DC motor from a current-limited supply set just above its $1.92\,\text{A}$ running current can prevent the shaft from ever breaking free of stall ($2.40\,\text{A}$ needed at start)—always budget for **stall/inrush current** or implement soft-start PWM ramping.

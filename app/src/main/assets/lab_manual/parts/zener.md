@@ -1,88 +1,47 @@
 # Zener Diodes
 
-> A diode made to work safely in reverse breakdown, where its voltage stays nearly constant. Used as a simple voltage reference and clamp.
+> Engineered to operate continuously in reverse breakdown, a Zener diode holds an almost steady voltage across its terminals whenever enough reverse current keeps it past the knee.
 
-## What it is and how it is built
+## Two quantum mechanisms behind controlled breakdown
 
-A Zener is a silicon PN junction with heavy, carefully controlled doping. The doping sets the breakdown voltage $V_Z$. The pins are anode (A) and cathode (K). For regulation the **cathode goes to the positive side**.
+Ordinary rectifiers are destroyed if pushed past reverse breakdown without current limiting. A Zener diode is deliberately doped heavily on both sides of its silicon junction so that breakdown happens cleanly, repeatably, and at a precisely chosen voltage $V_Z$ (typically $2.4\,\text{V}$ up to $200\,\text{V}$). Two distinct physical mechanisms govern that reverse cliff:
 
-## The physics
+Below roughly **$5.1\,\text{V}$**, heavy doping compresses the depletion region down to just tens of nanometres. A modest reverse voltage creates an enormous electric field ($> 10^6\,\text{V/cm}$) that tears valence electrons directly across the forbidden bandgap into the conduction band by quantum **tunnelling** — the true **Zener effect**. Because heat slightly narrows the bandgap, Zener breakdown exhibits a *negative* temperature coefficient (voltage falls a couple of millivolts per degree Celsius).
 
-Heavy doping makes the depletion region thin, so a modest reverse voltage creates a very strong field.
+Above roughly **$6\,\text{V}$**, the depletion region is wider and electrons accelerate across it fast enough to collide with silicon atoms and knock free fresh electron–hole pairs, triggering a self-sustaining **avalanche breakdown**. Lattice vibrations shorten the mean free path as temperature rises, forcing a higher voltage to keep the avalanche going — so avalanche diodes have a *positive* temperature coefficient. Near **$5.1$–$5.6\,\text{V}$**, both effects share the work and nearly cancel each other's drift, explaining why `5.1 V` and `5.6 V` Zeners serve as classic temperature-stable references.
 
-- **Zener effect:** the field pulls electrons straight through the gap by tunnelling. It dominates below about $5\,\text{V}$.
-- **Avalanche effect:** fast carriers knock more carriers free. It dominates above about $6\,\text{V}$.
+## Packages, markings, and polarity orientation
 
-Breakdown is not damage, as long as the current and heat are limited.
+Small $0.5\,\text{W}$ signal Zeners (such as the `1N5231B` $5.1\,\text{V}$ or `BZX55C` family) look nearly identical to `1N4148` glass `DO-35` diodes; only the microscopic part code printed along the orange glass shell separates them. Power Zeners ($1\,\text{W}$–$5\,\text{W}$, e.g. `1N4733A`) use larger black epoxy `DO-41` or `DO-201` bodies, while SMD versions fill `SOD-123`, `SOD-323`, and `SMA` footprints. Like every diode, the **band marks the cathode** (`K`). When regulating voltage, **wire the cathode toward the positive rail** and the anode toward ground (reverse biased!). Forward-biased, a Zener simply behaves like an ordinary $\sim 0.6$–$0.7\,\text{V}$ silicon diode.
 
-## The equation
+## Shunt-regulator design and dynamic impedance
 
-In regulation, with supply $V_s$ and series resistor $R_s$:
+A Zener never regulates by itself; it always needs a series resistor $R_s$ to absorb the excess supply voltage $V_s - V_Z$:
 
 $$I_s = \frac{V_s - V_Z}{R_s} \qquad I_Z = I_s - I_L \qquad P_Z = V_Z I_Z$$
 
-where $I_L$ is the load current, currents are in amperes and $P_Z$ is in watts. Regulation holds only while $I_Z > 0$.
+Two worst-case corners define a safe design. At **minimum supply voltage and maximum load current**, the Zener must still retain enough knee current ($I_{Z,\min}$, typically $2$–$5\,\text{mA}$ for small diodes) so regulation never drops out:
 
-## Behaviour
+$$R_s \le \frac{V_{s,\min} - V_Z}{I_{L,\max} + I_{Z,\min}}$$
 
-**DC, forward:** like an ordinary diode, about $0.6\,\text{V}$ at $10\,\text{mA}$ in our model.
+At **maximum supply voltage and zero load current** (load unplugged!), every drop of $I_s$ pours straight through the Zener:
 
-**DC, reverse:** blocks until breakdown, then the voltage barely changes as current changes.
+$$P_{Z,\max} = V_Z \cdot \frac{V_{s,\max} - V_Z}{R_s}$$
 
-**Switch-on transient:** none in our model.
+Real datasheets also list **dynamic impedance** $Z_{ZT} = \Delta V_Z / \Delta I_Z$ measured at a specified test current $I_{ZT}$. Low-voltage true-Zener parts ($3.3\,\text{V}$) actually exhibit relatively soft knees ($Z_{ZT} \sim 80$–$100\,\Omega$), whereas $6.2$–$12\,\text{V}$ avalanche parts lock far more tightly ($Z_{ZT} \sim 5$–$30\,\Omega$). Note that shunt regulators waste steady current continuously even when idle, so modern power rails prefer linear/buck regulators or precision references like the `TL431`, leaving Zeners to low-current references, MOSFET gate clamps, and over-voltage clipping.
 
-**AC:** a large sine is clipped at the breakdown voltage one way and at the forward drop the other way.
+## AC clipping and protection uses
 
-## Real parts and our model
+Wire two Zeners back-to-back (anode-to-anode or cathode-to-cathode) across a signal line to build a symmetric bipolar clipper that caps both positive and negative peaks near $\pm(V_Z + 0.7\,\text{V})$. Place one Zener across a sensitive op-amp or ADC pin to protect against accidental over-voltage spikes (sizing the series input resistor to keep fault current safely below $P_{Z,\max}/V_Z$). On high-energy lightning or ESD transients, dedicated TVS diodes share the exact same avalanche physics with much larger dies designed to swallow kilowatt microsecond pulses.
 
-A real Zener is rated at a stated test current, and near that current it sits close to its printed voltage. It has a power rating and drifts with temperature.
+## Failure modes and bench testing
 
-In this simulator the reverse voltage equals the Zener V setting at $5\,\text{mA}$ and changes only slightly at other currents.
+Over-powering a Zener without sufficient $R_s$ or heatsink copper cooks the junction straight into a **short circuit** — which conveniently acts like a crowbar protecting a downstream load until the series resistor smokes open. Less commonly, massive surge energy fuses the lead open. To identify or test an unmarked Zener, power it safely through a $1\,\text{k}\Omega$ resistor from a current-limited bench supply (say $15\,\text{V}$ or higher): forward voltage reads $\sim 0.65\,\text{V}$, and reverse voltage settles directly at $V_Z$ (or check diode mode unpowered to rule out a $0.00\,\text{V}$ short or dual `OL` open).
 
-## Measure it here
+## Exact simulator model and limits
 
-1. Place a $12\,\text{V}$ source and a $470\,\Omega$ resistor.
-2. Connect the Zener **cathode** to the resistor and its anode to ground. Add a ground to the source.
-3. Set Zener V to $5.1\,\text{V}$ and put CH1 on the cathode at $2\,\text{V/div}$.
-4. CH1 reads about $5.1\,\text{V}$, about $2.5$ divisions.
-5. Add $1\,\text{k}\Omega$ across the Zener. The voltage barely changes.
-6. Lower the source to $8\,\text{V}$. It still regulates, with less Zener current.
+In `NonlinearDevices.kt`, `zener` uses `DiodeDevice(isSat = 1e-12, emissionN = 1.0, zenerV = vz)`. Forward voltage is $\approx 0.60\,\text{V}$ at $10\,\text{mA}$. Reverse breakdown is pinned analytically so current equals **$5.0\,\text{mA}$ at exactly `vz`**, rising steeply with a synthetic diode slope factor $1.4 V_T \approx 36.2\,\text{mV}$ per decade factor — meaning the simulated knee is *sharper* than a real $3.3\,\text{V}$ Zener's soft knee. Temperature coefficient and junction capacitance are absent. However, `Simulator.kt` actively monitors Zener power (`|I| * |V|`) and blows the diode permanently open (`BLOWN`) if dissipation exceeds **$0.5\,\text{W}$** for $3\,\text{ms}$.
 
-## Worked examples
+## Board experiment
 
-These use ideal printed values, as in an exam.
-
-### 1. Basic
-
-$V_s = 12\,\text{V}$, $R_s = 470\,\Omega$, $V_Z = 5.1\,\text{V}$, no load.
-
-$$I_Z = \frac{6.9}{470} = 14.7\,\text{mA} \qquad P_Z = 75\,\text{mW}$$
-
-### 2. Exam style
-
-Add a $1\,\text{k}\Omega$ load.
-
-$$I_L = 5.1\,\text{mA} \qquad I_Z = 14.7 - 5.1 = 9.6\,\text{mA}$$
-
-### 3. Design
-
-$V_s = 9\,\text{V}$, $V_Z = 5.1\,\text{V}$, load up to $10\,\text{mA}$, keep $5\,\text{mA}$ in the Zener.
-
-$$R_s = \frac{9 - 5.1}{0.015} = 260\,\Omega$$
-
-The nearby value $240\,\Omega$ gives a little extra current.
-
-## Mistakes to watch for
-
-- **Zener connected forward.** You read about $0.6\,\text{V}$.
-- **No series resistor.** A very large current flows.
-- **Too heavy a load.** The voltage drops below breakdown and regulation is lost.
-- **Supply below $V_Z$.** The Zener does nothing.
-
-## Check yourself
-
-1. Which pin is positive for regulation? **Answer:** The cathode.
-2. What happens to $I_Z$ when the load draws more? **Answer:** It decreases.
-3. When is Zener power largest? **Answer:** With no load and the highest supply.
-4. Which effect dominates at $12\,\text{V}$? **Answer:** Avalanche.
-5. What does a $5.1\,\text{V}$ setting read here at $5\,\text{mA}$? **Answer:** $5.1\,\text{V}$.
+Connect a $12\,\text{V}$ DC source in series with $470\,\Omega$, then attach a $5.1\,\text{V}$ Zener with **cathode up** toward the resistor and anode grounded. CH1 on the cathode sits at $\approx 5.1\,\text{V}$ while $I_Z = (12 - 5.1)/470 \approx 14.7\,\text{mA}$ ($P_Z \approx 75\,\text{mW}$). Parallel a $1\,\text{k}\Omega$ load resistor across the Zener: load current pulls $5.1\,\text{mA}$, Zener current falls to $9.6\,\text{mA}$, and cathode voltage stays locked near $5.1\,\text{V}$.

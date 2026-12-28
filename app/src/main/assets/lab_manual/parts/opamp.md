@@ -1,91 +1,95 @@
-# Operational Amplifiers
+# Operational Amplifiers and Comparators
 
-> A very high gain amplifier of the difference between two inputs. Pins are non-inverting input (+), inverting input (-) and output. The railed version adds supply pins V+ and V-.
+> High-gain differential amplifiers designed to operate under external feedback, plus open-loop comparators. Covers the ideal 3-pin op-amp (`+`, `-`, `OUT`), the 5-pin supply-railed op-amp (`V+`, `V-`), and the comparator.
 
-## What it is and how it is built
+## Energy from the rails, behavior from the feedback loop
 
-An op-amp is an integrated circuit with many transistors. It has a differential input stage, a high gain stage and an output stage that can drive a load.
+An operational amplifier is an integrated block built around three internal stages: a matched **differential input pair** that senses the voltage difference $v_+ - v_-$, a **high-gain voltage amplification stage** (commonly with an internal Miller compensation capacitor so feedback stays stable), and a **low-impedance push-pull output stage**. The input pins consume negligible energy; every milliampere leaving `OUT` is drawn from the power supply rails (`V+` and `V-`).
 
-## The physics
+Because its open-loop gain $A_{OL}$ is enormous—typically $10^5$ to $10^7$ at DC—an op-amp without feedback acts like a hair-trigger switch: even a $1\,\text{mV}$ mismatch drives the output hard against one supply rail. That **is** how a **comparator** works: it compares two voltages open-loop and outputs a digital-like HIGH or LOW. Put a resistive path from `OUT` back to the **inverting (`-`)** input, however, and ==negative feedback tames the raw gain completely==, letting passive resistors dictate gain, filtering, summing, integration, and buffering with remarkable precision.
 
-The input pair compares the two input voltages by steering a fixed current between two transistors. The later stages enlarge that small imbalance. The energy for the output comes from the **supply pins**, not from the input signal.
+## Two golden rules—and why they hold
 
-## The equation
+In the linear region, the output obeys
 
 $$v_o = A_{OL}(v_+ - v_-)$$
 
-where the [[open loop gain]] $A_{OL}$ is $10^5$ in our model. Because $A_{OL}$ is so large, with [[negative feedback]] the two inputs settle almost equal:
+Solving for the differential input gives $v_+ - v_- = v_o / A_{OL}$. When $v_o$ is a few volts and $A_{OL} = 10^5$, the inputs differ by only tens of microvolts. Under negative feedback (and only then), two simplifying rules hold:
 
-$$v_+ \approx v_- \qquad i_+ = i_- = 0$$
+$$v_+ \approx v_- \qquad i_+ = i_- \approx 0$$
 
-For an inverting amplifier, the currents at the $-$ node give
+Notice that the current rule applies strictly to the **inputs**—the output pin happily sources or sinks load and feedback current.
 
-$$\frac{v_{in}}{R_{in}} = -\frac{v_o}{R_f} \qquad \frac{v_o}{v_{in}} = -\frac{R_f}{R_{in}}$$
+### Core resistor topologies
 
-For a non-inverting amplifier, the $-$ input sees a divider of $v_o$:
+- **Voltage follower (buffer):** connect `OUT` directly to `-`, apply $v_{in}$ to `+`. Then $v_o = v_{in}$ with very high input impedance and very low output impedance, isolating delicate sensors from heavy loads.
+- **Inverting amplifier:** ground `+`, feed $v_{in}$ through $R_{in}$ to `-`, and connect $R_f$ from `OUT` to `-`. Because `-` sits at a **virtual ground** ($0\,\text{V}$), KCL at `-` gives $v_{in}/R_{in} = -v_o/R_f$, so
 
-$$v_{in} = v_o\frac{R_g}{R_g + R_f} \qquad \frac{v_o}{v_{in}} = 1 + \frac{R_f}{R_g}$$
+$$\frac{v_o}{v_{in}} = -\frac{R_f}{R_{in}}$$
 
-All voltages are in volts and resistors in ohms.
+The input impedance equals $R_{in}$ directly, and adding extra input resistors creates an **inverting summer** whose output is $-R_f\sum (v_k/R_k)$.
 
-## Behaviour
+- **Non-inverting amplifier:** apply $v_{in}$ to `+`, and feed a voltage divider ($R_f$ from `OUT` to `-`, $R_g$ from `-` to ground) back to `-`. Setting $v_- = v_+$ gives $v_{in} = v_o R_g/(R_g + R_f)$, so
 
-**DC:** with feedback the gain is set by resistors. Without feedback the output goes to one extreme, which makes a comparator.
+$$\frac{v_o}{v_{in}} = 1 + \frac{R_f}{R_g}$$
 
-**Switch-on transient:** our model responds instantly.
+- **Schmitt trigger (comparator with hysteresis):** feeding a fraction of `OUT` back to the **non-inverting (`+`)** input introduces positive feedback. With resistors $R_1$ (from `OUT` to `+`) and $R_2$ (`+` to ground), the threshold jumps between $\pm V_{\text{rail}} \frac{R_2}{R_1 + R_2}$, preventing noisy slow-moving signals from chattering at a single crossing.
 
-**AC:** our gain is the same at every frequency.
+## What real op-amp datasheets specify
 
-**Ideal and railed:** the ideal part has **no voltage limit** at all. The railed part cannot go beyond the voltages on V+ and V-.
+Real monolithic op-amps (such as the classic bipolar LM741, dual LM358, JFET-input TL072, or rail-to-rail CMOS MCP6002) depart from the textbook ideal in five practical ways that determine which part fits a job:
 
-## Real parts and our model
+1. **Gain–bandwidth product (GBW):** internal compensation rolls off open-loop gain at $-20\,\text{dB/decade}$ above a few hertz. A $1\,\text{MHz}$ GBW op-amp configured for gain $10$ has a $-3\,\text{dB}$ closed-loop bandwidth near $100\,\text{kHz}$.
+2. **Slew rate (SR):** internal current limiting caps how fast $v_o$ can change in $\text{V}/\mu\text{s}$. For a sine wave of peak amplitude $V_p$, distortion begins above the full-power bandwidth $f_{\max} = \text{SR}/(2\pi V_p)$. An LM741 ($0.5\,\text{V}/\mu\text{s}$) delivering $10\,\text{V}$ peak clips into triangles above $7.96\,\text{kHz}$.
+3. **Output swing headroom:** non-rail-to-rail parts stop $1$–$2\,\text{V}$ short of `V+` and `V-`; even "rail-to-rail output" CMOS chips stay tens of millivolts inside the rails under load.
+4. **Input offset voltage ($V_{OS}$) and bias current ($I_B$):** tiny transistor mismatches shift $v_+ - v_-$ by microvolts to millivolts, and bipolar inputs pull nanoamperes to microamperes through source resistors.
+5. **Input common-mode range:** driving an input too close to a supply rail can cause some older chips (like the TL072) to suffer *phase reversal*, snapping the output to the opposite rail.
 
-- Real gain falls as frequency rises, set by the [[gain bandwidth product]].
-- Real outputs change no faster than the [[slew rate]].
-- Real parts have offset voltage, small input currents and limited output current.
-- Many real outputs stop a volt or more short of the supplies. Our railed part reaches them.
-- Ours has no offset, no bandwidth limit and no slew limit.
+Always decouple `V+` and `V-` close to the package with $100\,\text{nF}$ ceramic capacitors to ground to prevent high-frequency oscillation. Never leave an unused op-amp channel inside a dual/quad package floating; wire it as a follower tied to a quiet mid-supply voltage.
 
-## Measure it here
+## Pins, variants, and exact solver behavior
 
-1. Ground the $+$ input.
-2. Connect $1\,\text{k}\Omega$ from a sine source to the $-$ input and $10\,\text{k}\Omega$ from output to $-$.
-3. Set the source to $0.2\,\text{V}$ at $1\,\text{kHz}$.
-4. CH1 on the output, CH2 on the input, $1\,\text{V/div}$ and $200\,\mu\text{s/div}$.
-5. CH1 peaks at $2\,\text{V}$ and is upside down compared with CH2.
+This lab includes three entries sharing the `opamp` manual: the 3-pin ideal `opamp` (`0 = +`, `1 = -`, `2 = OUT`), the 5-pin `opamp_railed` (adding `3 = V+` and `4 = V-`), and `comparator`. `OpAmpDevice` uses a fixed DC open-loop gain of **$A_{OL} = 10^5$**, infinite input impedance (zero bias current, zero offset), and zero output impedance. The ideal 3-pin part imposes **no voltage limit whatsoever**—an open-loop $1\,\text{V}$ difference predicts $100\,000\,\text{V}$—whereas `opamp_railed` clamps strictly to the voltages connected at `V+` and `V-` with zero headroom drop. Because there is no GBW roll-off and no slew-rate limit, gain remains flat at every frequency and fast steps settle instantaneously.
 
-## Worked examples
+## Real-world failures and verification
 
-### 1. Basic
+Overdriving an input beyond the supply rails without series current-limiting resistors destroys internal ESD clamp diodes or latches up CMOS substrates. Shorting `OUT` directly to a rail or heavy capacitive load can overheat the output stage or trigger continuous oscillation. On a bench, a quick health check wires the op-amp as a unity-gain follower with a mid-supply DC input and checks that `OUT` tracks `+` within a few millivolts without buzzing on an oscilloscope.
 
-$R_{in} = 1\,\text{k}\Omega$, $R_f = 10\,\text{k}\Omega$, $v_{in} = 0.5\,\text{V}$.
+## Hands-on verification in the simulator
 
-$$v_o = -5\,\text{V}$$
+1. Place an `opamp` (or `opamp_railed` powered from $\pm 12\,\text{V}$) and ground the `+` input.
+2. Wire $R_{in} = 1\,\text{k}\Omega$ from a $0.2\,\text{V}$ peak, $1\,\text{kHz}$ sine source to `-`, and $R_f = 10\,\text{k}\Omega$ from `OUT` to `-`.
+3. Display `OUT` on CH1 and the source on CH2 at $1\,\text{V/div}$, $200\,\mu\text{s/div}$.
+4. CH1 swings to $2.0\,\text{V}$ peak ($10\times$ gain) exactly $180^\circ$ out of phase with CH2, while the `-` node stays pinned near $0\,\text{V}$ (virtual ground).
 
-### 2. Exam style
+## Worked calculations
 
-Non-inverting with $R_g = 1\,\text{k}\Omega$, $R_f = 10\,\text{k}\Omega$, $v_{in} = 0.3\,\text{V}$.
+### Finite open-loop gain error
 
-$$v_o = 11 \times 0.3 = 3.3\,\text{V}$$
+For the inverting stage above ($R_{in} = 1\,\text{k}\Omega$, $R_f = 10\,\text{k}\Omega$), ideal gain is $-10$ and the feedback factor is $\beta_f = R_{in}/(R_{in}+R_f) = 1/11$. Using the solver's exact $A_{OL} = 10^5$:
 
-### 3. Design
+$$A_{CL} = \frac{-R_f/R_{in}}{1 + \frac{1}{A_{OL}\beta_f}} = \frac{-10}{1 + 11/10^5} = -9.9989$$
 
-Make a gain of $-4.7$ with $10\,\text{k}\Omega$ input resistance.
+A finite gain of $10^5$ produces barely $0.011\%$ error—confirming why the golden rules are so accurate.
 
-$$R_{in} = 10\,\text{k}\Omega \qquad R_f = 47\,\text{k}\Omega$$
+### Non-inverting gain and railed clipping
 
-## Mistakes to watch for
+With $R_g = 1\,\text{k}\Omega$, $R_f = 10\,\text{k}\Omega$, and $v_{in} = 0.3\,\text{V}$:
 
-- **Feedback to the + input by accident.** The circuit latches or behaves wildly.
-- **No feedback.** The output is not a scaled copy of the input.
-- **Believing the ideal part's huge output.** A real one clips at its supplies.
-- **Unpowered railed part.** Connect V+ and V-.
-- **Current rules at the output.** The output does supply current. Only the inputs draw none.
+$$v_o = \left(1 + \frac{10\,\text{k}}{1\,\text{k}}\right) \times 0.3 = 3.3\,\text{V}$$
 
-## Check yourself
+Swap to `opamp_railed` powered from $\pm 12\,\text{V}$ and apply $v_{in} = 2.0\,\text{V}$. Ideal math asks for $+22\,\text{V}$, so the railed simulator clamps `OUT` sharply at $+12\,\text{V}$ (a real non-rail-to-rail op-amp would stop near $+10$ to $+10.5\,\text{V}$).
 
-1. What is the gain of a voltage follower? **Answer:** $1$.
-2. What current enters an ideal input? **Answer:** Zero.
-3. What is the voltage at the inverting node in the first circuit? **Answer:** About $0\,\text{V}$, a virtual ground.
-4. Gain $-10$ with $\pm 12\,\text{V}$ rails and $2\,\text{V}$ in: what does the railed part give? **Answer:** It clips at $-12\,\text{V}$.
-5. What supplies the output power? **Answer:** The supply pins.
+### Weighted inverting summer
+
+To build $v_o = -(v_1 + 2v_2)$ with a $20\,\text{k}\Omega$ feedback resistor:
+
+$$R_1 = \frac{R_f}{1} = 20\,\text{k}\Omega \qquad R_2 = \frac{R_f}{2} = 10\,\text{k}\Omega$$
+
+### Comparator hysteresis band
+
+A Schmitt trigger swinging between $+5\,\text{V}$ and $-5\,\text{V}$ with $R_1 = 10\,\text{k}\Omega$ (`OUT` to `+`) and $R_2 = 10\,\text{k}\Omega$ (`+` to ground) flips at:
+
+$$V_{TH} = \pm 5\,\text{V} \times \frac{10}{10 + 10} = \pm 2.5\,\text{V}$$
+
+giving a $5\,\text{V}$ noise-immune dead band.

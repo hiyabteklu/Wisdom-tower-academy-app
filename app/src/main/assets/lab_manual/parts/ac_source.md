@@ -1,105 +1,51 @@
-# Signal Sources
+# Periodic Signal and AC Sources
 
-> Sources whose voltage changes with time: sine, square, triangle, sawtooth and pulse. They are used to test how a circuit responds to signals.
+> Time-varying sources reverse or pulse their output periodically, exposing how resistive, capacitive, and inductive networks reshape amplitude, phase, and harmonic content across frequency.
 
-## What it is and how it is built
+## From rotating coils to synthesized waveforms
 
-Each source has two pins, $+$ and $-$. On a real bench this is a [[function generator]]. Modern ones compute the waveform as numbers, turn the numbers into a voltage with a digital-to-analog converter, then filter and amplify it.
+Alternating current originally came from copper windings spinning inside a magnetic field, naturally tracing a smooth sine curve governed by Faraday's law. On modern engineering benches, a [[function generator]] stores a cycle numerically in memory, clocks it out through a fast digital-to-analog converter, filters away staircase steps, and buffers the output through a wide-bandwidth amplifier — typically with a calibrated $50\,\Omega$ output impedance so reflections stay controlled down coaxial cables.
 
-The main settings are:
+In `PartCatalog`, five core periodic sources share this manual chapter: **AC Sine** (`ac_source`), **Square Wave** (`square_source`), **Triangle Wave** (`triangle_source`), **Sawtooth Wave** (`sawtooth_source`), and **Pulse Source** (`pulse_source`). Every one is two-terminal (`+` and `-`) and lets you dial parameters independently without rewiring.
 
-- **Amplitude** $A$: the peak voltage above the centre.
-- **Frequency** $f$: cycles per second, in hertz.
-- **Offset** $V_o$: the centre voltage.
-- **Duty** $D$: the fraction of each period spent high (square and pulse).
-- **Phase** $\phi$: the starting angle (sine).
+## Exact waveform equations in the simulator
 
-## The physics
+Every periodic source repeats after period $T = 1/f$ seconds (angular frequency $\omega = 2\pi f\,\text{rad/s}$). Let $u = (t f) \bmod 1 \in [0, 1)$ be the normalised phase within each cycle.
 
-A changing source voltage changes the electric field in the wires and parts, so the charges speed up, slow down or reverse. When current reverses, the source is using alternating current (AC). Capacitors and inductors respond to how fast the change happens, so their behaviour depends on frequency.
+The **AC Sine** evaluates:
 
-## The equations
+$$v(t) = V_{\text{off}} + A\sin(2\pi f t + \phi)$$
 
-The period in seconds is
+where $A$ is **peak amplitude** (never peak-to-peak, and never RMS!), $V_{\text{off}}$ is DC offset, and $\phi$ is entered in degrees (`SourceDevices.kt` multiplies by $\pi/180$).
 
-$$T = \frac{1}{f}$$
+The **Square Wave** alternates symmetrically about $V_{\text{off}}$: it holds $V_{\text{off}} + A$ for $u < D$ (duty cycle `duty`, clamped to $0.01$–$0.99$) and $V_{\text{off}} - A$ for the rest of the cycle. The **Pulse Source** replaces offset and amplitude with explicit voltage rails `vLow` and `vHigh`, matching real digital clocks and PWM gate drives:
 
-The sine is
+$$V_{\text{avg}} = D\,V_{\text{high}} + (1 - D)\,V_{\text{low}}$$
 
-$$v(t) = V_o + A\sin(2\pi f t + \phi)$$
+The **Triangle Wave** rises linearly from $V_{\text{off}} - A$ to $V_{\text{off}} + A$ during the first half-cycle ($u < 0.5$) and descends linearly back during the second half. The **Sawtooth Wave** climbs linearly across the entire period from $V_{\text{off}} - A$ to $V_{\text{off}} + A$ before resetting abruptly — the classic sweep shape used inside analog CRT oscilloscopes and subtractive audio synthesizers.
 
-with $v$, $V_o$ and $A$ in volts and $t$ in seconds.
+## RMS heating power and harmonic spectra
 
-The square wave is $V_o + A$ for the first $DT$ of each period and $V_o - A$ for the rest. The pulse source instead switches between two levels you set, $V_{high}$ and $V_{low}$.
+To compare AC waveforms against DC heating power inside a resistor $R$, engineers use the [[root-mean-square]] (RMS) value, defined as the square root of the time-averaged square of voltage over one period:
 
-The triangle starts at $V_o - A$, rises to $V_o + A$ in half a period and falls back. The sawtooth starts at $V_o - A$, rises for the whole period, then jumps back.
+$$\begin{array}{l|ll} \text{Waveform (zero offset)} & V_{\text{rms}} & \text{Harmonic content} \\ \hline \text{Sine} & A / \sqrt{2} \approx 0.707\,A & \text{Pure fundamental } f \text{ only} \\ \text{Square (}D = 0.5\text{)} & A & \text{Odd harmonics } (f, 3f, 5f, \dots) \propto 1/n \\ \text{Triangle} & A / \sqrt{3} \approx 0.577\,A & \text{Odd harmonics } \propto 1/n^2 \\ \text{Sawtooth} & A / \sqrt{3} \approx 0.577\,A & \text{All harmonics } (f, 2f, 3f, \dots) \propto 1/n \end{array}$$
 
-The [[RMS]] value is the DC voltage that would give a resistor the same average power. With no offset:
+If a non-zero DC offset $V_{\text{off}}$ rides on any symmetric zero-mean wave, the total RMS becomes $\sqrt{V_{\text{off}}^2 + V_{\text{ac,rms}}^2}$.
 
-$$\begin{array}{c|c} \text{wave} & V_{rms} \\ \hline \text{sine} & A/\sqrt{2} \\ \text{square, } D = 0.5 & A \\ \text{triangle or sawtooth} & A/\sqrt{3} \end{array}$$
+Why does harmonic content matter on the bench? A sine wave passes through any linear RC or LC filter keeping its exact sinusoidal shape — only its size and phase change. A square wave, built from infinitely many odd harmonics, hits a low-pass RC filter and exits with rounded shoulders because the high-frequency harmonics get attenuated far more strongly than the fundamental. Conversely, pass that square wave through a high-pass filter and the steady flat tops droop into sharp positive and negative spikes at each edge.
 
-The pulse average is
+## Real hardware limits, cabling, and safety
 
-$$V_{avg} = D\,V_{high} + (1 - D)\,V_{low}$$
+Real bench generators typically exhibit $50\,\Omega$ series output resistance. That explains a classic beginner surprise: setting a generator to "5 Vpp" for a $50\,\Omega$ load actually prints $10\,\text{V}_{\text{pp}}$ when probed by a high-impedance ($1\,\text{M}\Omega$ or $10\,\text{M}\Omega$) oscilloscope because half the voltage drops across the internal $50\,\Omega$ resistor when terminated properly. Real square waves also have finite rise times (nanoseconds) and overshoot on unmatched coaxial cables, whereas simulated edges snap cleanly in a single time step.
 
-## Behaviour
+On AC mains work (far higher voltage and energy than any lab generator), remember that household "$230\,\text{V}$" or "$120\,\text{V}$" specifies RMS — the actual peak voltages swing to $\pm 325\,\text{V}$ and $\pm 170\,\text{V}$ respectively. Never tie a grounded generator BNC shell across floating elevated nodes; keep low-voltage bench signals isolated from mains wiring.
 
-**DC:** the offset is the DC part. A square wave with unequal duty also has its own average.
+## Reading waveforms accurately with the simulator
 
-**Switch-on transient:** the waveform starts at $t = 0$. Circuits with capacitors or inductors may take several time constants to settle.
+Inside `SourceDevices.kt`, all five sources stamp an ideal `VoltageSourceDevice` with $0\,\Omega$ output impedance, instant vertical transitions on square/pulse/sawtooth steps, and unlimited current capability. Note that `Simulator.shortestSourcePeriodSec()` tracks source frequencies so the scope adapts time step automatically, yet very high frequencies paired with long time-per-division windows can slow rendering or alias transitions if the step size exceeds a small fraction of the period. `Simulator.kt` halts immediately if a source's `+` and `-` pins are shorted directly together.
 
-**AC and frequency:** a sine holds one frequency. The other shapes contain many. A square wave is made of a fundamental plus odd harmonics, so a filter changes its shape, not only its size.
+To inspect waveforms cleanly, wire an `ac_source` ($A = 5\,\text{V}$, $f = 1\,\text{kHz}$, offset $0\,\text{V}$) across a $1\,\text{k}\Omega$ resistor with `-` grounded. Place CH1 on `+`, dial $2\,\text{V/div}$ and $200\,\mu\text{s/div}$ ($10$ divisions $= 2\,\text{ms} = 2$ full cycles). Peaks land $2.5$ divisions above and below centre ($10\,\text{V}_{\text{pp}}$), and one cycle spans exactly $5$ divisions. Dial `offset` to $+2\,\text{V}$ and watch the whole wave lift exactly one division upward while RMS climbs from $3.54\,\text{V}$ to $\sqrt{2^2 + 3.536^2} \approx 4.06\,\text{V}$.
 
-## Real parts and our model
+## Worked design example
 
-- Real generators usually have $50\,\Omega$ output resistance. Ours have none.
-- Real square edges take time to rise. Ours change between one time step and the next.
-- Real generators have limits on voltage, current and frequency.
-- At very high frequencies the simulator needs very small time steps and runs more slowly.
-
-## Measure it here
-
-1. Connect an AC source of $5\,\text{V}$ amplitude and $1\,\text{kHz}$ to a $1\,\text{k}\Omega$ resistor, with the $-$ pin grounded.
-2. Put CH1 on the $+$ node.
-3. Set $2\,\text{V/div}$ and $200\,\mu\text{s/div}$. The screen is $2\,\text{ms}$ wide, so two periods show.
-4. The peaks are $2.5$ divisions above and below centre. One period is $5$ divisions.
-5. Set the offset to $2\,\text{V}$. The whole wave moves up one division.
-6. Swap in a square source. It jumps between $+5\,\text{V}$ and $-5\,\text{V}$.
-
-## Worked examples
-
-### 1. Basic
-
-Find the period at $2.5\,\text{kHz}$.
-
-$$T = \frac{1}{2500} = 400\,\mu\text{s}$$
-
-### 2. Exam style
-
-A $10\,\text{V}$ peak sine drives $50\,\Omega$. Find the average power.
-
-$$V_{rms} = 7.07\,\text{V} \qquad P = \frac{7.07^2}{50} = 1.0\,\text{W}$$
-
-### 3. Design
-
-You need a signal that is $0\,\text{V}$ and $5\,\text{V}$, high for $20\,\mu\text{s}$ in every $100\,\mu\text{s}$.
-
-$$f = 10\,\text{kHz} \qquad D = 0.2 \qquad V_{avg} = 1\,\text{V}$$
-
-Use the pulse source with these values.
-
-## Mistakes to watch for
-
-- **Confusing peak with peak-to-peak.** An amplitude of $5\,\text{V}$ spans $10\,\text{V}$.
-- **Forgetting the offset.** The trace sits off centre.
-- **Using $A/\sqrt{2}$ for every shape.** It is right for a sine only.
-- **Time/div far from the period.** You see a solid band or a short piece of one cycle.
-- **Trigger level outside the signal.** In Normal mode the trace never updates.
-
-## Check yourself
-
-1. What is the RMS of a $12\,\text{V}$ peak sine? **Answer:** $8.49\,\text{V}$.
-2. What is $\omega$ at $50\,\text{Hz}$? **Answer:** $314\,\text{rad/s}$.
-3. What is the RMS of a $3\,\text{V}$ square wave with $50\%$ duty and no offset? **Answer:** $3\,\text{V}$.
-4. A pulse goes $0$ to $10\,\text{V}$ with $D = 0.3$. What is its average? **Answer:** $3\,\text{V}$.
-5. Which shape contains only one frequency? **Answer:** The sine.
+You need a $10\,\text{kHz}$ PWM drive jumping between $0\,\text{V}$ and $5\,\text{V}$, staying high for $20\,\mu\text{s}$ per cycle. Period is $T = 1/10000 = 100\,\mu\text{s}$, so duty cycle is $D = 20/100 = 0.20$. Use `pulse_source` with `vLow = 0`, `vHigh = 5`, `f = 10000`, `duty = 0.2`. Average DC value equals $0.2 \times 5 + 0.8 \times 0 = 1.0\,\text{V}$.

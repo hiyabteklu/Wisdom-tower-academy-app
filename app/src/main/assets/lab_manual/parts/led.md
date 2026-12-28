@@ -1,95 +1,47 @@
-# Light Emitting Diodes
+# Light-Emitting Diodes (LEDs)
 
-> A diode that gives out light when current flows forward. The pins are anode (A) and cathode (K).
+> An LED is a direct-bandgap semiconductor diode built to turn electron–hole recombination energy directly into light instead of wasting all of it as lattice heat.
 
-## What it is and how it is built
+## Why some diodes glow and silicon does not
 
-An LED is a small semiconductor chip with a PN junction, mounted under a clear or tinted lens. On a common through-hole LED the longer leg is the anode, and the flat side of the body marks the cathode.
+In ordinary silicon, the lowest conduction-band state and highest valence-band state sit at different crystal momenta, so an electron dropping back into a hole must shake the crystal lattice (emitting a phonon of heat) to conserve momentum. Compound semiconductors — gallium arsenide phosphide (`GaAsP`), aluminium indium gallium phosphide (`AlInGaP`), and indium gallium nitride (`InGaN`) — possess a **direct bandgap** where momentum matches naturally. When forward bias injects electrons from the n-region and holes from the p-region into the active junction, they recombine radiatively, shooting out a [[photon]] whose energy equals the semiconductor's [[bandgap]] $E_g$.
 
-The chip is a compound such as gallium arsenide phosphide or indium gallium nitride. The material, not the lens, decides the colour.
+Photon wavelength follows Planck's relation (with $E_g$ converted to electron-volts):
 
-## The physics
+$$\lambda = \frac{hc}{E_g} \approx \frac{1240\,\text{nm}\cdot\text{eV}}{E_g}$$
 
-Forward bias pushes electrons and holes into the junction. When an electron falls into a hole it gives up energy. In an LED material much of that energy leaves as a [[photon]].
+A narrow bandgap yields long infrared or red wavelengths and low forward voltage; a wide bandgap yields energetic blue, violet, or UV photons and requires higher forward voltage. White LEDs are almost never white chips — they pair a vivid blue `InGaN` die with a yellow yttrium-aluminium-garnet (`YAG:Ce`) phosphor coating that shifts part of the blue light into broad yellow-red wavelengths so the mixture appears white to human eyes.
 
-The photon energy matches the [[band gap]] $E_g$ of the material. A larger gap gives bluer light and needs a higher voltage.
+## Typical colours, voltages, and packages
 
-## The equation
+Plastic lens tints only diffuse light or help identify an unlit lamp; the semiconductor material sets both colour and forward drop:
 
-The wavelength is
+$$\begin{array}{l|lll} \text{Colour} & \text{Semiconductor} & \text{Peak } \lambda & \text{Typical } V_F \text{ (at 20 mA)} \\ \hline \text{Infrared} & \text{GaAs / AlGaAs} & 850 - 940\,\text{nm} & 1.2 - 1.5\,\text{V} \\ \text{Red} & \text{AlGaAs / AlInGaP} & 625 - 660\,\text{nm} & 1.8 - 2.2\,\text{V} \\ \text{Amber / Yellow} & \text{AlInGaP} & 585 - 595\,\text{nm} & 2.0 - 2.2\,\text{V} \\ \text{True Green} & \text{InGaN} & 520 - 535\,\text{nm} & 2.8 - 3.4\,\text{V} \\ \text{Blue / White} & \text{InGaN (+ phosphor)} & 450 - 470\,\text{nm} & 2.9 - 3.5\,\text{V} \end{array}$$
 
-$$\lambda = \frac{hc}{E_g}$$
+Standard $3\,\text{mm}$ and $5\,\text{mm}$ radial dome packages identify polarity mechanically: the **longer lead** is the anode (`A`), while the **flattened rim** on the epoxy flange (and the larger cup-shaped anvil inside the clear lens) marks the cathode (`K`). SMD LEDs (`0603`, `0805`, `1206`, `2835`) print tiny green cathode ticks, notched corners, or T-arrows underneath. High-power lighting LEDs ($1\,\text{W}$–$100\,\text{W}$ COB arrays) mount the die onto an insulated metal slug that must be bolted to an aluminium heatsink.
 
-where $h$ is Planck's constant in J s, $c$ the speed of light in m/s, $E_g$ in joules and $\lambda$ in metres. With $E_g$ in electron volts, $\lambda \approx 1240 / E_g$ nanometres.
+## Why a resistor or constant-current driver is mandatory
 
-Electrically it follows the diode equation
+Above its knee voltage, Shockley current rises exponentially — doubling slightly more than tenfold for every extra $100\,\text{mV}$ of voltage! Connecting an LED directly across a stiff voltage supply offers practically zero slope resistance to stop current from rocketing past destruction. For small indicator LEDs on a regulated DC rail, a simple series resistor sets the operating current safely:
 
-$$i = I_S\left(e^{v/(nV_T)} - 1\right)$$
+$$R = \frac{V_s - V_F}{I_F} \qquad P_R = (V_s - V_F)\,I_F$$
 
-Our LED uses $I_S = 10^{-22}\,\text{A}$, $V_T = 25.85\,\text{mV}$ and an adjustable $n$ (default $1.8$). At the default the forward voltage is about $2.04\,\text{V}$ at $1\,\text{mA}$ and $2.14\,\text{V}$ at $10\,\text{mA}$.
+Never place two naked LEDs directly in parallel behind one shared resistor. Minor manufacturing differences or slight warming drop one LED's $V_F$ marginally below its twin's, pulling most of the total current through the hotter LED until it fails or shifts brightness noticeably. Give every parallel string its own ballast resistor. In series strings, every LED carries the exact same current and their forward drops add ($V_{\text{total}} = \sum V_F$), so ensure the supply stays well above the sum.
 
-The series resistor is
+## Dimming, AC behaviour, and reverse limits
 
-$$R = \frac{V_s - V_F}{I}$$
+Small indicator LEDs respond in nanoseconds, enabling crisp **pulse-width modulation (PWM)** dimming: switching full rated current ON and OFF at hundreds of hertz or kilohertz changes perceived brightness linearly with duty cycle while holding colour temperature steady (unlike lowering DC current, which slightly shifts hue). On low-frequency AC, an LED lights only on positive half-cycles and flashes visibly; ==standard LEDs tolerate only about $5\,\text{V}$ of reverse breakdown voltage==, so when driving an LED from AC higher than $5\,\text{V}_{\text{pk}}$, place a standard silicon diode (`1N4148` or `1N4007`) in anti-parallel across the LED to clamp reverse peaks to $-0.7\,\text{V}$.
 
-## Behaviour
+## Failure modes, testing, and ESD care
 
-**DC:** almost no current below the forward voltage, then current rises steeply. Brightness grows with current.
+Typical failures stem from missing series resistors (blowing the gold bond wire open instantly or blackening the phosphor/die), excessive reverse voltage (puncturing the fragile junction into a short or open), overheating high-power dies without heatsinking (slow lumen fade and yellowed silicone), and electrostatic discharge — blue/white `InGaN` chips are notably ESD-sensitive.
 
-**Switch-on transient:** our LED responds at once.
+Test an LED out of circuit with a multimeter's diode mode; many handheld meters supply $2.5$–$3.2\,\text{V}$ on diode range, dimly illuminating red, yellow, and sometimes green/blue parts while displaying $V_F$ directly. If the meter cannot reach a blue LED's $3\,\text{V}$ turn-on, place a $1\,\text{k}\Omega$ resistor in series with a $5\,\text{V}$ bench supply and verify both polarity and glow safely.
 
-**AC:** it lights only during the forward half. At low frequency you see flashing, and at high frequency the eye sees a steady glow.
+## Exact LED model in this simulator
 
-## Real parts and our model
+`NonlinearDevices.kt` builds `led` with `DiodeDevice(isSat = 1e-22, emissionN = n)`, where `n` defaults to `1.8` ($V_T = 25.85\,\text{mV}$). That gives $V_F \approx 2.04\,\text{V}$ at $1\,\text{mA}$ and $V_F \approx 2.14\,\text{V}$ at $10\,\text{mA}$. Raising the `Emission n` slider shifts the knee voltage upward (simulating green/blue drops electrically), though the part symbol does not emulate real spectral wavelength or thermal droop. Crucially, `Simulator.kt` actively burns an LED permanently open (`BLOWN`) if forward current exceeds **$40\,\text{mA}$** (or reverse voltage `vK - vA` exceeds **$6.0\,\text{V}$**) for $3\,\text{ms}$ — and blows it in just **$0.5\,\text{ms}$** if current surges past $80\,\text{mA}$.
 
-- Typical small LEDs run at a few milliamperes up to about $20\,\text{mA}$.
-- Real forward voltage depends on colour, roughly $1.8$ to $3.3\,\text{V}$.
-- Real LEDs tolerate only a small reverse voltage, often about $5\,\text{V}$.
-- In our model, changing $n$ changes the forward voltage. It does not select a true colour.
+## Bench experiment
 
-## Measure it here
-
-1. Place a $9\,\text{V}$ source, a $680\,\Omega$ resistor, an LED to ground and a ground.
-2. Put CH1 on the anode and set $1\,\text{V/div}$.
-3. CH1 reads about $2.14\,\text{V}$.
-4. An ammeter in series reads about $10\,\text{mA}$.
-5. Change the resistor to $6.8\,\text{k}\Omega$. The current falls to about $1\,\text{mA}$ while the voltage drops only a little.
-
-## Worked examples
-
-### 1. Basic
-
-$5\,\text{V}$ supply, $V_F = 2\,\text{V}$, $R = 330\,\Omega$.
-
-$$I = \frac{3}{330} = 9.1\,\text{mA}$$
-
-### 2. Exam style
-
-Find the colour region for $E_g = 1.9\,\text{eV}$.
-
-$$\lambda = \frac{1240}{1.9} = 653\,\text{nm}$$
-
-That is red.
-
-### 3. Design
-
-Three LEDs in series, each $2\,\text{V}$, run at $15\,\text{mA}$ from $12\,\text{V}$.
-
-$$R = \frac{12 - 6}{0.015} = 400\,\Omega$$
-
-The nearby value $390\,\Omega$ gives $15.4\,\text{mA}$.
-
-## Mistakes to watch for
-
-- **No resistor.** The current is very large and a real LED fails.
-- **LED reversed.** It stays dark and the full voltage appears across it.
-- **Supply below the forward voltage.** It stays dark.
-- **Sharing one resistor between parallel LEDs.** Real ones share current unevenly.
-
-## Check yourself
-
-1. Which needs more voltage, red or blue? **Answer:** Blue.
-2. What decides the colour? **Answer:** The band gap of the material.
-3. Do series LEDs carry the same current? **Answer:** Yes.
-4. What happens to current if $R$ is made larger? **Answer:** It falls.
-5. What power does an LED take at $2\,\text{V}$ and $10\,\text{mA}$? **Answer:** $20\,\text{mW}$.
+Wire a $9\,\text{V}$ DC source, a $680\,\Omega$ resistor, an `led` pointing to ground, and a ground symbol. Measure CH1 on the anode: it settles near $2.14\,\text{V}$ while a series ammeter reads $(9.0 - 2.14)/680 \approx 10.1\,\text{mA}$. Raise the resistor tenfold to $6.8\,\text{k}\Omega$ and verify that current drops nearly tenfold (to $\approx 1.02\,\text{mA}$) while forward voltage barely nudges down to $\approx 2.04\,\text{V}$ — illustrating the steep exponential knee directly.

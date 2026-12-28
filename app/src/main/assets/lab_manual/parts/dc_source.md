@@ -1,100 +1,43 @@
-# DC Sources
+# DC Voltage, Rails, and Current Sources
 
-> A source supplies energy to a circuit. This chapter covers the DC voltage source, the power rail and the DC current source.
+> Independent DC sources continuously supply energy to a loop, either clamping a steady potential difference between two nodes or forcing a fixed current regardless of load resistance.
 
-## What it is and how it is built
+## How a source pushes charge uphill
 
-- **DC voltage source:** two pins, $+$ and $-$. It holds a fixed voltage between them. Real examples are batteries and bench power supplies.
-- **Power rail:** one pin. It holds that pin at a fixed voltage measured from ground. It saves drawing a long supply wire.
-- **DC current source:** two pins. It drives a fixed current, whatever voltage that takes.
+In a passive loop, every resistor steals kinetic energy from drifting electrons and radiates it as heat. A source does the opposite job: non-electrical energy — chemical reactions inside a battery, regulated mains conversion inside a bench supply, or solar radiation in a photodiode cell — lifts charge carriers back up to a higher electric potential. The energy imparted to each coulomb is the source's [[electromotive force]] (emf), measured in volts ($\text{J/C}$).
 
-A battery is built from two different electrode materials in an electrolyte. A bench supply takes mains power, rectifies and filters it, then uses a regulator to hold the output steady.
+This family gathers three distinct schematic primitives from `PartCatalog`: the two-terminal **DC voltage source** (`dc_source`, pins `+` and `-`), the single-pin **power rail** (`rail`, holding its connected wire at `v` volts relative to ground `0`), and the two-terminal **DC current source** (`current_source`, pins `+` and `-`). A separate **Device Battery** (`device_battery`) adds internal series resistance and appears with full chemical detail in the special sources chapter.
 
-## The physics
+## Ideal constraints versus physical supplies
 
-Charge does not flow round a loop by itself, because resistance keeps removing its energy. A source puts energy back. In a battery a chemical reaction moves charge against the electric field, from one terminal to the other.
+An ideal voltage source enforces $v_+ - v_- = V_s$ regardless of how much current the external circuit demands; its Thévenin internal resistance is strictly $0\,\Omega$. An ideal current source enforces $i = I_s$ regardless of how high the terminal voltage must climb to push that current; its Norton parallel resistance is strictly $\infty$. Power delivered by a source when current leaves its positive terminal equals $P = V I$ (when current is forced *into* the positive terminal — as happens when charging a battery — the source absorbs power instead).
 
-The energy given to each coulomb is the source voltage, or [[emf]], in volts (joules per coulomb).
+Real voltage sources sag under load because of [[internal resistance]] $r$ from battery electrolytes, copper traces, and output pass transistors:
 
-## The equation
+$$V_{\text{terminal}} = V_s - I r \qquad I = \frac{V_s}{R_L + r}$$
 
-An ideal voltage source obeys
+A fresh alkaline AA cell typically sits around $1.55\,\text{V}$ open-circuit with $r \approx 0.15$–$0.30\,\Omega$, climbing past several ohms as it depletes. A bench DC power supply hides tiny milliohm regulation error behind a feedback amplifier until load current hits its programmable **current limit** (CC mode), where it smoothly converts from a constant-voltage source into a constant-current source to keep parts from smoking. A real current source (such as a BJT current mirror or LED driver) obeys $i = I_s$ only while its output stays inside its [[compliance voltage]] window; open-circuit it, and it simply hits the supply rail instead of generating infinite voltage.
 
-$$v_+ - v_- = V_s$$
+## Reading current-source polarity in this lab
 
-for any current. An ideal current source obeys
+Check `SourceDevices.kt` before trusting arrow memory: `CurrentSourceDevice` calls `mna.stampCurrent(nPos, nNeg, i)`, which injects conventional current from the `+` pin **through the source** to the `-` pin — meaning current leaves the `-` pin into your external circuit. That follows the classic SPICE passive-sign convention. Grounding the `+` pin and wiring a $1\,\text{k}\Omega$ resistor from `-` to ground with $I_s = 10\,\text{mA}$ therefore drives the `-` node to $+10.0\,\text{V}$. Reversing the pins swings the resistor node to $-10.0\,\text{V}$.
 
-$$i = I_s$$
+## Series, parallel, and small-signal roles
 
-for any voltage. The power delivered, in watts, is $P = V I$.
+Stacking identical-polarity DC voltage sources in series sums their voltages ($9\,\text{V} + 9\,\text{V} = 18\,\text{V}$), while wiring two sources across a shared midpoint ground produces a dual $\pm V$ rail. Placing two unequal ideal voltage sources directly in parallel creates a mathematical contradiction (demanding two different potentials on one wire), and on real hardware dumps massive fault current between them. Current sources obey the exact dual rule: parallel current sources sum their currents cleanly ($I_1 + I_2$), whereas unequal ideal current sources in series conflict.
 
-A real battery has [[internal resistance]] $r$ in ohms. With load current $I$,
+When analysing AC ripple or small audio signals riding on a DC bias (the [[superposition]] theorem), every ideal independent DC voltage source is replaced by a short circuit to ground (since $\Delta V = 0$), and every ideal independent DC current source is replaced by an open circuit (since $\Delta I = 0$).
 
-$$V_{terminal} = V_s - I r \qquad I = \frac{V_s}{R_L + r}$$
+## Bench safety, ratings, and typical failure modes
 
-where $R_L$ is the load resistance.
+Battery banks and bench supplies store substantial energy. Shorting a lithium-ion cell or lead-acid car battery can deliver tens to hundreds of amperes, melting test leads, igniting insulation, or rupturing the cell violently; always fuse battery leads right at the positive post. When powering a fresh prototype from a bench supply, dial the voltage before connecting, and set the current limit slightly above expected draw (say $100\,\text{mA}$ for a small logic board) so a wiring slip dims the LED and flips CC mode instead of vaporising silicon.
 
-## Behaviour
+Common failure modes include dead cells (open or high $r$ under load even though an unloaded voltmeter reads close to nominal), blown output protection fuses on bench supplies, and noisy dried-out bulk filter capacitors inside wall adapters that leak heavy $100/120\,\text{Hz}$ ripple onto the DC bus. To test a suspect battery honestly, measure voltage *under a realistic load resistor* rather than open-circuit.
 
-**DC:** the value stays constant.
+## What the simulator actually solves
 
-**Switch-on transient:** the source is at full value from $t = 0$. Any slow rise you see comes from capacitors or inductors in the circuit.
+`VoltageSourceDevice` (`SourceDevices.kt`) stamps an exact ideal branch-current equation with $0\,\Omega$ internal resistance, unlimited output current, zero noise, zero ripple, and full output already active at $t = 0$. `Power Rail` (`rail`) is identical to a `dc_source` whose `-` pin is tied internally to node $0$ (ground). `Simulator.kt` rejects direct short circuits across `dc_source` pins with `ShortCircuitedSource`. Putting two unequal ideal voltage sources directly in parallel makes the MNA matrix singular (`Unsolvable`). Leaving a `current_source` open sends its current solely through `GMIN` ($10^{-12}\,\text{S}$ per node), producing absurd gigavolt node values or solver overflow.
 
-**AC and frequency:** a DC source has no frequency. To an AC signal, an ideal voltage source looks like a short circuit and an ideal current source looks like an open circuit. This rule is used in small-signal analysis.
+## Worked battery-sag check
 
-## Current source direction
-
-In this simulator the current flows from the $+$ pin to the $-$ pin **inside** the source, so conventional current leaves the $-$ pin into your circuit. This is the SPICE convention, and it may be the opposite of what the labels suggest to you. Check the sign with a meter.
-
-## Real parts and our model
-
-- Real supplies have internal resistance and a maximum current.
-- Battery voltage falls as the battery discharges.
-- Real supplies have some noise and ripple.
-- Our DC source and rail are ideal: any current, no ripple. The separate **Device Battery** part includes internal resistance.
-
-## Measure it here
-
-1. Place a DC source set to $9\,\text{V}$, a $1\,\text{k}\Omega$ resistor and a ground on the $-$ pin.
-2. Put CH1 on the $+$ node and set $2\,\text{V/div}$. The flat trace sits $4.5$ divisions above zero.
-3. An ammeter in series reads about $9\,\text{mA}$.
-4. For the current source, set $10\,\text{mA}$, ground the $+$ pin and connect $1\,\text{k}\Omega$ from the $-$ pin to ground.
-5. The $-$ node reads about $+10\,\text{V}$.
-
-## Worked examples
-
-### 1. Basic
-
-A $12\,\text{V}$ source feeds $240\,\Omega$.
-
-$$I = 50\,\text{mA} \qquad P = 0.6\,\text{W}$$
-
-### 2. Exam style
-
-A battery with $V_s = 9\,\text{V}$ and $r = 1\,\Omega$ feeds $8\,\Omega$.
-
-$$I = \frac{9}{9} = 1\,\text{A} \qquad V_{terminal} = 8\,\text{V}$$
-
-### 3. Design
-
-A current source must push $5\,\text{mA}$ through a load of up to $2\,\text{k}\Omega$. What voltage must the real circuit be able to reach?
-
-$$V = 0.005 \times 2000 = 10\,\text{V}$$
-
-A practical design needs a supply above $10\,\text{V}$ to leave some margin.
-
-## Mistakes to watch for
-
-- **Shorting a voltage source.** The simulator reports that the source is short-circuited.
-- **Two different voltage sources in parallel.** They demand two voltages at one point, so the circuit cannot be solved.
-- **Leaving a current source open.** The current has nowhere to go and the readings are meaningless.
-- **No ground.** The simulator asks you to add one.
-- **Reversed source.** The readings come out negative.
-
-## Check yourself
-
-1. What is the internal resistance of an ideal voltage source? **Answer:** Zero.
-2. What is it for an ideal current source? **Answer:** Infinite.
-3. Two $1.5\,\text{V}$ cells are in series, aiding. What is the total? **Answer:** $3\,\text{V}$.
-4. A battery reads $6\,\text{V}$ open and $5.5\,\text{V}$ at $0.5\,\text{A}$. What is $r$? **Answer:** $1\,\Omega$.
-5. $2\,\text{mA}$ flows from a current source into $4.7\,\text{k}\Omega$. What is the voltage? **Answer:** $9.4\,\text{V}$.
+A $9\,\text{V}$ battery with $r = 1.0\,\Omega$ drives an $8.0\,\Omega$ heater load. Loop current is $I = 9.0/(8.0 + 1.0) = 1.0\,\text{A}$. Terminal voltage sags from $9.0\,\text{V}$ to $V_{\text{terminal}} = 9.0 - 1.0(1.0) = 8.0\,\text{V}$; load receives $8.0\,\text{W}$ while $1.0\,\text{W}$ heats the battery internally (giving $8/9 \approx 88.9\%$ efficiency).

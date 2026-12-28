@@ -1,84 +1,68 @@
-# Meters and Probes
+# Meters and Node Probes
 
-> Parts that measure without being part of the design: voltmeter, ammeter, ohmmeter, frequency meter and probe.
+> Non-intrusive virtual test instruments wired directly onto the schematic canvas: `voltmeter`, `ammeter`, `ohmmeter`, `frequency_meter` (`freq_meter`), and single-pin `probe`.
 
-## What they are and how they are built
+## Measuring a circuit without rewriting it
 
-A real digital meter turns the quantity into a voltage and feeds an analog-to-digital converter. Current is measured across a small [[shunt]] resistor. Resistance is measured by sending a known current and reading the voltage.
+Every measurement exchanges a tiny amount of energy with the circuit under test. The art of meter design lies in making that disturbance negligible compared with the impedances already present on the board.
 
-## The physics
+- A **voltmeter** measures potential difference between two nodes in **parallel**. To avoid siphoning current around the branch being observed, its input resistance must be far higher than the circuit's Thévenin resistance.
+- An **ammeter** measures current flowing through one branch in **series**. Real handheld DMMs place a precision low-value **[[shunt]] resistor** between their current jacks (typically milliohms on the amp range, ohms on the milliamp range) and measure the small millivolt drop across it; an ideal ammeter drops zero volts.
+- An **ohmmeter** injects a small, accurately regulated test current into an **unpowered** component and computes resistance directly from the resulting voltage using Ohm's law ($R = V/I_t$).
+- A **frequency meter** watches periodic zero- or midpoint-crossings over time without loading the waveform, computing $f = 1/T$.
+- A **node probe** records a single node's potential relative to circuit ground ($0\,\text{V}$).
 
-Measuring takes a little energy from the circuit. A good meter takes so little that the circuit behaves as before. So a voltmeter needs a very high resistance and an ammeter a very low one.
+## Exact electrical models inside `MeterDevices.kt`
 
-## The equations
+Knowing the exact impedance each lab meter stamps into the nodal matrix explains every subtle reading you see:
 
-The voltmeter reads the difference between its pins, in volts:
+- **`VoltmeterDevice`:** stamps a fixed **$100\,\text{M}\Omega$** (`1e-8 S`) resistance between its `+` and `-` pins—ten times stiffer than a standard $10\,\text{M}\Omega$ handheld DMM. *(Note: older internal code comments mention $10\,\text{M}\Omega$, but the active conductance stamped in the solver is `1e-8 S`, i.e., $100\,\text{M}\Omega$.)* Displays $V_+ - V_-$.
+- **`AmmeterDevice`:** implemented as an **ideal `0 V` voltage source** (`0 Ω` shunt impedance, zero burden voltage). Positive current flows into `+` and out of `-`; reversing the leads flips only the sign. *(Older code comments mention $1\,\text{m}\Omega$, while the solver enforces an exact $0\,\text{V}$ branch.)*
+- **`OhmmeterDevice`:** injects a fixed **$1\,\text{mA}$** (`1e-3 A`) test current from its `-` terminal internally toward its `+` terminal (flowing *out* of `+` through the external resistor and back into `-`). Displays $(V_+ - V_-)/0.001\,\Omega$. If the computed resistance is negative (for instance, on a powered circuit) or exceeds $100\,\text{M}\Omega$ (an open circuit), the readout shows **`OL`** (over-limit).
+- **`FrequencyMeterDevice`:** stamps a **$1\,\text{G}\Omega$** (`1e-9 S`) input resistance, tracks running minimum/maximum levels to compute the midpoint $(V_{\text{low}} + V_{\text{high}})/2$, detects positive-going crossings, and averages up to **16 consecutive periods** for a steady readout. Until it captures at least one full period, it displays dashes.
+- **`ProbeDevice`:** completely empty matrix stamp—**strictly infinite impedance**, zero loading even on $100\,\text{G}\Omega$ nodes.
 
-$$V = v_+ - v_-$$
+Crucial reminder for AC signals: **the voltmeter, ammeter, and probe display instantaneous DC/transient values, *not* true-RMS.** Put them on a $1\,\text{kHz}$ sine wave and the digits jump around depending on simulation step phase. Switch to the **oscilloscope** for AC amplitudes, phase, and RMS calculations.
 
-The ohmmeter sends $I_t = 1\,\text{mA}$ and reads
+## Real DMM safety, burden voltage, and common mistakes
 
-$$R = \frac{V}{I_t}$$
+On a real bench, plugging an **ammeter in parallel** across a voltage supply creates a dead short straight through the shunt—blowing the meter's internal HRC fuse (or tripping a supply, or causing an arc flash on mains circuits). Conversely, wiring a **voltmeter in series** injects tens of megohms into the loop and starves the load of current.
 
-The frequency meter times rising crossings of the middle level and reports
+Never connect an **ohmmeter across a live circuit**: external currents add to or fight the test current, producing bogus negative or wildly inflated readings and risking damage to older analog meters. Finally, watch **burden voltage** on real ammeters measuring low-voltage battery rails: a handheld meter's `mA` range can easily insert $1$–$10\,\Omega$ in series, dropping tenths of a volt at tens of milliamperes and browning out a sensitive microcontroller.
 
-$$f = \frac{1}{T}$$
+## Hands-on check inside the lab
 
-## Behaviour
+1. Wire a $10\,\text{V}$ DC source across two $1\,\text{k}\Omega$ resistors in series with a ground at the negative end.
+2. Place a `voltmeter` across the lower resistor (reads $5.00\,\text{V}$) and insert an `ammeter` in series with the upper resistor (reads $5.00\,\text{mA}$).
+3. Disconnect one $1\,\text{k}\Omega$ resistor completely from the circuit and connect an `ohmmeter` across its two ends; $1\,\text{mA}$ develops $1.00\,\text{V}$, so it reads $1.00\,\text{k}\Omega$.
+4. Wire a `frequency_meter` across a $1\,\text{kHz}$ sine or square source; after one full millisecond cycle completes, it locks onto $1.00\,\text{kHz}$.
 
-- **Voltmeter:** connect in parallel. It has $100\,\text{M}\Omega$ here.
-- **Ammeter:** connect in series. It drops no voltage here. A positive reading means current goes in at $+$ and out at $-$.
-- **Ohmmeter:** use on an unpowered part. Above $100\,\text{M}\Omega$ or with a negative result it shows OL.
-- **Frequency meter:** connect across the signal. It shows dashes until it has seen a full period.
-- **Probe:** one pin. It reads that node against ground.
+## Worked calculations
 
-On AC, the voltmeter, ammeter and probe show the value at that instant, **not the RMS value**. Use the scope for AC.
+### Voltmeter loading error: $10\,\text{M}\Omega$ vs. $100\,\text{M}\Omega$
 
-## Real meters and our model
+Measure the midpoint of two $10\,\text{M}\Omega$ resistors connected across a $10\,\text{V}$ supply (true unloaded midpoint: $5.00\,\text{V}$).
 
-- A typical real multimeter has about $10\,\text{M}\Omega$ input resistance.
-- A real ammeter drops some voltage and has a fuse.
-- Real meters have limited accuracy and update a few times per second.
+With a standard real **$10\,\text{M}\Omega$** handheld DMM, the meter parallels the lower resistor to form $10\,\text{M}\Omega \parallel 10\,\text{M}\Omega = 5.00\,\text{M}\Omega$:
 
-## Measure it here
+$$V_{\text{DMM}} = 10 \times \frac{5.00}{10.0 + 5.00} = 3.33\,\text{V}$$
 
-1. Build a $10\,\text{V}$ source with two $1\,\text{k}\Omega$ resistors in series and a ground.
-2. A voltmeter across the lower resistor reads $5\,\text{V}$.
-3. An ammeter in series reads $5\,\text{mA}$.
-4. Disconnect one resistor completely and put the ohmmeter across it. It reads $1\,\text{k}\Omega$.
-5. Put the frequency meter across a $1\,\text{kHz}$ source. It reads $1\,\text{kHz}$.
+That is a severe **$-33.3\%$ loading error**! With this lab's **`100 MΩ`** `VoltmeterDevice`, the parallel pair drops only to $(10 \times 100)/(10 + 100) = 9.091\,\text{M}\Omega$:
 
-## Worked examples
+$$V_{\text{lab}} = 10 \times \frac{9.091}{10.0 + 9.091} = 4.76\,\text{V}$$
 
-### 1. Basic
+Much better ($-4.76\%$ error), yet still noticeably below $5.00\,\text{V}$—showing why high-impedance dividers require FET-input buffers or the simulator's infinite-impedance `probe`.
 
-An ohmmeter measures $2.2\,\text{V}$ at $1\,\text{mA}$, so $R = 2.2\,\text{k}\Omega$.
+### Designing a real ammeter shunt
 
-### 2. Exam style
+Pick a shunt resistor that produces a $50\,\text{mV}$ full-scale drop at $2.0\,\text{A}$:
 
-A $10\,\text{M}\Omega$ voltmeter measures the lower of two $10\,\text{M}\Omega$ resistors on $10\,\text{V}$. The lower pair becomes $5\,\text{M}\Omega$:
+$$R_{\text{shunt}} = \frac{0.050\,\text{V}}{2.0\,\text{A}} = 25\,\text{m}\Omega \qquad P = I^2 R = (2.0)^2(0.025) = 0.10\,\text{W}$$
 
-$$V = 10 \times \frac{5}{15} = 3.33\,\text{V}$$
+Choose at least a $0.25\,\text{W}$ or $0.5\,\text{W}$ precision four-terminal (Kelvin) shunt resistor to keep self-heating drift small.
 
-The true value without the meter is $5\,\text{V}$.
+### Period-to-frequency conversion
 
-### 3. Design
+If `FrequencyMeterDevice` times an average period of $T = 4.0\,\text{ms}$ across rising crossings:
 
-A shunt must give $50\,\text{mV}$ at $2\,\text{A}$.
-
-$$R = \frac{0.05}{2} = 25\,\text{m}\Omega \qquad P = 0.1\,\text{W}$$
-
-## Mistakes to watch for
-
-- **Ammeter in parallel.** It short-circuits the part.
-- **Voltmeter in series.** Almost no current flows.
-- **Ohmmeter on a powered circuit.** The reading is wrong.
-- **Reading an AC value as RMS.** The number keeps changing.
-
-## Check yourself
-
-1. What is the ideal voltmeter resistance? **Answer:** Infinite.
-2. What is the ideal ammeter resistance? **Answer:** Zero.
-3. An ammeter shows $-3\,\text{mA}$. Why? **Answer:** Current enters the $-$ pin.
-4. What is the frequency for a period of $4\,\text{ms}$? **Answer:** $250\,\text{Hz}$.
-5. Why can a meter change a circuit? **Answer:** It draws current or drops voltage.
+$$f = \frac{1}{0.004\,\text{s}} = 250\,\text{Hz}$$

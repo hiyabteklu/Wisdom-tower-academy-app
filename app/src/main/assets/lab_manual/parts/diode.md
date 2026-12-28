@@ -1,91 +1,49 @@
-# Diodes
+# Silicon Diodes, Schottky Diodes, and Bridge Rectifiers
 
-> A two-terminal semiconductor that conducts easily in one direction. The pins are anode (A) and cathode (K). This chapter covers the silicon diode, Schottky diode and bridge rectifier.
+> A diode acts as a one-way valve for electric charge, letting current surge forward once a small voltage barrier is cleared while blocking reverse flow up to its breakdown limit.
 
-## What it is and how it is built
+## Forming the depletion barrier
 
-A diode is a piece of silicon with two differently treated regions.
+Take a pure single crystal of silicon and dope one half with trivalent atoms such as boron (creating [[p-type]] regions rich in mobile positive vacancies called holes) and the other half with pentavalent atoms such as phosphorus (creating [[n-type]] regions rich in mobile conduction electrons). Along the atomic boundary — the [[PN junction]] — electrons diffuse spontaneously across into the p-side and recombine with holes, while holes diffuse into the n-side. Each departing electron leaves behind a fixed positively charged donor ion; each departing hole exposes a fixed negatively charged acceptor ion. Those uncovered ions set up a built-in electric field pointing from n to p that halts further diffusion, leaving a narrow carrier-free slab called the [[depletion region]].
 
-- **P-type:** doped so that positive holes carry most current.
-- **N-type:** doped so that electrons carry most current.
+Raising the anode (`A`, p-side) positive relative to the cathode (`K`, n-side) fights the built-in field and shrinks the depletion barrier exponentially, opening the floodgates to forward current. Reversing the polarity reinforces the built-in field, widens the carrier-free zone, and leaves only a minuscule thermal leakage current ($I_S$, typically nanoamperes or picoamperes at room temperature in silicon).
 
-The meeting surface is the [[PN junction]]. A band printed on the body marks the cathode. A **Schottky** diode uses a metal-to-semiconductor junction. A **bridge rectifier** is four diodes in one package.
+## Shockley's equation and device contrast
 
-## The physics
-
-At the junction, electrons and holes spread across and cancel each other. This leaves a thin region with no free carriers, the [[depletion region]]. The fixed charges left behind make a field that stops further spreading.
-
-**Forward bias** (anode more positive) weakens that field, and carriers pour across. **Reverse bias** widens the region, and only a tiny leakage current flows.
-
-## The equation
-
-The [[Shockley equation]] is
+Across several decades of forward current, ideal PN junctions obey the [[Shockley diode equation]]:
 
 $$i = I_S\left(e^{v / (n V_T)} - 1\right)$$
 
-where $i$ is the current in amperes, $I_S$ the saturation current, $v$ the anode-to-cathode voltage, $n$ the emission coefficient, and $V_T = kT/q \approx 25.85\,\text{mV}$ at room temperature.
+Here $V_T = kT/q \approx 25.85\,\text{mV}$ at $300\,\text{K}$ ($k$ is Boltzmann's constant, $q$ the elementary charge), $n$ is the ideality/emission factor ($1$ for pure diffusion, approaching $2$ when recombination dominates), and $I_S$ scales with junction area and material barrier height. Inverting for forward drop at $i \gg I_S$ yields $v \approx n V_T \ln(i/I_S)$, showing why diode voltage climbs only about $60\,\text{mV}$ (for $n=1$) every time current jumps tenfold.
 
-Our silicon diode uses $I_S = 10^{-14}\,\text{A}$ and $n = 1$. Solving for voltage,
+A **Schottky diode** (`schottky`) swaps the p-type silicon for a metal film (such as platinum, titanium, or aluminium) deposited directly onto n-type silicon. Current travels purely by majority electrons crossing the Schottky barrier without minority-carrier storage, giving two huge practical rewards: a much lower forward voltage drop (typically $0.2$–$0.4\,\text{V}$ instead of $0.65$–$0.75\,\text{V}$) and virtually instant turn-off recovery with zero reverse-recovery current spike. The trade-off is higher reverse leakage current (microamperes to milliamperes when hot) and lower typical reverse-voltage ratings ($20$–$100\,\text{V}$).
 
-$$v \approx n V_T \ln\frac{i}{I_S}$$
+A **bridge rectifier** (`diode_bridge`, pins `AC1`, `+`, `AC2`, `-`) houses four matched rectifier diodes wired in a diamond so both positive and negative AC half-cycles steer current through the load in the same direction. Two diodes always conduct in series per half-cycle, subtracting two forward drops from the input peak while doubling ripple frequency to $2f$.
 
-which gives about $0.66\,\text{V}$ at $1\,\text{mA}$ and $0.71\,\text{V}$ at $10\,\text{mA}$. The Schottky model gives about $0.31\,\text{V}$ at $10\,\text{mA}$.
+## Packages, stripes, and pin identification
 
-## Behaviour
+Through-hole general-purpose rectifiers (like the classic $1\,\text{A}$, $1000\,\text{V}$ `1N4007`) and fast signal diodes (like `1N4148` in glass `DO-35`) wrap a solid **silver, white, or black band** around the **cathode** (`K`) end. Schottky rectifiers (`1N5819`, `SS14`) use the exact same cathode stripe convention. Four-pin bridge modules (round `WOB`, inline `KBP`, or square heatsink packages) emboss `~` (or `AC`) at the two alternating input legs, `+` at the joined cathodes, and `-` at the joined anodes. On schematics, the triangle arrowhead points in the direction of conventional forward current, pushing against the vertical bar representing the cathode wall.
 
-**DC:** forward, the voltage stays near the values above while the outside resistance sets the current. Reverse, it blocks.
+## Rectification, clamping, and protection roles
 
-**Switch-on transient:** our model responds instantly.
+In DC circuits, diodes block accidental reverse-battery insertion (Schottky diodes cut wasted battery voltage in half), steer backup batteries together cleanly (**OR-ing**), and absorb inductive spikes across relay coils or solenoids (**flyback** freewheeling). In AC circuits, a single diode creates a half-wave rectifier whose peak output is $V_{\text{pk}} - V_F$ and ripple frequency equals $f$. A bridge rectifier with a bulk smoothing capacitor $C$ feeds steady DC load current $I_L$ with approximate peak-to-peak droop:
 
-**AC:** the diode passes one half of the wave. This is [[rectification]]. A half-wave circuit uses one diode. A bridge uses both halves, with two diodes conducting at a time, so it loses two drops.
+$$\Delta V \approx \frac{I_L}{f_{\text{ripple}}\,C}$$
 
-## Real parts and our model
+where $f_{\text{ripple}} = f$ for half-wave and $2f$ for full-wave rectification. High-frequency signal diodes demodulate AM radio envelopes and clamp sensitive ADC inputs safely inside supply rails.
 
-- Real diodes have a maximum forward current and a maximum reverse voltage.
-- Forward voltage falls by about $2\,\text{mV}$ per degree of warming.
-- They have junction capacitance and need time to turn off.
-- Our diode and Schottky have no reverse breakdown, no ratings and no capacitance.
+## Ratings, thermal drift, and why diodes die
 
-## Measure it here
+Three datasheet limits govern selection: **average forward current** ($I_{F(\text{avg})}$), **peak repetitive reverse voltage** ($V_{\text{RRM}}$, always pick at least $1.5\times$ to $2\times$ the worst reverse peak across the diode — note that a half-wave capacitive filter puts $2V_{\text{pk}}$ across the diode!), and **reverse recovery time** ($t_{rr}$, microseconds for slow mains rectifiers like `1N4007`, nanoseconds for fast-recovery or Schottky parts in switching converters). Forward voltage drops by roughly $2\,\text{mV}/^\circ\text{C}$ as a silicon die heats up; that negative temperature coefficient means two diodes wired directly in parallel do not share current evenly — the hotter one steals more current and enters thermal runaway.
 
-1. Use a sine source of $5\,\text{V}$ and $1\,\text{kHz}$, a diode pointing away from it, $1\,\text{k}\Omega$ to ground and a ground.
-2. Put CH1 on the output and CH2 on the input.
-3. Set $2\,\text{V/div}$ and $200\,\mu\text{s/div}$.
-4. CH1 follows only the positive halves and peaks near $4.3\,\text{V}$.
-5. Turn the diode round. Only the negative halves remain.
-6. Add $10\,\mu\text{F}$ across the resistor to smooth the output.
+Most failed diodes short dead from over-current heating or over-voltage avalanche punches; severe fault surges can then blast the bonded wire open, showing `OL` both ways. Check a diode unpowered using a multimeter's **diode-test mode**: forward reading sits around $0.5$–$0.7\,\text{V}$ for silicon ($0.15$–$0.35\,\text{V}$ for Schottky) and `OL` when reversed. Reading $0.00\,\text{V}$ in both directions proves a shorted junction; `OL` in both directions proves an open break.
 
-## Worked examples
+## Simulator models versus real silicon
 
-### 1. Basic
+`DiodeDevice` in `NonlinearDevices.kt` solves the Shockley equation via Newton-Raphson with SPICE-style voltage limiting and a soft conductance cap ($10^3\,\text{S}$). Exact defaults are: `diode` uses $I_S = 10^{-14}\,\text{A}$, $n = 1.0$ (giving $\approx 0.66\,\text{V}$ at $1\,\text{mA}$, $\approx 0.71\,\text{V}$ at $10\,\text{mA}$); `schottky` uses $I_S = 10^{-7}\,\text{A}$, $n = 1.05$ ($\approx 0.31\,\text{V}$ at $10\,\text{mA}$); `diode_bridge` wraps four standard `DiodeDevice`s (`isSat = 1e-12`, $n = 1.0$, $\approx 0.59\,\text{V}$ each at $10\,\text{mA}$). Real junction capacitance, temperature shift, reverse recovery charge, and reverse breakdown voltage are omitted — though `Simulator.kt` permanently blows `diode` and `schottky` parts open (`BLOWN`) if $|I| > 1.0\,\text{A}$ for $3\,\text{ms}$.
 
-$5\,\text{V}$ DC feeds a diode and $1\,\text{k}\Omega$. Take $v_D = 0.69\,\text{V}$.
+==Never tie ground to both the AC source negative lead and the bridge rectifier DC minus pin simultaneously== — doing so shorts out the lower rectifier diode and breaks rectification. Ground only the DC `-` output pin when exploring a bridge circuit.
 
-$$I = \frac{5 - 0.69}{1000} = 4.31\,\text{mA}$$
+## Lab check
 
-### 2. Exam style
-
-A bridge is fed by a $10\,\text{V}$ peak sine. Estimate the output peak with $0.7\,\text{V}$ per diode.
-
-$$V_{pk} = 10 - 2 \times 0.7 = 8.6\,\text{V}$$
-
-### 3. Design
-
-A half-wave supply runs at $1\,\text{kHz}$ with a $10\,\text{mA}$ load. Choose $C$ for at most $0.5\,\text{V}$ ripple.
-
-$$C \approx \frac{I}{f\,\Delta V} = \frac{0.010}{1000 \times 0.5} = 20\,\mu\text{F}$$
-
-## Mistakes to watch for
-
-- **No series resistance.** The current becomes huge.
-- **Diode reversed.** The output is zero or the wrong half.
-- **Treating the drop as exactly $0.7\,\text{V}$.** It changes with current.
-- **Grounding one side of both the source and output of a bridge.** A diode gets shorted. Ground the DC minus pin only.
-
-## Check yourself
-
-1. Which pin is positive for forward bias? **Answer:** The anode.
-2. How many bridge diodes conduct at once? **Answer:** Two.
-3. What is the output frequency of a full-wave rectifier fed at $50\,\text{Hz}$? **Answer:** $100\,\text{Hz}$.
-4. Why choose a Schottky? **Answer:** Lower forward drop.
-5. What flows in ideal reverse bias? **Answer:** Only about $I_S$.
+Wire a $5\,\text{V}$ peak, $1\,\text{kHz}$ sine source in series with a silicon diode pointing away from the source and a $1\,\text{k}\Omega$ load resistor to ground. Probe source (CH2) and load (CH1) at $2\,\text{V/div}$, $200\,\mu\text{s/div}$. CH1 clips away the negative lobes and peaks near $4.31\,\text{V}$ ($5.0 - 0.69$). Flip the diode around to view the negative half-cycles, then parallel a $10\,\mu\text{F}$ capacitor across the resistor to watch the waveform flatten into DC with small ripple.

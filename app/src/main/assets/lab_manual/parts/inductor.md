@@ -1,125 +1,71 @@
-# Inductors
+# Inductors and Transformers
 
-> A coil that stores energy in a magnetic field. Symbol $L$, unit henry (H). It passes steady current easily and opposes changes in current. This chapter also covers the transformer.
+> An inductor opposes changes in electric current by storing kinetic-like energy inside a magnetic field; coupling two coils on a shared magnetic core turns that same phenomenon into a transformer.
 
-## What it is and how it is built
+## Magnetic flux, Faraday's law, and Lenz's opposition
 
-An inductor is insulated wire wound into a coil. The winding may have:
+Whenever charge moves through a conductor, a circular magnetic field wraps around the wire. Wind that wire into $N$ adjacent turns and every loop reinforces its neighbours, concentrating magnetic flux $\Phi$ inside the coil axis. The total flux linkage $\lambda = N\Phi$ rises linearly with current $i$ until the core material saturates:
 
-- **Air core:** low inductance, used at high frequency.
-- **Ferrite core:** higher inductance, used in power converters and filters.
-- **Laminated iron core:** large inductance at mains frequency. Thin sheets reduce wasted eddy currents.
+$$\lambda = L i$$
 
-For a long coil of $N$ turns, cross-section $A$ ($\text{m}^2$) and magnetic path length $l$ (m),
+The proportionality constant is inductance $L$, measured in henries ($\text{H}$). For a long solenoid of cross-sectional area $A$ ($\text{m}^2$) and magnetic path length $l$ ($\text{m}$), wrapped around a core of magnetic permeability $\mu = \mu_0 \mu_r$ ($\mu_0 = 4\pi \times 10^{-7}\,\text{H/m}$):
 
 $$L = \frac{\mu N^2 A}{l}$$
 
-where $\mu$ is the permeability of the core in H/m. Doubling the turns gives four times the inductance, if the rest stays the same.
+Inductance grows with the *square* of turns because doubling $N$ both doubles the magnetic field strength and doubles the number of loops cut by that field. Whenever current shifts, Faraday's law demands an induced terminal voltage equal to the rate of flux change, and Lenz's law flips its sign so the induced current resists the change that provoked it:
 
-## The physics
+$$v = \frac{d\lambda}{dt} = L \frac{di}{dt}$$
 
-Current in the wire creates a magnetic field around it. In a coil the fields of all the turns add up. Energy is stored in that field.
+Because power flowing into the coil is $vi = L i\,di/dt$, integrating from zero current up to $I$ gives the energy held in the magnetic field (in joules):
 
-If the current changes, the field changes. A changing field through the coil produces a voltage (Faraday's law). Its direction opposes the change (Lenz's law).
+$$W = \int_0^I L i\,di = \frac{1}{2} L I^2$$
 
-==The current through an inductor cannot jump. Trying to stop it suddenly produces a very large voltage.==
+The direct dual of the capacitor emerges immediately: ==an inductor's current cannot jump instantaneously.== Forcing $di/dt \to \infty$ by yanking open a switch carrying coil current forces a massive voltage spike across the switch contacts — the same mechanism that fires spark plugs in a petrol engine and destroys unprotected transistors driving relay coils.
 
-## The equation
+## Cores, windings, and real-world packages
 
-The total flux linkage $\lambda$, in webers, is proportional to current:
+Coil geometry and core chemistry define where an inductor shines:
 
-$$\lambda = L i \qquad v = \frac{d\lambda}{dt} = L \frac{di}{dt}$$
+$$\begin{array}{l|lll} \text{Core} & \text{Frequency band} & \text{Loss mechanism} & \text{Typical applications} \\ \hline \text{Air / phenolic} & \text{MHz – GHz} & \text{Copper skin effect only} & \text{RF tuning, wireless antennas} \\ \text{Ferrite (MnZn/NiZn)} & 10\,\text{kHz} - 50\,\text{MHz} & \text{Core hysteresis + winding} & \text{Buck/boost SMPS, EMI chokes} \\ \text{Powdered iron} & 1\,\text{kHz} - 1\,\text{MHz} & \text{Distributed air gap prevents snap saturation} & \text{DC-bias filter chokes} \\ \text{Laminated silicon steel} & 50 - 400\,\text{Hz} & \text{Insulated sheets suppress eddy currents} & \text{Mains transformers, audio output} \end{array}$$
 
-with $v$ in volts, $i$ in amperes and $t$ in seconds. The input power is $vi = L i\,di/dt$. Adding the energy from zero current up to $I$ gives, in joules,
+Every ferromagnetic core has a **saturation flux density** $B_{\text{sat}}$ (typically $0.3$–$0.5\,\text{T}$ for ferrites, $1.5$–$2.0\,\text{T}$ for silicon steel). Push current beyond the saturation current $I_{\text{sat}}$ and magnetic domains align completely; incremental permeability collapses toward $\mu_0$, inductance plunges abruptly, and current rockets upward limited only by wire resistance. Power inductors therefore specify both $I_{\text{rms}}$ (heating limit from copper $I^2 R_{\text{DCR}}$) and $I_{\text{sat}}$ (magnetic limit where inductance drops typically $10\%$–$30\%$). Axial colour-banded chokes mimic resistor bands read in microhenries (brown–black–brown = $100\,\mu\text{H}$), while radial drum coils and shielded SMD power inductors stamp codes like `4R7` ($4.7\,\mu\text{H}$) or `101` ($100\,\mu\text{H}$). Shielded cores wrap ferrite around the outside to keep stray magnetic fields from coupling into neighbouring traces.
 
-$$W = \int_0^I L i\,di = \tfrac{1}{2} L I^2$$
+## DC settling, RL transients, and AC reactance
 
-With no magnetic coupling between them:
-
-$$L_{series} = L_1 + L_2 \qquad \frac{1}{L_{parallel}} = \frac{1}{L_1} + \frac{1}{L_2}$$
-
-## Behaviour
-
-### DC
-
-Steady current means $di/dt = 0$, so there is no voltage across an ideal inductor. It acts as a wire.
-
-### Switch-on transient
-
-Apply $V$ through a resistor $R$. Then $V = iR + L\,di/dt$, so
+Under steady DC, $di/dt = 0$, so an ideal coil drops zero volts and behaves like a solid wire; a real coil drops $I\cdot R_{\text{DCR}}$. When a step voltage $V$ switches onto a resistor $R$ and inductor $L$ in series, KVL gives $V = iR + L\,di/dt$, producing:
 
 $$i(t) = \frac{V}{R}\left(1 - e^{-t/\tau}\right) \qquad v_L(t) = V e^{-t/\tau} \qquad \tau = \frac{L}{R}$$
 
-At the first instant the current is zero and the whole voltage is across the coil. After about $5\tau$ the current is nearly $V/R$.
+Note the contrast with RC circuits: larger resistance *shortens* $\tau = L/R$ because the resistor dissipates magnetic energy faster. At $t = 0^+$, current stays zero and the full supply voltage sits across $L$; after $5\tau$, current approaches $V/R$ and coil voltage sinks near zero.
 
-### AC and frequency
-
-The [[reactance]] in ohms is
+On a sine wave of frequency $f$, current **lags** voltage by $90^\circ$ and the opposition is inductive [[reactance]]:
 
 $$X_L = 2\pi f L$$
 
-It rises with frequency. The current **lags** the voltage by $90^\circ$. An ideal inductor takes no average power.
+Unlike a capacitor, reactance climbs steadily with frequency — low resistance to DC, high impedance to ripple and RF noise. Real inductors deviate from ideal behaviour because adjacent turns form **inter-winding capacitance**, turning the coil into a parallel resonant tank above its self-resonant frequency (SRF).
 
-## Transformer
+When two uncoupled coils share no magnetic field, they combine identically to resistors: $L_{\text{series}} = L_1 + L_2$ and $1/L_{\text{parallel}} = 1/L_1 + 1/L_2$. Coupled coils add or subtract mutual inductance $\pm 2M$ depending on winding dot polarity.
 
-A transformer is two coils on a shared core. Changing flux from the primary induces a voltage in the secondary. With turns ratio $n = N_s/N_p$, an ideal transformer gives
+## Transformers and centre-tapped windings
 
-$$v_s = n v_p \qquad i_p = n i_s$$
+Wind a primary coil ($N_p$ turns) and secondary coil ($N_s$ turns) on the same magnetic core and shared changing flux links both. With turns ratio $n = N_s/N_p$, an ideal lossless transformer transforms voltage upward, current downward, and impedance by $n^2$:
 
-The pins are P+, P-, S+ and S-. Give both sides a path to ground so the node voltages are defined. With $n = 0.5$ and a $10\,\text{V}$ peak sine on the primary, the secondary gives $5\,\text{V}$ peak.
+$$\frac{v_s}{v_p} = n \qquad \frac{i_p}{i_s} = n \qquad Z_{\text{reflected}} = \frac{Z_L}{n^2}$$
 
-A real transformer does not pass DC. ==Our ideal model does, so do not learn DC behaviour from it.==
+A mains step-down transformer ($n < 1$) turns $230\,\text{V}_{\text{rms}}$ wall power into safe low-voltage AC while galvanically isolating the secondary from mains earth. The **centre-tapped transformer** (`transformer_ct`, pins `P+`, `P-`, `S+`, `CT`, `S-`) splits the secondary symmetrically around a middle tap `CT`, supplying two equal opposite-phase voltages ideal for two-diode full-wave rectifiers or split $\pm V$ rails. Always check dot markings when phasing parallel or series windings; connecting two secondary halves out of phase cancels the voltage or creates a dead short.
 
-## Real parts and our model
+## Handling, safety, and failure modes
 
-- Winding wire has resistance. The inductor's **Series R** setting models it and is zero by default.
-- Real cores saturate: past a certain current the inductance drops sharply.
-- Real coils have core losses, capacitance between turns and a current rating.
-- Our inductor has no saturation and no rating. Our transformer has no leakage, losses or core limit.
+Inductors are mechanically tougher than semiconductors, yet two hazards bite regularly. First, interrupting current through an un-snubbed relay coil, solenoid, or motor produces a flyback spike $L\,di/dt$ reaching tens or hundreds of volts in microseconds — enough to punch through MOSFET gates or arc switch contacts. Place a reverse-biased [[flyback diode]] (or RC snubber on AC coils) across the coil so current circulates safely when power cuts. Second, mains transformers carry lethal primary voltage and heavy energy; never probe primary terminals without isolation safety rating, and always fuse the primary side.
 
-## Measure it here
+Typical failures include shorted enamel turns (causing severe overheating, hum, and blown primary fuses), open hairline breaks at terminal lugs (`OL` on an ohmmeter), and cracked ferrite cores from mechanical drops (raising reluctance and cutting inductance sharply). Test a suspect coil out of circuit with an ohmmeter first to check winding continuity against expected DCR, then with an LCR meter at its working frequency to catch shorted turns that drop $L$ dramatically even though DC resistance looks nearly normal.
 
-1. Place a $5\,\text{V}$ DC source, a $100\,\Omega$ resistor, a $100\,\text{mH}$ inductor to ground and a ground.
-2. Put CH1 between the resistor and the inductor.
-3. Set $1\,\text{V/div}$ and $500\,\mu\text{s/div}$, so the screen is $5\,\text{ms} = 5\tau$.
-4. Press Reset, then Run.
-5. CH1 starts near $5\,\text{V}$ and falls. At $1\,\text{ms}$, two divisions across, it reads about $1.84\,\text{V}$. It ends near zero.
-6. An ammeter in series settles at about $50\,\text{mA}$.
+## How the simulator models coils and transformers
 
-## Worked examples
+`InductorDevice` in `PassiveDevices.kt` adds an explicit branch-current unknown to the MNA matrix for crisp stability and models `rs` (series winding resistance, defaulting to $0\,\Omega$ in `PartCatalog`). Core saturation, eddy/hysteresis losses, inter-winding capacitance, and current heating limits are not simulated. ==Putting an ideal inductor (`rs = 0`) straight across a DC voltage source causes current to ramp upward forever with no limit.==
 
-### 1. Basic
+`TransformerDevice` (`AnalogExtraDevices.kt`) stamps the exact ideal algebraic constraint $v_s = n v_p$, $i_p = -n i_s$ (with `CenterTapTransformerDevice` built from two half-ratio `TransformerDevice`s). ==Because that algebraic stamp does not depend on $d\Phi/dt$, the simulated transformer passes steady DC straight through — unlike any real magnetic transformer, which only couples changing flux and would saturate or blow a fuse on DC.== Always tie both primary and secondary sides to a valid ground reference path in the simulator (or through high-value return resistors if testing floating isolation).
 
-Find the energy in a $10\,\text{mH}$ inductor carrying $2\,\text{A}$.
+## Bench walkthrough
 
-$$W = \tfrac{1}{2} \times 0.010 \times 2^2 = 20\,\text{mJ}$$
-
-### 2. Exam style
-
-$L = 0.5\,\text{H}$ and $R = 50\,\Omega$ are connected to $10\,\text{V}$. When does the current reach $150\,\text{mA}$?
-
-$$\tau = 10\,\text{ms} \qquad I_{final} = 200\,\text{mA}$$
-
-$$150 = 200\left(1 - e^{-t/10\,\text{ms}}\right) \qquad t = 10 \ln 4 = 13.9\,\text{ms}$$
-
-### 3. Design
-
-Find the inductance that has $1\,\text{k}\Omega$ reactance at $10\,\text{kHz}$.
-
-$$L = \frac{X_L}{2\pi f} = \frac{1000}{2\pi \times 10^4} = 15.9\,\text{mH}$$
-
-## Mistakes to watch for
-
-- **An inductor straight across a DC source.** With no resistance, the current keeps climbing for as long as you run.
-- **Switching off a coil with no path for its current.** A real circuit produces a high voltage spike. Put a [[flyback diode]] across the coil.
-- **Using millihenries as henries.** The time constant is 1000 times wrong.
-- **Using $RC$ for an RL circuit.** The time constant is $L/R$, so a larger $R$ makes it faster.
-- **Expecting a real transformer to work on DC.** Its output would be zero once the flux stops changing.
-
-## Check yourself
-
-1. What is the voltage across an ideal inductor carrying steady DC? **Answer:** Zero.
-2. What is $\tau$ for $20\,\text{mH}$ and $10\,\Omega$? **Answer:** $2\,\text{ms}$.
-3. What is $X_L$ for $1\,\text{mH}$ at $1\,\text{kHz}$? **Answer:** $6.28\,\Omega$.
-4. Current rises at $100\,\text{A/s}$ through $50\,\text{mH}$. What is the voltage? **Answer:** $5\,\text{V}$.
-5. A transformer has $n = 2$ and $6\,\text{V}$ RMS in. What comes out? **Answer:** $12\,\text{V}$ RMS, with half the current available for the same power.
+Connect a $5\,\text{V}$ DC source, a $100\,\Omega$ resistor, and a $100\,\text{mH}$ inductor (`rs = 0`) to ground ($\tau = L/R = 1.0\,\text{ms}$). Probe the node between $R$ and $L$ with CH1 at $1\,\text{V/div}$ and $500\,\mu\text{s/div}$ ($5\tau$ full screen). Press Reset, then Run: voltage starts at $5.0\,\text{V}$, drops to $5e^{-1} \approx 1.84\,\text{V}$ at $1\,\text{ms}$ (two divisions across), and settles near $0\,\text{V}$ while a series ammeter climbs toward $50\,\text{mA}$.

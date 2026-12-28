@@ -1,58 +1,56 @@
-# Varistor and Spark Gap
+# Over-Voltage Protection: Varistor and Spark Gap
 
-> Parts that protect a circuit from high voltage.
+> Shunt transient-suppression devices that stay invisible at normal operating voltage, then divert destructive spikes away from sensitive electronics. Covers the bidirectional metal-oxide varistor (`varistor`) and gas/air `spark_gap`.
 
-## What they are
+## Clamping vs. crowbarring: two distinct ways to stop a spike
 
-- **Varistor (MOV):** almost open until the voltage passes its clamp value, then holds it near that value.
-- **Spark gap:** open until it strikes, then nearly a short.
+Power lines, relay coils, lightning coupling, and electrostatic discharge inject brief high-voltage surges lasting microseconds to milliseconds. Protection parts sit in **parallel** with the protected circuit and turn on fast—using two very different electrical strategies:
 
-## The equations
+- **Metal-Oxide Varistor / MOV (`varistor`):** a sintered disc of zinc oxide ($\text{ZnO}$) ceramic grains separated by thin bismuth/cobalt oxide grain boundaries. Each microscopic boundary behaves like a pair of back-to-back Zener junctions; millions in series and parallel give a **symmetric, bidirectional** nonlinear resistor whose current jumps dramatically above its breakdown voltage. An MOV **clamps**: it holds voltage near its clamp level $V_c$ while absorbing surge energy, then returns cleanly to high impedance as soon as the spike drops below $V_c$.
+- **Spark Gap / Gas Discharge Tube (`spark_gap`):** two precision metal electrodes separated by a controlled air or noble-gas gap inside a ceramic capsule. Below breakdown, the gas is a near-perfect insulator ($>10\,\text{G}\Omega$). Once voltage exceeds the strike level $V_{\text{break}}$, electrons avalanche into a glowing ionized plasma arc—**crowbarring** the line straight down to a few ohms! Unlike an MOV, an arc **stays latched on** even after the spike vanishes, continuing to conduct until current drops below its holding threshold (a hazard on DC supplies capable of feeding sustained arc current without an upstream fuse!).
 
-Varistor above its clamp voltage $V_c$:
+## Exact models inside `PassiveDevices.kt` and `NonlinearDevices.kt`
+
+- **`VaristorDevice` (`varistor`):** symmetric two-state resistor with default clamp **$V_c = 12\,\text{V}$**. Below $|V| = V_c$ it stamps **$10\,\text{M}\Omega$** (`1e-7 S`). Above $|V| = V_c$ it conducts across a **$10\,\Omega$** (`0.1 S`) clamping slope:
 
 $$I = \frac{|V| - V_c}{10\,\Omega}$$
 
-Spark gap once struck:
+It turns off immediately the instant $|V|$ drops back below $V_c$.
+- **`BreakdownDevice` (`spark_gap`):** symmetric latching switch with default strike voltage **$V_{\text{break}} = 100\,\text{V}$**. Before striking it presents **$10\,\text{G}\Omega$**; once $|V| \ge V_{\text{break}}$, it snaps down to **$2\,\Omega$**, and remains ON until branch current falls to **$|I| \le 1\,\text{mA}$**.
 
-$$R = 2\,\Omega$$
+### What real surge parts suffer that the simulator omits
 
-## Behaviour
+Real MOVs absorb a finite **single-pulse energy rating (in joules)**; each heavy strike permanently degrades the grain boundaries, lowering clamping voltage and raising leakage current until the MOV eventually shorts thermally (which is why UL-listed mains surge strips pair every MOV with a thermal fuse!). Real gas discharge tubes exhibit microsecond turn-on lag and can follow-on short the mains until a breaker trips. Neither device in this simulator ages, heats up, delays, or explodes—making them safe to explore repeatedly.
 
-- The varistor works in both directions and stops conducting when the voltage falls below $V_c$.
-- The spark gap stays on until its current drops below $1\,\text{mA}$.
+## Critical placement rules
 
-## Real parts and our model
+Always place a **series impedance—a fuse, PTC resettable polyfuse, or surge-limiting resistor—upstream** of any MOV or spark gap. Without series limiting, diverting a low-impedance fault through a $2\,\Omega$ arc or $10\,\Omega$ clamp dumps massive current across the suppressor and melts wires before protection helps. Also pick $V_c$ comfortably **above** the highest normal peak supply voltage (for AC mains, remember RMS $\times \sqrt{2}$ plus $+10\%$ line tolerance—a $230\,\text{V}_{\text{RMS}}$ line peaks near $325\,\text{V}$, so you choose a MOV rated well above that peak!).
 
-Real parts wear out, have response delays and limits on surge energy. Ours never fail.
+## Seeing clamping vs. latching in the lab
 
-## Measure it here
+1. Connect a $24\,\text{V}$ DC source in series with a $1.0\,\text{k}\Omega$ resistor into a default `varistor` ($V_c = 12\,\text{V}$) tied to `GND`.
+2. Measure the varistor node: it clamps firmly at **$12.12\,\text{V}$**, passing **$11.88\,\text{mA}$** through the $1.0\,\text{k}\Omega$ series resistor.
+3. Reduce the supply to $10\,\text{V}$ (below $12\,\text{V}$): current drops to $1\,\mu\text{A}$ and the full $10.0\,\text{V}$ sits across the varistor.
+4. Now substitute a default `spark_gap` ($V_{\text{break}} = 100\,\text{V}$) fed from $200\,\text{V}$ through $1.0\,\text{k}\Omega$: it strikes immediately and collapses all the way down to **$0.40\,\text{V}$**! Drop the supply to $50\,\text{V}$—notice it **stays latched ON** because $50/1002 = 49.9\,\text{mA}$ is still far above the $1\,\text{mA}$ holding current!
 
-1. Connect $24\,\text{V}$, a $1\,\text{k}\Omega$ resistor, then the varistor ($12\,\text{V}$) to ground.
-2. The varistor holds about $12.1\,\text{V}$.
-3. Lower the source to $10\,\text{V}$. All of it now appears across the varistor.
+## Worked calculations
 
-## Worked examples
+### Varistor clamp node solution
 
-### 1. Basic
+With $V_s = 24\,\text{V}$, $R_s = 1000\,\Omega$, and a $V_c = 12\,\text{V}$ varistor ($10\,\Omega$ incremental clamp resistance), equate branch currents:
 
-Current above: $(24 - 12.12)/1000 = 11.9\,\text{mA}$.
+$$\frac{24 - V}{1000} = \frac{V - 12}{10} \implies 24 - V = 100\,V - 1200 \implies V = \frac{1224}{101} = 12.12\,\text{V}$$
 
-### 2. Exam style
+$$I = \frac{24 - 12.12}{1000} = 11.88\,\text{mA}$$
 
-A $100\,\text{V}$ spark gap on $200\,\text{V}$ with $1\,\text{k}\Omega$ strikes and drops about $0.4\,\text{V}$.
+### Spark-gap arc voltage and power split
 
-### 3. Design
+With $V_s = 200\,\text{V}$, $R_s = 1000\,\Omega$, and a struck $2\,\Omega$ spark gap:
 
-On a $12\,\text{V}$ rail, choose a clamp above $12\,\text{V}$, such as $18\,\text{V}$.
+$$I = \frac{200}{1000 + 2} = 199.6\,\text{mA} \qquad V_{\text{gap}} = 0.1996 \times 2 = 0.40\,\text{V}$$
 
-## Mistakes to watch for
+Almost the entire energy ($I^2 R_s = 39.8\,\text{W}$) dumps into the series resistor while only $0.08\,\text{W}$ lands inside the ionized arc—showing precisely why crowbars shield downstream electronics so effectively.
 
-- **No series resistor or fuse.** Nothing limits the surge current.
-- **Clamp below the normal supply.** It conducts all the time.
+### Picking a DC-rail MOV
 
-## Check yourself
-
-1. Which clamps and which shorts? **Answer:** Varistor clamps, spark gap shorts.
-2. Does a varistor care about polarity? **Answer:** No.
-3. How does a spark gap turn off? **Answer:** Its current falls below the holding level.
+For a nominal $12\,\text{V}$ automotive/industrial bus (whose healthy charging voltage can reach $14.4\,\text{V}$), choosing $V_c = 12\,\text{V}$ forces continuous standby conduction. Picking **$V_c \approx 18\,\text{V}$** keeps leakage tiny at $14.4\,\text{V}$ while clamping high-energy load-dump transients well below downstream $30$–$40\,\text{V}$ regulators.
