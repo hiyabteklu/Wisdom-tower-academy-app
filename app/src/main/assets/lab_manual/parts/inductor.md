@@ -68,3 +68,21 @@ Connect a $5\,\text{V}$ DC source, a $100\,\Omega$ resistor, and a $100\,\text{m
 
 1. An inductor of $0.2\,\text{H}$ has current changing at $3\,\text{A/s}$. Find the magnitude of its induced voltage. **Answer:** $|V|=L|di/dt|=0.6\,\text{V}$.
 2. What happens to the current through an ideal inductor at the instant a DC supply is first connected? **Answer:** It cannot jump instantly; it begins changing at a rate set by the applied voltage and inductance.
+
+## Worked example: RL current rise
+
+A $0.5\,\text{H}$ inductor is connected in series with a $100\,\Omega$ resistor and a $10\,\text{V}$ DC source.
+
+The final steady current is:
+
+$$I_{\infty}=\frac{V}{R}=\frac{10}{100}=0.10\,\text{A}$$
+
+The RL time constant is:
+
+$$\tau=\frac{L}{R}=\frac{0.5}{100}=5.0\,\text{ms}$$
+
+After one time constant, current has reached about $63.2\%$ of its final value:
+
+$$i(\tau)=0.632I_{\infty}=63.2\,\text{mA}$$
+
+After about five time constants ($25\,\text{ms}$), the current is close to its steady value. This gradual rise is why an inductor initially resists a sudden change in current.

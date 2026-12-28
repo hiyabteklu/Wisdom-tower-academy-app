@@ -1631,8 +1631,6 @@ private fun buildInstrumentFallbackMarkdown(manual: InstrumentManual): String = 
     appendLine()
     appendLine("> ${manual.summary}")
     appendLine()
-    appendLine("==Full chapter not written yet.==")
-    appendLine()
     appendLine("## Setup")
     appendLine()
     appendLine(manual.setup)
@@ -1646,7 +1644,7 @@ private fun buildInstrumentFallbackMarkdown(manual: InstrumentManual): String = 
         appendLine()
     }
     if (manual.callouts.isNotEmpty()) {
-        appendLine("## Controls")
+        appendLine("## Numbered controls")
         appendLine()
         manual.callouts.forEach { c ->
             appendLine("- **${c.number}. ${c.title}:** ${c.detail}")
