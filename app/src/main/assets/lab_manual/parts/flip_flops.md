@@ -35,7 +35,7 @@ $$f_k = \frac{f}{2^{k+1}}$$
 
 zens of times in a few milliseconds, clocking a counter 5–30 steps on a single press unless debounced with an RC + Schmitt trigger or SR latch.
 
-In this lab's LogicDevices.kt and IcDevices.kt, **all flip-flops, counters, and shift registers share these exact model traits**:
+In the Virtual Lab, the digital memory and counting blocks use idealised logic behaviour. Real ICs also have propagation delay, setup and hold times, clock-edge limits, output drive limits and power-up uncertainty:
 
 - Every clocked device updates on the **rising edge** of CLK (crossing upward past 2.5 V), with 0 V LOW, 5 V HIGH, 50 Ω output resistance, and a 1-step commit delay.
 - All stored states initialize cleanly to 0 at simulation reset.

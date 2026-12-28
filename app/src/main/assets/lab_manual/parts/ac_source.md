@@ -6,7 +6,7 @@
 
 Alternating current originally came from copper windings spinning inside a magnetic field, naturally tracing a smooth sine curve governed by Faraday's law. On modern engineering benches, a [[function generator]] stores a cycle numerically in memory, clocks it out through a fast digital-to-analog converter, filters away staircase steps, and buffers the output through a wide-bandwidth amplifier — typically with a calibrated $50\,\Omega$ output impedance so reflections stay controlled down coaxial cables.
 
-In PartCatalog, five core periodic sources share this manual chapter: **AC Sine** (ac_source), **Square Wave** (square_source), **Triangle Wave** (triangle_source), **Sawtooth Wave** (sawtooth_source), and **Pulse Source** (pulse_source). Every one is two-terminal (+ and -) and lets you dial parameters independently without rewiring.
+The Virtual Lab provides five two-terminal waveform sources: **AC Sine**, **Square Wave**, **Triangle Wave**, **Sawtooth Wave**, and **Pulse Source**. Each source has positive and negative terminals, and its waveform settings can be adjusted without changing the circuit wiring.
 
 zers.
 

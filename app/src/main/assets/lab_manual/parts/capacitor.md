@@ -60,7 +60,7 @@ The most common failure on aging boards is an electrolytic drying out: its elect
 
 ## in the Virtual Lab
 
-CapacitorDevice in PassiveDevices.kt implements the discrete companion model for both **Backward Euler** (default: $G_{\text{eq}} = C/\Delta t$, $I_{\text{eq}} = -G_{\text{eq}}v_{\text{prev}}$) and **Trapezoidal** integration ($G_{\text{eq}} = 2C/\Delta t$, $I_{\text{eq}} = -(G_{\text{eq}}v_{\text{prev}} + i_{\text{prev}})$). Backward Euler is rock-solid on stiff circuits but adds mild numerical damping on high-$Q$ ringing; switching to Trapezoidal preserves sharper oscillation peaks. The circuit model omits ESR, ESL, leakage, dielectric absorption, and ceramic DC-bias derating. However, Simulator.kt does check overload stress when a part has type electrolytic_cap or polarized >= 0.5: reverse voltage beyond $-0.5\,\text{V}$ or voltage exceeding vMax (default $25\,\text{V}$) for $3\,\text{ms}$ marks the part BLOWN ($10^{12}\,\Omega$ open). Standard capacitor parts in PartCatalog default to non-polar (polarized = 0.0).
+In the Virtual Lab, the capacitor is idealised: equivalent series resistance, lead inductance, leakage current, dielectric absorption and ceramic voltage derating are not represented. A real electrolytic capacitor must be connected with the correct polarity. Excess reverse voltage can damage it, and a capacitor can retain a dangerous charge after the supply is disconnected. Discharge it safely before handling or measuring a real circuit.
 
 ## Bench experiment
 

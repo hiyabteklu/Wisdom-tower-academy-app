@@ -31,7 +31,7 @@ zes at **0.5** and updates every step by $\Delta x = I\,\Delta t \times 25.0$. I
 $$R(x) = R_{\text{off}}(1 - x) + R_{\text{on}} x$$
 
 Current entering pin 1 toward pin 2 increases $x$, lowering resistance toward $R_{\text{on}}$; reversing current raises it back toward $R_{\text{off}}$.
-- **CrystalDevice:** simplified sinusoidal conductance modulator only (no piezoelectric resonance or phase shift).
+- **Crystal:** the Virtual Lab representation is simplified and does not reproduce the full resonance, phase response or frequency stability of a physical quartz crystal.
 
 ## Practical observation in the Virtual Lab
 

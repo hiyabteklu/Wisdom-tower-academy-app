@@ -19,7 +19,7 @@ $$V_o = A\,V_c \qquad I_o = g_m\,V_c \qquad V_o = r_m\,I_c \qquad I_o = \beta\,I
 
 where $V_c = V_{C+} - V_{C-}$ and $I_c$ is the conventional current entering C+ and leaving C-.
 
-Pay close attention to the **output current sign convention** in AnalogExtraDevices.kt—it matches classic **SPICE** exactly and trips up students constantly:
+For a dependent current source, first identify the arrow direction. A positive calculated current flows in the arrow's direction; a negative result means the actual current flows the other way:
 
 - For **voltage outputs (VCVS, CCVS)**, $V_{O+} - V_{O-} = V_o$ (positive O+ with respect to O-).
 - For **current outputs (VCCS, CCCS)**, positive current $I_o$ flows **internally from O+ down to O-**—meaning current *leaves* O- and *enters* O+ from the external circuit! Consequently, if you ground O- and hang a load resistor $R_L$ from O+ to ground, current pulls *down* through O+, driving the O+ node **negative**:
