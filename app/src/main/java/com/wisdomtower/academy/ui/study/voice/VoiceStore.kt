@@ -2,7 +2,10 @@ package com.wisdomtower.academy.ui.study.voice
 
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +13,7 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -17,12 +21,14 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import org.json.JSONObject
 
@@ -31,6 +37,8 @@ private const val ENGINE_VERSION = "1.13.8"
 // Public releases repo, so downloads keep working when the app repo is private.
 private const val MANIFEST =
     "https://github.com/hiyabteklu/wisdom-tower-releases/releases/download/voices-v1/voices.json"
+/** How many connections share one file. */
+private const val STREAMS = 4
 
 data class Pack(val url: String, val size: Long, val installed: Long, val sha256: String)
 data class VoiceInfo(val id: String, val name: String, val description: String, val minRamMb: Int, val pack: Pack)
@@ -63,9 +71,11 @@ object VoiceStore {
     private var started = false
     private var job: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // HTTP/1.1 gives each part its own connection; HTTP/2 would squeeze them all into one
     private val http = OkHttpClient.Builder()
+        .protocols(listOf(Protocol.HTTP_1_1))
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
     private val abi: String? =
@@ -179,6 +189,11 @@ object VoiceStore {
         message = null
         resume(c)
         VoiceDownloadService.start(c)
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(
+                c, "Downloading. Keep reading your notes, it finishes in the background.", Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     /** Starts or continues the wanted download and keeps trying until it is finished or cancelled. */
@@ -215,7 +230,10 @@ object VoiceStore {
                             if (!engineReady(c)) add(list.engine to engineDir(c))
                             if (!voiceReady(c, voice.id)) add(voice.pack to voiceDir(c, voice.id))
                         }
-                        val have = parts.sumOf { File(root(c), "${it.second.name}.zip.part").length() }
+                        val have = parts.sumOf { p ->
+                            root(c).listFiles().orEmpty()
+                                .filter { it.name.startsWith("${p.second.name}.zip.part") }.sumOf { it.length() }
+                        }
                         val need = parts.sumOf { it.first.size + it.first.installed } - have + 100L * 1024 * 1024
                         if (parts.isNotEmpty() && root(c).usableSpace < need) {
                             message = "Not enough space. Free about ${need / 1_000_000} MB and try again."
@@ -287,33 +305,52 @@ object VoiceStore {
         if (installed.isEmpty()) engineDir(c).deleteRecursively()
     }
 
-    /** Resumable download, checksum, safe unzip, then one rename so a half install is never used. */
-    private suspend fun install(c: Context, pack: Pack, dir: File, onBytes: (Long) -> Unit) {
-        val part = File(root(c), "${dir.name}.zip.part")
-        if (part.length() > pack.size) part.delete()
-        if (part.length() < pack.size) {
-            val request = Request.Builder().url(pack.url)
-            if (part.length() > 0) request.addHeader("Range", "bytes=${part.length()}-")
-            http.newCall(request.build()).execute().use { r ->
-                check(r.isSuccessful)
-                val resume = r.code == 206
-                var got = if (resume) part.length() else 0L
-                java.io.FileOutputStream(part, resume).use { out ->
-                    val input = r.body!!.byteStream()
-                    val buffer = ByteArray(8 * 1024)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        currentCoroutineContext().ensureActive()
-                        out.write(buffer, 0, n)
-                        got += n
-                        onBytes(got)
+    /** Downloads in several parts at once. Each part carries on from where it stopped. */
+    private suspend fun fetch(pack: Pack, part: File, onBytes: (Long) -> Unit) {
+        if (part.length() == pack.size) return
+        part.delete()
+        val pieces = (0 until STREAMS).map { File("${part.path}$it") }
+        val got = AtomicLong(0)
+        val report = Any()
+        coroutineScope {
+            pieces.forEachIndexed { i, piece ->
+                val start = pack.size * i / STREAMS
+                val length = pack.size * (i + 1) / STREAMS - start
+                if (piece.length() > length) piece.delete()
+                got.addAndGet(piece.length())
+                launch(Dispatchers.IO) {
+                    val done = piece.length()
+                    if (done == length) return@launch
+                    val request = Request.Builder().url(pack.url)
+                        .addHeader("Range", "bytes=${start + done}-${start + length - 1}")
+                    http.newCall(request.build()).execute().use { r ->
+                        if (r.code != 206) throw IOException("no part")
+                        java.io.FileOutputStream(piece, true).use { out ->
+                            val input = r.body!!.byteStream()
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                out.write(buffer, 0, n)
+                                val total = got.addAndGet(n.toLong())
+                                synchronized(report) { onBytes(total) }
+                            }
+                        }
                     }
+                    if (piece.length() < length) throw IOException("cut off")
                 }
             }
         }
-        if (part.length() < pack.size) throw IOException("cut off")
+        part.outputStream().use { out -> pieces.forEach { p -> p.inputStream().use { it.copyTo(out) } } }
+        pieces.forEach { it.delete() }
+    }
+
+    /** Resumable download, checksum, safe unzip, then one rename so a half install is never used. */
+    private suspend fun install(c: Context, pack: Pack, dir: File, onBytes: (Long) -> Unit) {
+        val part = File(root(c), "${dir.name}.zip.part")
+        fetch(pack, part, onBytes)
+        if (part.length() != pack.size) throw IOException("cut off")
         onBytes(pack.size)
         val digest = MessageDigest.getInstance("SHA-256")
         part.inputStream().use { input ->

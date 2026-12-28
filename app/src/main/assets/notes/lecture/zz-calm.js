@@ -1,10 +1,27 @@
-/* Less heat: drawings that are no longer the current one stop moving after 4 seconds (all of them when paused).
- * Also adds the "Generate audio" button. Loaded after lecture.js. */
+/* Less heat, a floating settings button and the app's colours. Loaded after lecture.js.
+ * Drawings that are no longer the current one stop moving after 4 seconds (all of them when paused). */
 (function () {
 if (window.wtCalm || !window.wtLectureInit) return;
 window.wtCalm = true;
 var init = window.wtLectureInit;
 window.wtLectureInit = function (src) { init(src); setup(); };
+
+/* ".stage" first, so these win over styles that other layers add later */
+var CSS = ".stage .pic.calm *{animation-play-state:paused!important}" +
+  ".stage .scroll{top:0}" +
+  ".stage .top{z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding:10px 12px;background:transparent}" +
+  ".stage .top.open{opacity:1!important;pointer-events:auto!important}" +
+  ".stage .gear{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid rgba(103,232,249,.35);background:rgba(9,11,15,.45);color:#67e8f9;padding:0}" +
+  ".stage .menu{display:none;flex-direction:column;gap:4px;min-width:200px;padding:8px;border-radius:18px;border:1px solid rgba(103,232,249,.25);background:rgba(9,14,22,.94)}" +
+  ".stage .top.open .menu{display:flex}" +
+  ".stage .menu .chip{border:0;background:transparent;color:#eef1f6;text-align:left;height:44px;border-radius:12px;font-size:14px}" +
+  ".stage .menu .chip:active{background:rgba(103,232,249,.16)}" +
+  ".stage .main{background:rgba(34,225,255,.16);border:1.5px solid rgba(103,232,249,.6);color:#67e8f9}" +
+  ".stage .golive{background:rgba(8,60,72,.92);border:1px solid rgba(103,232,249,.5)}" +
+  ".stage.day .gear{background:rgba(250,248,242,.8);color:#0369a1;border-color:rgba(3,105,161,.35)}" +
+  ".stage.day .main{background:rgba(3,105,161,.12);border-color:rgba(3,105,161,.55);color:#0369a1}";
+
+var GEAR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.700a7.4 7.4 0 0 0-1.700 1l-2.500-1-2 3.400L6.500 11a7.6 7.6 0 0 0 0 2l-2.100 1.600 2 3.400 2.500-1a7.4 7.4 0 0 0 1.700 1l.4 2.700h4l.4-2.700a7.4 7.4 0 0 0 1.700-1l2.500 1 2-3.400zM13 15.500a3.500 3.500 0 1 1 0-7 3.500 3.500 0 0 1 0 7z"/></svg>';
 
 function setup() {
   var host = document.getElementById("wtlecture");
@@ -12,22 +29,48 @@ function setup() {
   host.wtCalm = true;
   var ui = host.shadowRoot;
   var style = document.createElement("style");
-  style.textContent = ".stage .pic.calm *{animation-play-state:paused!important}";
+  style.textContent = CSS;
   ui.appendChild(style);
 
+  var start = document.getElementById("wtplay");
+  if (start) {
+    start.style.background = "rgba(8,60,72,.94)";
+    start.style.color = "#a5f3fc";
+    start.style.border = "1px solid rgba(103,232,249,.6)";
+  }
+
+  /* one gear floating at the top right; the voice choices live inside it */
   var chip = null, top = ui.querySelector(".top");
-  if (top && window.WTVoice && window.WTVoice.prepare) {
-    chip = document.createElement("button");
-    chip.className = "chip";
-    chip.style.marginRight = "8px";
-    chip.textContent = "Generate audio";
-    chip.onclick = function (e) { e.stopPropagation(); window.WTVoice.prepare(); };
-    top.insertBefore(chip, top.firstChild);
+  if (top) {
+    var voice = top.querySelector(".chip");
+    var gear = document.createElement("button");
+    gear.className = "gear";
+    gear.setAttribute("aria-label", "Lecture settings");
+    gear.innerHTML = GEAR;
+    var menu = document.createElement("div");
+    menu.className = "menu";
+    if (voice) menu.appendChild(voice);
+    if (window.WTVoice && window.WTVoice.prepare) {
+      chip = document.createElement("button");
+      chip.className = "chip";
+      chip.textContent = "Generate audio";
+      chip.onclick = function (e) { e.stopPropagation(); window.WTVoice.prepare(); };
+      menu.appendChild(chip);
+    }
+    top.appendChild(gear);
+    top.appendChild(menu);
+    gear.onclick = function (e) {
+      e.stopPropagation();
+      top.classList.toggle("open");
+      if (chip) chip.textContent = window.WTVoice.prepareState();
+    };
+    if (voice) voice.addEventListener("click", function () { top.classList.remove("open"); });
+    ui.querySelector(".scroll").addEventListener("click", function () { top.classList.remove("open"); });
   }
 
   setInterval(function () {
     if (host.style.display === "none") return;
-    if (chip) chip.textContent = window.WTVoice.prepareState();
+    if (chip && top.classList.contains("open")) chip.textContent = window.WTVoice.prepareState();
     var playing = !!ui.querySelector('.main[aria-label="pause"]');
     var pics = Array.prototype.slice.call(ui.querySelectorAll(".pic"));
     var shown = pics.filter(function (p) { return !p.closest(".ahead"); });

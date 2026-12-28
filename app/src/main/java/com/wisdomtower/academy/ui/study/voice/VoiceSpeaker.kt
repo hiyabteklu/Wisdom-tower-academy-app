@@ -8,7 +8,7 @@ import androidx.compose.runtime.setValue
 /** The two speakers inside the Libri model. One download gives both. */
 object VoiceSpeaker {
     /** Speaker number to the name students see. Names can be changed freely. */
-    val all = listOf(0 to "Selam", 3 to "Dawit")
+    val all = listOf(0 to "Selam", 3 to "Dave")
 
     var current by mutableStateOf(0)
         private set
