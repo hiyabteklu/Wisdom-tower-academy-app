@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
-import com.wisdomtower.academy.data.content.LectureOfflineStore
 import com.wisdomtower.academy.ui.study.voice.LectureAudio
 import com.wisdomtower.academy.ui.study.voice.LectureMusic
 import com.wisdomtower.academy.ui.study.voice.NaturalVoice
@@ -54,7 +53,7 @@ class LectureVoice(private val web: WebView) {
     private var pending: Triple<String, String, Float>? = null
     private var current: String? = null
 
-    /** The open lesson, for "Generate audio". */
+    /** The open lesson, for "Prepare audio". */
     @Volatile
     var lectureId: String? = null
 
@@ -62,37 +61,10 @@ class LectureVoice(private val web: WebView) {
         VoiceStore.init(web.context.applicationContext)
     }
 
-    /** Starts or stops making the whole lesson's audio. It carries on in the background. */
+    /** True when the natural voice has not been downloaded, so the player points at its settings button. */
     @JavascriptInterface
-    fun prepare() {
-        main.post {
-            val context = web.context.applicationContext
-            val id = lectureId ?: return@post
-            when {
-                !VoiceStore.selectedReady(context) -> {
-                    VoiceSheet.phoneSettings = { openPhoneSettings() }
-                    VoiceSheet.open = true
-                }
-                LectureAudio.runningId == id -> LectureAudio.cancel(context)
-                LectureAudio.runningId == null -> LectureAudio.start(context, id)
-            }
-        }
-    }
-
-    @JavascriptInterface
-    fun prepareState(): String {
-        val context = web.context.applicationContext
-        val id = lectureId ?: return "Generate audio"
-        val running = LectureAudio.runningId
-        if (running == id) return "Making ${LectureAudio.done}/${LectureAudio.total} \u00b7 Stop"
-        if (running != null) return "Busy with another lesson"
-        val voice = VoiceStore.selected ?: return "Generate audio"
-        val script = File(context.filesDir, "lectures/$id.wtl")
-        if (!script.isFile) return "Generate audio"
-        val lines = LectureAudio.lines(script.readText())
-        val ready = lines.isNotEmpty() && lines.all { LectureAudio.file(context, voice, it).isFile }
-        return if (ready) "Audio ready \u2713" else "Generate audio"
-    }
+    fun wantsBetterVoice(): Boolean = VoiceStore.supported && VoiceStore.downloading == null &&
+        VoiceStore.installed.none { it.contains("libri", ignoreCase = true) }
 
     @JavascriptInterface
     fun speak(id: String, text: String, rate: Float) {
@@ -171,11 +143,12 @@ class LectureVoice(private val web: WebView) {
         main.post { lectureShowing = on }
     }
 
-    /** The player's "Voice" button. The name is kept so lecture.js does not change. */
+    /** The player's settings button. The name is kept so lecture.js does not change. */
     @JavascriptInterface
     fun openVoiceSettings() {
         main.post {
             VoiceSheet.phoneSettings = { openPhoneSettings() }
+            VoiceSheet.lectureId = lectureId
             VoiceSheet.open = true
         }
     }
@@ -242,6 +215,12 @@ fun attachLectureVoice(web: WebView) {
     web.addJavascriptInterface(voice, "WTVoice")
 }
 
+/** Tells the voice which lesson is open and keeps its text where "Prepare audio" reads it. */
+fun setLecture(web: WebView, id: String, script: String) {
+    runCatching { File(File(web.context.filesDir, "lectures").apply { mkdirs() }, "$id.wtl").writeText(script) }
+    voices[web]?.lectureId = id
+}
+
 fun releaseLectureVoice(web: WebView) {
     lectureShowing = false
     web.removeJavascriptInterface("WTVoice")
@@ -300,7 +279,7 @@ fun LectureHost(resourceId: String, webRef: Array<WebView?>, pageReady: Boolean)
     if (VoiceSheet.open) VoiceDialog()
     if (VoiceGate.open) VoiceGateScreen()
     DisposableEffect(Unit) {
-        onDispose { VoiceSheet.open = false; VoiceGate.open = false; lectureShowing = false; LectureMusic.release() }
+        onDispose { VoiceSheet.close(); VoiceGate.open = false; lectureShowing = false; LectureMusic.release() }
     }
     LaunchedEffect(resourceId, pageReady) {
         if (!pageReady) return@LaunchedEffect

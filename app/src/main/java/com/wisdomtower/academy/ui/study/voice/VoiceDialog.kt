@@ -2,49 +2,82 @@ package com.wisdomtower.academy.ui.study.voice
 
 import android.app.ActivityManager
 import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomBackground
+import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
+import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMuted
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object VoiceSheet {
     var open by mutableStateOf(false)
     var phoneSettings: () -> Unit = {}
+    /** The lesson on screen, for "Prepare audio". Null when opened outside a lesson. */
+    var lectureId by mutableStateOf<String?>(null)
+
+    fun close() {
+        open = false
+        lectureId = null
+    }
 }
 
 internal fun totalRamMb(c: Context): Long {
@@ -53,18 +86,12 @@ internal fun totalRamMb(c: Context): Long {
     return info.totalMem / (1024 * 1024)
 }
 
-// the pop-up is always dark, so it carries its own colours
-private val Accent = Color(0xFF22E1FF)
-private val OnAccent = Color(0xFF04121C)
-private val Ink = Color(0xFFF5F8FF)
-private val Soft = Color(0xFFA9B4C8)
-private val Line = Color(0x1FFFFFFF)
-private val Warning = Color(0xFFFFB4A9)
-
+/** The one lecture settings screen: voice, lesson audio and background music. */
 @Composable
 fun VoiceDialog() {
     val c = LocalContext.current
     var loading by remember { mutableStateOf(true) }
+    var music by remember { mutableStateOf(LectureMusic.enabled(c)) }
     LaunchedEffect(Unit) {
         VoiceStore.init(c)
         VoiceSpeaker.load(c)
@@ -75,136 +102,254 @@ fun VoiceDialog() {
     val libri = VoiceStore.catalogue?.voices.orEmpty().firstOrNull {
         it.id.contains("libri", ignoreCase = true) || it.name.contains("libri", ignoreCase = true)
     }
+    val voiceId = libri?.id ?: VoiceStore.installed.firstOrNull { it.contains("libri", ignoreCase = true) }
+    val ready = voiceId != null && voiceId in VoiceStore.installed
+    val natural = ready && VoiceStore.selected == voiceId
     val ram = remember { totalRamMb(c) }
 
-    Dialog(onDismissRequest = { VoiceSheet.open = false }) {
+    Dialog(onDismissRequest = { VoiceSheet.close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFF0D1522))
-                .border(BorderStroke(1.dp, Line), RoundedCornerShape(28.dp))
+                .fillMaxSize()
+                .background(WisdomBackground)
+                .systemBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Lecture voice", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "For the best sound in every lecture, download our natural voices, made by a trained neural network. " +
-                    "Your phone\u2019s own voice also works, but it may sound robotic.",
-                color = Soft, fontSize = 13.5.sp, lineHeight = 19.sp, textAlign = TextAlign.Center
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Say("Lecture settings", 24, WisdomInk, true, Modifier.weight(1f))
+                IconButton(onClick = { VoiceSheet.close() }) {
+                    Icon(Icons.Default.Close, contentDescription = "Close settings", tint = WisdomInk)
+                }
+            }
 
-            val ready = libri != null && libri.id in VoiceStore.installed
-            val active = ready && VoiceStore.selected == libri?.id
-            Row(horizontalArrangement = Arrangement.spacedBy(34.dp)) {
-                VoiceSpeaker.all.forEach { (speaker, name) ->
-                    Avatar(name, on = active && VoiceSpeaker.current == speaker, enabled = ready) {
-                        VoiceSpeaker.choose(c, speaker)
-                        if (VoiceStore.selected != libri?.id) VoiceStore.choose(c, libri?.id)
+            Section("Who reads to you") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    VoiceSpeaker.all.forEach { (speaker, name) ->
+                        val on = natural && VoiceSpeaker.current == speaker
+                        Avatar(name, woman = speaker == 0, on = on, enabled = ready) {
+                            VoiceSpeaker.choose(c, speaker)
+                            if (VoiceStore.selected != voiceId) VoiceStore.choose(c, voiceId)
+                        }
                     }
                 }
+                if (ready) {
+                    Pill(
+                        labels = VoiceSpeaker.all.map { it.second } + "Phone",
+                        selected = if (!natural) VoiceSpeaker.all.size else VoiceSpeaker.all.indexOfFirst { it.first == VoiceSpeaker.current }
+                    ) { i ->
+                        if (i == VoiceSpeaker.all.size) {
+                            VoiceStore.choose(c, null)
+                        } else {
+                            VoiceSpeaker.choose(c, VoiceSpeaker.all[i].first)
+                            if (VoiceStore.selected != voiceId) VoiceStore.choose(c, voiceId)
+                        }
+                    }
+                    Say(if (natural) "Natural voice is on. It works without internet." else "Your phone voice is on. It may sound robotic.", 14, WisdomMuted)
+                } else {
+                    Say("Selam and Dave sound natural and clear. One download gives you both. Until then your phone voice reads, which may sound robotic.", 14, WisdomMuted)
+                    when {
+                        !VoiceStore.supported -> Say("These voices do not work on this device.", 14, WisdomInk, true)
+                        libri == null -> Say(if (loading) "Getting the voices ready\u2026" else "Connect to the internet and open this again.", 14, WisdomInk)
+                        VoiceStore.downloading == libri.id -> {
+                            Say(VoiceStore.status ?: "${(VoiceStore.progress * 100).toInt()}% \u00b7 ${VoiceStore.bytesPerSecond / 1000} KB/s", 14, WisdomInk, true)
+                            Bar(VoiceStore.progress)
+                            Say("You can close this. The download finishes in the background.", 13, WisdomMuted)
+                            Link("Cancel download") { VoiceStore.cancel(c) }
+                        }
+                        else -> Primary(
+                            "Download better voice \u00b7 ${(VoiceStore.downloadSize(c, libri) + 999_999) / 1_000_000} MB",
+                            enabled = VoiceStore.downloading == null
+                        ) { VoiceStore.download(c, libri) }
+                    }
+                }
+                if (libri != null && libri.minRamMb > 0 && ram < libri.minRamMb * 0.85) {
+                    Say("This phone has little memory, so these voices may be slow.", 13, WisdomMuted)
+                }
+                VoiceStore.message?.let { Say(it, 13, WisdomInk) }
             }
 
-            if (libri != null && libri.minRamMb > 0 && ram < libri.minRamMb * 0.85) {
-                Text("This phone has little memory, so these voices may be slow.", color = Warning, fontSize = 12.sp)
-            }
+            VoiceSheet.lectureId?.let { id -> PrepareSection(c, id, natural) }
 
-            when {
-                !VoiceStore.supported -> Text("These voices do not work on this device.", color = Warning, fontSize = 13.sp)
-                libri == null -> Text(
-                    if (loading) "Getting the voices ready\u2026" else "Check your internet and open this again.",
-                    color = Soft, fontSize = 13.sp
-                )
-                VoiceStore.downloading == libri.id -> Downloading(c)
-                ready -> Text(
-                    if (active) "Tap a voice to switch" else "Tap a voice to use it",
-                    color = Accent, fontSize = 13.sp
-                )
-                else -> Button(
-                    onClick = { VoiceStore.download(c, libri) },
-                    enabled = VoiceStore.downloading == null,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent)
-                ) {
-                    Text(
-                        "Download both \u00b7 ${(VoiceStore.downloadSize(c, libri) + 999_999) / 1_000_000} MB",
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold
-                    )
+            Section("Background music") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Say("Soft music while the lesson plays", 14, WisdomMuted, false, Modifier.weight(1f))
+                    Switch(checked = music, onCheckedChange = { music = it; LectureMusic.setEnabled(c, it) })
                 }
             }
 
-            VoiceStore.message?.let { Text(it, color = Warning, fontSize = 12.5.sp, textAlign = TextAlign.Center) }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (VoiceStore.selected == null) Text("Using your phone voice", color = Soft, fontSize = 13.sp)
-                else TextButton(onClick = { VoiceStore.choose(c, null) }) { Text("Use phone voice", color = Ink) }
-                TextButton(onClick = {
-                    VoiceSheet.open = false
+            Section("More") {
+                Link("Phone voice settings") {
+                    VoiceSheet.close()
                     VoiceSheet.phoneSettings()
-                }) { Text("Phone voice settings", color = Soft, fontSize = 12.5.sp) }
-                if (ready && libri != null) {
-                    TextButton(onClick = { VoiceStore.delete(c, libri.id) }) {
-                        Text("Delete download", color = Soft, fontSize = 12.5.sp)
-                    }
                 }
-                // voices downloaded before this change can still be removed to free space
-                val old = VoiceStore.installed.filter { !it.contains("libri", ignoreCase = true) && it != libri?.id }
+                if (ready && voiceId != null) {
+                    Link("Delete downloaded voice to free space") { VoiceStore.delete(c, voiceId) }
+                }
+                val old = VoiceStore.installed.filter { !it.contains("libri", ignoreCase = true) && it != voiceId }
                 if (old.isNotEmpty()) {
-                    TextButton(onClick = { old.forEach { VoiceStore.delete(c, it) } }) {
-                        Text("Remove old voices to free space", color = Soft, fontSize = 12.5.sp)
-                    }
+                    Link("Remove old voices to free space") { old.forEach { VoiceStore.delete(c, it) } }
                 }
             }
 
-            TextButton(onClick = { VoiceSheet.open = false }, modifier = Modifier.fillMaxWidth()) {
-                Text("Done", color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
+            Primary("Done") { VoiceSheet.close() }
         }
     }
 }
 
 @Composable
-private fun Avatar(name: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun PrepareSection(c: Context, id: String, natural: Boolean) {
+    val running = LectureAudio.runningId
+    val saved by produceState(false, id, natural, running, VoiceSpeaker.current) {
+        value = withContext(Dispatchers.IO) {
+            val voice = VoiceStore.selected
+            val script = File(c.filesDir, "lectures/$id.wtl")
+            if (voice == null || !script.isFile) {
+                false
+            } else {
+                val lines = LectureAudio.lines(script.readText())
+                lines.isNotEmpty() && lines.all { LectureAudio.file(c, voice, it).isFile }
+            }
+        }
+    }
+    Section("This lesson's audio") {
+        Say("Make the whole lesson's audio first, so it plays smoothly and your phone stays cooler.", 14, WisdomMuted)
+        when {
+            running == id -> {
+                Say("Making line ${LectureAudio.done} of ${LectureAudio.total}", 14, WisdomInk, true)
+                Bar(LectureAudio.done.toFloat() / LectureAudio.total.coerceAtLeast(1))
+                Link("Stop") { LectureAudio.cancel(c) }
+            }
+            running != null -> Say("Another lesson is being prepared. Please wait.", 14, WisdomInk)
+            !natural -> Say("Choose Selam or Dave above to use this.", 14, WisdomInk)
+            saved -> Say("Audio is ready \u2713", 15, WisdomCyan, true)
+            else -> Primary("Prepare audio") { LectureAudio.start(c, id) }
+        }
+    }
+}
+
+@Composable
+private fun Say(text: String, size: Int, color: Color, bold: Boolean = false, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier,
+        color = color,
+        fontSize = size.sp,
+        lineHeight = (size * 1.45f).sp,
+        fontFamily = PlusJakartaSansFontFamily,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
+    )
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(WisdomInk.copy(alpha = 0.045f))
+            .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Say(title, 17, WisdomInk, true)
+        content()
+    }
+}
+
+@Composable
+private fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        shape = RoundedCornerShape(999.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = WisdomCyan, contentColor = WisdomDarkOnCyan)
+    ) {
+        Text(label, fontSize = 15.sp, fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun Link(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Say(label, 14, WisdomCyan, true) }
+}
+
+@Composable
+private fun Bar(progress: Float) {
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = Modifier.fillMaxWidth(),
+        color = WisdomCyan,
+        trackColor = WisdomBorderWhite
+    )
+}
+
+/** A sliding pill, in the same style as the app's bottom bar. */
+@Composable
+private fun Pill(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val shape = RoundedCornerShape(999.dp)
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .clip(shape)
+            .background(WisdomInk.copy(alpha = 0.06f))
+            .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
+            .padding(4.dp)
+    ) {
+        val each = maxWidth / labels.size
+        val x by animateDpAsState(each * selected.coerceAtLeast(0), label = "voicePill")
+        Box(
+            Modifier
+                .offset(x = x)
+                .width(each)
+                .fillMaxHeight()
+                .clip(shape)
+                .background(WisdomCyan.copy(alpha = 0.20f))
+                .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.65f)), shape)
+        )
+        Row(Modifier.fillMaxSize()) {
+            labels.forEachIndexed { i, label ->
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(shape).clickable { onSelect(i) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Say(label, 14, if (i == selected) WisdomCyan else WisdomMuted, true)
+                }
+            }
+        }
+    }
+}
+
+/** A small portrait drawn in code, in the app's colours. */
+@Composable
+private fun Avatar(name: String, woman: Boolean, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val main = WisdomCyan
+    val face = WisdomInk
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.clickable(enabled = enabled, onClick = onClick)
     ) {
-        Box(
-            modifier = Modifier
-                .size(76.dp)
+        Canvas(
+            Modifier
+                .size(96.dp)
                 .clip(CircleShape)
-                .background(if (on) Accent else Accent.copy(alpha = 0.10f))
-                .border(BorderStroke(2.dp, Accent.copy(alpha = if (on) 1f else 0.35f)), CircleShape),
-            contentAlignment = Alignment.Center
+                .background(main.copy(alpha = if (on) 0.24f else 0.08f))
+                .border(BorderStroke(if (on) 3.dp else 1.dp, main.copy(alpha = if (on) 1f else 0.35f)), CircleShape)
         ) {
-            Text(name.take(1), color = if (on) OnAccent else Accent, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            val w = size.width
+            fun oval(color: Color, x: Float, y: Float, wide: Float, tall: Float) =
+                drawOval(color, Offset(w * x, w * y), Size(w * wide, w * tall))
+            // hair behind, shoulders, head, fringe
+            if (woman) oval(main, 0.24f, 0.14f, 0.52f, 0.62f)
+            oval(main.copy(alpha = 0.75f), 0.17f, 0.69f, 0.66f, 0.62f)
+            oval(face.copy(alpha = 0.92f), 0.33f, 0.24f, 0.34f, 0.42f)
+            drawArc(main, 180f, 180f, true, Offset(w * 0.31f, w * 0.20f), Size(w * 0.38f, w * if (woman) 0.26f else 0.22f))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(name, color = if (on) Ink else Soft, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun Downloading(c: Context) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val speed = VoiceStore.bytesPerSecond / 1000
-        Text(
-            VoiceStore.status ?: "${(VoiceStore.progress * 100).toInt()}% \u00b7 $speed KB/s",
-            color = Ink, fontSize = 13.sp
-        )
-        LinearProgressIndicator(
-            progress = { VoiceStore.progress },
-            modifier = Modifier.fillMaxWidth(),
-            color = Accent,
-            trackColor = Line
-        )
-        Text(
-            "You can close this and read your notes. The download finishes in the background.",
-            color = Soft, fontSize = 12.5.sp, lineHeight = 17.sp, textAlign = TextAlign.Center
-        )
-        TextButton(onClick = { VoiceStore.cancel(c) }) { Text("Cancel download", color = Soft) }
+        Say(name, 15, if (on) WisdomInk else WisdomMuted, true)
     }
 }

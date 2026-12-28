@@ -11,7 +11,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,16 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +65,7 @@ import org.json.JSONObject
  * Fullscreen player for one scripted animated lesson (Videos hub).
  * The lesson runs on the SAME local page as the notes reader (`notes/index.html`), because the player needs that page's
  * maths renderer (KaTeX), text renderer (WTRich), styles and fonts. The app background shows through it.
+ * There are no native buttons over it: the phone's Back leaves, and the player's own gear opens the settings.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -83,15 +78,12 @@ fun VideoPlayerScreen(
     val context = LocalContext.current
     var loadResult by remember(lesson.resourceId) { mutableStateOf<LectureOpenResult?>(null) }
     var retryToken by remember { mutableStateOf(0) }
-    var showSettings by remember { mutableStateOf(false) }
     val webRef = remember { arrayOfNulls<WebView>(1) }
     var jsBundle by remember { mutableStateOf<String?>(null) }
 
     BackHandler {
-        if (showSettings) {
-            showSettings = false
-        } else if (VoiceSheet.open) {
-            VoiceSheet.open = false
+        if (VoiceSheet.open) {
+            VoiceSheet.close()
         } else if (VoiceGate.open) {
             VoiceGate.open = false
         } else {
@@ -102,13 +94,10 @@ fun VideoPlayerScreen(
 
     if (VoiceSheet.open) VoiceDialog()
     if (VoiceGate.open) VoiceGateScreen()
-    if (showSettings) {
-        VideosSettingsDialog(onDismiss = { showSettings = false })
-    }
 
     DisposableEffect(Unit) {
         onDispose {
-            VoiceSheet.open = false
+            VoiceSheet.close()
             VoiceGate.open = false
             LectureMusic.release()
         }
@@ -184,6 +173,7 @@ fun VideoPlayerScreen(
                             settings.domStorageEnabled = false
                             settings.mediaPlaybackRequiresUserGesture = false
                             attachLectureVoice(this)
+                            setLecture(this, lesson.resourceId, current.script)
                             webViewClient = object : WebViewClient() {
                                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                     AppBackdrop.hidePageUntilReady(view)
@@ -251,50 +241,6 @@ fun VideoPlayerScreen(
                     message = current.message,
                     buttonLabel = "Retry",
                     onAction = { retryToken += 1 }
-                )
-            }
-        }
-
-        // Top-LEFT, because the lesson page has its own "Change voice" button at the top right.
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = {
-                    webRef[0]?.evaluateJavascript("window.wtLectureClose&&window.wtLectureClose()", null)
-                    onBack()
-                },
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)), CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Close video",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            IconButton(
-                onClick = { showSettings = true },
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)), CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = "Video settings",
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
                 )
             }
         }
