@@ -6,7 +6,7 @@ import com.wisdomtower.academy.data.lab.model.LabSettings
 import com.wisdomtower.academy.data.lab.model.PinRef
 
 /** Small builder so each lab manual circuit reads as parts + wires. */
-private class Bench(name: String, dt: Double?) {
+private class ManualBench(name: String, dt: Double?) {
     var c = if (dt == null) LabCircuit(name = name) else LabCircuit(name = name, settings = LabSettings(timeStepSec = dt))
 
     fun part(type: String, id: String, x: Int, y: Int, rot: Int = 0, label: String = "", vararg params: Pair<String, Double>) {
@@ -42,7 +42,7 @@ private fun example(
     timeDiv: Double = 5e-4,
     dt: Double? = 5e-6,
     probes: List<ProbePreset> = listOf(ProbePreset(0, "P1", 0, 5.0), ProbePreset(1, "V1", 0, 2.0)),
-    wiring: Bench.() -> Unit
+    wiring: ManualBench.() -> Unit
 ) = LabExperiment(
     id = id,
     title = title,
@@ -57,7 +57,7 @@ private fun example(
     defaultTimeDivSec = timeDiv,
     defaultProbes = probes
 ) {
-    Bench(title.substringAfter(". "), dt).apply {
+    ManualBench(title.substringAfter(". "), dt).apply {
         part("ground", "GND1", -9, 7)
         wiring()
     }.c
@@ -65,22 +65,22 @@ private fun example(
 
 private val outOnly = listOf(ProbePreset(0, "P1", 0, 5.0))
 
-private fun Bench.sine(id: String, x: Int, y: Int, amp: Double, f: Double) {
+private fun ManualBench.sine(id: String, x: Int, y: Int, amp: Double, f: Double) {
     part("ac_source", id, x, y, 0, "", "amp" to amp, "f" to f)
     wire(id, 1, "GND1", 0)
 }
 
-private fun Bench.dc(id: String, x: Int, y: Int, v: Double) {
+private fun ManualBench.dc(id: String, x: Int, y: Int, v: Double) {
     part("dc_source", id, x, y, 0, "", "v" to v)
     wire(id, 1, "GND1", 0)
 }
 
-private fun Bench.probe(node: String, pin: Int, x: Int = 8, y: Int = -2) {
+private fun ManualBench.probe(node: String, pin: Int, x: Int = 8, y: Int = -2) {
     part("probe", "P1", x, y, 0, "Vout")
     wire(node, pin, "P1", 0)
 }
 
-private fun Bench.activeFilter(lowPass: Boolean) {
+private fun ManualBench.activeFilter(lowPass: Boolean) {
     part("opamp", "U1", 2, 0)
     sine("V1", -9, 0, 1.0, 1591.5)
     if (lowPass) {
@@ -98,7 +98,7 @@ private fun Bench.activeFilter(lowPass: Boolean) {
     probe("U1", 2)
 }
 
-private fun Bench.regulator(type: String, vin: Double, vararg params: Pair<String, Double>) {
+private fun ManualBench.regulator(type: String, vin: Double, vararg params: Pair<String, Double>) {
     dc("V1", -9, 0, vin)
     part(type, "U1", -2, -2, 0, "", *params)
     cap("C1", -5, 2, 10e-9, 90)
