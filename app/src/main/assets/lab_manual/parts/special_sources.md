@@ -32,7 +32,7 @@ By **Carson's rule**, roughly $98\%$ of the FM signal's power sits inside bandwi
 
 - **Audio (audio_input), microphone (microphone), noise (noise_source), sweep generator (wobbulator), and antenna (antenna):** audio_input and microphone output clean sine waves (default **$440\,\text{Hz}$** musical A4 on microphone—**not** live input from your phone's hardware mic). noise_source generates repeatable pseudo-random samples spanning $[-A, +A]$ via a deterministic hash generator. wobbulator emits a linear frequency chirp sweeping repeatedly from $f_{\text{start}}$ to $f_{\text{stop}}$ over its sweep period—perfect for tracing filter frequency responses directly on the oscilloscope. antenna is a **single-pin** sine source referenced internally to ground.
 
-## circuit calculation model models vs. physical sources (the Virtual Lab)
+## Idealised signal sources and real hardware
 
 Every source in this group is an idealized mathematical generator:
 

@@ -32,7 +32,7 @@ object ManualActiveAndAnalog {
             partType = "darlington_npn",
             title = "Darlington NPN",
             family = "Transistors",
-            definition = "Cascaded NPN pair providing ultra-high current gain (β ≈ β₁ × β₂, default 1000).",
+            definition = "Paired NPN transistors that provide very high current gain for switching larger loads.",
             pinsSummary = "Pin 0 (C), Pin 1 (B), Pin 2 (E).",
             principle = "The emitter of the first transistor drives the base of the second.",
             behavior = "Tiny microamp base current switches heavy loads; V_be ≈ 1.4 V.",

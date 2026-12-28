@@ -14,7 +14,7 @@ $$C_j(V_R) = \frac{C_0}{\left(1 + V_R/\phi\right)^m}$$
 
 where $C_0$ is zero-bias capacitance, $\phi$ is the built-in barrier potential ($\approx 0.6$–$0.8\,\text{V}$), and $m$ depends on the junction doping profile ($m \approx 0.5$ abrupt, $m \ge 1$ hyperabrupt). Higher reverse bias pulls the "plates" farther apart and **lowers** capacitance—letting a DC control voltage tune resonant LC tanks in voltage-controlled oscillators (VCOs) and FM radios without moving plates.
 
-> **Important simulator limitation:** the Virtual Lab models varactor strictly as an **ordinary silicon diode** ($I_S = 10^{-12}\,\text{A}$, $n = 1.0$) with **no voltage-variable capacitance $C_j(V)$**. Do not expect an LC tank containing varactor to shift resonant frequency inside the Virtual Lab.
+The Virtual Lab's varactor representation is simplified and does not reproduce voltage-variable junction capacitance. An LC tank containing this item will therefore not demonstrate the tuning behaviour of a real varactor circuit.
 
 ### Photodiode (photodiode)
 
