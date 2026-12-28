@@ -136,18 +136,18 @@ class Lab3BenchLayout {
         if (placedFor == circuit.name) return
         placedFor = circuit.name
         val width = BENCH_WIDTH_DP / BENCH_CELL_DP
-        val scopeHeight = (BENCH_SCOPE_HEIGHT_DP + BENCH_HANDLE_DP) / BENCH_CELL_DP
-        val hasSource = true
-        val shift = width * 0.55f
-        val total = if (hasSource) width + shift else width
-        val height = if (hasSource) {
-            scopeHeight + 1f + (generatorHeightDp + BENCH_HANDLE_DP) / BENCH_CELL_DP
-        } else scopeHeight
-        val left = target.centerX - total / 2f
-        val top = target.minY - height - 3f
+        val meterWidth = METER_WIDTH_DP / BENCH_CELL_DP
+        val gap = 1f
+        val height = maxOf(
+            BENCH_SCOPE_HEIGHT_DP,
+            generatorHeightDp,
+            METER_WIDTH_DP * 1572f / 885f
+        ).plus(BENCH_HANDLE_DP) / BENCH_CELL_DP
+        val left = target.centerX - (width * 2f + meterWidth + gap * 2f) / 2f
+        val top = target.minY - height - 6f
         scope = Offset(left, top)
-        generator = Offset(left + shift, top + scopeHeight + 1f)
-        meter = Offset(left - 1f, generator.y)
+        generator = Offset(left + width + gap, top)
+        meter = Offset(left + (width + gap) * 2f, top)
     }
 
     fun bounds(scopeShown: Boolean): GridBounds? {
@@ -266,16 +266,6 @@ fun Lab3Instrument(
         Box(
             Modifier
                 .onSizeChanged { onHeightDp(it.height / density) }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = true)
-                        down.consume()
-                        do {
-                            val event = awaitPointerEvent()
-                            event.changes.forEach { if (it.id == down.id) it.consume() }
-                        } while (event.changes.any { it.pressed })
-                    }
-                }
         ) { content() }
     }
 }

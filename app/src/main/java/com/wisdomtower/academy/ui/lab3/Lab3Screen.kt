@@ -239,6 +239,7 @@ fun Lab3Screen(
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().then(
                 if (dockTab == null) Modifier.lab3Pinch(viewport, bench, sim.scopeState.visible, { cameraTick++ }, ::benchMoved)
+                    .lab3TipGrab(circuit, viewport, bench, editor, sim.scopeState.visible, probes, groundProbes, hitAt)
                 else Modifier
             )) {
                 Lab3Board(

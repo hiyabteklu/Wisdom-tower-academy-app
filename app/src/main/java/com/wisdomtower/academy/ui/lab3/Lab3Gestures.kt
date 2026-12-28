@@ -25,6 +25,7 @@ suspend fun PointerInputScope.lab3Gestures(
 ) {
     awaitEachGesture {
         val first = awaitFirstDown(requireUnconsumed = false)
+        if (first.isConsumed) return@awaitEachGesture
         var drag: Lab3Drag? = null
         var pinched = false
         var longPressed = false

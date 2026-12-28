@@ -533,44 +533,6 @@ fun Lab3MeterLeads(
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(viewport, bench) {
-                val grabRadius = 26f * density
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val cur = latestCircuit
-                    val unit = bench.meterZoom * viewport.cellPx * METER_WIDTH_DP / 885f / BENCH_CELL_DP
-                    val redTip = lab3MeterTip(cur, viewport, bench, true)
-                    val redDist = lab3SegmentDistance(down.position, redTip, lab3ProbeTail(redTip, unit))
-                    val blackTip = lab3MeterTip(cur, viewport, bench, false)
-                    val blackDist = lab3SegmentDistance(down.position, blackTip, lab3ProbeTail(blackTip, unit))
-                    val hitRed: Boolean? = when {
-                        redDist <= grabRadius && redDist <= blackDist -> true
-                        blackDist <= grabRadius -> false
-                        else -> null
-                    }
-                    if (hitRed == null) return@awaitEachGesture
-                    down.consume()
-                    latestFront()
-                    var lastPos = down.position
-                    latestDragChange(Lab3MeterDrag(hitRed, lastPos))
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                change.consume()
-                                break
-                            }
-                            lastPos = change.position
-                            latestDragChange(Lab3MeterDrag(hitRed, lastPos))
-                            change.consume()
-                        }
-                    } finally {
-                        latestDragChange(null)
-                    }
-                    latestDropTip(hitRed, lastPos)
-                }
-            }
     ) {
         if (cameraTick < 0) return@Canvas
         val unit = bench.meterZoom * viewport.cellPx * METER_WIDTH_DP / 885f / BENCH_CELL_DP

@@ -171,60 +171,6 @@ fun Lab3ScopeLeads(
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(viewport, bench) {
-                val grabRadius = 26f * density // >= 48 dp touch target across the whole probe body
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val cur = latestCircuit
-                    val unit = probeUnit()
-                    val channels = activeChannels()
-                    // Hit-test signal & ground probe bodies (closest wins).
-                    var bestCh = -1
-                    var bestGnd = false
-                    var bestDist = grabRadius
-                    for (ch in channels) {
-                        val sTip = signalTipPos(ch, cur)
-                        val sTail = lab3ProbeTail(sTip, unit)
-                        val sDist = lab3SegmentDistance(down.position, sTip, sTail)
-                        if (sDist <= bestDist) {
-                            bestDist = sDist
-                            bestCh = ch
-                            bestGnd = false
-                        }
-                        val gTip = groundTipPos(ch, cur)
-                        val gTail = lab3ProbeTail(gTip, unit)
-                        val gDist = lab3SegmentDistance(down.position, gTip, gTail)
-                        if (gDist <= bestDist) {
-                            bestDist = gDist
-                            bestCh = ch
-                            bestGnd = true
-                        }
-                    }
-                    if (bestCh < 0) return@awaitEachGesture
-                    // Grabbed a visible scope probe: bring the scope layer to front and consume.
-                    down.consume()
-                    latestFront()
-                    var lastPos = down.position
-                    latestDragChange(Lab3TipDrag(bestCh, lastPos, bestGnd))
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                change.consume()
-                                break
-                            }
-                            lastPos = change.position
-                            latestDragChange(Lab3TipDrag(bestCh, lastPos, bestGnd))
-                            change.consume()
-                        }
-                    } finally {
-                        latestDragChange(null)
-                    }
-                    if (bestGnd) latestDropGround(bestCh, lastPos)
-                    else latestDropSignal(bestCh, lastPos)
-                }
-            }
     ) {
         if (cameraTick < 0) return@Canvas
         val unit = probeUnit()
@@ -293,44 +239,6 @@ fun Lab3GenLeads(
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(viewport, bench) {
-                val grabRadius = 26f * density
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val cur = latestCircuit
-                    val unit = probeUnit()
-                    val sTip = tipPos(true, cur)
-                    val sDist = lab3SegmentDistance(down.position, sTip, lab3ProbeTail(sTip, unit))
-                    val gTip = tipPos(false, cur)
-                    val gDist = lab3SegmentDistance(down.position, gTip, lab3ProbeTail(gTip, unit))
-                    val hitSignal: Boolean? = when {
-                        sDist <= grabRadius && sDist <= gDist -> true
-                        gDist <= grabRadius -> false
-                        else -> null
-                    }
-                    if (hitSignal == null) return@awaitEachGesture
-                    down.consume()
-                    latestFront()
-                    var lastPos = down.position
-                    latestDragChange(Lab3GenTipDrag(hitSignal, lastPos))
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                change.consume()
-                                break
-                            }
-                            lastPos = change.position
-                            latestDragChange(Lab3GenTipDrag(hitSignal, lastPos))
-                            change.consume()
-                        }
-                    } finally {
-                        latestDragChange(null)
-                    }
-                    latestDropTip(hitSignal, lastPos)
-                }
-            }
     ) {
         if (cameraTick < 0) return@Canvas
         val unit = probeUnit()
