@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -190,8 +191,19 @@ fun WisdomDefenseScreen(
                     factory = { ctx ->
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
+                            // keeps the mute choice, and lets the music start on its own
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
                             setBackgroundColor(android.graphics.Color.rgb(13, 27, 51))
                             addJavascriptInterface(SkyBridge(this, payload, { result = it }, onExit), "Android")
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageFinished(view: WebView, url: String?) {
+                                    view.evaluateJavascript(
+                                        "(function(){var s=document.createElement('script');s.src='sky_fx.js';document.body.appendChild(s)})()",
+                                        null
+                                    )
+                                }
+                            }
                             loadUrl("file:///android_asset/games/sky_recall.html")
                         }
                     },
