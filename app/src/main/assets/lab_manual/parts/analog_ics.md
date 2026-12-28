@@ -69,3 +69,8 @@ Passing $5.0\,\text{V}$ through a closed ic_4016 ($R_{\text{on}} = 150\,\Omega$)
 $$V_{\text{load}} = 5.0 \times \frac{1000}{1000 + 150} = 4.35\,\text{V}$$
 
 Feeding the same switch into a $100\,\text{k}\Omega$ op-amp input buffer raises $V_{\text{load}}$ to $4.993\,\text{V}$ ($0.15\%$ loss).
+
+## Check yourself
+
+1. A 4-bit converter has 16 possible codes over a $0$–$5\,\text{V}$ input range. What is one ideal code step? **Answer:** $5/16=0.3125\,\text{V}$ per code step.
+2. A 4-bit DAC uses straight-binary code $1010$. What is the decimal code? **Answer:** $10$; the ideal output depends on the DAC reference and transfer convention, so always use the stated full-scale definition before calculating its voltage.

@@ -36,3 +36,8 @@ To inspect waveforms cleanly, wire an ac_source ($A = 5\,\text{V}$, $f = 1\,\tex
 ## Worked design example
 
 You need a $10\,\text{kHz}$ PWM drive jumping between $0\,\text{V}$ and $5\,\text{V}$, staying high for $20\,\mu\text{s}$ per cycle. Period is $T = 1/10000 = 100\,\mu\text{s}$, so duty cycle is $D = 20/100 = 0.20$. Use pulse_source with vLow = 0, vHigh = 5, f = 10000, duty = 0.2. Average DC value equals $0.2 \times 5 + 0.8 \times 0 = 1.0\,\text{V}$.
+
+## Check yourself
+
+1. A periodic source completes 250 cycles each second. What are its period and angular frequency? **Answer:** $T=1/250=4.0\,\text{ms}$ and $\omega=2\pi f=500\pi\approx1571\,\text{rad/s}$.
+2. A sine source has a peak voltage of $6\,\text{V}$. Find its peak-to-peak and RMS voltages. **Answer:** $V_{pp}=12\,\text{V}$ and $V_{rms}=6/\sqrt2\approx4.24\,\text{V}$.

@@ -71,3 +71,8 @@ To switch a $20\,\text{mA}$ load from a $5\,\text{V}$ logic pin using forced gai
 $$R_B = \frac{5 - 0.7}{0.002} = 2.15\,\text{k}\Omega$$
 
 The nearest standard E24 value is $2.2\,\text{k}\Omega$, giving $I_B = 1.95\,\text{mA}$ and dissipating $(4.3)^2/2200 = 8.4\,\text{mW}$ in the base resistor.
+
+## Check yourself
+
+1. A transistor has current gain $\beta=100$ and base current $25\,\mu\text{A}$. Estimate collector current in the forward-active region. **Answer:** $I_C\approx\beta I_B=2.5\,\text{mA}$.
+2. Why does a transistor used as a switch need enough base drive? **Answer:** It must enter saturation so the collector-emitter voltage becomes low and the load receives the intended current.

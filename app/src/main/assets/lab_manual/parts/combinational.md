@@ -57,3 +57,8 @@ On ic_7485, set $A = 1001_2$ (A3=1, A2=0, A1=0, A0=1, decimal $9$) and $B = 0111
 ### Building a 4:1 multiplexer tree
 
 To choose among four signals (D0..D3) using two select bits (S1 MSB, S0 LSB) from mux_2 blocks alone: wire D0, D1 into the first mux_2 controlled by S0; wire D2, D3 into the second mux_2 also controlled by S0; then feed both outputs into a third mux_2 controlled by S1. Total count: **three** 2:1 multiplexers.
+
+## Check yourself
+
+1. A full adder receives $A=1$, $B=1$ and $C_{in}=1$. Find Sum and Carry. **Answer:** Sum is $1$ and Carry is $1$ because the total is binary $11$.
+2. What does a multiplexer do? **Answer:** It connects one selected data input to a single output according to its select inputs.

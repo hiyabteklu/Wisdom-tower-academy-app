@@ -41,3 +41,8 @@ Most failed diodes short dead from over-current heating or over-voltage avalanch
 ## Lab check
 
 Wire a $5\,\text{V}$ peak, $1\,\text{kHz}$ sine source in series with a silicon diode pointing away from the source and a $1\,\text{k}\Omega$ load resistor to ground. Probe source (CH2) and load (CH1) at $2\,\text{V/div}$, $200\,\mu\text{s/div}$. CH1 clips away the negative lobes and peaks near $4.31\,\text{V}$ ($5.0 - 0.69$). Flip the diode around to view the negative half-cycles, then parallel a $10\,\mu\text{F}$ capacitor across the resistor to watch the waveform flatten into DC with small ripple.
+
+## Check yourself
+
+1. Which terminal must be at the higher potential for a silicon diode to conduct in forward bias? **Answer:** The anode must be more positive than the cathode.
+2. Why does a bridge rectifier produce two positive half-cycles from an AC input? **Answer:** Two diodes conduct on each half-cycle, steering both input polarities through the load in the same direction.

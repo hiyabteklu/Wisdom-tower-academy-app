@@ -69,3 +69,8 @@ The Virtual Lab idealises the capacitor and does not reproduce every real-world 
 ## Bench experiment
 
 Wire a $5\,\text{V}$ DC source in series with a $1\,\text{k}\Omega$ resistor and a $100\,\mu\text{F}$ capacitor to ground ($\tau = 100\,\text{ms}$). Attach CH1 of the oscilloscope to the RC junction, set $1\,\text{V/div}$ and $50\,\text{ms/div}$ ($10$ divisions $= 0.5\,\text{s} = 5\tau$), press Reset, then Run. The voltage rises from $0\,\text{V}$, crosses $5(1 - e^{-1}) \approx 3.16\,\text{V}$ at $100\,\text{ms}$ (two divisions right), and settles above $4.96\,\text{V}$ at the right edge of the screen.
+
+## Check yourself
+
+1. A $100\,\mu\text{F}$ capacitor is charged to $10\,\text{V}$. Find its charge. **Answer:** $Q=CV=100\times10^{-6}\times10=1.0\,\text{mC}$.
+2. A $10\,\text{k}\Omega$ resistor charges a $100\,\mu\text{F}$ capacitor. Find the time constant. **Answer:** $\tau=RC=1.0\,\text{s}$.

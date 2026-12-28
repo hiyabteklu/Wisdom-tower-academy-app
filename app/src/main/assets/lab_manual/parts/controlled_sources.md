@@ -65,3 +65,8 @@ Matching the textbook inverting gain $A_v = -g_m R_D = -10$.
 To produce $I_o = 10\,\text{mA}$ from a control base current of $I_c = 2.0\,\text{mA}$:
 
 $$\beta = \frac{I_o}{I_c} = \frac{10\,\text{mA}}{2.0\,\text{mA}} = 5.0$$
+
+## Check yourself
+
+1. An ideal voltage-controlled voltage source has gain $A_v=4$ and differential control voltage $0.75\,\text{V}$. Find its output. **Answer:** $V_o=A_vV_c=3.0\,\text{V}$.
+2. A dependent current source has a negative calculated current relative to its arrow. What does that mean? **Answer:** The actual current flows opposite to the arrow direction.
