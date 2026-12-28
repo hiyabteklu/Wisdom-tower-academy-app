@@ -278,6 +278,7 @@ fun HomeScreen(
     val resources = OTHER_RESOURCES
     val programs = HOME_PROGRAMS
     var comingSoonProgram by remember { mutableStateOf<String?>(null) }
+    var showExtrasHub by remember { mutableStateOf(false) }
     val listState = rememberLazyListState() // V10 header
     val context = LocalContext.current
     var bannerImage by remember(context) {
@@ -349,6 +350,14 @@ fun HomeScreen(
     }
 
     val metrics = LocalWisdomGridMetrics.current
+
+    if (showExtrasHub) {
+        ExtrasHubScreen(
+            onBack = { showExtrasHub = false },
+            modifier = modifier
+        )
+        return
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Atmospheric radial background
@@ -437,10 +446,16 @@ fun HomeScreen(
                 }
             }
 
-            // 4. "Other resources" — clean symmetrical neutral-glass directory (all content from Supabase)
+            // 4. "Other resources" — separated cleanly from packages above (all content from Supabase)
             item(key = "resources_header") {
                 OtherResourcesHeader(
                     modifier = Modifier.wisdomReveal("home_resources_header", 0)
+                )
+            }
+
+            item(key = "featured_extras") {
+                FeaturedExtrasCard(
+                    onOpen = { showExtrasHub = true }
                 )
             }
 

@@ -12,7 +12,6 @@ import android.view.ScaleGestureDetector
 import android.view.TextureView
 import android.view.View
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -27,7 +26,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import com.wisdomtower.academy.ui.theme.WisdomAccentSky
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -59,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -82,10 +80,10 @@ import com.wisdomtower.academy.data.lab.sim.Simulator
 import com.wisdomtower.academy.ui.bread3d.*
 import com.wisdomtower.academy.ui.lab.LabChrome
 import com.wisdomtower.academy.ui.theme.AppBackground
+import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
-import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
-import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlinx.coroutines.Dispatchers
@@ -167,6 +165,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var building by remember { mutableStateOf(false) }
     var partIndex by remember { mutableIntStateOf(0) }
+    var interactPausedUntilMs by remember { mutableLongStateOf(0L) }
     var page by remember { mutableIntStateOf(0) }
     var version by remember { mutableIntStateOf(0) }
     val boards = remember { mutableStateMapOf<Int, BreadBoard>() }
@@ -185,6 +184,16 @@ fun LabGamesScreen(onBack: () -> Unit) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
 
+    LaunchedEffect(showcaseParts.size, animate, building) {
+        if (building || !animate || showcaseParts.size <= 1) return@LaunchedEffect
+        while (true) {
+            delay(2200L)
+            if (System.currentTimeMillis() > interactPausedUntilMs) {
+                partIndex = (partIndex + 1) % showcaseParts.size
+            }
+        }
+    }
+
     DisposableEffect(Unit) {
         LabChrome.fullScreen = true
         onDispose { LabChrome.fullScreen = false }
@@ -193,8 +202,9 @@ fun LabGamesScreen(onBack: () -> Unit) {
         if (building) building = false else onBack()
     }
 
-    fun stepPart(by: Int) {
+    fun stepPart(by: Int, userTriggered: Boolean = true) {
         if (showcaseParts.isEmpty()) return
+        if (userTriggered) interactPausedUntilMs = System.currentTimeMillis() + 4500L
         partIndex = ((partIndex + by) % showcaseParts.size + showcaseParts.size) % showcaseParts.size
     }
 
@@ -238,13 +248,15 @@ fun LabGamesScreen(onBack: () -> Unit) {
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val isDark = AppThemeMode.isDark
+                            val pillBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
                             IconButton(
                                 onClick = onBack,
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(WisdomInk.copy(alpha = 0.08f))
-                                    .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
+                                    .background(pillBacking)
+                                    .border(BorderStroke(1.dp, WisdomGlassBorder), CircleShape)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -285,21 +297,22 @@ fun LabGamesScreen(onBack: () -> Unit) {
                             PartShowcaseAndroidView(
                                 meshes = meshes,
                                 animate = animate,
-                                onSwipe = ::stepPart,
+                                onSwipe = { stepPart(it, userTriggered = true) },
+                                onInteract = { interactPausedUntilMs = System.currentTimeMillis() + 4500L },
                                 modifier = Modifier.fillMaxSize()
                             )
 
                             // Left & right arrows for easy looping navigation alongside swipe
                             NavChevronButton(
                                 forward = false,
-                                onClick = { stepPart(-1) },
+                                onClick = { stepPart(-1, userTriggered = true) },
                                 modifier = Modifier
                                     .align(Alignment.CenterStart)
                                     .padding(start = 12.dp)
                             )
                             NavChevronButton(
                                 forward = true,
-                                onClick = { stepPart(1) },
+                                onClick = { stepPart(1, userTriggered = true) },
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
                                     .padding(end = 12.dp)
@@ -319,7 +332,10 @@ fun LabGamesScreen(onBack: () -> Unit) {
                                         .size(width = if (selected) 18.dp else 6.dp, height = 6.dp)
                                         .clip(CircleShape)
                                         .background(if (selected) WisdomCyan else WisdomInk.copy(alpha = 0.25f))
-                                        .clickable { partIndex = idx }
+                                        .clickable {
+                                            interactPausedUntilMs = System.currentTimeMillis() + 4500L
+                                            partIndex = idx
+                                        }
                                 )
                             }
                         }
@@ -329,31 +345,35 @@ fun LabGamesScreen(onBack: () -> Unit) {
                             color = WisdomMuted,
                             fontSize = 12.sp,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                         )
 
-                        // Big, clean primary action button for building a circuit
+                        // Big, prominent brand capsule button positioned higher up
+                        val isDark = AppThemeMode.isDark
+                        val ctaBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
                         Button(
                             onClick = { building = true },
                             shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = WisdomAccentSky.copy(alpha = 0.20f),
-                                contentColor = WisdomAccentSky
+                                containerColor = WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f),
+                                contentColor = WisdomCyan
                             ),
-                            border = BorderStroke(1.dp, WisdomAccentSky.copy(alpha = 0.65f)),
+                            border = BorderStroke(1.5.dp, WisdomCyan.copy(alpha = 0.72f)),
                             modifier = Modifier
-                                .padding(top = 6.dp, bottom = 36.dp)
-                                .height(54.dp)
+                                .padding(top = 8.dp, bottom = 58.dp)
+                                .fillMaxWidth(0.84f)
+                                .height(60.dp)
+                                .background(ctaBacking, RoundedCornerShape(999.dp))
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Build,
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "Build your own circuit",
-                                fontSize = 15.sp,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -366,6 +386,9 @@ fun LabGamesScreen(onBack: () -> Unit) {
                         val original = remember { circuit.board() }
                         Stage(
                             circuit = circuit,
+                            pageIndex = page,
+                            totalPages = SLIDES.size,
+                            animateIntro = animate,
                             board = boards[page] ?: original,
                             hint = HINTS.getOrElse(page) { "" },
                             library = library,
@@ -389,6 +412,8 @@ private fun NavChevronButton(
     big: Boolean = false,
     enabled: Boolean = true
 ) {
+    val isDark = AppThemeMode.isDark
+    val backing = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
     val move = rememberInfiniteTransition(label = "arrow").animateFloat(
         0f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "nudge"
     )
@@ -397,58 +422,41 @@ private fun NavChevronButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .offset { IntOffset(if (strong) ((if (forward) 8 else -8).dp.toPx() * move.value).roundToInt() else 0, 0) }
-            .alpha(if (enabled) 1f else 0.3f)
-            .size(if (big) 52.dp else 44.dp)
+            .offset { IntOffset(if (strong) ((if (forward) 6 else -6).dp.toPx() * move.value).roundToInt() else 0, 0) }
+            .alpha(if (enabled) 1f else 0.30f)
+            .size(if (big) 50.dp else 42.dp)
             .clip(CircleShape)
-            .background(if (strong) WisdomCyan else WisdomInk.copy(alpha = 0.08f))
-            .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape)
+            .background(backing)
+            .background(if (strong) WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.14f) else Color.Transparent)
+            .border(BorderStroke(1.dp, if (strong) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder), CircleShape)
     ) {
         Icon(
             imageVector = if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-            contentDescription = if (forward) "Next component" else "Previous component",
-            tint = if (strong) WisdomDarkOnCyan else WisdomInk,
-            modifier = Modifier.size(if (big) 34.dp else 28.dp)
+            contentDescription = if (forward) "Next" else "Previous",
+            tint = if (strong) WisdomCyan else WisdomInk,
+            modifier = Modifier.size(if (big) 32.dp else 26.dp)
         )
     }
 }
 
 @Composable
 private fun Chip(label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
+    val isDark = AppThemeMode.isDark
     val shape = RoundedCornerShape(999.dp)
+    val activeFill = WisdomCyan.copy(alpha = if (isDark) 0.20f else 0.14f)
+    val idleFill = if (isDark) Color(0x14FFFFFF) else Color(0x100B1B33)
     Text(
         text = label,
         maxLines = 1,
-        color = if (active) WisdomAccentSky else WisdomInk,
+        color = if (active) WisdomCyan else WisdomInk,
         fontSize = 12.sp,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
         modifier = modifier
             .clip(shape)
-            .background(if (active) WisdomAccentSky.copy(alpha = 0.20f) else WisdomInk.copy(alpha = 0.06f))
-            .border(BorderStroke(1.dp, if (active) WisdomAccentSky.copy(alpha = 0.65f) else WisdomBorderWhite), shape)
+            .background(if (active) activeFill else idleFill)
+            .border(BorderStroke(1.dp, if (active) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
-    )
-}
-
-/** The name shows for a moment, then leaves the screen clean. */
-@Composable
-private fun BoxScope.FadingName(name: String) {
-    var visible by remember(name) { mutableStateOf(true) }
-    LaunchedEffect(name) {
-        delay(2200)
-        visible = false
-    }
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(500), label = "name")
-    Text(
-        text = name,
-        color = WisdomInk,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(12.dp)
-            .alpha(alpha)
     )
 }
 
@@ -464,6 +472,7 @@ private class PartShowcaseView(
 ) : TextureView(context), TextureView.SurfaceTextureListener {
 
     var onSwipe: (Int) -> Unit = {}
+    var onInteract: () -> Unit = {}
 
     private val renderer = PartRenderer().apply {
         clear = floatArrayOf(0f, 0f, 0f, 0f)
@@ -506,7 +515,7 @@ private class PartShowcaseView(
         currentMeshes = meshes
         renderer.meshes = meshes
         renderer.yaw = 28f
-        renderer.pitch = 20f
+        renderer.pitch = 22f
         renderer.zoom = 1.0f
         renderer.dirty = true
         interactPausedUntil = 0L
@@ -561,7 +570,8 @@ private class PartShowcaseView(
                 renderer.onSurfaceChanged(null, wide, high)
                 GLES20.glViewport(0, 0, wide, high)
                 if (animate && System.currentTimeMillis() > interactPausedUntil) {
-                    renderer.yaw = (renderer.yaw + 0.65f) % 360f
+                    renderer.yaw = (renderer.yaw + 1.65f) % 360f
+                    renderer.pitch = (renderer.pitch + 0.85f) % 360f
                 }
                 renderer.onDrawFrame(null)
                 EGL14.eglSwapBuffers(display, window)
@@ -589,18 +599,21 @@ private class PartShowcaseView(
                 lastY = event.y
                 downTime = event.eventTime
                 pinched = false
-                interactPausedUntil = System.currentTimeMillis() + 2600L
+                interactPausedUntil = System.currentTimeMillis() + 3600L
+                onInteract()
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 pinched = true
-                interactPausedUntil = System.currentTimeMillis() + 2600L
+                interactPausedUntil = System.currentTimeMillis() + 3600L
+                onInteract()
             }
             MotionEvent.ACTION_MOVE -> {
                 if (event.pointerCount > 1) pinched = true
                 if (!pinched) {
-                    renderer.yaw += (event.x - lastX) / density * 0.65f
-                    renderer.pitch = (renderer.pitch + (event.y - lastY) / density * 0.55f).coerceIn(-85f, 85f)
-                    interactPausedUntil = System.currentTimeMillis() + 2600L
+                    renderer.yaw = (renderer.yaw + (event.x - lastX) / density * 0.65f) % 360f
+                    renderer.pitch = (renderer.pitch + (event.y - lastY) / density * 0.55f) % 360f
+                    interactPausedUntil = System.currentTimeMillis() + 3600L
+                    onInteract()
                 }
                 lastX = event.x
                 lastY = event.y
@@ -615,14 +628,15 @@ private class PartShowcaseView(
                     } else if (hypot(dx, dy) < 12f * density) {
                         if (event.eventTime - lastTap < 300L) {
                             renderer.yaw = 28f
-                            renderer.pitch = 20f
+                            renderer.pitch = 22f
                             renderer.zoom = 1.0f
                             interactPausedUntil = 0L
                         }
                         lastTap = event.eventTime
                     }
                 }
-                interactPausedUntil = System.currentTimeMillis() + 2600L
+                interactPausedUntil = System.currentTimeMillis() + 3600L
+                onInteract()
             }
         }
         return true
@@ -634,17 +648,20 @@ private fun PartShowcaseAndroidView(
     meshes: List<GlbMesh>,
     animate: Boolean,
     onSwipe: (Int) -> Unit,
+    onInteract: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     AndroidView(
         factory = { ctx ->
             PartShowcaseView(ctx, animate).apply {
                 this.onSwipe = onSwipe
+                this.onInteract = onInteract
                 show(meshes)
             }
         },
         update = { view ->
             view.onSwipe = onSwipe
+            view.onInteract = onInteract
             view.show(meshes)
         },
         modifier = modifier
@@ -699,6 +716,9 @@ private class Drag {
 @Composable
 private fun Stage(
     circuit: BenchCircuit,
+    pageIndex: Int,
+    totalPages: Int,
+    animateIntro: Boolean,
     board: BreadBoard,
     hint: String,
     library: Library,
@@ -821,7 +841,10 @@ private fun Stage(
                 factory = { BenchView(it) },
                 update = { v ->
                     v.setClearColor(backdropBase.red, backdropBase.green, backdropBase.blue)
-                    v.frame(BenchCamera(radius = 13f, yaw = 90f, pitch = 62f, minPitch = 5f, maxPitch = 90f))
+                    v.frame(
+                        BenchCamera(radius = 13f, yaw = 90f, pitch = 62f, minPitch = 5f, maxPitch = 90f),
+                        animateIntro = animateIntro
+                    )
                     v.onFlick = onFlick
                     fun near(x: Float, y: Float, wx: Float, wy: Float, wz: Float, reach: Float): Boolean {
                         val at = v.screenOf(wx, wy, wz) ?: return false
@@ -888,28 +911,83 @@ private fun Stage(
                 forward = false,
                 onClick = { onFlick(-1) },
                 big = true,
-                enabled = circuit !== SLIDES.first(),
+                enabled = pageIndex > 0,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
             )
             NavChevronButton(
                 forward = true,
                 onClick = { onFlick(1) },
                 big = true,
-                enabled = circuit !== SLIDES.last(),
+                enabled = pageIndex < totalPages - 1,
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
             )
-            FadingName(circuit.name)
             if (showHint || wiring) {
+                val isDark = AppThemeMode.isDark
+                val bannerBg = if (isDark) Color(0xEC0E1726) else Color(0xF0F8F5EE)
                 Text(
                     text = if (wiring) "Tap two holes to add a wire. Tap a wire end to remove it." else hint,
-                    color = Color.White,
+                    color = WisdomInk,
                     fontSize = 13.sp,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(horizontal = 24.dp, vertical = 8.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xE62C3038))
-                        .padding(10.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bannerBg)
+                        .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                )
+            }
+        }
+        val isDark = AppThemeMode.isDark
+        val barBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+        val canGoNext = pageIndex < totalPages - 1
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = circuit.name,
+                    color = WisdomInk,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${pageIndex + 1} / $totalPages",
+                    color = WisdomMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .alpha(if (canGoNext) 1f else 0.35f)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(barBacking)
+                    .background(WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f))
+                    .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.65f)), RoundedCornerShape(999.dp))
+                    .clickable(enabled = canGoNext) { onFlick(1) }
+                    .padding(start = 18.dp, end = 12.dp)
+            ) {
+                Text(
+                    text = "Next",
+                    color = WisdomCyan,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Next circuit",
+                    tint = WisdomCyan,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -918,8 +996,8 @@ private fun Stage(
                 .align(Alignment.CenterHorizontally)
                 .padding(horizontal = 8.dp, vertical = 6.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(WisdomInk.copy(alpha = 0.06f))
-                .border(BorderStroke(1.dp, WisdomBorderWhite), RoundedCornerShape(999.dp))
+                .background(barBacking)
+                .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(999.dp))
                 .horizontalScroll(rememberScrollState())
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)

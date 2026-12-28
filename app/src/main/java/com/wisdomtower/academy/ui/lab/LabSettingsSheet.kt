@@ -52,12 +52,16 @@ import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.lab.model.IntegrationMethod
 import com.wisdomtower.academy.data.lab.model.LabSettings
 import com.wisdomtower.academy.data.lab.model.formatEngineering
+import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomExpandable
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import com.wisdomtower.academy.ui.theme.WisdomPopupScrim
+import androidx.compose.ui.graphics.Color
 
 /**
  * Single "More" bottom sheet combining everything that previously lived in the right drawer
@@ -314,12 +318,17 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
             fontFamily = PlusJakartaSansFontFamily,
             fontSize = 14.sp
         )
+        val isDark = AppThemeMode.isDark
         Switch(
             checked = checked,
             onCheckedChange = onChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = LabColors.onBlue,
-                checkedTrackColor = LabColors.blue
+                checkedThumbColor = WisdomDarkOnCyan,
+                checkedTrackColor = WisdomCyan,
+                checkedBorderColor = WisdomCyan,
+                uncheckedThumbColor = if (isDark) Color(0xFFB6C2D2) else Color(0xFF64748B),
+                uncheckedTrackColor = if (isDark) Color(0x28FFFFFF) else Color(0x220B1B33),
+                uncheckedBorderColor = WisdomGlassBorder
             )
         )
     }

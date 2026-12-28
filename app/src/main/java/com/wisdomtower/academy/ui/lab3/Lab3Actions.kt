@@ -46,7 +46,7 @@ import com.wisdomtower.academy.data.lab.view.BoardViewport
 import com.wisdomtower.academy.ui.lab.LabViewModel
 import com.wisdomtower.academy.ui.lab2.Lab2Colors
 import com.wisdomtower.academy.ui.lab2.Lab2SimController
-import com.wisdomtower.academy.ui.theme.AppBackground
+import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 
 /**
@@ -156,14 +156,15 @@ private fun ActionBarContainer(
     modifier: Modifier,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(999.dp)
+    val trackBacking = if (AppThemeMode.isDark) Color(0xE00E1726) else Color(0xECF8F5EE)
     Row(
         modifier = modifier
             .clip(shape)
-            .background(AppBackground.selected.base)
+            .background(trackBacking)
             .border(1.dp, WisdomGlassBorder, shape)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

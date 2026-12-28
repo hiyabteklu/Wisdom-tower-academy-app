@@ -5,6 +5,7 @@ import android.content.Context
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import android.os.SystemClock
 import android.view.MotionEvent
 import com.wisdomtower.academy.ui.labgames.GlbMesh
 import java.nio.ByteBuffer
@@ -279,6 +280,32 @@ internal class BenchView(context: Context) : GLSurfaceView(context) {
     private var claimed = false
     private var multi = false
     private var lastTap = 0L
+    private var introRunning = false
+    private var introStartMs = 0L
+    private val introDurationMs = 950L
+    private val introTicker = object : Runnable {
+        override fun run() {
+            val camera = home ?: run {
+                introRunning = false
+                return
+            }
+            if (!introRunning) return
+            val elapsed = SystemClock.uptimeMillis() - introStartMs
+            val t = (elapsed.toFloat() / introDurationMs).coerceIn(0f, 1f)
+            val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+            val startYaw = camera.yaw - 125f
+            val startPitch = (camera.pitch - 30f).coerceIn(camera.minPitch, camera.maxPitch)
+            renderer.yaw = startYaw + (camera.yaw - startYaw) * eased
+            renderer.pitch = startPitch + (camera.pitch - startPitch) * eased
+            renderer.zoom = 0.88f + 0.12f * eased
+            changed()
+            if (t < 1f) {
+                postOnAnimation(this)
+            } else {
+                introRunning = false
+            }
+        }
+    }
 
     init {
         setEGLContextClientVersion(2)
@@ -286,13 +313,40 @@ internal class BenchView(context: Context) : GLSurfaceView(context) {
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
-    fun frame(camera: BenchCamera) {
+    fun frame(camera: BenchCamera, animateIntro: Boolean = true) {
         if (home != null) return
         home = camera
-        reset()
+        renderer.radius = camera.radius
+        renderer.shiftY = camera.shiftY
+        renderer.shiftX = 0f
+        renderer.roll = 0f
+        if (animateIntro) {
+            introStartMs = SystemClock.uptimeMillis()
+            introRunning = true
+            renderer.yaw = camera.yaw - 125f
+            renderer.pitch = (camera.pitch - 30f).coerceIn(camera.minPitch, camera.maxPitch)
+            renderer.zoom = 0.88f
+            changed()
+            removeCallbacks(introTicker)
+            postOnAnimation(introTicker)
+        } else {
+            reset()
+        }
+    }
+
+    private fun cancelIntro() {
+        if (!introRunning) return
+        introRunning = false
+        removeCallbacks(introTicker)
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelIntro()
+        super.onDetachedFromWindow()
     }
 
     private fun reset() {
+        cancelIntro()
         val camera = home ?: return
         renderer.radius = camera.radius
         renderer.yaw = camera.yaw
@@ -370,6 +424,7 @@ internal class BenchView(context: Context) : GLSurfaceView(context) {
         val camera = home ?: return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                cancelIntro()
                 startX = event.x
                 startY = event.y
                 lastX = event.x
@@ -381,6 +436,7 @@ internal class BenchView(context: Context) : GLSurfaceView(context) {
                 claimed = onGrab(event.x, event.y)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                cancelIntro()
                 if (claimed) onRelease(-1f, -1f)
                 claimed = false
                 multi = true

@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Verified
@@ -132,7 +134,8 @@ private val HUB_ICONS: Map<String, Pair<ImageVector, ImageVector>> = mapOf(
     "references" to (Icons.Default.Bookmarks to Icons.Default.Link),
     "videos" to (Icons.Default.Videocam to Icons.Default.PlayArrow),
     "games-match" to (Icons.Default.Style to Icons.Default.Link),
-    "games-defense" to (Icons.Default.Shield to Icons.Default.LocalFireDepartment)
+    "games-defense" to (Icons.Default.Shield to Icons.Default.LocalFireDepartment),
+    "extras" to (Icons.Default.EmojiEvents to Icons.Default.AutoAwesome)
 )
 
 fun codeCoverUri(id: String): String = CODE_COVER_SCHEME + id
@@ -258,13 +261,26 @@ fun CodeCover(
     val icons = HUB_ICONS[hub] ?: (Icons.Default.Folder to Icons.Default.Folder)
     val iconA = rememberVectorPainter(icons.first)
     val iconB = rememberVectorPainter(icons.second)
+    val starPainter = rememberVectorPainter(Icons.Default.Star)
     val verified = rememberVectorPainter(Icons.Default.Verified)
+    val coinPaint = remember(context) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = runCatching { ResourcesCompat.getFont(context, R.font.outfit_black) }.getOrNull()
+                ?: Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+            color = android.graphics.Color.argb(38, 255, 255, 255)
+        }
+    }
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         clipRect {
             drawBrushedMetal(w, h)
-            if (hub != null && hub in HUB_ICONS) drawHubIcons(w, h, hub, iconA, iconB)
+            if (hub == "extras") {
+                drawExtrasArt(w, h, iconA, iconB, starPainter, coinPaint)
+            } else if (hub != null && hub in HUB_ICONS) {
+                drawHubIcons(w, h, hub, iconA, iconB)
+            }
             drawGoldBand(w, h)
             drawLogo(w, h, logoPaint)
             if (art == null) {
@@ -273,7 +289,7 @@ fun CodeCover(
                 art()
                 drawGlitchTitle(text, titlePaint, w, h, h * 0.135f, 0.115f)
             }
-            if (hub != null) drawVerifiedBadge(w, h, verified)
+            if (hub != null && hub != "extras") drawVerifiedBadge(w, h, verified)
         }
     }
 }
@@ -332,6 +348,91 @@ private fun DrawScope.drawHubIcons(w: Float, h: Float, hub: String, a: Painter, 
     }
     place(a, firstOnLeft)
     place(b, !firstOnLeft)
+}
+
+/**
+ * Low-opacity abstract collage for the EXTRAS card: trophy, coin/money mark, sparkles,
+ * star, and subtle geometric rings representing mixed bonus resources.
+ */
+private fun DrawScope.drawExtrasArt(
+    w: Float,
+    h: Float,
+    trophy: Painter,
+    sparkle: Painter,
+    star: Painter,
+    coinPaint: Paint
+) {
+    val faint = Color.White.copy(alpha = 0.13f)
+    val softer = Color.White.copy(alpha = 0.08f)
+
+    // Abstract geometric rings & arcs
+    drawCircle(
+        color = softer,
+        radius = h * 0.34f,
+        center = Offset(w * 0.14f, h * 0.24f),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.014f)
+    )
+    drawCircle(
+        color = softer,
+        radius = h * 0.26f,
+        center = Offset(w * 0.87f, h * 0.66f),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.012f)
+    )
+    drawCircle(color = softer, radius = h * 0.025f, center = Offset(w * 0.32f, h * 0.19f))
+    drawCircle(color = softer, radius = h * 0.018f, center = Offset(w * 0.69f, h * 0.17f))
+    drawCircle(color = softer, radius = h * 0.022f, center = Offset(w * 0.36f, h * 0.72f))
+    drawCircle(color = softer, radius = h * 0.016f, center = Offset(w * 0.65f, h * 0.74f))
+
+    // Left: faint tilted Trophy
+    val trophySize = h * 0.34f
+    rotate(-14f, pivot = Offset(w * 0.14f, h * 0.44f)) {
+        translate(w * 0.14f - trophySize / 2f, h * 0.44f - trophySize / 2f) {
+            with(trophy) {
+                draw(size = Size(trophySize, trophySize), colorFilter = ColorFilter.tint(faint))
+            }
+        }
+    }
+
+    // Right: faint tilted Coin / Money emblem ($)
+    val coinCenter = Offset(w * 0.85f, h * 0.37f)
+    val coinR = h * 0.165f
+    rotate(16f, pivot = coinCenter) {
+        drawCircle(
+            color = faint,
+            radius = coinR,
+            center = coinCenter,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.022f)
+        )
+        drawCircle(
+            color = softer,
+            radius = coinR * 0.76f,
+            center = coinCenter,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * 0.008f)
+        )
+        coinPaint.textSize = coinR * 1.15f
+        val baseline = coinCenter.y - (coinPaint.descent() + coinPaint.ascent()) / 2f
+        drawIntoCanvas { canvas ->
+            canvas.nativeCanvas.drawText("$", coinCenter.x, baseline, coinPaint)
+        }
+    }
+
+    // Top-right & bottom-left subtle sparkle & star accents
+    val spSize = h * 0.16f
+    rotate(10f, pivot = Offset(w * 0.72f, h * 0.25f)) {
+        translate(w * 0.72f - spSize / 2f, h * 0.25f - spSize / 2f) {
+            with(sparkle) {
+                draw(size = Size(spSize, spSize), colorFilter = ColorFilter.tint(softer))
+            }
+        }
+    }
+    val starSize = h * 0.15f
+    rotate(-18f, pivot = Offset(w * 0.26f, h * 0.67f)) {
+        translate(w * 0.26f - starSize / 2f, h * 0.67f - starSize / 2f) {
+            with(star) {
+                draw(size = Size(starSize, starSize), colorFilter = ColorFilter.tint(softer))
+            }
+        }
+    }
 }
 
 /** Small blue verified seal in the top-right corner of a hub cover. */

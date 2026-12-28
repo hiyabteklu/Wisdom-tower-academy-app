@@ -143,58 +143,150 @@ private fun resSubtleInk(): Color =
     if (AppThemeMode.isDark) Color(0xFFCBD5E1) else WisdomMuted
 
 /**
- * Clean monochrome section header matching the app's obsidian/silver aesthetic (no neon bar, no drifting blob).
+ * Bold, unmistakably separated section header creating a clear visual break between
+ * the packages grid above and the free / other resources directory below.
  */
 @Composable
 internal fun OtherResourcesHeader(modifier: Modifier = Modifier) {
     val metrics = LocalWisdomGridMetrics.current
     val isDark = AppThemeMode.isDark
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = metrics.sideMargin)
-            .padding(top = 18.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(top = 42.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Box(
             modifier = Modifier
-                .width(3.dp)
-                .height(30.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(if (isDark) Color.White.copy(alpha = 0.42f) else WisdomInk.copy(alpha = 0.36f))
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "Other resources",
-                    fontFamily = OutfitFontFamily,
-                    fontSize = 21.sp.atLeastPhysicalSp(18f),
-                    lineHeight = 25.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = WisdomInk
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    if (isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.12f)
                 )
-                Icon(
-                    imageVector = Icons.Filled.Explore,
-                    contentDescription = null,
-                    tint = resSubtleInk(),
-                    modifier = Modifier.size(16.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (isDark) Color.White.copy(alpha = 0.55f) else WisdomInk.copy(alpha = 0.45f))
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Other resources",
+                        fontFamily = OutfitFontFamily,
+                        fontSize = 32.sp.atLeastPhysicalSp(26f),
+                        lineHeight = 36.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp,
+                        color = WisdomInk
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.Explore,
+                        contentDescription = null,
+                        tint = resSubtleInk(),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Text(
+                    text = "Extras, guides, universities and student stories",
+                    fontFamily = PlusJakartaSansFontFamily,
+                    fontSize = 14.sp.atLeastPhysicalSp(12f),
+                    fontWeight = FontWeight.Medium,
+                    color = WisdomMuted
                 )
             }
-            Text(
-                text = "Guides, universities and student stories",
-                fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 13.sp.atLeastPhysicalSp(11.5f),
-                fontWeight = FontWeight.Medium,
-                color = WisdomMuted
+        }
+    }
+}
+
+/**
+ * Large full-width EXTRAS card featuring the code-based thumbnail with low-opacity
+ * trophy, coin/money, and abstract bonus elements. Opens side-by-side Books & Videos cards.
+ */
+@Composable
+internal fun FeaturedExtrasCard(
+    onOpen: () -> Unit
+) {
+    val metrics = LocalWisdomGridMetrics.current
+    val reduceMotion = LocalReduceMotion.current
+    val isDark = AppThemeMode.isDark
+    val cardSource = rememberWisdomCardSource()
+    val shape = RoundedCornerShape(metrics.cardCornerRadius + 2.dp)
+
+    PressableCard(
+        onClick = {
+            cardSource.markOrigin()
+            onOpen()
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = metrics.sideMargin)
+            .wisdomReveal("featured_extras_card", 0)
+            .wisdomCardSource(cardSource)
+            .wisdomCardShadow(shape),
+        shape = shape,
+        pressScaleTarget = 0.975f,
+        rippleColor = if (isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.10f)
+    ) { pressed ->
+        val arrowNudge by animateDpAsState(
+            targetValue = if (pressed && !reduceMotion) 3.dp else 0.dp,
+            animationSpec = if (reduceMotion) snap() else spring(dampingRatio = 0.7f, stiffness = 460f),
+            label = "extrasArrowNudge"
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(WisdomGlassFill)
+                .background(resCardFill())
+                .border(BorderStroke(1.dp, resCardBorder(pressed)), shape)
+        ) {
+            CodeCover(
+                label = "EXTRAS\u0000extras",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
             )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SubtleMetaPill(text = "BOOKS & VIDEOS", highlighted = true)
+                    Text(
+                        text = "PDFs & lessons",
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontSize = 12.sp.atLeastPhysicalSp(11f),
+                        fontWeight = FontWeight.Medium,
+                        color = resSubtleInk(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                SilverCircleArrow(nudge = arrowNudge)
+            }
         }
     }
 }

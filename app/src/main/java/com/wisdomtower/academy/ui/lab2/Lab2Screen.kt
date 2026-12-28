@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.wisdomtower.academy.data.lab.LabEditorOps
 import com.wisdomtower.academy.data.lab.LabJsonCodec
 import com.wisdomtower.academy.data.lab.NodeBuilder
@@ -89,11 +91,15 @@ import com.wisdomtower.academy.ui.lab.LabExperiment
 import com.wisdomtower.academy.ui.lab.LabStore
 import com.wisdomtower.academy.ui.lab.LabViewModel
 import com.wisdomtower.academy.ui.lab.SavedLabFile
+import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
-import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
+import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 
@@ -785,18 +791,30 @@ fun Lab2Screen(
 
         // 6. COMPACT MORE MENU DIALOG (display toggles, integration method, save & share)
         if (showMoreSheet) {
-            Dialog(onDismissRequest = { showMoreSheet = false }) {
+            val isDark = AppThemeMode.isDark
+            val dialogBg = if (isDark) Color(0xF50E1726) else Color(0xF5F8F5EE)
+            val dialogShape = RoundedCornerShape(24.dp)
+            Dialog(
+                onDismissRequest = { showMoreSheet = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(WisdomPopupFill)
-                        .border(1.dp, WisdomGlassBorder, RoundedCornerShape(20.dp))
+                        .fillMaxWidth(0.90f)
+                        .clip(dialogShape)
+                        .background(dialogBg)
+                        .border(1.dp, WisdomGlassBorder, dialogShape)
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Board & Settings", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Lab2Colors.title)
+                    Text(
+                        "Board & Settings",
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 19.sp,
+                        color = WisdomInk
+                    )
                     SettingToggleRow("Show voltage badges", circuit.settings.showVoltages) {
                         vm.updateSettings(circuit.settings.copy(showVoltages = it))
                     }
@@ -825,30 +843,48 @@ fun Lab2Screen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        TextButton(
-                            onClick = {
-                                saveCurrentCircuit()
-                                showMoreSheet = false
-                            },
-                            modifier = Modifier.weight(1f)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f))
+                                .border(1.dp, WisdomCyan.copy(alpha = 0.65f), RoundedCornerShape(999.dp))
+                                .clickable {
+                                    saveCurrentCircuit()
+                                    showMoreSheet = false
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text("Save", color = Lab2Colors.gold, fontWeight = FontWeight.Bold)
+                            Text("Save", color = WisdomCyan, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        TextButton(
-                            onClick = {
-                                shareCircuitJson(circuit.name, LabJsonCodec.encode(circuit))
-                                showMoreSheet = false
-                            },
-                            modifier = Modifier.weight(1f)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (isDark) Color(0x1FFFFFFF) else Color(0x140B1B33))
+                                .border(1.dp, WisdomGlassBorder, RoundedCornerShape(999.dp))
+                                .clickable {
+                                    shareCircuitJson(circuit.name, LabJsonCodec.encode(circuit))
+                                    showMoreSheet = false
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text("Share JSON", color = Lab2Colors.blue, fontWeight = FontWeight.Bold)
+                            Text("Share", color = WisdomInk, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
-                    }
-                    TextButton(
-                        onClick = { showMoreSheet = false },
-                        modifier = Modifier.align(Alignment.End)
-                    ) {
-                        Text("Close", color = Lab2Colors.secondary)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (isDark) Color(0x14FFFFFF) else Color(0x100B1B33))
+                                .border(1.dp, WisdomGlassBorder, RoundedCornerShape(999.dp))
+                                .clickable { showMoreSheet = false },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Close", color = WisdomMuted, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -950,11 +986,14 @@ private fun SettingToggleRow(
     checked: Boolean,
     onToggle: (Boolean) -> Unit
 ) {
+    val isDark = AppThemeMode.isDark
+    val rowBg = if (isDark) Color(0x14FFFFFF) else Color(0x100B1B33)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(WisdomGlassFillStrong)
+            .clip(RoundedCornerShape(14.dp))
+            .background(rowBg)
+            .border(1.dp, WisdomGlassBorder, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -962,9 +1001,21 @@ private fun SettingToggleRow(
         Text(
             text = label,
             fontFamily = PlusJakartaSansFontFamily,
+            fontWeight = FontWeight.Medium,
             fontSize = 13.sp,
-            color = Lab2Colors.title
+            color = WisdomInk
         )
-        Switch(checked = checked, onCheckedChange = onToggle)
+        Switch(
+            checked = checked,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = WisdomDarkOnCyan,
+                checkedTrackColor = WisdomCyan,
+                checkedBorderColor = WisdomCyan,
+                uncheckedThumbColor = if (isDark) Color(0xFFB6C2D2) else Color(0xFF64748B),
+                uncheckedTrackColor = if (isDark) Color(0x28FFFFFF) else Color(0x220B1B33),
+                uncheckedBorderColor = WisdomGlassBorder
+            )
+        )
     }
 }

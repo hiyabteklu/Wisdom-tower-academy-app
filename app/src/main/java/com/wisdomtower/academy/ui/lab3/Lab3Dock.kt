@@ -47,6 +47,8 @@ import com.wisdomtower.academy.ui.lab.SavedLabFile
 import com.wisdomtower.academy.ui.lab.drawPartSymbol
 import com.wisdomtower.academy.ui.lab2.Lab2Colors
 import com.wisdomtower.academy.ui.theme.AppBackground
+import com.wisdomtower.academy.ui.theme.AppThemeMode
+import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import java.text.SimpleDateFormat
@@ -63,13 +65,17 @@ private val Tabs = listOf(
 /** The app's pill navigation, with the four lab sections. */
 @Composable
 fun Lab3Dock(selected: Int?, onSelect: (Int) -> Unit) {
+    val isDark = AppThemeMode.isDark
+    val trackBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val activeFill = WisdomCyan.copy(alpha = if (isDark) 0.20f else 0.14f)
+    val activeBorder = WisdomCyan.copy(alpha = 0.65f)
     Row(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 8.dp)
             .height(56.dp)
-            .background(WisdomGlassFill, CircleShape)
+            .background(trackBacking, CircleShape)
             .border(1.dp, WisdomGlassBorder, CircleShape)
             .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -81,15 +87,16 @@ fun Lab3Dock(selected: Int?, onSelect: (Int) -> Unit) {
                     .weight(if (on) 2.2f else 1f)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .border(1.dp, if (on) Lab2Colors.gold else Color.Transparent, CircleShape)
+                    .background(if (on) activeFill else Color.Transparent)
+                    .border(1.dp, if (on) activeBorder else Color.Transparent, CircleShape)
                     .clickable { onSelect(i) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(icon, label, tint = if (on) Lab2Colors.gold else Lab2Colors.secondary)
+                Icon(icon, label, tint = if (on) WisdomCyan else Lab2Colors.secondary)
                 if (on) {
                     Spacer(Modifier.width(6.dp))
-                    Text(label, color = Lab2Colors.gold, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(label, color = WisdomCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }

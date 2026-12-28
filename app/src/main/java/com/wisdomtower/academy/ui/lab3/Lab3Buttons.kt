@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -17,21 +18,24 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
 import com.wisdomtower.academy.ui.lab2.Lab2Colors
+import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
-import com.wisdomtower.academy.ui.theme.WisdomPopupFill
+import com.wisdomtower.academy.ui.theme.WisdomInk
 
 @Composable
 fun Lab3RoundButton(
@@ -40,20 +44,26 @@ fun Lab3RoundButton(
     primary: Boolean = false,
     onClick: () -> Unit
 ) {
+    val isDark = AppThemeMode.isDark
+    val backing = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val fill = if (primary) WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f) else backing
+    val stroke = if (primary) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder
+    val iconTint = if (primary) WisdomCyan else WisdomInk
     Box(
         modifier = Modifier
-            .size(if (primary) 56.dp else 48.dp)
+            .size(if (primary) 54.dp else 46.dp)
             .clip(CircleShape)
-            .background(if (primary) Lab2Colors.gold else WisdomPopupFill)
-            .border(1.dp, WisdomGlassBorder, CircleShape)
+            .background(backing)
+            .background(fill)
+            .border(1.dp, stroke, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (primary) Lab2Colors.onGold else Lab2Colors.title,
-            modifier = Modifier.size(24.dp)
+            tint = iconTint,
+            modifier = Modifier.size(23.dp)
         )
     }
 }
@@ -69,12 +79,18 @@ fun Lab3TopBar(
     onMenu: () -> Unit,
     onScope: (() -> Unit)? = null
 ) {
+    val isDark = AppThemeMode.isDark
+    val barBg = if (isDark) Color(0xE60E1726) else Color(0xECF8F5EE)
     Row(
-        modifier = Modifier.fillMaxWidth().height(48.dp).background(WisdomPopupFill),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .background(barBg)
+            .border(0.5.dp, WisdomGlassBorder),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Exit lab", tint = Lab2Colors.title)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Exit lab", tint = WisdomInk)
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -82,7 +98,7 @@ fun Lab3TopBar(
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
-                color = Lab2Colors.title,
+                color = WisdomInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -90,23 +106,35 @@ fun Lab3TopBar(
                 text = status,
                 fontFamily = PlusJakartaSansFontFamily,
                 fontSize = 10.sp,
-                color = if (isError) Lab2Colors.error else Lab2Colors.gold,
+                color = if (isError) Lab2Colors.error else WisdomCyan,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         if (onScope != null) {
-            TextButton(onClick = onScope) { Text("Scope", color = Lab2Colors.gold, fontSize = 13.sp) }
+            Text(
+                text = "Scope",
+                fontFamily = PlusJakartaSansFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                color = WisdomCyan,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(WisdomCyan.copy(alpha = if (isDark) 0.18f else 0.12f))
+                    .border(1.dp, WisdomCyan.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                    .clickable(onClick = onScope)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            )
         }
         IconButton(onClick = onUndo, enabled = canUndo) {
             Icon(
                 Icons.AutoMirrored.Filled.Undo,
                 "Undo",
-                tint = if (canUndo) Lab2Colors.title else Lab2Colors.secondary.copy(alpha = 0.4f)
+                tint = if (canUndo) WisdomInk else Lab2Colors.secondary.copy(alpha = 0.4f)
             )
         }
         IconButton(onClick = onMenu) {
-            Icon(Icons.Default.MoreVert, "Menu", tint = Lab2Colors.title)
+            Icon(Icons.Default.MoreVert, "Menu", tint = WisdomInk)
         }
     }
 }
