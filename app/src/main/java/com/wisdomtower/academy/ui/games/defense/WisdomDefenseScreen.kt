@@ -128,6 +128,7 @@ fun WisdomDefenseScreen(
     val canSave = scopePath.isNotBlank()
     val atmosphereTint = remember(currentLevel) { defenseAtmosphereTint(currentLevel) }
     val skin = remember(currentLevel) { defenseSkin(currentLevel) }
+    val ships = rememberDefenseShips()
 
     LaunchedEffect(Unit) { GameAudio.init(context) }
     DisposableEffect(Unit) { onDispose { GameAudio.release() } }
@@ -341,7 +342,8 @@ fun WisdomDefenseScreen(
                                     val wantDeg = if (nearest != null) {
                                         val ex = defenseLaneX(w, nearest.id, nearest.progress)
                                         val ey = defenseLaneY(h, nearest.progress) - defenseUnit(w, h, nearest.progress)
-                                        defenseAimDegrees(cannonPivot, ex, ey)
+                                        val o = shipSway(nearest.id.hashCode(), nearest.progress, clk, w, h)
+                                        defenseAimDegrees(cannonPivot, ex + o.x, ey + o.y)
                                     } else {
                                         0f
                                     }
@@ -358,15 +360,21 @@ fun WisdomDefenseScreen(
                                     val lockAmount = (1f - (aimError / 14f)).coerceIn(0.15f, 1f)
 
                                     for (e in ordered) {
-                                        val x = defenseLaneX(w, e.id, e.progress)
+                                        val sway = shipSway(e.id.hashCode(), e.progress, clk, w, h)
+                                        val x = defenseLaneX(w, e.id, e.progress) + sway.x
                                         val u = defenseUnit(w, h, e.progress)
                                         val lunge = fx.lungeAmount(e.id) * u * 0.48f
-                                        val foot = defenseLaneY(h, e.progress) + lunge
+                                        val foot = defenseLaneY(h, e.progress) + lunge + sway.y
                                         if (e === nearest) {
                                             drawDefenseTargetRing(x, foot, u, clk, lockAmount)
                                         }
                                         val spawnT = if (e.progress < 0.10f) ((0.10f - e.progress) / 0.10f).coerceIn(0f, 1f) else 0f
-                                        drawDefenseEnemy(
+                                        if (ships != null) {
+    drawWarShip(ships, e.id.hashCode(), x, foot, u, clk, e.progress, e.armor, e.boss,
+        (e.armor + 1) / WisdomDefenseEngine.BOSS_HITS.toFloat(), 1f - spawnT,
+        defenseLaneY(h, 1f), !reduceMotion && engine.freezeLeft <= 0f)
+} else {
+drawDefenseEnemy(
                                             e.kind, x, foot, u, clk, e.id,
                                             skin = skin,
                                             armor = e.armor,
@@ -374,6 +382,7 @@ fun WisdomDefenseScreen(
                                             bossFrac = (e.armor + 1) / WisdomDefenseEngine.BOSS_HITS.toFloat(),
                                             spawnT = spawnT
                                         )
+}
                                         if (e === nearest && fx.wrongFlashT > 0f) {
                                             drawCircle(
                                                 HUD_ORANGE.copy(alpha = 0.36f * fx.wrongFlashT / DefenseEffects.WRONG_FLASH_TIME),
@@ -386,10 +395,14 @@ fun WisdomDefenseScreen(
                                     // Dying enemies (boss retains boss size with empty bar).
                                     for (d in engine.dying) {
                                         val t = d.t
-                                        val x = defenseLaneX(w, d.id, d.progress)
-                                        val foot = defenseLaneY(h, d.progress)
+                                        val sway = shipSway(d.id.hashCode(), d.progress, clk, w, h)
+                                        val x = defenseLaneX(w, d.id, d.progress) + sway.x
+                                        val foot = defenseLaneY(h, d.progress) + sway.y
                                         val u = defenseUnit(w, h, d.progress) * (1f - 0.35f * t)
-                                        drawDefenseEnemy(
+                                        if (ships != null) {
+    drawWarBlast(ships, d.id.hashCode(), x, foot, u, t, d.boss)
+} else {
+drawDefenseEnemy(
                                             d.kind, x, foot, u, clk, d.id,
                                             alpha = 1f - t,
                                             flash = (1f - t * 2.5f).coerceIn(0f, 1f),
@@ -397,6 +410,7 @@ fun WisdomDefenseScreen(
                                             boss = d.boss,
                                             bossFrac = 0f
                                         )
+}
                                     }
 
                                     val sp = engine.shotProgress
@@ -405,8 +419,8 @@ fun WisdomDefenseScreen(
                                         val tu = defenseUnit(w, h, nearest.progress)
                                         shotFromX = tip.x
                                         shotFromY = tip.y
-                                        shotTargetX = defenseLaneX(w, nearest.id, nearest.progress) + shake.x
-                                        shotTargetY = defenseLaneY(h, nearest.progress) - tu * 1.05f + shake.y
+                                        shotTargetX = defenseLaneX(w, nearest.id, nearest.progress) + shake.x + shipSway(nearest.id.hashCode(), nearest.progress, clk, w, h).x
+                                        shotTargetY = defenseLaneY(h, nearest.progress) - tu * 1.05f + shake.y + shipSway(nearest.id.hashCode(), nearest.progress, clk, w, h).y
                                         hasShot = true
                                     }
 
