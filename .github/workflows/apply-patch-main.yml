@@ -1,0 +1,26 @@
+name: Apply patch to main
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "File name inside scripts/"
+        required: true
+        default: "patch_lab_math.py"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - env:
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          python3 "scripts/$SCRIPT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Apply $SCRIPT"
+          git push origin main
