@@ -78,6 +78,10 @@ import com.wisdomtower.academy.data.lab.PartDef
 import com.wisdomtower.academy.data.lab.manual.InstrumentManual
 import com.wisdomtower.academy.data.lab.manual.ManualCurve
 import com.wisdomtower.academy.data.lab.manual.ManualEntry
+import com.wisdomtower.academy.ui.lab3.GEN_FACE_HEIGHT
+import com.wisdomtower.academy.ui.lab3.GEN_FACE_WIDTH
+import com.wisdomtower.academy.ui.lab3.SCOPE_FACE_HEIGHT
+import com.wisdomtower.academy.ui.lab3.SCOPE_FACE_WIDTH
 import com.wisdomtower.academy.ui.lab3.Lab3InstrumentPreview
 import com.wisdomtower.academy.ui.lab3.hasInstrumentPreview
 import com.wisdomtower.academy.ui.theme.AppBackground
@@ -1557,7 +1561,7 @@ private fun InstrumentPreviewWithCallouts(
 ) {
     val heightRatio = when (manual.id) {
         "inst_scope", "inst_sine_reading" -> SCOPE_FACE_HEIGHT.toFloat() / SCOPE_FACE_WIDTH
-        "inst_fgen" -> (GEN_FACE_HEIGHT + 104f).toFloat() / GEN_FACE_WIDTH
+        "inst_fgen" -> (GEN_FACE_HEIGHT / 2f + 58f) / (GEN_FACE_WIDTH / 2f)
         "inst_dmm" -> 1279f / 885f
         else -> 0.5f
     }
@@ -1569,8 +1573,8 @@ private fun InstrumentPreviewWithCallouts(
                 Box(
                     modifier = Modifier
                         .offset(
-                            x = maxWidth * callout.xFrac - 12.dp,
-                            y = previewHeight * callout.yFrac - 12.dp
+                            x = (maxWidth * callout.xFrac - 12.dp).coerceIn(0.dp, maxWidth - 24.dp),
+                            y = (previewHeight * callout.yFrac - 12.dp).coerceIn(0.dp, previewHeight - 24.dp)
                         )
                         .size(24.dp)
                         .clip(RoundedCornerShape(50))
