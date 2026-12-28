@@ -19,13 +19,17 @@ class Lab3Editor(
     private val vm: LabViewModel,
     private val controller: Lab2SimController,
     private val viewport: BoardViewport,
-    private val density: Float
+    private val density: Float,
+    private val bench: Lab3BenchLayout
 ) {
     var wireStart by mutableStateOf<PinRef?>(null)
         private set
     var bends by mutableStateOf<List<Pair<Int, Int>>>(emptyList())
         private set
     var tipDrag by mutableStateOf<Lab3TipDrag?>(null)
+        private set
+
+    var meterDrag by mutableStateOf<Lab3MeterDrag?>(null)
         private set
 
     fun cancel() {
@@ -112,6 +116,14 @@ class Lab3Editor(
     fun dragStart(start: Offset, hitAt: (Offset) -> Lab3Hit): Lab3Drag? {
         val scope = controller.core.scopeState
         val circuit = vm.circuit.value
+        for (red in listOf(true, false)) {
+            val tip = lab3MeterTip(circuit, viewport, bench, red)
+            // a hanging probe can be picked up anywhere along its handle
+            val grip = tip - Offset(0f, viewport.cellPx * bench.meterZoom * METER_WIDTH_DP * 90f / 885f / BENCH_CELL_DP)
+            if (minOf((tip - start).getDistance(), (grip - start).getDistance()) <= 26f * density) {
+                return meterDragger(red, hitAt)
+            }
+        }
         if (scope.visible) {
             val probe = scope.channels.firstOrNull { ch ->
                 val id = ch.partId
@@ -156,6 +168,28 @@ class Lab3Editor(
             override fun cancel() {
                 if (started) vm.endDrag()
             }
+        }
+    }
+
+    private fun meterDragger(red: Boolean, hitAt: (Offset) -> Lab3Hit) = object : Lab3Drag {
+        override fun move(position: Offset, delta: Offset) {
+            meterDrag = Lab3MeterDrag(red, position)
+        }
+
+        override fun cancel() {
+            meterDrag = null
+        }
+
+        override fun end(position: Offset) {
+            meterDrag = null
+            val circuit = vm.circuit.value
+            val target = when (val hit = hitAt(position)) {
+                is Lab3Hit.Pin -> hit.ref
+                is Lab3Hit.Wire -> circuit.wires.firstOrNull { it.id == hit.id }?.from
+                is Lab3Hit.Part -> lab3ProbePin(circuit, hit.id)
+                is Lab3Hit.Empty -> null
+            }
+            if (red) bench.meterRed = target else bench.meterBlack = target
         }
     }
 

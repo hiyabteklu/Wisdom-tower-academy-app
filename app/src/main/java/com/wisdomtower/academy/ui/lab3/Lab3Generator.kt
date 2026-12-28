@@ -55,14 +55,18 @@ private val Readout = Color(0xFF55E0A0)
 @Composable
 fun Lab3Generator(vm: LabViewModel) {
     val circuit by vm.circuit.collectAsState()
-    val src = lab3Source(circuit) ?: return
+    // with no source on the board the panel still shows, switched off
+    val src = lab3Source(circuit) ?: com.wisdomtower.academy.data.lab.model.LabPart(
+        "none", "ac_source", 0, 0, params = mapOf("amp" to 0.0))
     val ampKey = if (src.type == "pulse_source") "vHigh" else "amp"
     val amp = src.param(ampKey, 5.0)
     val freq = src.param("f", 1000.0)
     var saved by remember(src.id) { mutableDoubleStateOf(5.0) }
     var att by remember(src.id) { mutableIntStateOf(0) }
     val on = amp > 0.0
-    fun setAmp(v: Double) = vm.updateParam(src.id, ampKey, v.coerceIn(0.001, 100.0))
+    fun setAmp(v: Double) {
+        if (src.id != "none") vm.updateParam(src.id, ampKey, v.coerceIn(0.001, 100.0))
+    }
     fun attenuate(db: Int) {
         if (!on) return
         val next = if (att == db) 0 else db

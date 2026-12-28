@@ -59,6 +59,18 @@ fun lab3Source(circuit: LabCircuit) = circuit.parts.firstOrNull { part ->
 class Lab3BenchLayout {
     var scope by mutableStateOf(Offset.Zero)
     var generator by mutableStateOf(Offset.Zero)
+    var meter by mutableStateOf(Offset.Zero)
+    var meterZoom by mutableFloatStateOf(1f)
+    /** Pins the meter tips touch; null while a tip hangs free. */
+    var meterRed by mutableStateOf<com.wisdomtower.academy.data.lab.model.PinRef?>(null)
+    var meterBlack by mutableStateOf<com.wisdomtower.academy.data.lab.model.PinRef?>(null)
+
+    fun zoomMeter(factor: Float) {
+        val next = (meterZoom * factor).coerceIn(0.6f, 3f)
+        meter -= Offset(METER_WIDTH_DP, METER_WIDTH_DP * 1427f / 885f + BENCH_HANDLE_DP) *
+            ((next - meterZoom) / 2f / BENCH_CELL_DP)
+        meterZoom = next
+    }
     var generatorHeightDp by mutableFloatStateOf(320f)
     var scopeZoom by mutableFloatStateOf(1f)
     var generatorZoom by mutableFloatStateOf(1f)
@@ -66,6 +78,9 @@ class Lab3BenchLayout {
 
     fun reset() {
         placedFor = null
+        meterZoom = 1f
+        meterRed = null
+        meterBlack = null
         scopeZoom = 1f
         generatorZoom = 1f
     }
@@ -96,7 +111,7 @@ class Lab3BenchLayout {
         placedFor = circuit.name
         val width = BENCH_WIDTH_DP / BENCH_CELL_DP
         val scopeHeight = (BENCH_SCOPE_HEIGHT_DP + BENCH_HANDLE_DP) / BENCH_CELL_DP
-        val hasSource = lab3Source(circuit) != null
+        val hasSource = true
         val shift = width * 0.55f
         val total = if (hasSource) width + shift else width
         val height = if (hasSource) {
@@ -106,16 +121,20 @@ class Lab3BenchLayout {
         val top = target.minY - height - 3f
         scope = Offset(left, top)
         generator = Offset(left + shift, top + scopeHeight + 1f)
+        meter = Offset(left - 1f, generator.y)
     }
 
-    fun bounds(scopeShown: Boolean, hasSource: Boolean): GridBounds? {
+    fun bounds(scopeShown: Boolean): GridBounds? {
         val width = BENCH_WIDTH_DP / BENCH_CELL_DP
         val boxes = mutableListOf<GridBounds>()
         if (scopeShown) {
             val h = (BENCH_SCOPE_HEIGHT_DP + BENCH_HANDLE_DP) / BENCH_CELL_DP
             boxes += GridBounds(scope.x, scope.y, scope.x + width * scopeZoom, scope.y + h * scopeZoom)
         }
-        if (hasSource) {
+        // meter, including its hanging probes
+        boxes += GridBounds(meter.x, meter.y, meter.x + meterZoom * METER_WIDTH_DP / BENCH_CELL_DP,
+            meter.y + meterZoom * (BENCH_HANDLE_DP + METER_WIDTH_DP * 1720f / 885f) / BENCH_CELL_DP)
+        run {
             val h = (generatorHeightDp + BENCH_HANDLE_DP) / BENCH_CELL_DP
             boxes += GridBounds(
                 generator.x, generator.y,
@@ -139,6 +158,7 @@ fun Lab3Instrument(
     onMove: (Offset) -> Unit,
     onMoveEnd: () -> Unit,
     onHeightDp: (Float) -> Unit = {},
+    widthDp: Float = BENCH_WIDTH_DP,
     content: @Composable () -> Unit
 ) {
     if (cameraTick < 0) return
@@ -163,7 +183,7 @@ fun Lab3Instrument(
                 translationY = if (held) -6.dp.toPx() * scale else 0f
                 transformOrigin = TransformOrigin(0f, 0f)
             }
-            .requiredWidth(BENCH_WIDTH_DP.dp)
+            .requiredWidth(widthDp.dp)
             // Watches first, so a second finger takes over from any knob or key.
             .pointerInput(Unit) {
                 awaitEachGesture {
@@ -186,7 +206,7 @@ fun Lab3Instrument(
         Box(
             Modifier
                 .height(BENCH_HANDLE_DP.dp)
-                .requiredWidth(300.dp)
+                .requiredWidth(minOf(300f, widthDp).dp)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { held = true },

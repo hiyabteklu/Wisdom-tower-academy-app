@@ -60,7 +60,7 @@ fun Lab3Screen(
     val sim by controller.state.collectAsState()
     val viewport = remember { BoardViewport() }
     val bench = remember { Lab3BenchLayout() }
-    val editor = remember { Lab3Editor(vm, controller, viewport, density) }
+    val editor = remember { Lab3Editor(vm, controller, viewport, density, bench) }
     val dots = remember { Lab3Dots() }
     var cameraTick by remember { mutableIntStateOf(0) }
     var showLibrary by remember { mutableStateOf(false) }
@@ -74,9 +74,12 @@ fun Lab3Screen(
         val id = ch.partId
         if (ch.isConnected && id != null) ch.index to PinRef(id, ch.pin) else null
     }
-    val hasSource = lab3Source(circuit) != null
+    // all three instruments stay on the bench
+    LaunchedEffect(sim.scopeState.visible) {
+        if (!sim.scopeState.visible) controller.mutateScope { setScopeVisible(true) }
+    }
 
-    fun benchBounds() = bench.bounds(controller.core.scopeState.visible, lab3Source(vm.circuit.value) != null)
+    fun benchBounds() = bench.bounds(controller.core.scopeState.visible)
 
     fun fit() {
         val current = vm.circuit.value
@@ -97,7 +100,7 @@ fun Lab3Screen(
         lab3Load(controller, vm.circuit.value)
         fit()
     }
-    LaunchedEffect(sim.scopeState.visible, hasSource) { fit() }
+    LaunchedEffect(sim.scopeState.visible) { fit() }
     LaunchedEffect(circuit) {
         if (circuit != synced) {
             val newCircuit = circuit.name != synced.name
@@ -184,7 +187,7 @@ fun Lab3Screen(
                         )
                     }
                 }
-                if (hasSource) {
+                run {
                     Lab3Instrument(
                         viewport = viewport,
                         cameraTick = cameraTick,
@@ -198,7 +201,9 @@ fun Lab3Screen(
                         Lab3Generator(vm)
                     }
                 }
+                Lab3Meter(viewport, cameraTick, controller, bench, sim.renderTick, ::benchMoved)
                 Lab3Cables(circuit, viewport, cameraTick, probes, editor.tipDrag, bench, sim.scopeState.visible)
+                Lab3MeterLeads(circuit, viewport, cameraTick, bench, editor.meterDrag)
                 Lab3Actions(
                     vm = vm,
                     controller = controller,

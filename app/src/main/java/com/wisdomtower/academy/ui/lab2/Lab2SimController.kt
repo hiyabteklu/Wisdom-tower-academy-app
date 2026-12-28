@@ -88,6 +88,8 @@ class Lab2SimCore(
         lastWireCurrents = Lab2WireCurrents.compute(initialCircuit, lastSnapshot.partCurrents)
     }
 
+    fun pinVoltage(partId: String, pin: Int): Double = synchronized(lock) { simulator.pinVoltage(partId, pin) }
+
     val currentCircuit: LabCircuit get() = synchronized(lock) { circuit }
     val currentTimeSec: Double get() = synchronized(lock) { simulator.timeSec }
     val currentStepCount: Long get() = synchronized(lock) { simulator.stepCount }

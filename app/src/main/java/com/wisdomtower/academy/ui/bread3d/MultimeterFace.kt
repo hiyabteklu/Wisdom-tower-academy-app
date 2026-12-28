@@ -32,7 +32,7 @@ private const val METER_JS = """
   var lcd = document.querySelector('text[font-size="132"]');
   var unit = document.querySelector('text[x="493"][y="344"]');
   var dc = document.querySelector('text[x="254"][y="458"]');
-  var pos = 0, value = '0.000', held = false, range = 0, ac = false, stats = null;
+  var pos = 2, value = '0.000', held = false, range = 0, ac = false, stats = null;
 
   function draw() {
     var off = pos === 0;
@@ -106,6 +106,7 @@ private const val METER_JS = """
     }
   };
   draw();
+  Meter.mode(modes[pos]);
 })();
 """
 
