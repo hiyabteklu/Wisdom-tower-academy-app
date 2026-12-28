@@ -1,43 +1,41 @@
 # Lab manual rewrite plan
 
-Work directly on `main`. Edit the existing files. No branches.
+Work directly on `main`. Edit the existing files. Never create a branch.
 
 ## Goal
-Each chapter reads like a manufacturer's component manual written by a good physics author: full, specific to that part, never a filled-in form.
+Each chapter reads like a manufacturer's component manual written by a good physics author: full, specific to that part, never a filled-in form. It introduces the component or instrument to a student.
+
+## Owner feedback (2026-12-28)
+1. **Never describe how the app works inside.** No file names, class or function names, internal part ids (`dc_source`), solver terms (MNA, GMIN, stamp) or error class names. Code may be read to check facts, never mentioned. Say "In the Virtual Lab ..." and describe only what the student sees.
+2. **Native screen, real LaTeX.** No WebView. Current output has broken characters and fake math.
+3. **Instruments need detail:** numbers on each knob, button, socket and screen area of the picture, and a matching numbered explanation of what each does and how to use it.
+4. Keep the component icons and instrument pictures already inserted.
 
 ## Files (under app/src/main)
 - Chapters: `assets/lab_manual/parts/*.md`
-- Instruments: `assets/lab_manual/instruments/*.md`
-- Family mapping: `partTypeToFamily` in `java/com/wisdomtower/academy/ui/lab/LabDocScreen.kt`
+- Instruments: `assets/lab_manual/instruments/<id>.md` (folder does not exist yet; pages are built from `InstrumentManual` data until it does)
+- Reader: `java/com/wisdomtower/academy/ui/lab/LabDocScreen.kt`
 - Card text: `definition` in `java/com/wisdomtower/academy/data/lab/manual/Manual*.kt`
 
+## Steps, in order
+- **S1 Math renderer.** Cause: `latexToReadable` in `LabDocScreen.kt` only swaps commands for Unicode (leaves `f_c`, prints `msin`, runs equations together). Replace with native `ru.noties:jlatexmath-android:0.2.0` for display and inline math; put the composables in a new `LabMath.kt`; add `-keep class org.scilab.forge.jlatexmath.** { *; }` and `-keep class ru.noties.jlatexmath.** { *; }` to `proguard-rules.pro`. `LabDocScreen.kt` is large and branches are forbidden, so push the whole file to `main` and check the CI build.
+- **S2 Chapters.** Rewrite in small batches, push after each batch. `dc_source.md` is the style sample.
+- **S3 Instruments.** Numbered markers on the instrument picture plus the numbered guide.
+- **S4** Card definitions (one sentence, about 90 characters) and page styling.
+
 ## What every chapter must teach
-Weave these in, ordered and titled to suit the part:
-- Definition and purpose
-- Internal composition, materials, structure, packages, main types
-- Operating principle and theory, with derivations where they explain something
-- Symbol, pins, polarity, how to identify them on a real part
-- Behaviour in a circuit (DC, switching, AC) and typical circuits
-- Ratings and markings, and what each value means when choosing a part
-- Where it is used
-- Wiring, handling and safety
-- How it fails: cause, symptom, how to test, how to prevent
-- Measurement, on the bench and in the simulator
-- Worked examples and questions with answers
+Ordered and titled to suit the part: definition and purpose; construction, materials, packages, types; operating principle with useful derivations; symbol, pins, polarity, identification; behaviour in circuits; ratings and markings; uses; wiring and safety; failures and testing; measurement on the bench and in the Virtual Lab; worked examples and questions with answers.
 
 ## Rules
 - Do not reuse one set of headings across files.
-- Explanation in paragraphs. Lists and tables only where the content is a list or table.
-- Depth follows the part: a transistor needs far more than a junction dot.
-- Ratings are labelled typical unless tied to a named part number. Invent nothing.
-- Recalculate every number. State where the simulator differs from real hardware and check that against the code.
-- Keep the markup: `$…$`, `$$…$$`, `==highlight==`, `[[term]]`, `>` summary, KaTeX `array` for tables.
+- Paragraphs for explanation; lists and tables only for list or table content.
+- Depth follows the part.
+- Ratings are typical unless tied to a named part number. Invent nothing.
+- Recalculate every number.
+- Markup: `$...$`, `$$...$$` (one equation per block), `==highlight==`, `[[term]]`, `>` summary, KaTeX `array` for tables.
 
 ## Status
-`ground.md` and `resistor.md` have a first rewrite. Redo them too, since they predate the sections on construction, uses and failure.
-
-## Later
-- Card definitions: one full sentence, about 90 characters.
-- Card and chapter page styling.
-- Run `LabMasterTests` after Kotlin edits.
-- Confirm the resistor 0.5 W warning in the solver code.
+- [x] `dc_source.md` rewritten to the rules above
+- [ ] S1
+- [ ] the other 28 chapters (`ground.md` and `resistor.md` have an older first rewrite; redo them)
+- [ ] S3, S4
