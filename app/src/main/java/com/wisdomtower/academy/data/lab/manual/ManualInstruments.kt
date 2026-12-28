@@ -30,7 +30,8 @@ object ManualInstruments {
                 ManualCallout(4, 0.82f, 0.39f, "Horizontal POSITION", "The HORIZONTAL POSITION knob pans the viewed time window backwards, without changing SEC/DIV. It does not change the time-per-division setting."),
                 ManualCallout(5, 0.92f, 0.39f, "Trigger LEVEL", "The TRIGGER LEVEL knob sets the voltage threshold used to anchor the trace. Place the level between the waveform's minimum and maximum so the selected edge crosses it."),
                 ManualCallout(6, 0.72f, 0.59f, "CH1 and CH2 selectors", "The two round channel keys select the active trace. CH1 is orange and CH2 is blue. The active channel is the one affected by vertical position and its VOLTS/DIV control."),
-                ManualCallout(7, 0.72f, 0.79f, "CH1, CH2 and trigger-source knobs", "The left lower knob changes CH1 volts per division; the middle lower knob changes CH2 volts per division. The right lower knob cycles the trigger source between available channels. The printed labels below identify each control."),
+                ManualCallout(7, 0.72f, 0.79f, "CH1, CH2 and trigger-source knobs", "The left lower knob changes CH1 volts per division; the middle lower knob changes CH2 volts per division. The right lower knob cycles the trigger source between CH1, CH2, CH3 and CH4. The printed labels below identify each control."),
+                ManualCallout(10, 0.92f, 0.61f, "SEC/DIV time-base knob", "The knob beneath the TRIGGER LEVEL control changes the time represented by each horizontal division. Turning it changes how much of the signal's history fits on the screen; it does not change the signal frequency."),
                 ManualCallout(8, 0.82f, 0.91f, "Capture and edge keys", "SINGLE arms one triggered capture. AUTO returns to automatic triggering and automatically scales the display. RUN/STOP freezes or resumes the trace. RISE/FALL changes whether the trigger responds to a rising or falling edge."),
                 ManualCallout(9, 0.36f, 0.91f, "CH1–CH4 input sockets", "The four colour-coded sockets at the lower edge are the probe inputs. Connect the probe to the channel you intend to display. The channel number and colour correspond to the trace. Do not connect a probe reference to an arbitrary live point.")
             ),
@@ -145,7 +146,7 @@ object ManualInstruments {
                 "For current, switch off the circuit before opening the branch. Move the red lead to the correct current socket, then insert the meter in series so the branch current passes through it. Restore power only after the connections are secure.",
                 "For resistance, turn circuit power off and discharge capacitors. Select Ω and measure across the isolated component or circuit section. Parallel paths can make an in-circuit resistance reading misleading.",
                 "For a diode test, select the diode symbol and connect red to the anode and black to the cathode. A forward-biased silicon junction commonly reads around 0.6–0.7 V, depending on current and device. Reverse the probes to check that the junction blocks.",
-                "For frequency, select Hz and connect across the signal as specified for the meter input. For temperature, use the appropriate temperature sensor arrangement supported by the instrument.",
+                "For frequency, select Hz and connect across the signal using the VΩ Hz input. The TEMP and NCV dial positions are present on the face, but this virtual meter currently shows N/A for those functions rather than a numeric temperature or non-contact voltage reading.",
                 "Press SELECT to switch the alternate function where available. Press MAX/MIN to cycle through live, maximum and minimum capture. Press HOLD to freeze or release the displayed reading.",
                 "After current measurement, return the red lead to VΩ Hz before measuring voltage or resistance. If FUSE appears, stop using the affected current input; the correct fuse must be fitted before that input is used again."
             ),
@@ -158,7 +159,7 @@ object ManualInstruments {
                 ManualCallout(6, 0.31f, 0.92f, "20A input", "The lower-left red socket is the high-current input. The face labels this input 20A MAX. Use only within the instrument's specified range and duration, with the meter in series."),
                 ManualCallout(7, 0.68f, 0.92f, "COM input", "The lower-right black socket is the common input. The black lead remains here for ordinary measurements."),
                 ManualCallout(8, 0.50f, 0.95f, "Fuse rating label", "The printed warning identifies the current-input fuse limits. A fuse protects the meter when current exceeds the permitted range; never bypass it or fit a higher-rated substitute."),
-                ManualCallout(9, 0.50f, 0.39f, "hFE transistor test area", "The blue strip is marked hFE, E, B, C, E and NPN/PNP. It identifies the transistor gain test positions. Match the transistor type and its emitter, base and collector pin order to the printed positions.")
+                ManualCallout(9, 0.50f, 0.39f, "hFE transistor test area", "The blue strip is a printed hFE transistor-test guide showing E, B, C and NPN/PNP positions. It is a face label, not an active measurement socket in this virtual meter; use the transistor's component guide for its working terminals.")
             ),
             formulas = listOf(
                 "\$\$V_{AB}=V_A-V_B\$\$",
