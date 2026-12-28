@@ -646,7 +646,7 @@ object LabExperiments {
             for (i in 0..6) c = LabEditorOps.addWire(c, p("U2", 4 + i), p("DS1", i))
             c
         }
-    )
+    ) + LabExperimentsExtra.all
 
     fun byId(id: String): LabExperiment? = all.firstOrNull { it.id == id }
 }

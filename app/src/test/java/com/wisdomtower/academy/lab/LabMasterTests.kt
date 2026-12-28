@@ -171,8 +171,8 @@ class LabMasterTests {
     }
 
     @Test
-    fun all18WorkedExamplesSolveWithoutError() {
-        assertEquals(18, LabExperiments.all.size)
+    fun allWorkedExamplesSolveWithoutError() {
+        assertEquals(30, LabExperiments.all.size)
         for (exp in LabExperiments.all) {
             val built = exp.build()
             val partIds = built.parts.mapTo(HashSet()) { it.id }
