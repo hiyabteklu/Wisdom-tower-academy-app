@@ -1,6 +1,7 @@
 package com.wisdomtower.academy.ui.games.defense
 
 import android.annotation.SuppressLint
+import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
@@ -55,16 +56,17 @@ private class SkyBridge(
     @JavascriptInterface
     fun data(): String = payload
 
+    /** Base64 of one bundled aircraft model, for the background flyers. */
+    @JavascriptInterface
+    fun glb(name: String): String = runCatching {
+        val bytes = web.context.assets.open("question_games/war/$name.glb").use { it.readBytes() }
+        Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }.getOrDefault("")
+
     @JavascriptInterface
     fun sfx(name: String) {
         web.post {
-            GameAudio.play(
-                when (name) {
-                    "shot" -> GameAudio.Sfx.Shot
-                    "hit" -> GameAudio.Sfx.Hit
-                    else -> GameAudio.Sfx.HeartLost
-                }
-            )
+            GameAudio.play(if (name == "hit") GameAudio.Sfx.Hit else GameAudio.Sfx.HeartLost)
         }
     }
 
@@ -174,7 +176,6 @@ fun WisdomDefenseScreen(
                                 .put("q", it.question)
                                 .put("c", JSONArray(it.choices))
                                 .put("k", it.correct)
-                                .put("h", it.hint ?: "")
                         )
                     }
                     JSONObject()
@@ -182,7 +183,6 @@ fun WisdomDefenseScreen(
                         .put("hearts", tuning.hearts)
                         .put("speed", tuning.speedScale.toDouble().coerceIn(0.6, 1.6))
                         .put("passes", when (currentLevel.ordinal) { 0 -> 99; 1 -> 2; else -> 1 })
-                        .put("hint", tuning.hintAfterWrong)
                         .toString()
                 }
                 AndroidView(
