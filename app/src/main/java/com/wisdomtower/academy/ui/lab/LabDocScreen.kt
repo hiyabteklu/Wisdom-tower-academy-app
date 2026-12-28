@@ -673,7 +673,7 @@ private sealed class LabDocBlock {
 private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
     when (block) {
         is LabDocBlock.H1 -> {
-            Text(
+            LabRichText(
                 text = renderInlineLabMarkdown(block.text, isDark),
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.Bold,
@@ -700,7 +700,7 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
                         .background(LabColors.blue)
                 )
                 Spacer(Modifier.width(10.dp))
-                Text(
+                LabRichText(
                     text = renderInlineLabMarkdown(block.text, isDark),
                     fontFamily = OutfitFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -712,7 +712,7 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
         }
 
         is LabDocBlock.H3 -> {
-            Text(
+            LabRichText(
                 text = renderInlineLabMarkdown(block.text, isDark),
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.SemiBold,
@@ -738,7 +738,7 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
                         .fillMaxHeight()
                         .background(LabColors.blue)
                 )
-                Text(
+                LabRichText(
                     text = renderInlineLabMarkdown(block.text, isDark),
                     fontFamily = PlusJakartaSansFontFamily,
                     fontWeight = FontWeight.Medium,
@@ -751,7 +751,7 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
         }
 
         is LabDocBlock.Paragraph -> {
-            Text(
+            LabRichText(
                 text = renderInlineLabMarkdown(block.text, isDark),
                 fontFamily = PlusJakartaSansFontFamily,
                 fontSize = 15.sp,
@@ -774,7 +774,7 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
                         .clip(RoundedCornerShape(3.dp))
                         .background(LabColors.gold)
                 )
-                Text(
+                LabRichText(
                     text = renderInlineLabMarkdown(block.text, isDark),
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 14.8.sp,
@@ -807,7 +807,7 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
                         color = LabColors.blue
                     )
                 }
-                Text(
+                LabRichText(
                     text = renderInlineLabMarkdown(block.text, isDark),
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 14.8.sp,
@@ -819,7 +819,7 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
         }
 
         is LabDocBlock.Equation -> {
-            NativeEquationCard(latex = block.latex, isDark = isDark)
+            LabEquationCard(latex = block.latex, isDark = isDark)
         }
 
         is LabDocBlock.Table -> {
@@ -979,8 +979,8 @@ private fun TableCell(
     isHeader: Boolean,
     isDark: Boolean
 ) {
-    Text(
-        text = renderInlineLabMarkdown(latexToReadable(text), isDark),
+    LabRichText(
+        text = renderInlineLabMarkdown(if ('$' in text) text else latexToReadable(text), isDark),
         fontFamily = PlusJakartaSansFontFamily,
         fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
         fontSize = if (isHeader) 12.5.sp else 12.5.sp,
@@ -1304,7 +1304,7 @@ private fun renderInlineLabMarkdown(input: String, isDark: Boolean): AnnotatedSt
                 val end = input.indexOf('$', i + 1)
                 if (end > i + 1) {
                     val startLen = length
-                    append(latexToReadable(input.substring(i + 1, end)))
+                    appendLabMath(input.substring(i + 1, end))
                     addStyle(
                         SpanStyle(
                             fontFamily = FontFamily.Serif,

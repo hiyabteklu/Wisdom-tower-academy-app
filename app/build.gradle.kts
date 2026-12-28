@@ -190,6 +190,7 @@ secrets {
 
 dependencies {
   implementation("androidx.webkit:webkit:1.12.1")
+  implementation("ru.noties:jlatexmath-android:0.2.0")
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.compose.material.icons.core)

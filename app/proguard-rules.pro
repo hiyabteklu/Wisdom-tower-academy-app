@@ -49,3 +49,6 @@
 #   rules for those model classes in the same commit.
 # - Room generates its own code and ships its own keep rules; OkHttp, Coroutines and Firebase ship theirs.
 # - Manifest components (activity, receivers, service) are kept automatically by the Android build tools.
+
+-keep class org.scilab.forge.jlatexmath.** { *; }
+-keep class ru.noties.jlatexmath.** { *; }
