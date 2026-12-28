@@ -1,6 +1,7 @@
 # Lab manual rewrite plan
 
 Work on branch `lab-manual-rewrite`. Do one or two files per session, commit, then tick them here.
+Use `ground.md` and `resistor.md` as the model for tone and depth.
 
 ## Goal
 Each component reads like a chapter in a good physics textbook, not a filled-in form.
@@ -21,9 +22,9 @@ Each component reads like a chapter in a good physics textbook, not a filled-in 
 - Check every number by calculation. Check simulator behaviour against the code.
 
 ## Progress
-- [ ] ground
-- [ ] resistor (includes potentiometer, thermistor)
-- [ ] capacitor
+- [x] ground
+- [x] resistor (includes potentiometer, thermistor)
+- [ ] capacitor  <- next
 - [ ] inductor
 - [ ] dc_source (includes rail)
 - [ ] switch, led, diode, zener
