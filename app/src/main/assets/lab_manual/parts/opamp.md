@@ -47,9 +47,7 @@ Real monolithic op-amps (such as the classic bipolar LM741, dual LM358, JFET-inp
 
 Always decouple V+ and V- close to the package with $100\,\text{nF}$ ceramic capacitors to ground to prevent high-frequency oscillation. Never leave an unused op-amp channel inside a dual/quad package floating; wire it as a follower tied to a quiet mid-supply voltage.
 
-## Pins, variants, and exact circuit model behavior
-
-This lab includes three entries sharing the opamp manual: the 3-pin ideal opamp (0 = +, 1 = -, 2 = OUT), the 5-pin opamp_railed (adding 3 = V+ and 4 = V-), and comparator. OpAmpDevice uses a fixed DC open-loop gain of **$A_{OL} = 10^5$**, infinite input impedance (zero bias current, zero offset), and zero output impedance. The ideal 3-pin part imposes **no voltage limit whatsoever**—an open-loop $1\,\text{V}$ difference predicts $100\,000\,\text{V}$—whereas opamp_railed clamps strictly to the voltages connected at V+ and V- with zero headroom drop. Because there is no GBW roll-off and no slew-rate limit, gain remains flat at every frequency and fast steps settle instantaneously.
+zero bias current, zero offset), and zero output impedance. The ideal 3-pin part imposes **no voltage limit whatsoever**—an open-loop $1\,\text{V}$ difference predicts $100\,000\,\text{V}$—whereas opamp_railed clamps strictly to the voltages connected at V+ and V- with zero headroom drop. Because there is no GBW roll-off and no slew-rate limit, gain remains flat at every frequency and fast steps settle instantaneously.
 
 ## Real-world failures and verification
 

@@ -46,7 +46,7 @@ In high-speed switching, add a small series gate resistor ($10\,\Omega$–$100\,
 
 MOSFETs most commonly fail as a drain-to-source short from over-voltage avalanching or thermal runaway, or as a gate-to-source short/leakage from ESD or over-driving $V_{GS}$ past its typical $\pm 20\,\text{V}$ limit. Out of circuit, a multimeter in diode mode checks the intrinsic body diode (around $0.4$–$0.7\,\text{V}$ from S to D on NMOS, open D to S when the gate is discharged). Touching the red probe briefly to the gate charges $C_{gs}$, latching the channel open so D-to-S suddenly reads near $0\,\text{V}$; shorting G to S turns it off again.
 
-## How this simulator simplifies real silicon
+## How the Virtual Lab simplifies real silicon
 
 MosfetDevice implements the Level-1 Shichman–Hodges equations on pins 0 = D, 1 = G, 2 = S with defaults $V_{th} = 1.5\,\text{V}$, $k_p = 0.02\,\text{A/V}^2$, and fixed channel-length modulation $\lambda = 0.01\,\text{V}^{-1}$. It conducts **only when $V_{GS} > V_{th}$ and $V_{DS} \ge 0$** (for NMOS; mirrored for PMOS). The circuit model leaves out several real-world behaviors:
 
