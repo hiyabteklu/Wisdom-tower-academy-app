@@ -265,6 +265,52 @@ fun Lab2ValueKnobDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                // Quantity-specific unit range jump buttons
+                val ranges = remember(activeParam.unit) { Lab2KnobMath.unitRangesFor(activeParam.unit) }
+                if (ranges.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items(ranges) { (label, mult) ->
+                            val absVal = abs(workingValue)
+                            val inRange = absVal >= mult * 0.999 && absVal < mult * 999.9
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (inRange) Lab2Colors.blue else WisdomGlassFillStrong)
+                                    .border(
+                                        1.dp,
+                                        if (inRange) Lab2Colors.blue else WisdomGlassBorder,
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .clickable {
+                                        val jumped = Lab2KnobMath.jumpToRange(
+                                            currentValue = workingValue,
+                                            targetMult = mult,
+                                            min = activeParam.min,
+                                            max = activeParam.max,
+                                            isInteger = activeParam.isInteger
+                                        )
+                                        workingValue = jumped
+                                        onApplyParam(activeParam.key, jumped)
+                                        performWisdomHaptic(view, WisdomHaptic.Tick)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontFamily = PlusJakartaSansFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (inRange) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (inRange) Lab2Colors.onBlue else Lab2Colors.title
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+
                 // Rotary knob with live formatted value INSIDE the dial
                 Lab2RotaryDial(
                     value = workingValue,
@@ -442,11 +488,11 @@ private fun Lab2RotaryDial(
     onTapCenter: () -> Unit
 ) {
     val view = LocalView.current
-    val norm = Lab2KnobMath.valueToNorm(value, param.min, param.max, param.isInteger)
     val (numberText, unitText) = Lab2KnobMath.splitNumberAndUnit(value, param.unit)
     var currentVal by remember { mutableDoubleStateOf(value) }
     currentVal = value
-    var lastDetent by remember { mutableFloatStateOf(norm) }
+    var dialAngleDeg by remember(param.key) { mutableFloatStateOf(-90f) }
+    var accumDeg by remember(param.key) { mutableFloatStateOf(0f) }
 
     val trackColor = WisdomGlassBorder
     val accentColor = Lab2Colors.gold
@@ -473,7 +519,6 @@ private fun Lab2RotaryDial(
                     val innerRadius = size.width * 0.28f
 
                     if (dist < innerRadius) {
-                        // Track if released without moving much -> tap to type exact number
                         var moved = false
                         while (true) {
                             val event = awaitPointerEvent()
@@ -498,8 +543,6 @@ private fun Lab2RotaryDial(
                         (down.position.y - cy).toDouble(),
                         (down.position.x - cx).toDouble()
                     )
-                    var lastTimeMs = down.uptimeMillis
-                    lastDetent = Lab2KnobMath.valueToNorm(currentVal, param.min, param.max, param.isInteger)
 
                     while (true) {
                         val event = awaitPointerEvent()
@@ -514,29 +557,32 @@ private fun Lab2RotaryDial(
                         var delta = curAngle - lastAngle
                         if (delta > PI) delta -= 2.0 * PI
                         if (delta < -PI) delta += 2.0 * PI
-                        val dtSec = ((change.uptimeMillis - lastTimeMs).coerceAtLeast(1L)) / 1000.0
-                        val angularSpeed = abs(delta) / dtSec
 
-                        val next = Lab2KnobMath.stepByAngleDelta(
-                            currentValue = currentVal,
-                            deltaRad = delta,
-                            angularSpeedRadPerSec = angularSpeed,
-                            min = param.min,
-                            max = param.max,
-                            isInteger = param.isInteger,
-                            sensitivity = sensitivity
-                        )
-                        if (next != currentVal) {
-                            currentVal = next
-                            onValueChange(next)
-                            val n = Lab2KnobMath.valueToNorm(next, param.min, param.max, param.isInteger)
-                            if (abs(n - lastDetent) >= 0.04f) {
-                                lastDetent = n
+                        val deltaDeg = (delta * 180.0 / PI).toFloat()
+                        dialAngleDeg = (dialAngleDeg + deltaDeg) % 360f
+                        accumDeg += deltaDeg
+
+                        // Discrete 15° click detents matching a real stepped encoder
+                        val detentDeg = 15f
+                        while (abs(accumDeg) >= detentDeg) {
+                            val dir = if (accumDeg > 0f) 1f else -1f
+                            accumDeg -= dir * detentDeg
+                            val stepRad = (dir * detentDeg) * (PI / 180.0)
+                            val next = Lab2KnobMath.stepEndlessByAngleDelta(
+                                currentValue = currentVal,
+                                deltaRad = stepRad,
+                                min = param.min,
+                                max = param.max,
+                                isInteger = param.isInteger,
+                                sensitivity = sensitivity
+                            )
+                            if (next != currentVal) {
+                                currentVal = next
+                                onValueChange(next)
                                 performWisdomHaptic(view, WisdomHaptic.Tick)
                             }
                         }
                         lastAngle = curAngle
-                        lastTimeMs = change.uptimeMillis
                     }
                 }
             },
@@ -545,20 +591,16 @@ private fun Lab2RotaryDial(
         Canvas(modifier = Modifier.size(dialSize)) {
             val r = size.minDimension * 0.44f
             val center = Offset(size.width * 0.5f, size.height * 0.5f)
-            val sweepTotal = 270f
-            val startAngle = 135f
 
-            // Outer tick ring (25 calibrated instrument ticks)
-            for (i in 0..24) {
-                val frac = i / 24f
-                val deg = startAngle + frac * sweepTotal
+            // Full 360° endless tick ring (24 encoder detents)
+            for (i in 0 until 24) {
+                val deg = i * 15f
                 val rad = deg * (PI / 180.0)
                 val major = i % 6 == 0
-                val rIn = r + if (major) 2f else 5f
+                val rIn = r + if (major) 1f else 4f
                 val rOut = r + if (major) 14f else 10f
-                val col = if (frac <= norm) accentColor else trackColor
                 drawLine(
-                    color = col,
+                    color = if (major) accentColor.copy(alpha = 0.85f) else trackColor,
                     start = Offset(
                         center.x + (cos(rad) * rIn).toFloat(),
                         center.y + (sin(rad) * rIn).toFloat()
@@ -572,22 +614,19 @@ private fun Lab2RotaryDial(
                 )
             }
 
-            // Progress arc
+            // Full circular track showing endless rotation
+            drawCircle(
+                color = trackColor,
+                radius = r - 6f,
+                center = center,
+                style = Stroke(width = 6f)
+            )
             val arcInset = center.x - (r - 6f)
             val arcSize = Size((r - 6f) * 2f, (r - 6f) * 2f)
             drawArc(
-                color = trackColor,
-                startAngle = startAngle,
-                sweepAngle = sweepTotal,
-                useCenter = false,
-                topLeft = Offset(arcInset, arcInset),
-                size = arcSize,
-                style = Stroke(width = 8f, cap = StrokeCap.Round)
-            )
-            drawArc(
                 color = accentColor,
-                startAngle = startAngle,
-                sweepAngle = sweepTotal * norm,
+                startAngle = dialAngleDeg - 28f,
+                sweepAngle = 56f,
                 useCenter = false,
                 topLeft = Offset(arcInset, arcInset),
                 size = arcSize,
@@ -604,8 +643,8 @@ private fun Lab2RotaryDial(
                 style = Stroke(width = 2f)
             )
 
-            // Pointer notch along the rim
-            val ptrRad = (startAngle + norm * sweepTotal) * (PI / 180.0)
+            // Continuous pointer notch along the rim
+            val ptrRad = dialAngleDeg * (PI / 180.0)
             drawCircle(
                 color = blueColor,
                 radius = 7f,
@@ -616,7 +655,7 @@ private fun Lab2RotaryDial(
             )
         }
 
-        // Value readout INSIDE the rotary knob (tap to type exact value)
+        // Value and unit always visible INSIDE the rotary knob (tap to type exact value)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -631,7 +670,7 @@ private fun Lab2RotaryDial(
                 color = titleColor
             )
             Text(
-                text = unitText.ifEmpty { "tap to type" },
+                text = unitText.ifEmpty { param.unit.ifEmpty { "value" } },
                 fontFamily = PlusJakartaSansFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,

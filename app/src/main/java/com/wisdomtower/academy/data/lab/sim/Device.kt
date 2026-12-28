@@ -143,6 +143,7 @@ data class LabSnapshot(
     val partReadouts: Map<String, String> = emptyMap(),
     val partPowers: Map<String, Double> = emptyMap(),
     val overloadedParts: Set<String> = emptySet(),
+    val burnedParts: Set<String> = emptySet(),
     val logicOutputs: Map<String, Int> = emptyMap(),
     val error: LabError? = null,
     val stepCount: Long = 0L

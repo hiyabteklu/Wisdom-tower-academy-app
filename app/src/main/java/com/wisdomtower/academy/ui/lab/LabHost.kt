@@ -48,8 +48,8 @@ import com.wisdomtower.academy.data.content.PackagePrices
 import com.wisdomtower.academy.data.lab.manual.LabManualCatalog
 import com.wisdomtower.academy.ui.study.PaidPurchaseScreen
 import com.wisdomtower.academy.ui.study.rememberPaidOfferForScope
+import com.wisdomtower.academy.ui.theme.AppBackground
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
-import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import kotlinx.coroutines.launch
 
 private const val LAB_EDIT_LOCKED_MESSAGE =
@@ -204,27 +204,15 @@ fun LabHost(
 
         val drawerOpen = page == "home" || page == "doc"
 
-        AnimatedVisibility(visible = drawerOpen, enter = fadeIn(), exit = fadeOut()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .pointerInput(Unit) { detectTapGestures { page = "board" } }
-            )
-        }
-
         AnimatedVisibility(
             visible = drawerOpen,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically { it },
-            exit = slideOutVertically { it }
+            enter = slideInVertically { it / 6 } + fadeIn(),
+            exit = slideOutVertically { it / 6 } + fadeOut()
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.88f)
-                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .background(WisdomPopupFill)
+                    .fillMaxSize()
+                    .background(AppBackground.selected.base)
                     .pointerInput(Unit) { detectTapGestures { } }
             ) {
                 if (drawerPage == "doc") {

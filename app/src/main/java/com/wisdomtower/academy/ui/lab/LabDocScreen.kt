@@ -69,7 +69,11 @@ import com.wisdomtower.academy.data.lab.PartCatalog
 import com.wisdomtower.academy.data.lab.manual.InstrumentManual
 import com.wisdomtower.academy.data.lab.manual.ManualCurve
 import com.wisdomtower.academy.data.lab.manual.ManualEntry
+import androidx.compose.ui.graphics.toArgb
+import com.wisdomtower.academy.ui.lab3.Lab3InstrumentPreview
+import com.wisdomtower.academy.ui.lab3.hasInstrumentPreview
 import com.wisdomtower.academy.ui.theme.AppBackdrop
+import com.wisdomtower.academy.ui.theme.AppBackground
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
@@ -151,6 +155,7 @@ fun LabDocScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(AppBackground.selected.base)
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars)
     ) {
@@ -274,6 +279,16 @@ fun LabDocScreen(
                         activeTab = 1
                     }
                 )
+            }
+        }
+
+        if (request is LabDocRequest.Instrument && hasInstrumentPreview(request.manual.id)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Lab3InstrumentPreview(request.manual.id, Modifier.fillMaxWidth())
             }
         }
 
@@ -432,7 +447,8 @@ private fun LabDocWebView(
             modifier = modifier,
             factory = { ctx ->
                 WebView(ctx).apply {
-                    setBackgroundColor(AppBackdrop.webViewColor(ctx))
+                    val opaqueBg = AppBackground.selected.base.toArgb()
+                    setBackgroundColor(opaqueBg)
                     alpha = 0f
                     postDelayed({ alpha = 1f }, 4000)
                     settings.javaScriptEnabled = true
@@ -442,11 +458,11 @@ private fun LabDocWebView(
                     addJavascriptInterface(bridge, "WTBridge")
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                            AppBackdrop.hidePageUntilReady(view)
+                            view.setBackgroundColor(opaqueBg)
                         }
 
                         override fun onPageFinished(view: WebView, url: String?) {
-                            AppBackdrop.clearPageBackground(view)
+                            view.setBackgroundColor(opaqueBg)
                             view.evaluateJavascript("window.setLabDoc($literal);", null)
                         }
 

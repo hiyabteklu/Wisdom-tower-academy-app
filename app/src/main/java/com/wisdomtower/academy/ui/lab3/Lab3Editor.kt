@@ -12,8 +12,8 @@ import com.wisdomtower.academy.ui.lab2.Lab2SimController
 import kotlin.math.roundToInt
 
 /**
- * Turns taps and drags into selection, wiring, moving and probing.
- * A wire in progress lives only here; the circuit changes when it reaches a pin or wire.
+ * Turns taps, long presses and drags into selection, multi-selection, wiring, moving and probing.
+ * Instrument probes are handled in their own z-ordered lead layers so touch follows visibility.
  */
 class Lab3Editor(
     private val vm: LabViewModel,
@@ -27,9 +27,9 @@ class Lab3Editor(
     var bends by mutableStateOf<List<Pair<Int, Int>>>(emptyList())
         private set
     var tipDrag by mutableStateOf<Lab3TipDrag?>(null)
-        private set
-
+    var genDrag by mutableStateOf<Lab3GenTipDrag?>(null)
     var meterDrag by mutableStateOf<Lab3MeterDrag?>(null)
+    var selectedPartIds by mutableStateOf<Set<String>>(emptySet())
         private set
 
     fun cancel() {
@@ -37,14 +37,20 @@ class Lab3Editor(
         bends = emptyList()
     }
 
-    /** The X button: drops the preview and the selection. */
+    fun clearMultiSelect() {
+        selectedPartIds = emptySet()
+    }
+
+    /** The X button: drops the preview, multi-select, and selection. */
     fun cancelAll() {
         cancel()
+        selectedPartIds = emptySet()
         vm.clearSelection()
     }
 
     fun undo() {
         cancel()
+        selectedPartIds = emptySet()
         vm.undo()
     }
 
@@ -52,6 +58,14 @@ class Lab3Editor(
         ref != null && vm.circuit.value.parts.any { it.id == ref.partId && it.type == NodeBuilder.JUNCTION_TYPE }
 
     fun delete() {
+        if (selectedPartIds.isNotEmpty()) {
+            val ids = selectedPartIds
+            selectedPartIds = emptySet()
+            cancel()
+            vm.deleteParts(ids)
+            vm.clearSelection()
+            return
+        }
         val pin = vm.selectedPin.value
         if (pin != null && isJoint(pin)) vm.selectPart(pin.partId)
         cancel()
@@ -59,7 +73,79 @@ class Lab3Editor(
         vm.clearSelection()
     }
 
+    fun copySelected() {
+        val ids = when {
+            selectedPartIds.isNotEmpty() -> selectedPartIds
+            vm.selectedPartId.value != null -> setOf(vm.selectedPartId.value!!)
+            else -> return
+        }
+        cancel()
+        vm.duplicateParts(ids, viewport::findNearestFreeSpot)
+    }
+
+    fun resolvePinAt(position: Offset, hitAt: (Offset) -> Lab3Hit): PinRef? {
+        val circuit = vm.circuit.value
+        return when (val hit = hitAt(position)) {
+            is Lab3Hit.Pin -> hit.ref
+            is Lab3Hit.Wire -> circuit.wires.firstOrNull { it.id == hit.id }?.from
+            is Lab3Hit.Part -> lab3ProbePin(circuit, hit.id)
+            is Lab3Hit.Empty -> null
+        }
+    }
+
+    fun dropScopeSignal(channel: Int, target: PinRef?) {
+        controller.mutateScope {
+            if (target == null) disconnectProbeTip(channel) else attachProbeTip(channel, target)
+        }
+    }
+
+    fun dropScopeGround(channel: Int, target: PinRef?) {
+        controller.mutateScope {
+            if (target == null) disconnectGroundClip(channel) else attachGroundClip(channel, target)
+        }
+    }
+
+    fun dropGenTip(isSignal: Boolean, target: PinRef?) {
+        if (isSignal) bench.genSigPin = target else bench.genGndPin = target
+        bench.genRevision++
+    }
+
+    fun dropMeterTip(red: Boolean, target: PinRef?) {
+        if (red) bench.meterRed = target else bench.meterBlack = target
+    }
+
+    fun longPress(hit: Lab3Hit) {
+        val id = when (hit) {
+            is Lab3Hit.Part -> hit.id
+            is Lab3Hit.Pin -> hit.ref.partId
+            else -> return
+        }
+        if (vm.circuit.value.parts.none { it.id == id && it.type != NodeBuilder.JUNCTION_TYPE }) return
+        cancel()
+        vm.clearSelection()
+        selectedPartIds = if (id in selectedPartIds) selectedPartIds - id else selectedPartIds + id
+    }
+
     fun tap(hit: Lab3Hit) {
+        // In multi-select mode, tapping a part toggles it; tapping empty clears.
+        if (selectedPartIds.isNotEmpty()) {
+            when (hit) {
+                is Lab3Hit.Part -> {
+                    if (vm.circuit.value.parts.any { it.id == hit.id && it.type != NodeBuilder.JUNCTION_TYPE }) {
+                        selectedPartIds = if (hit.id in selectedPartIds) selectedPartIds - hit.id else selectedPartIds + hit.id
+                    }
+                }
+                is Lab3Hit.Pin -> {
+                    val id = hit.ref.partId
+                    if (vm.circuit.value.parts.any { it.id == id && it.type != NodeBuilder.JUNCTION_TYPE }) {
+                        selectedPartIds = if (id in selectedPartIds) selectedPartIds - id else selectedPartIds + id
+                    }
+                }
+                else -> selectedPartIds = emptySet()
+            }
+            return
+        }
+
         val start = wireStart
         if (start != null) {
             when (hit) {
@@ -112,38 +198,9 @@ class Lab3Editor(
         lab3Probe(controller, target)
     }
 
-    /** A probe tip wins over the part under it; anything else pans (null). */
+    /** Part bodies drag parts; empty space pans (null). Probes are handled by their own lead layers. */
     fun dragStart(start: Offset, hitAt: (Offset) -> Lab3Hit): Lab3Drag? {
-        val scope = controller.core.scopeState
-        val circuit = vm.circuit.value
-        for (red in listOf(true, false)) {
-            val tip = lab3MeterTip(circuit, viewport, bench, red)
-            // a hanging probe can be picked up anywhere along its handle
-            val grip = tip - Offset(0f, viewport.cellPx * bench.meterZoom * METER_WIDTH_DP * 90f / 885f / BENCH_CELL_DP)
-            if (minOf((tip - start).getDistance(), (grip - start).getDistance()) <= 26f * density) {
-                return meterDragger(red, hitAt)
-            }
-        }
-        val source = lab3Source(circuit)
-        if (source != null) {
-            val home = lab3ProbePin(circuit, source.id)?.let { lab3PinOffset(circuit, viewport, it) }
-            val tip = if (bench.genDetached || home == null) lab3GenRest(viewport, bench) else home
-            if ((tip - start).getDistance() <= 26f * density) return genDragger(home)
-        }
-        if (scope.visible) {
-            for (ch in 0..1) {
-                if (!scope.channels[ch].isConnected &&
-                    (lab3ScopeRest(viewport, bench, ch) - start).getDistance() <= 26f * density
-                ) return tipDragger(ch, hitAt)
-            }
-            val probe = scope.channels.firstOrNull { ch ->
-                val id = ch.partId
-                if (!ch.isConnected || id == null) return@firstOrNull false
-                val pos = lab3PinOffset(circuit, viewport, PinRef(id, ch.pin))
-                pos != null && (pos - start).getDistance() <= 26f * density
-            }
-            if (probe != null) return tipDragger(probe.index, hitAt)
-        }
+        if (selectedPartIds.isNotEmpty()) return null
         return when (val hit = hitAt(start)) {
             is Lab3Hit.Pin -> partDragger(hit.ref.partId)
             is Lab3Hit.Part -> partDragger(hit.id)
@@ -178,67 +235,6 @@ class Lab3Editor(
 
             override fun cancel() {
                 if (started) vm.endDrag()
-            }
-        }
-    }
-
-    private fun meterDragger(red: Boolean, hitAt: (Offset) -> Lab3Hit) = object : Lab3Drag {
-        override fun move(position: Offset, delta: Offset) {
-            meterDrag = Lab3MeterDrag(red, position)
-        }
-
-        override fun cancel() {
-            meterDrag = null
-        }
-
-        override fun end(position: Offset) {
-            meterDrag = null
-            val circuit = vm.circuit.value
-            val target = when (val hit = hitAt(position)) {
-                is Lab3Hit.Pin -> hit.ref
-                is Lab3Hit.Wire -> circuit.wires.firstOrNull { it.id == hit.id }?.from
-                is Lab3Hit.Part -> lab3ProbePin(circuit, hit.id)
-                is Lab3Hit.Empty -> null
-            }
-            if (red) bench.meterRed = target else bench.meterBlack = target
-        }
-    }
-
-    private fun genDragger(home: Offset?) = object : Lab3Drag {
-        override fun move(position: Offset, delta: Offset) {
-            tipDrag = Lab3TipDrag(-1, position)
-        }
-
-        override fun cancel() {
-            tipDrag = null
-        }
-
-        override fun end(position: Offset) {
-            tipDrag = null
-            bench.genDetached = home == null || (home - position).getDistance() > 40f * density
-        }
-    }
-
-    private fun tipDragger(channel: Int, hitAt: (Offset) -> Lab3Hit) = object : Lab3Drag {
-        override fun move(position: Offset, delta: Offset) {
-            tipDrag = Lab3TipDrag(channel, position)
-        }
-
-        override fun cancel() {
-            tipDrag = null
-        }
-
-        override fun end(position: Offset) {
-            tipDrag = null
-            val circuit = vm.circuit.value
-            val target = when (val hit = hitAt(position)) {
-                is Lab3Hit.Pin -> hit.ref
-                is Lab3Hit.Wire -> circuit.wires.firstOrNull { it.id == hit.id }?.from
-                is Lab3Hit.Part -> lab3ProbePin(circuit, hit.id)
-                is Lab3Hit.Empty -> null
-            }
-            controller.mutateScope {
-                if (target == null) disconnectProbeTip(channel) else attachProbeTip(channel, target)
             }
         }
     }

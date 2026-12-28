@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -51,22 +49,87 @@ const val GEN_OUT_Y = 456
 
 private val Readout = Color(0xFF55E0A0)
 
-/** Function generator that drives the circuit's signal source. Hidden when there is none. */
+/**
+ * Function generator that drives either the circuit's built-in signal source (when its tips
+ * remain attached to that source) or standalone virtual source probes on any two pins/wires.
+ */
 @Composable
-fun Lab3Generator(vm: LabViewModel) {
+fun Lab3Generator(
+    vm: LabViewModel,
+    bench: Lab3BenchLayout? = null
+) {
     val circuit by vm.circuit.collectAsState()
-    // with no source on the board the panel still shows, switched off
-    val src = lab3Source(circuit) ?: com.wisdomtower.academy.data.lab.model.LabPart(
-        "none", "ac_source", 0, 0, params = mapOf("amp" to 0.0))
-    val ampKey = if (src.type == "pulse_source") "vHigh" else "amp"
-    val amp = src.param(ampKey, 5.0)
-    val freq = src.param("f", 1000.0)
-    var saved by remember(src.id) { mutableDoubleStateOf(5.0) }
-    var att by remember(src.id) { mutableIntStateOf(0) }
-    val on = amp > 0.0
-    fun setAmp(v: Double) {
-        if (src.id != "none") vm.updateParam(src.id, ampKey, v.coerceIn(0.001, 100.0))
+    val src = lab3Source(circuit)
+    val drivingCircuitSource = src != null &&
+        (bench == null || (bench.genSigPin?.partId == src.id && bench.genGndPin?.partId == src.id))
+
+    val ampKey = if (drivingCircuitSource && src!!.type == "pulse_source") "vHigh" else "amp"
+    val amp = if (drivingCircuitSource) src!!.param(ampKey, 5.0) else (bench?.genAmp ?: 0.0)
+    val freq = if (drivingCircuitSource) src!!.param("f", 1000.0) else (bench?.genFreq ?: 1000.0)
+    val offset = if (drivingCircuitSource) src!!.param("offset", 0.0) else (bench?.genOffset ?: 0.0)
+    val duty = if (drivingCircuitSource) src!!.param("duty", 0.5) else (bench?.genDuty ?: 0.5)
+    val on = if (drivingCircuitSource) amp > 0.0 else (bench?.genPowerOn == true && amp > 0.0)
+    val wave = if (drivingCircuitSource) {
+        FuncGenWave.entries.indexOfFirst { it.partType == src!!.type }
+    } else {
+        bench?.genWave?.ordinal ?: 0
     }
+    val isPulse = drivingCircuitSource && src!!.type == "pulse_source"
+    val isSquareOrPulse = isPulse || wave == FuncGenWave.SQUARE.ordinal
+
+    var saved by remember(src?.id ?: "standalone") { mutableDoubleStateOf(5.0) }
+    var att by remember(src?.id ?: "standalone") { mutableIntStateOf(0) }
+
+    fun setFreq(f: Double) {
+        val clamped = f.coerceIn(1.0, 1e6)
+        if (drivingCircuitSource) vm.updateParam(src!!.id, "f", clamped)
+        else if (bench != null) {
+            bench.genFreq = clamped
+            bench.genRevision++
+        }
+    }
+
+    fun setAmp(v: Double) {
+        val clamped = v.coerceIn(0.001, 100.0)
+        if (drivingCircuitSource) vm.updateParam(src!!.id, ampKey, clamped)
+        else if (bench != null) {
+            bench.genAmp = clamped
+            bench.genRevision++
+        }
+    }
+
+    fun togglePower() {
+        if (drivingCircuitSource) {
+            if (on) {
+                saved = amp
+                vm.updateParam(src!!.id, ampKey, 0.0)
+            } else {
+                vm.updateParam(src!!.id, ampKey, saved.coerceAtLeast(0.1))
+            }
+        } else if (bench != null) {
+            bench.genPowerOn = !bench.genPowerOn
+            if (bench.genPowerOn && bench.genAmp <= 0.0) bench.genAmp = saved.coerceAtLeast(1.0)
+            bench.genRevision++
+        }
+    }
+
+    fun setOffset(v: Double) {
+        if (drivingCircuitSource) vm.updateParam(src!!.id, "offset", v)
+        else if (bench != null) {
+            bench.genOffset = v
+            bench.genRevision++
+        }
+    }
+
+    fun setDuty(v: Double) {
+        val clamped = v.coerceIn(0.05, 0.95)
+        if (drivingCircuitSource) vm.updateParam(src!!.id, "duty", clamped)
+        else if (bench != null) {
+            bench.genDuty = clamped
+            bench.genRevision++
+        }
+    }
+
     fun attenuate(db: Int) {
         if (!on) return
         val next = if (att == db) 0 else db
@@ -74,15 +137,81 @@ fun Lab3Generator(vm: LabViewModel) {
         att = next
     }
 
-    val wave = FuncGenWave.entries.indexOfFirst { it.partType == src.type }
-    // The view model only cycles waveforms, so step round to the one that was tapped.
     fun pick(target: FuncGenWave) {
-        val steps = (target.ordinal - wave + FuncGenWave.entries.size) % FuncGenWave.entries.size
         att = 0
-        repeat(steps) { vm.cycleFuncGenWave() }
+        if (drivingCircuitSource) {
+            val steps = (target.ordinal - wave + FuncGenWave.entries.size) % FuncGenWave.entries.size
+            repeat(steps) { vm.cycleFuncGenWave() }
+        } else if (bench != null) {
+            bench.genWave = target
+            bench.genRevision++
+        }
     }
+
     val decade = 10.0.pow(floor(log10(freq.coerceAtLeast(1.0)) + 1e-9))
 
+    GeneratorPanel(
+        freq = freq,
+        amp = amp,
+        on = on,
+        wave = wave,
+        isPulse = isPulse,
+        isSquareOrPulse = isSquareOrPulse,
+        att = att,
+        decade = decade,
+        onStepFreq = { factor -> setFreq(freq * factor) },
+        onSetFreq = ::setFreq,
+        onStepAmp = { factor -> if (on) setAmp(amp * factor) },
+        onPickWave = ::pick,
+        onTogglePower = ::togglePower,
+        onAttenuate = ::attenuate,
+        onStepOffset = { d -> setOffset(offset + d * 0.25) },
+        onStepDuty = { d -> setDuty(duty + d * 0.05) }
+    )
+}
+
+/** Static, non-interactive picture of the exact function generator face for manuals and cards. */
+@Composable
+fun Lab3GeneratorStatic() {
+    GeneratorPanel(
+        freq = 1000.0,
+        amp = 5.0,
+        on = true,
+        wave = 0,
+        isPulse = false,
+        isSquareOrPulse = false,
+        att = 0,
+        decade = 1000.0,
+        onStepFreq = {},
+        onSetFreq = {},
+        onStepAmp = {},
+        onPickWave = {},
+        onTogglePower = {},
+        onAttenuate = {},
+        onStepOffset = {},
+        onStepDuty = {}
+    )
+}
+
+@Composable
+private fun GeneratorPanel(
+    freq: Double,
+    amp: Double,
+    on: Boolean,
+    wave: Int,
+    isPulse: Boolean,
+    isSquareOrPulse: Boolean,
+    att: Int,
+    decade: Double,
+    onStepFreq: (Double) -> Unit,
+    onSetFreq: (Double) -> Unit,
+    onStepAmp: (Double) -> Unit,
+    onPickWave: (FuncGenWave) -> Unit,
+    onTogglePower: () -> Unit,
+    onAttenuate: (Int) -> Unit,
+    onStepOffset: (Int) -> Unit,
+    onStepDuty: (Int) -> Unit
+) {
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -113,9 +242,9 @@ fun Lab3Generator(vm: LabViewModel) {
             }
             BenchLabel("FREQUENCY", 290, 224, 200, 9f)
 
-            BenchKnob(115, 308, 49, "Frequency") { vm.stepFuncGenFreq(if (it > 0) 1.1 else 1.0 / 1.1) }
-            BenchKnob(290, 308, 49, "Fine frequency") { vm.stepFuncGenFreq(if (it > 0) 1.01 else 1.0 / 1.01) }
-            BenchKnob(465, 308, 49, "Amplitude") { if (on) setAmp(amp * if (it > 0) 1.15 else 1.0 / 1.15) }
+            BenchKnob(115, 308, 49, "Frequency") { onStepFreq(if (it > 0) 1.1 else 1.0 / 1.1) }
+            BenchKnob(290, 308, 49, "Fine frequency") { onStepFreq(if (it > 0) 1.01 else 1.0 / 1.01) }
+            BenchKnob(465, 308, 49, "Amplitude") { onStepAmp(if (it > 0) 1.15 else 1.0 / 1.15) }
             BenchLabel("FREQUENCY", 115, 376, 160, 9f)
             BenchLabel("FINE", 290, 376, 160, 9f)
             BenchLabel("AMPLITUDE", 465, 376, 160, 9f)
@@ -125,7 +254,7 @@ fun Lab3Generator(vm: LabViewModel) {
             listOf("1" to 1.0, "10" to 10.0, "100" to 100.0, "1k" to 1e3, "10k" to 1e4, "100k" to 1e5, "1M" to 1e6)
                 .forEachIndexed { i, (name, hz) ->
                     BenchKey(586 + i * 94, 119, 84, 60, name, if (decade == hz) BenchGreen else null, {
-                        vm.updateParam(src.id, "f", hz)
+                        onSetFreq(hz)
                     })
                 }
 
@@ -135,7 +264,7 @@ fun Lab3Generator(vm: LabViewModel) {
                 BenchKey(586, 244, 647, 64, "PULSE", BenchTeal, {})
             } else {
                 FuncGenWave.entries.forEachIndexed { i, w ->
-                    BenchKey(586 + i * 165, 244, 152, 64, lit = if (w.ordinal == wave) BenchTeal else null, onClick = { pick(w) }) {
+                    BenchKey(586 + i * 165, 244, 152, 64, lit = if (w.ordinal == wave) BenchTeal else null, onClick = { onPickWave(w) }) {
                         WaveGlyph(w.name)
                     }
                 }
@@ -146,27 +275,18 @@ fun Lab3Generator(vm: LabViewModel) {
             BenchLabel("HIGH", 1208, 383, 70, 8f)
             BenchLabel("FREQUENCY FINE ADJUST  •  ${formatEngineering(freq, "Hz")}", 909, 383, 460, 9f, Color(0xFF26707C))
             FineSlider(((freq / decade - 1.0) / 9.0).toFloat().coerceIn(0f, 1f)) { pos ->
-                vm.updateParam(src.id, "f", (decade * (1.0 + 8.99 * pos)).coerceAtMost(1e6))
+                onSetFreq((decade * (1.0 + 8.99 * pos)).coerceAtMost(1e6))
             }
 
-            BenchKey(27, 424, 118, 48, if (on) "POWER ON" else "POWER OFF", if (on) BenchGreen else null, {
-                if (on) {
-                    saved = amp
-                    vm.updateParam(src.id, ampKey, 0.0)
-                } else {
-                    vm.updateParam(src.id, ampKey, saved)
-                }
-            })
-            BenchKey(160, 424, 92, 48, "-20 dB", if (att == 20) BenchTeal else null, { attenuate(20) })
-            BenchKey(264, 424, 92, 48, "-40 dB", if (att == 40) BenchTeal else null, { attenuate(40) })
-            if (src.type != "pulse_source") {
-                BenchKnob(450, 442, 30, "DC offset") { vm.updateParam(src.id, "offset", src.param("offset", 0.0) + it * 0.25) }
+            BenchKey(27, 424, 118, 48, if (on) "POWER ON" else "POWER OFF", if (on) BenchGreen else null, onTogglePower)
+            BenchKey(160, 424, 92, 48, "-20 dB", if (att == 20) BenchTeal else null, { onAttenuate(20) })
+            BenchKey(264, 424, 92, 48, "-40 dB", if (att == 40) BenchTeal else null, { onAttenuate(40) })
+            if (!isPulse) {
+                BenchKnob(450, 442, 30, "DC offset", onStepOffset)
                 BenchLabel("DC OFFSET", 450, 498, 140, 8f)
             }
-            if (src.type == "square_source" || src.type == "pulse_source") {
-                BenchKnob(610, 442, 30, "Symmetry") {
-                    vm.updateParam(src.id, "duty", (src.param("duty", 0.5) + it * 0.05).coerceIn(0.05, 0.95))
-                }
+            if (isSquareOrPulse) {
+                BenchKnob(610, 442, 30, "Symmetry", onStepDuty)
                 BenchLabel("SYMMETRY", 610, 498, 140, 8f)
             }
 
@@ -180,7 +300,7 @@ fun Lab3Generator(vm: LabViewModel) {
 
         BenchFace(GEN_FACE_WIDTH, 104) {
             BenchLabel("LIVE GENERATOR OUTPUT", 190, 22, 320, 9f, Color(0xFF14708A), TextAlign.Start)
-            val level = if (src.type == "pulse_source") "${formatEngineering(amp, "V")} high" else "${formatEngineering(amp * 2, "V")}pp"
+            val level = if (isPulse) "${formatEngineering(amp, "V")} high" else "${formatEngineering(amp * 2, "V")}pp"
             listOf(
                 "FREQUENCY" to formatEngineering(freq, "Hz"),
                 "PERIOD" to formatEngineering(1.0 / freq.coerceAtLeast(1e-9), "s"),

@@ -16,12 +16,38 @@ fun lab3Panel(viewport: BoardViewport, at: Offset, zoom: Float, x: Float, y: Flo
     viewport.gridToScreenY(at.y + zoom * (BENCH_HANDLE_DP + y / 2f) / BENCH_CELL_DP)
 )
 
+/** Parked signal tip position for a scope channel (spaced apart so CH1/CH2 never overlap). */
 fun lab3ScopeRest(viewport: BoardViewport, bench: Lab3BenchLayout, channel: Int) = lab3Panel(
-    viewport, bench.scope, bench.scopeZoom, SCOPE_JACK_X[channel].toFloat(), SCOPE_FACE_HEIGHT + 120f
+    viewport, bench.scope, bench.scopeZoom,
+    when (channel) {
+        0 -> 140f
+        1 -> 440f
+        2 -> 740f
+        else -> 1040f
+    },
+    SCOPE_FACE_HEIGHT + 210f
 )
 
+/** Parked ground clip position for a scope channel (offset >= 48 dp horizontally from its signal tip). */
+fun lab3ScopeGndRest(viewport: BoardViewport, bench: Lab3BenchLayout, channel: Int) = lab3Panel(
+    viewport, bench.scope, bench.scopeZoom,
+    when (channel) {
+        0 -> 265f
+        1 -> 565f
+        2 -> 865f
+        else -> 1165f
+    },
+    SCOPE_FACE_HEIGHT + 210f
+)
+
+/** Parked red signal tip position for the function generator. */
 fun lab3GenRest(viewport: BoardViewport, bench: Lab3BenchLayout) = lab3Panel(
-    viewport, bench.generator, bench.generatorZoom, GEN_OUT_X.toFloat(), bench.generatorHeightDp * 2f + 120f
+    viewport, bench.generator, bench.generatorZoom, GEN_OUT_X.toFloat() - 55f, bench.generatorHeightDp * 2f + 210f
+)
+
+/** Parked black ground tip position for the function generator (>= 48 dp away from red tip). */
+fun lab3GenGndRest(viewport: BoardViewport, bench: Lab3BenchLayout) = lab3Panel(
+    viewport, bench.generator, bench.generatorZoom, GEN_OUT_X.toFloat() + 75f, bench.generatorHeightDp * 2f + 210f
 )
 
 /** Both fingers on one instrument resize it; any other pinch zooms the whole board. */

@@ -31,6 +31,9 @@ class Simulator(private val circuit: LabCircuit) {
 
     val netList: NetList = NodeBuilder.build(circuit)
     private val devices = ArrayList<SimDevice>(circuit.parts.size)
+    private val partById = circuit.parts.associateBy { it.id }
+    private val burned = HashSet<String>()
+    private val partOverheat = HashMap<String, Double>()
     private val totalSize: Int
     private val hasNonlinear: Boolean
     private val solver = LinearSolver(32)
@@ -98,10 +101,11 @@ class Simulator(private val circuit: LabCircuit) {
         return if (minPeriod.isFinite()) minPeriod else null
     }
 
-    /** Carry reactive state (capacitor charge, inductor flux, 555 latch, clock) from [prev] when topology allows. */
+    /** Carry reactive state (capacitor charge, inductor flux, 555 latch, clock, burned parts) from [prev]. */
     fun carryStateFrom(prev: Simulator) {
         timeSec = prev.timeSec
         stepCount = prev.stepCount
+        burned.addAll(prev.burned.filter { it in partById })
         val prevById = HashMap<String, SimDevice>(prev.devices.size)
         for (i in 0 until prev.devices.size) {
             val d = prev.devices[i]
@@ -160,10 +164,22 @@ class Simulator(private val circuit: LabCircuit) {
             ?: buildMeterDevice(part, nodeOf)
     }
 
-    /** Reset simulation time and all reactive/digital internal states. */
+    private fun stampDeviceOrOpen(d: SimDevice, tNext: Double, guessArr: DoubleArray) {
+        if (d.partId in burned) {
+            val n0 = netList.nodeOf(d.partId, 0)
+            val n1 = netList.nodeOf(d.partId, 1)
+            mna.stampConductance(n0, n1, 1e-12)
+        } else {
+            d.stamp(mna, tNext, dt, guessArr)
+        }
+    }
+
+    /** Reset simulation time, burned parts, and all reactive/digital internal states. */
     fun reset() {
         timeSec = 0.0
         stepCount = 0L
+        burned.clear()
+        partOverheat.clear()
         java.util.Arrays.fill(solution, 0.0)
         java.util.Arrays.fill(guess, 0.0)
         java.util.Arrays.fill(nextGuess, 0.0)
@@ -206,7 +222,7 @@ class Simulator(private val circuit: LabCircuit) {
         if (!hasNonlinear) {
             mna.reset(totalSize, nNodes, method)
             for (i in 1..nNodes) mna.addA(i, i, GMIN)
-            for (i in 0 until devices.size) devices[i].stamp(mna, tNext, dt, guess)
+            for (i in 0 until devices.size) stampDeviceOrOpen(devices[i], tNext, guess)
             if (!solver.solve(totalSize, mna.matrix, mna.rhs, solution)) {
                 lastError = LabError.Unsolvable
                 return false
@@ -217,16 +233,18 @@ class Simulator(private val circuit: LabCircuit) {
             for (iter in 0 until NR_MAX_ITER) {
                 mna.reset(totalSize, nNodes, method)
                 for (i in 1..nNodes) mna.addA(i, i, GMIN)
-                for (i in 0 until devices.size) devices[i].stamp(mna, tNext, dt, guess)
+                for (i in 0 until devices.size) stampDeviceOrOpen(devices[i], tNext, guess)
                 if (!solver.solve(totalSize, mna.matrix, mna.rhs, nextGuess)) {
                     lastError = LabError.Unsolvable
                     return false
                 }
-                for (i in 0 until devices.size) devices[i].limitStep(nextGuess, guess)
+                for (i in 0 until devices.size) {
+                    if (devices[i].partId !in burned) devices[i].limitStep(nextGuess, guess)
+                }
 
                 var ok = true
                 for (i in 0 until devices.size) {
-                    if (!devices[i].checkConvergence(nextGuess, guess, NR_TOL)) {
+                    if (devices[i].partId !in burned && !devices[i].checkConvergence(nextGuess, guess, NR_TOL)) {
                         ok = false
                         break
                     }
@@ -263,10 +281,51 @@ class Simulator(private val circuit: LabCircuit) {
             }
         }
 
-        for (i in 0 until devices.size) devices[i].commit(solution, tNext, dt)
+        for (i in 0 until devices.size) {
+            val d = devices[i]
+            if (d.partId in burned) continue
+            d.commit(solution, tNext, dt)
+            checkRatingAndBurn(d, tNext)
+        }
         timeSec = tNext
         stepCount++
         return true
+    }
+
+    private fun checkRatingAndBurn(d: SimDevice, tNext: Double) {
+        val part = partById[d.partId] ?: return
+        val v0 = pinVoltage(part.id, 0)
+        val v1 = pinVoltage(part.id, 1)
+        val dv = kotlin.math.abs(v0 - v1)
+        val magI = kotlin.math.abs(d.current(solution, tNext, dt))
+        val pw = d.powerWatts(solution, tNext, dt)
+
+        val stressed = when (part.type) {
+            "led" -> magI > 0.04 || (v1 - v0) > 6.0
+            "resistor" -> pw > part.param("pMax", 0.5)
+            "capacitor", "electrolytic_cap" -> {
+                val polarized = part.type == "electrolytic_cap" || part.param("polarized", 0.0) >= 0.5
+                val vMax = part.param("vMax", 25.0)
+                (polarized && (v0 - v1) < -0.5) || (polarized && dv > vMax)
+            }
+            "diode", "schottky" -> magI > 1.0
+            "zener" -> (magI * dv) > 0.5
+            "bulb" -> dv > part.param("v", 5.0) * 1.45
+            else -> false
+        }
+        if (stressed) {
+            val acc = (partOverheat[part.id] ?: 0.0) + dt
+            partOverheat[part.id] = acc
+            // Trip fast on severe overload (e.g. direct short across LED) or after sustained heat
+            val tripSec = if ((part.type == "led" && magI > 0.08) || (part.type == "resistor" && pw > 2.0)) 0.0005 else 0.003
+            if (acc >= tripSec) {
+                burned.add(part.id)
+            }
+        } else {
+            val prev = partOverheat[part.id] ?: return
+            val cooled = prev - dt * 0.5
+            if (cooled <= 0.0) partOverheat.remove(part.id) else partOverheat[part.id] = cooled
+        }
     }
 
     fun nodeVoltage(node: Int): Double = when {
@@ -278,6 +337,7 @@ class Simulator(private val circuit: LabCircuit) {
     fun pinVoltage(partId: String, pin: Int): Double = nodeVoltage(netList.nodeOf(partId, pin))
 
     fun partCurrent(partId: String): Double {
+        if (partId in burned) return 0.0
         for (i in 0 until devices.size) {
             val d = devices[i]
             if (d.partId == partId) return d.current(solution, timeSec, dt)
@@ -286,6 +346,7 @@ class Simulator(private val circuit: LabCircuit) {
     }
 
     fun partReadout(partId: String): String? {
+        if (partId in burned) return "BLOWN"
         for (i in 0 until devices.size) {
             val d = devices[i]
             if (d.partId == partId) return d.readout(solution, timeSec, dt)
@@ -306,11 +367,16 @@ class Simulator(private val circuit: LabCircuit) {
         val readouts = HashMap<String, String>()
         val powers = HashMap<String, Double>(devices.size)
         val overloaded = HashSet<String>()
-        val partById = HashMap<String, LabPart>(circuit.parts.size)
-        for (p in circuit.parts) partById[p.id] = p
+        val burnedCopy = HashSet<String>(burned)
 
         for (i in 0 until devices.size) {
             val d = devices[i]
+            if (d.partId in burned) {
+                currents[d.partId] = 0.0
+                readouts[d.partId] = "BLOWN"
+                overloaded.add(d.partId)
+                continue
+            }
             val c = d.current(solution, timeSec, dt)
             if (c.isFinite()) currents[d.partId] = c
             val pw = d.powerWatts(solution, timeSec, dt)
@@ -332,6 +398,7 @@ class Simulator(private val circuit: LabCircuit) {
                 else -> false
             }
             if (isOverloaded) overloaded.add(part.id)
+            if (part.type == "fuse" && readouts[part.id] == "BLOWN") burnedCopy.add(part.id)
         }
         return LabSnapshot(
             timeSec = timeSec,
@@ -342,6 +409,7 @@ class Simulator(private val circuit: LabCircuit) {
             partReadouts = readouts,
             partPowers = powers,
             overloadedParts = overloaded,
+            burnedParts = burnedCopy,
             error = lastError,
             stepCount = stepCount
         )

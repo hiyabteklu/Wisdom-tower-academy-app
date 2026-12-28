@@ -36,7 +36,7 @@ fun lab3Fit(viewport: BoardViewport, circuit: LabCircuit, density: Float, bench:
     }
 }
 
-/** The board: draws the circuit, reports taps and drags, pans and zooms. No scope code here. */
+/** The board: draws the circuit, reports taps, long presses and drags, pans and zooms. No scope code here. */
 @Composable
 fun Lab3Board(
     circuit: LabCircuit,
@@ -46,6 +46,7 @@ fun Lab3Board(
     voltages: Map<String, Double>,
     dots: Lab3Dots,
     onTap: (Lab3Hit) -> Unit,
+    onLongPress: (Lab3Hit) -> Unit = {},
     onDragStart: (Offset, (Offset) -> Lab3Hit) -> Lab3Drag?,
     onCameraChange: () -> Unit,
     onResized: () -> Unit,
@@ -60,6 +61,7 @@ fun Lab3Board(
     val latestCircuit by rememberUpdatedState(circuit)
     val latestRoutes by rememberUpdatedState(routes)
     val latestTap by rememberUpdatedState(onTap)
+    val latestLongPress by rememberUpdatedState(onLongPress)
     val latestDragStart by rememberUpdatedState(onDragStart)
     val latestCameraChange by rememberUpdatedState(onCameraChange)
     val latestResized by rememberUpdatedState(onResized)
@@ -90,6 +92,7 @@ fun Lab3Board(
                 }
                 lab3Gestures(
                     onTap = { latestTap(hitAt(it)) },
+                    onLongPress = { latestLongPress(hitAt(it)) },
                     onDragStart = { latestDragStart(it, hitAt) ?: pan },
                     onZoom = { _, _, _ -> } // handled by lab3Pinch
                 )
@@ -98,7 +101,16 @@ fun Lab3Board(
         if (cameraTick < 0 || dots.tick < 0) return@Canvas
         lab3DrawGrid(viewport)
         lab3DrawWires(circuit, viewport, routes, marks.wireId, voltages, wirePath)
-        lab3DrawParts(circuit, viewport, marks.partId, density, symbolPath, textPaint)
+        lab3DrawParts(
+            circuit = circuit,
+            viewport = viewport,
+            selectedPartId = marks.partId,
+            selectedPartIds = marks.selectedPartIds,
+            burnedParts = marks.burnedParts,
+            density = density,
+            scratch = symbolPath,
+            textPaint = textPaint
+        )
         if (circuit.settings.showCurrentDots) lab3DrawDots(circuit, viewport, routes, dots)
         lab3DrawMarks(circuit, viewport, marks, density)
     }

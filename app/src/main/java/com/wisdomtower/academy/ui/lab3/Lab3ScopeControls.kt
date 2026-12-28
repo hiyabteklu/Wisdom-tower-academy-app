@@ -21,7 +21,7 @@ import com.wisdomtower.academy.ui.lab2.Lab2SimController
 /** MENU keys, knob panel, channel buttons and the run row, placed on the scope face. */
 @Composable
 fun Lab3ScopeControls(
-    controller: Lab2SimController,
+    controller: Lab2SimController?,
     state: Lab2ScopeState,
     onUserScaled: () -> Unit,
     measureOn: Boolean,
@@ -38,26 +38,26 @@ fun Lab3ScopeControls(
     BenchGroup(835, 78, 407, 150)
     BenchLabel("MENU", 1039, 98, 120)
     BenchKey(847, 119, 91, 48, "CURSORS", if (state.showCrosshair) BenchTeal else null, {
-        controller.mutateScope { toggleCrosshair() }
+        controller?.mutateScope { toggleCrosshair() }
     })
     BenchKey(944, 119, 91, 48, "ACQUIRE", if (single) BenchTeal else null, {
-        controller.mutateScope { cycleTriggerMode() }
+        controller?.mutateScope { cycleTriggerMode() }
     })
     // SAVE holds the picture that is on the screen.
     BenchKey(1042, 119, 91, 48, "SAVE", null, {
-        if (state.running) controller.mutateScope { toggleScopeRunStop() }
+        if (state.running) controller?.mutateScope { toggleScopeRunStop() }
     })
     BenchKey(1140, 119, 92, 48, "DEFAULT", null, {
         onUserScaled()
         onLive()
-        controller.mutateScope {
+        controller?.mutateScope {
             stepOffset(active, -this.scopeState.channels[active].offsetDiv)
             autoScale()
         }
     })
     BenchKey(847, 173, 91, 48, "MEASURE", if (measureOn) BenchTeal else null, onMeasure)
     BenchKey(944, 173, 91, 48, channel.coupling.name, null, {
-        controller.mutateScope { cycleCoupling(active) }
+        controller?.mutateScope { cycleCoupling(active) }
     })
     BenchKey(1042, 173, 91, 48, "UTILITY", null, onUtility)
     BenchKey(1140, 173, 92, 48, "HELP", null, onHelp)
@@ -68,53 +68,53 @@ fun Lab3ScopeControls(
     BenchLabel("TRIGGER", 1168, 259, 128, 9f)
     BenchKnob(910, 307, 36, "Vertical position") { d ->
         onUserScaled()
-        controller.mutateScope { stepOffset(active, d * 0.25f) }
+        controller?.mutateScope { stepOffset(active, d * 0.25f) }
     }
     BenchKnob(1039, 307, 36, "Horizontal position") { d -> onPan(d) }
-    BenchKnob(1168, 307, 36, "Trigger level") { d -> controller.mutateScope { stepTriggerLevel(d * 0.2) } }
+    BenchKnob(1168, 307, 36, "Trigger level") { d -> controller?.mutateScope { stepTriggerLevel(d * 0.2) } }
     BenchLabel("POSITION", 910, 355, 128, 9f)
     BenchLabel("POSITION", 1039, 355, 128, 9f)
     BenchLabel("LEVEL", 1168, 355, 128, 9f)
 
-    ChannelButton(909, "CH1", Color(0xFFE28A6B), active == 0) { controller.mutateScope { selectChannel(0) } }
-    ChannelButton(1034, "CH2", Color(0xFF55B7D0), active == 1) { controller.mutateScope { selectChannel(1) } }
+    ChannelButton(909, "CH1", Color(0xFFE28A6B), active == 0) { controller?.mutateScope { selectChannel(0) } }
+    ChannelButton(1034, "CH2", Color(0xFF55B7D0), active == 1) { controller?.mutateScope { selectChannel(1) } }
     BenchKnob(1164, 414, 36, "Seconds per division") { d ->
         onUserScaled()
-        controller.mutateScope { stepTimeDiv(d) }
+        controller?.mutateScope { stepTimeDiv(d) }
     }
     BenchLabel("CH1 • CH2 • MATH • REF", 1000, 466, 240, 8f)
     BenchLabel("SEC/DIV", 1180, 466, 110, 8f)
 
     BenchKnob(910, 522, 36, "CH1 volts per division") { d ->
         onUserScaled()
-        controller.mutateScope { stepVoltDiv(0, d) }
+        controller?.mutateScope { stepVoltDiv(0, d) }
     }
     BenchKnob(1039, 522, 36, "CH2 volts per division") { d ->
         onUserScaled()
-        controller.mutateScope { stepVoltDiv(1, d) }
+        controller?.mutateScope { stepVoltDiv(1, d) }
     }
-    BenchKnob(1167, 522, 36, "Trigger source") { _ -> controller.mutateScope { cycleTriggerChannel() } }
+    BenchKnob(1167, 522, 36, "Trigger source") { _ -> controller?.mutateScope { cycleTriggerChannel() } }
     BenchLabel("CH1", 905, 571, 100, 9f)
     BenchLabel("CH2", 1032, 571, 100, 9f)
     BenchLabel("TRIG CH${state.triggerChannel + 1}", 1167, 571, 130, 9f)
 
     BenchKey(835, 602, 98, 48, "SINGLE", null, {
         onLive()
-        controller.mutateScope { armSingleTrigger() }
+        controller?.mutateScope { armSingleTrigger() }
     })
     BenchKey(939, 602, 97, 48, "AUTO", BenchTeal, {
         onUserScaled()
         onLive()
-        controller.mutateScope { autoScale() }
+        controller?.mutateScope { autoScale() }
     })
     // Freezes the display only; the circuit keeps running.
     BenchKey(1042, 602, 98, 48, if (state.running) "RUN/STOP" else "STOPPED",
         if (state.running) BenchGreen else Color(0xFFFF9A8F), {
             onLive()
-            controller.mutateScope { toggleScopeRunStop() }
+            controller?.mutateScope { toggleScopeRunStop() }
         })
     BenchKey(1146, 602, 97, 48, if (state.triggerEdge == TriggerEdge.RISING) "RISE" else "FALL", null, {
-        controller.mutateScope { toggleTriggerEdge() }
+        controller?.mutateScope { toggleTriggerEdge() }
     })
 }
 

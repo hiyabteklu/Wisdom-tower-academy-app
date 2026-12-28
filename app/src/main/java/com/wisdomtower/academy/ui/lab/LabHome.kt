@@ -56,6 +56,9 @@ import com.wisdomtower.academy.data.lab.manual.InstrumentManual
 import com.wisdomtower.academy.data.lab.manual.LabManualCatalog
 import com.wisdomtower.academy.data.lab.manual.ManualEntry
 import com.wisdomtower.academy.data.lab.model.LabCircuit
+import com.wisdomtower.academy.ui.lab3.Lab3InstrumentPreview
+import com.wisdomtower.academy.ui.lab3.hasInstrumentPreview
+import com.wisdomtower.academy.ui.theme.AppBackground
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
@@ -122,6 +125,7 @@ fun LabHome(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(AppBackground.selected.base)
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
         // Academy-style top bar
@@ -172,8 +176,17 @@ fun LabHome(
             item { Spacer(Modifier.height(2.dp)) }
             when (tab) {
                 0 -> items(LabManualCatalog.allInstruments, key = { it.id }) { manual ->
-                    LibraryInfoCard(manual.title, manual.summary) {
-                        onOpenInstrumentManual(manual)
+                    WisdomGlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onOpenInstrumentManual(manual) }
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (hasInstrumentPreview(manual.id)) {
+                                Lab3InstrumentPreview(manual.id, Modifier.fillMaxWidth())
+                            }
+                            Text(manual.title, color = LabColors.title, fontFamily = OutfitFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                            Text(manual.summary, color = LabColors.secondary, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp)
+                        }
                     }
                 }
 

@@ -26,9 +26,11 @@ import com.wisdomtower.academy.ui.lab2.Lab2Colors
 import kotlin.math.ceil
 import kotlin.math.floor
 
-/** Selection, wiring preview and probe markers drawn on the board. */
+/** Selection, multi-selection, burnout, wiring preview and probe markers drawn on the board. */
 data class Lab3Marks(
     val partId: String? = null,
+    val selectedPartIds: Set<String> = emptySet(),
+    val burnedParts: Set<String> = emptySet(),
     val wireId: String? = null,
     val pin: PinRef? = null,
     val wireStart: PinRef? = null,
@@ -36,6 +38,9 @@ data class Lab3Marks(
     val probes: List<Pair<Int, PinRef>> = emptyList(),
     val showProbeMarks: Boolean = false
 )
+
+private val BurnColor = Color(0xFFD32F2F)
+private val ScorchColor = Color(0xFF4E1B16)
 
 private fun BoardViewport.at(gx: Float, gy: Float) = Offset(gridToScreenX(gx), gridToScreenY(gy))
 
@@ -100,10 +105,16 @@ private fun DrawScope.chip(text: String, x: Float, baseline: Float, color: Color
     drawContext.canvas.nativeCanvas.drawText(text, x, baseline, paint)
 }
 
+private fun isSwitchType(type: String): Boolean =
+    type == "switch" || type == "pushbutton" || type == "spst_switch" ||
+        type == "push_switch" || type == "spdt_switch" || type == "dpdt_switch"
+
 fun DrawScope.lab3DrawParts(
     circuit: LabCircuit,
     viewport: BoardViewport,
     selectedPartId: String?,
+    selectedPartIds: Set<String>,
+    burnedParts: Set<String>,
     density: Float,
     scratch: Path,
     textPaint: Paint
@@ -112,10 +123,19 @@ fun DrawScope.lab3DrawParts(
     for (part in circuit.parts) {
         val def = PartCatalog.get(part.type) ?: continue
         val at = viewport.at(part.x.toFloat(), part.y.toFloat())
-        if (part.id == selectedPartId) {
-            val turned = ((part.rotation % 180) + 180) % 180 == 90
-            val w = (if (turned) def.heightCells else def.widthCells).coerceAtLeast(1) * cell
-            val h = (if (turned) def.widthCells else def.heightCells).coerceAtLeast(1) * cell
+        val isSelected = part.id == selectedPartId || part.id in selectedPartIds
+        val isBurned = part.id in burnedParts
+        val turned = ((part.rotation % 180) + 180) % 180 == 90
+        val w = (if (turned) def.heightCells else def.widthCells).coerceAtLeast(1) * cell
+        val h = (if (turned) def.widthCells else def.heightCells).coerceAtLeast(1) * cell
+
+        if (isSelected) {
+            drawRoundRect(
+                color = Lab2Colors.gold.copy(alpha = if (part.id in selectedPartIds) 0.14f else 0.0f),
+                topLeft = Offset(at.x - w / 2f, at.y - h / 2f),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(cell * 0.3f)
+            )
             drawRoundRect(
                 color = Lab2Colors.gold,
                 topLeft = Offset(at.x - w / 2f, at.y - h / 2f),
@@ -128,6 +148,9 @@ fun DrawScope.lab3DrawParts(
             drawCircle(Lab2Colors.pinFill, radius = (cell * 0.16f).coerceIn(3.5f, 8f), center = at)
             continue
         }
+        if (isBurned) {
+            drawCircle(ScorchColor.copy(alpha = 0.55f), maxOf(w, h) * 0.42f, at)
+        }
         withTransform({
             translate(left = at.x, top = at.y)
             rotate(degrees = part.rotation.toFloat(), pivot = Offset.Zero)
@@ -135,13 +158,18 @@ fun DrawScope.lab3DrawParts(
             drawPartSymbol(
                 type = part.type,
                 unit = cell,
-                strokeColor = Lab2Colors.symbolStroke,
+                strokeColor = if (isBurned) BurnColor else Lab2Colors.symbolStroke,
                 fillColor = Lab2Colors.symbolFill,
-                accentColor = Lab2Colors.gold,
+                accentColor = if (isBurned) BurnColor else Lab2Colors.gold,
                 iec = circuit.settings.iecSymbols,
-                active = (part.type == "switch" || part.type == "pushbutton") && part.param("closed", 0.0) >= 0.5,
+                active = isSwitchType(part.type) && part.param("closed", 0.0) >= 0.5,
                 scratchPath = scratch
             )
+        }
+        if (isBurned) {
+            val r = minOf(w, h) * 0.38f
+            drawLine(BurnColor, at + Offset(-r, -r), at + Offset(r, r), 2.5f * density, StrokeCap.Round)
+            drawLine(BurnColor, at + Offset(r, -r), at + Offset(-r, r), 2.5f * density, StrokeCap.Round)
         }
         for (pin in def.pins) {
             val (px, py) = pinGridPos(part, pin)
@@ -149,12 +177,14 @@ fun DrawScope.lab3DrawParts(
         }
         if (part.type == "ground" || cell < 13f * density) continue
         textPaint.textSize = (cell * 0.45f).coerceIn(10f * density, 13f * density)
-        if (circuit.settings.showLabels) {
+        if (isBurned) {
+            chip(if (part.type == "fuse") "BLOWN" else "BURNED", at.x, at.y - cell * 1.15f, BurnColor, textPaint)
+        } else if (circuit.settings.showLabels) {
             chip(part.label.ifEmpty { part.id }, at.x, at.y - cell * 1.15f, Lab2Colors.title, textPaint)
         }
         val key = def.primaryParamKey
         val param = key?.let { def.paramDef(it) }
-        if (circuit.settings.showValues && key != null && param != null && !param.isBoolean) {
+        if (circuit.settings.showValues && key != null && param != null && !param.isBoolean && !isBurned) {
             val value = formatEngineering(part.param(key, param.defaultValue), param.unit)
             chip(value, at.x, at.y + cell * 1.55f, Lab2Colors.secondary, textPaint)
         }

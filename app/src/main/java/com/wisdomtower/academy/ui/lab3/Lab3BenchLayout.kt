@@ -64,6 +64,21 @@ class Lab3BenchLayout {
     /** Pins the meter tips touch; null while a tip hangs free. */
     var meterRed by mutableStateOf<com.wisdomtower.academy.data.lab.model.PinRef?>(null)
     var meterBlack by mutableStateOf<com.wisdomtower.academy.data.lab.model.PinRef?>(null)
+    var meterRedSocket by mutableStateOf(com.wisdomtower.academy.ui.bread3d.MeterRedSocket.V_OHM)
+    var meterFuseBlown by mutableStateOf(false)
+
+    /** Pins the function generator red (signal) and black (ground) tips touch; null while parked. */
+    var genSigPin by mutableStateOf<com.wisdomtower.academy.data.lab.model.PinRef?>(null)
+    var genGndPin by mutableStateOf<com.wisdomtower.academy.data.lab.model.PinRef?>(null)
+    var genAutoAttachedFor by mutableStateOf<String?>(null)
+    var genPowerOn by mutableStateOf(false)
+    var genFreq by androidx.compose.runtime.mutableDoubleStateOf(1000.0)
+    var genAmp by androidx.compose.runtime.mutableDoubleStateOf(5.0)
+    var genOffset by androidx.compose.runtime.mutableDoubleStateOf(0.0)
+    var genDuty by androidx.compose.runtime.mutableDoubleStateOf(0.5)
+    var genWave by mutableStateOf(FuncGenWave.SINE)
+    /** Monotonically bumped when standalone generator params change so Lab3Screen refreshes the Simulator. */
+    var genRevision by androidx.compose.runtime.mutableIntStateOf(0)
 
     fun zoomMeter(factor: Float) {
         val next = (meterZoom * factor).coerceIn(0.6f, 3f)
@@ -84,8 +99,14 @@ class Lab3BenchLayout {
         placedFor = null
         meterZoom = 1f
         meterRed = null
-        genDetached = false
         meterBlack = null
+        meterFuseBlown = false
+        genDetached = false
+        genSigPin = null
+        genGndPin = null
+        genAutoAttachedFor = null
+        genPowerOn = false
+        genRevision++
         scopeZoom = 1f
         generatorZoom = 1f
     }
@@ -242,6 +263,19 @@ fun Lab3Instrument(
                 Text("MOVE", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             }
         }
-        Box(Modifier.onSizeChanged { onHeightDp(it.height / density) }) { content() }
+        Box(
+            Modifier
+                .onSizeChanged { onHeightDp(it.height / density) }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        down.consume()
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { if (it.id == down.id) it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
+        ) { content() }
     }
 }

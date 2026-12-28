@@ -1,9 +1,11 @@
 package com.wisdomtower.academy.ui.lab2
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -84,7 +87,9 @@ import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 fun Lab2LibraryDrawer(
     initialTab: Int = 0,
     iecSymbols: Boolean,
+    replaceMode: Boolean = false,
     onAddPart: (String) -> Unit,
+    onBatchImport: ((List<String>) -> Unit)? = null,
     onOpenExperiment: (LabExperiment) -> Unit,
     onOpenSavedCircuit: (SavedLabFile) -> Unit,
     onSaveCurrentCircuit: () -> Unit,
@@ -113,16 +118,6 @@ fun Lab2LibraryDrawer(
             .imePadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // Drag handle
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .size(width = 40.dp, height = 4.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(WisdomGlassBorder)
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
         // Header + close button
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -130,13 +125,13 @@ fun Lab2LibraryDrawer(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Lab Library",
+                text = if (replaceMode) "Replace component" else "Lab Library",
                 fontFamily = OutfitFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
                 color = Lab2Colors.title
             )
-            IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.Default.Close, contentDescription = "Close library", tint = Lab2Colors.secondary)
             }
         }
@@ -230,6 +225,12 @@ fun Lab2LibraryDrawer(
                     onAddPart(type)
                     performWisdomHaptic(view, WisdomHaptic.Confirm)
                 },
+                onBatchImport = if (onBatchImport != null) { types ->
+                    types.distinct().forEach { LabStore.recordRecentPart(context, it) }
+                    recentTypes = LabStore.getRecentParts(context)
+                    onBatchImport(types)
+                    performWisdomHaptic(view, WisdomHaptic.Confirm)
+                } else null,
                 onOpenManual = onOpenPartManual
             )
 
@@ -317,6 +318,7 @@ fun Lab2LibraryDrawer(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PartsTabContent(
     query: String,
@@ -325,6 +327,7 @@ private fun PartsTabContent(
     iecSymbols: Boolean,
     onSelectCategory: (PartCategory) -> Unit,
     onAddPart: (String) -> Unit,
+    onBatchImport: ((List<String>) -> Unit)? = null,
     onOpenManual: (String) -> Unit
 ) {
     val q = query.trim().lowercase()
@@ -343,8 +346,58 @@ private fun PartsTabContent(
         if (q.isNotEmpty()) emptyList() else recentTypes.mapNotNull { PartCatalog.get(it) }
     }
     val grouped = remember(filtered) { filtered.groupBy { it.category } }
+    var selectedCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    val totalSelected = selectedCounts.values.sum()
+
+    fun increment(type: String) {
+        selectedCounts = selectedCounts + (type to ((selectedCounts[type] ?: 0) + 1))
+    }
+
+    fun decrement(type: String) {
+        val cur = selectedCounts[type] ?: 0
+        selectedCounts = if (cur <= 1) selectedCounts - type else selectedCounts + (type to (cur - 1))
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        if (totalSelected > 0 && onBatchImport != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Lab2Colors.gold.copy(alpha = 0.14f))
+                    .border(1.dp, Lab2Colors.gold.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "$totalSelected selected",
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = Lab2Colors.title,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { selectedCounts = emptyMap() }) {
+                    Text("Clear", color = Lab2Colors.secondary)
+                }
+                Button(
+                    onClick = {
+                        val list = buildList {
+                            selectedCounts.forEach { (type, count) -> repeat(count) { add(type) } }
+                        }
+                        selectedCounts = emptyMap()
+                        onBatchImport(list)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Lab2Colors.gold, contentColor = Lab2Colors.onGold),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text("Import ($totalSelected)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+
         // Category chips
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -389,20 +442,27 @@ private fun PartsTabContent(
                 item(key = "recent_row") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(recentDefs, key = { "rec_${it.type}" }) { def ->
+                            val count = selectedCounts[def.type] ?: 0
                             Column(
                                 modifier = Modifier
                                     .width(74.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(WisdomGlassFillStrong)
-                                    .border(1.dp, WisdomGlassBorder, RoundedCornerShape(12.dp))
-                                    .clickable { onAddPart(def.type) }
+                                    .background(if (count > 0) Lab2Colors.gold.copy(alpha = 0.2f) else WisdomGlassFillStrong)
+                                    .border(1.dp, if (count > 0) Lab2Colors.gold else WisdomGlassBorder, RoundedCornerShape(12.dp))
+                                    .combinedClickable(
+                                        onClick = {
+                                            if (totalSelected > 0 && onBatchImport != null) increment(def.type)
+                                            else onAddPart(def.type)
+                                        },
+                                        onLongClick = if (onBatchImport != null) { { increment(def.type) } } else null
+                                    )
                                     .padding(vertical = 6.dp, horizontal = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 SymbolThumbnail(type = def.type, iec = iecSymbols, modifier = Modifier.size(34.dp))
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = def.shortName,
+                                    text = if (count > 0) "${def.shortName} ($count)" else def.shortName,
                                     fontFamily = PlusJakartaSansFontFamily,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -433,7 +493,13 @@ private fun PartsTabContent(
                     PartRowCard(
                         def = def,
                         iecSymbols = iecSymbols,
-                        onAdd = { onAddPart(def.type) },
+                        selectedCount = selectedCounts[def.type] ?: 0,
+                        onAdd = {
+                            if (totalSelected > 0 && onBatchImport != null) increment(def.type)
+                            else onAddPart(def.type)
+                        },
+                        onLongSelect = if (onBatchImport != null) { { increment(def.type) } } else null,
+                        onDecrement = { decrement(def.type) },
                         onOpenManual = { onOpenManual(def.type) }
                     )
                 }
@@ -442,11 +508,15 @@ private fun PartsTabContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PartRowCard(
     def: PartDef,
     iecSymbols: Boolean,
+    selectedCount: Int,
     onAdd: () -> Unit,
+    onLongSelect: (() -> Unit)?,
+    onDecrement: () -> Unit,
     onOpenManual: () -> Unit
 ) {
     val hasManual = remember(def.type) { LabManualCatalog.component(def.type) != null }
@@ -454,9 +524,12 @@ private fun PartRowCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(WisdomGlassFill)
-            .border(1.dp, WisdomGlassBorder, RoundedCornerShape(14.dp))
-            .clickable(onClick = onAdd)
+            .background(if (selectedCount > 0) Lab2Colors.gold.copy(alpha = 0.14f) else WisdomGlassFill)
+            .border(1.dp, if (selectedCount > 0) Lab2Colors.gold else WisdomGlassBorder, RoundedCornerShape(14.dp))
+            .combinedClickable(
+                onClick = onAdd,
+                onLongClick = onLongSelect
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -487,25 +560,40 @@ private fun PartRowCard(
                 color = Lab2Colors.secondary
             )
         }
-        if (hasManual) {
-            IconButton(onClick = onOpenManual, modifier = Modifier.size(34.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.MenuBook,
-                    contentDescription = "Open manual",
-                    tint = Lab2Colors.blue,
-                    modifier = Modifier.size(18.dp)
-                )
+        if (selectedCount > 0) {
+            IconButton(onClick = onDecrement, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Remove, contentDescription = "Decrease", tint = Lab2Colors.title)
             }
-        }
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(Lab2Colors.gold.copy(alpha = 0.2f))
-                .border(1.dp, Lab2Colors.gold.copy(alpha = 0.5f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Add, contentDescription = "Place part", tint = Lab2Colors.gold, modifier = Modifier.size(18.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Lab2Colors.gold),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("$selectedCount", color = Lab2Colors.onGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            if (hasManual) {
+                IconButton(onClick = onOpenManual, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.MenuBook,
+                        contentDescription = "Open manual",
+                        tint = Lab2Colors.blue,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Lab2Colors.gold.copy(alpha = 0.2f))
+                    .border(1.dp, Lab2Colors.gold.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Place part", tint = Lab2Colors.gold, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

@@ -507,6 +507,87 @@ class LabViewModel : ViewModel() {
         }
     }
 
+    /** Duplicates one or more parts with their values into free space in a single Undo step. */
+    fun duplicateParts(
+        partIds: Set<String>,
+        findSpot: (LabCircuit, String, Int, Int) -> Pair<Int, Int>
+    ): List<String> {
+        if (!requireEdit()) return emptyList()
+        if (partIds.isEmpty()) return emptyList()
+        val (next, created) = LabEditorOps.duplicateParts(_circuit.value, partIds, findSpot)
+        if (created.isNotEmpty()) {
+            commitEdit(next)
+            _selectedPartId.value = created.lastOrNull()
+            _selectedWireId.value = null
+            _selectedPin.value = null
+            _highlightedNet.value = null
+        }
+        return created
+    }
+
+    /** Replaces the selected part with [newType] in place, keeping compatible connections (one Undo step). */
+    fun replaceSelectedPart(newType: String) {
+        if (!requireEdit()) return
+        val id = _selectedPartId.value ?: return
+        val (next, replacement) = LabEditorOps.replacePart(_circuit.value, id, newType)
+        if (replacement != null && next != _circuit.value) {
+            commitEdit(next)
+            _selectedPartId.value = replacement.id
+            _selectedWireId.value = null
+            _selectedPin.value = null
+            _highlightedNet.value = null
+        }
+    }
+
+    /** Deletes multiple parts in one Undo step while preserving surrounding wires. */
+    fun deleteParts(partIds: Set<String>) {
+        if (!requireEdit()) return
+        if (partIds.isEmpty()) return
+        val next = LabEditorOps.deleteParts(_circuit.value, partIds)
+        val cfg = _scopeConfig.value
+        var changedScope = false
+        val updatedCh = cfg.channels.map { ch ->
+            var c = ch
+            if (c.partId != null && c.partId in partIds) {
+                c = c.copy(partId = null)
+                changedScope = true
+            }
+            if (c.refPartId != null && c.refPartId in partIds) {
+                c = c.copy(refPartId = null)
+                changedScope = true
+            }
+            c
+        }
+        if (changedScope) _scopeConfig.value = cfg.copy(channels = updatedCh)
+        partIds.forEach { clearDmmPinsForPart(it) }
+        commitEdit(next)
+        clearHighlights()
+    }
+
+    /** Adds a batch of parts upright (rotation = 0) into non-overlapping free spots in one Undo step. */
+    fun addPartsBatch(
+        types: List<String>,
+        centerX: Int,
+        centerY: Int,
+        findSpot: (LabCircuit, String, Int, Int) -> Pair<Int, Int>
+    ) {
+        if (!requireEdit()) return
+        if (types.isEmpty()) return
+        var next = _circuit.value
+        var lastId: String? = null
+        for (type in types) {
+            val (fx, fy) = findSpot(next, type, centerX, centerY)
+            val (updated, part) = LabEditorOps.addPart(next, type, fx, fy, rotation = 0)
+            next = updated
+            lastId = part.id
+        }
+        commitEdit(next)
+        _selectedPartId.value = lastId
+        _selectedWireId.value = null
+        _selectedPin.value = null
+        _highlightedNet.value = null
+    }
+
     /** Deletes ONLY the selected component (wires remain anchored at pin dots) or selected wire (+ orphan junctions). */
     fun deleteSelected() {
         if (!requireEdit()) return

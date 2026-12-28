@@ -244,6 +244,65 @@ object Lab2KnobMath {
     }
 
     /**
+     * Quantity-specific range buttons for the rotary value knob.
+     * Each entry is (display label, SI multiplier relative to base unit).
+     */
+    fun unitRangesFor(unit: String): List<Pair<String, Double>> = when (unit.trim()) {
+        "V" -> listOf("mV" to 1e-3, "V" to 1.0, "kV" to 1e3)
+        "\u03A9", "Ω", "ohm" -> listOf("\u03A9" to 1.0, "k\u03A9" to 1e3, "M\u03A9" to 1e6)
+        "F" -> listOf("pF" to 1e-12, "nF" to 1e-9, "\u00B5F" to 1e-6, "mF" to 1e-3)
+        "H" -> listOf("\u00B5H" to 1e-6, "mH" to 1e-3, "H" to 1.0)
+        "Hz" -> listOf("Hz" to 1.0, "kHz" to 1e3, "MHz" to 1e6)
+        "A" -> listOf("\u00B5A" to 1e-6, "mA" to 1e-3, "A" to 1.0)
+        else -> emptyList()
+    }
+
+    /** Jumps [currentValue] into the unit decade represented by [targetMult], preserving mantissa where possible. */
+    fun jumpToRange(currentValue: Double, targetMult: Double, min: Double, max: Double, isInteger: Boolean): Double {
+        if (targetMult <= 0.0 || !targetMult.isFinite()) return currentValue
+        val absVal = abs(currentValue).takeIf { it > 0.0 } ?: targetMult
+        val curDecade = 10.0.pow(kotlin.math.floor(kotlin.math.log10(absVal) / 3.0) * 3.0)
+        val mantissa = (absVal / curDecade).coerceIn(1.0, 999.0)
+        val sign = if (currentValue < 0.0) -1.0 else 1.0
+        val raw = (sign * mantissa * targetMult).coerceIn(min, max)
+        return if (isInteger) kotlin.math.round(raw).coerceIn(min, max) else raw
+    }
+
+    /**
+     * Endless multi-turn stepping: one full turn covers only a small fraction of the active range
+     * so turning repeatedly moves smoothly across the entire min..max span in discrete steps.
+     */
+    fun stepEndlessByAngleDelta(
+        currentValue: Double,
+        deltaRad: Double,
+        min: Double,
+        max: Double,
+        isInteger: Boolean = false,
+        sensitivity: KnobSensitivity = KnobSensitivity.NORMAL
+    ): Double {
+        if (!deltaRad.isFinite() || deltaRad == 0.0 || max <= min) return currentValue
+        val turns = deltaRad / (2.0 * PI)
+        val raw = if (isInteger) {
+            val stepPerTurn = 12.0 * sensitivity.multiplier
+            currentValue + turns * stepPerTurn
+        } else {
+            val absV = abs(currentValue).coerceAtLeast(maxOf(abs(min), 1e-12))
+            // Small per-turn travel so the knob feels like a real multi-turn encoder:
+            // Fine ≈ 10% per turn, Normal ≈ 50% per turn, Coarse ≈ 140% per turn
+            val perTurnFrac = 0.50 * sensitivity.multiplier
+            if (currentValue >= 0.0 && min >= 0.0) {
+                val baseStep = maxOf(absV, 10.0.pow(kotlin.math.floor(kotlin.math.log10(absV.coerceAtLeast(1e-12)))))
+                currentValue + turns * baseStep * perTurnFrac
+            } else {
+                val span = (max - min).coerceAtLeast(1e-12)
+                currentValue + turns * span * 0.08 * sensitivity.multiplier
+            }
+        }
+        val clamped = raw.coerceIn(min, max)
+        return if (isInteger) kotlin.math.round(clamped).coerceIn(min, max) else clamped
+    }
+
+    /**
      * Converts a clockwise-positive angle change [deltaRad] into an updated parameter value.
      * Slow turns automatically drop into fine precision; fast turns accelerate smoothly into coarse travel.
      */

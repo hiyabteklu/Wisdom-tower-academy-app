@@ -292,27 +292,61 @@ class BoardViewport {
         return GridBounds(minX, minY, maxX, maxY)
     }
 
-    /** Finds the nearest free grid cell around ([centerX], [centerY]) that does not overlap any existing part. */
+    /** Finds the nearest free grid cell around ([centerX], [centerY]) that does not overlap any existing part or wire. */
     fun findNearestFreeSpot(circuit: LabCircuit, partType: String, centerX: Int, centerY: Int): Pair<Int, Int> {
         val def = PartCatalog.get(partType)
-        val halfW = max(1, (def?.widthCells ?: 2) / 2)
-        val halfH = max(1, (def?.heightCells ?: 2) / 2)
+        val halfW = max(1f, ((def?.widthCells ?: 2) * 0.5f) + 0.5f)
+        val halfH = max(1f, ((def?.heightCells ?: 2) * 0.5f) + 0.5f)
+
+        val partById = circuit.parts.associateBy { it.id }
+        data class Seg(val x1: Float, val y1: Float, val x2: Float, val y2: Float)
+        val wireSegs = ArrayList<Seg>(circuit.wires.size * 2)
+        for (w in circuit.wires) {
+            val p1 = partById[w.from.partId] ?: continue
+            val p2 = partById[w.to.partId] ?: continue
+            val d1 = PartCatalog.get(p1.type)?.pins?.firstOrNull { it.index == w.from.pin }
+            val d2 = PartCatalog.get(p2.type)?.pins?.firstOrNull { it.index == w.to.pin }
+            val a = if (d1 != null) pinGridPos(p1, d1) else (p1.x to p1.y)
+            val b = if (d2 != null) pinGridPos(p2, d2) else (p2.x to p2.y)
+            if (a.first == b.first || a.second == b.second) {
+                wireSegs.add(Seg(a.first.toFloat(), a.second.toFloat(), b.first.toFloat(), b.second.toFloat()))
+            } else {
+                // Check both possible orthogonal elbows conservatively
+                wireSegs.add(Seg(a.first.toFloat(), a.second.toFloat(), b.first.toFloat(), a.second.toFloat()))
+                wireSegs.add(Seg(b.first.toFloat(), a.second.toFloat(), b.first.toFloat(), b.second.toFloat()))
+            }
+        }
+
+        fun segHitsRect(s: Seg, left: Float, top: Float, right: Float, bottom: Float): Boolean {
+            val sMinX = min(s.x1, s.x2)
+            val sMaxX = max(s.x1, s.x2)
+            val sMinY = min(s.y1, s.y2)
+            val sMaxY = max(s.y1, s.y2)
+            return sMaxX >= left && sMinX <= right && sMaxY >= top && sMinY <= bottom
+        }
 
         fun isFree(cx: Int, cy: Int): Boolean {
             for (p in circuit.parts) {
                 val pDef = PartCatalog.get(p.type)
                 val rot90 = ((p.rotation % 180) + 180) % 180 == 90
-                val pw = max(1, ((if (rot90) pDef?.heightCells else pDef?.widthCells) ?: 2) / 2)
-                val ph = max(1, ((if (rot90) pDef?.widthCells else pDef?.heightCells) ?: 2) / 2)
+                val pw = max(1f, ((if (rot90) pDef?.heightCells else pDef?.widthCells) ?: 2) * 0.5f + 0.35f)
+                val ph = max(1f, ((if (rot90) pDef?.widthCells else pDef?.heightCells) ?: 2) * 0.5f + 0.35f)
                 if (abs(cx - p.x) < halfW + pw && abs(cy - p.y) < halfH + ph) {
                     return false
                 }
+            }
+            val left = cx - halfW + 0.25f
+            val right = cx + halfW - 0.25f
+            val top = cy - halfH + 0.25f
+            val bottom = cy + halfH - 0.25f
+            for (seg in wireSegs) {
+                if (segHitsRect(seg, left, top, right, bottom)) return false
             }
             return true
         }
 
         if (isFree(centerX, centerY)) return Pair(centerX, centerY)
-        for (radius in 1..20) {
+        for (radius in 1..28) {
             for (dy in -radius..radius) {
                 for (dx in -radius..radius) {
                     if (abs(dx) != radius && abs(dy) != radius) continue
@@ -322,6 +356,6 @@ class BoardViewport {
                 }
             }
         }
-        return Pair(centerX, centerY)
+        return Pair(centerX + 4, centerY + 4)
     }
 }
