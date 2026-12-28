@@ -88,7 +88,7 @@ index 315f480e..f6f2f4f7 100644
        changes.forEach(function (c) { Array.prototype.forEach.call(c.addedNodes, seen); });
      }).observe(lesson, { childList: true, subtree: true });
 diff --git a/app/src/main/assets/notes/lecture.js b/app/src/main/assets/notes/lecture.js
-index 00e5e264..49d79f8a 100644
+index 00e5e264..07b63009 100644
 --- a/app/src/main/assets/notes/lecture.js
 +++ b/app/src/main/assets/notes/lecture.js
 @@ -9,6 +9,7 @@
@@ -99,15 +99,52 @@ index 00e5e264..49d79f8a 100644
  var host, ui, stage, scroller, lesson, hud, top1, fill, knob, nowT, allT, playBtn, liveBtn, note1, startBtn, watcher;
  var pending = [], audio = null, out = null, noise = null, box = null, variant = 0, dragging = false;
  var scenes = window.wtArtScenes = {};
-@@ -107,6 +108,8 @@ var SOUNDS = {
-   zap: function (d) { tone(d, 1600, 180, 0.09, 0.07, "sawtooth"); hiss(d, 6000, 2000, 0.06, 0.08, "highpass"); },
-   ding: function (d) { tone(d, 1318, 1318, 0.26, 0.1, "triangle"); tone(d + 0.06, 1976, 1976, 0.3, 0.07, "triangle"); },
-   riser: function (d) { tone(d, 220, 1300, 0.26, 0.07, "triangle"); hiss(d, 600, 5000, 0.26, 0.08, "bandpass", 0.22); },
-+  count: function (d) { tone(d, 880, 860, 0.07, 0.09, "triangle"); hiss(d, 4200, 3200, 0.018, 0.05, "highpass"); },
-+  urgent: function (d) { tone(d, 1320, 1290, 0.09, 0.13, "triangle"); tone(d + 0.12, 1320, 1290, 0.06, 0.06, "triangle"); },
-   wrong: function (d) { tone(d, 210, 105, 0.22, 0.12, "square"); },
-   win: function (d) { [523, 659, 784, 1047].forEach(function (f, i) { tone(d + i * 0.065, f, f, 0.2, 0.12, "triangle"); }); }
+@@ -77,10 +78,11 @@ function env(g, t, len, vol, attack) {
+   g.gain.linearRampToValueAtTime(vol, t + (attack || 0.004));
+   g.gain.exponentialRampToValueAtTime(0.001, t + len);
+ }
+-function hiss(delay, from, to, len, vol, type, attack) {
++function hiss(delay, from, to, len, vol, type, attack, q) {
+   var t = audio.currentTime + delay, s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+   s.buffer = noise;
+   f.type = type || "bandpass";
++  if (q) f.Q.value = q;
+   f.frequency.setValueAtTime(from, t);
+   f.frequency.exponentialRampToValueAtTime(to, t + len);
+   env(g, t, len, vol, attack);
+@@ -96,19 +98,20 @@ function tone(delay, from, to, len, vol, wave) {
+   o.connect(g); g.connect(out);
+   o.start(t); o.stop(t + len);
+ }
++/* Dry, short, mostly noise: the owner picked each one by ear. A name that is not here ("thud", "urgent") is silent. */
+ var SOUNDS = {
+-  tick: function (d) { hiss(d, 4200, 3200, 0.018, 0.07, "highpass"); },
+-  click: function (d) { tone(d, 1900, 900, 0.035, 0.09, "triangle"); },
+-  pop: function (d) { tone(d, 320, 980, 0.07, 0.16); },
+-  whoosh: function (d) { hiss(d, 450, 4200, 0.17, 0.16, "bandpass", 0.09); },
+-  swipe: function (d) { hiss(d, 3800, 500, 0.13, 0.13, "bandpass", 0.04); },
+-  thud: function (d) { tone(d, 170, 42, 0.2, 0.55); hiss(d, 1400, 200, 0.05, 0.14, "lowpass"); },
+-  punch: function (d) { tone(d, 240, 50, 0.17, 0.5); hiss(d, 5000, 900, 0.08, 0.22); tone(d, 880, 440, 0.06, 0.07, "square"); },
+-  zap: function (d) { tone(d, 1600, 180, 0.09, 0.07, "sawtooth"); hiss(d, 6000, 2000, 0.06, 0.08, "highpass"); },
+-  ding: function (d) { tone(d, 1318, 1318, 0.26, 0.1, "triangle"); tone(d + 0.06, 1976, 1976, 0.3, 0.07, "triangle"); },
+-  riser: function (d) { tone(d, 220, 1300, 0.26, 0.07, "triangle"); hiss(d, 600, 5000, 0.26, 0.08, "bandpass", 0.22); },
+-  wrong: function (d) { tone(d, 210, 105, 0.22, 0.12, "square"); },
+-  win: function (d) { [523, 659, 784, 1047].forEach(function (f, i) { tone(d + i * 0.065, f, f, 0.2, 0.12, "triangle"); }); }
++  tick: function (d) { hiss(d, 2600, 2200, 0.012, 0.09, "bandpass", 0.001, 4); },
++  click: function (d) { hiss(d, 1700, 1500, 0.016, 0.22, "bandpass", 0.002, 2.5); },
++  pop: function (d) { hiss(d, 500, 1400, 0.05, 0.18, "bandpass", 0.02, 3); },
++  whoosh: function (d) { hiss(d, 250, 1500, 0.24, 0.11, "lowpass", 0.13); },
++  swipe: function (d) { hiss(d, 1400, 350, 0.16, 0.14, "lowpass", 0.05); },
++  punch: function (d) { tone(d, 150, 55, 0.12, 0.36); hiss(d, 1600, 400, 0.035, 0.13, "lowpass"); },
++  zap: function (d) { hiss(d, 1900, 1700, 0.014, 0.08, "bandpass", 0.001, 3); hiss(d + 0.055, 2600, 2300, 0.014, 0.07, "bandpass", 0.001, 3); },
++  ding: function (d) { hiss(d, 1500, 1500, 0.014, 0.14, "bandpass", 0.002, 5); hiss(d + 0.07, 2100, 2100, 0.02, 0.14, "bandpass", 0.002, 8); },
++  riser: function (d) { hiss(d, 180, 900, 0.3, 0.1, "lowpass", 0.25); },
++  wrong: function (d) { hiss(d, 700, 300, 0.04, 0.22, "lowpass", 0.002); hiss(d + 0.1, 600, 250, 0.05, 0.18, "lowpass", 0.002); },
++  win: function (d) { hiss(d, 1200, 1200, 0.02, 0.18, "bandpass", 0.002, 5); hiss(d + 0.09, 2000, 2000, 0.03, 0.24, "bandpass", 0.002, 6); },
++  count: function (d) { hiss(d, 700, 600, 0.025, 0.3, "bandpass", 0.002, 3); }
  };
+ function sound(name, delay) {
+   if (!sfx || !audio || !SOUNDS[name]) return;
 @@ -503,7 +506,7 @@ function draw(spec) {
  }
  function visual(c) {
