@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -305,7 +307,7 @@ fun LabDocScreen(
                         }
                     } else if (request is LabDocRequest.Instrument && hasInstrumentPreview(request.manual.id)) {
                         item(key = "hero_inst_top") {
-                            Lab3InstrumentPreview(request.manual.id, Modifier.fillMaxWidth())
+                            InstrumentPreviewWithCallouts(request.manual, Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -1547,6 +1549,47 @@ private fun loadLabDocMarkdown(context: Context, request: LabDocRequest): String
     }
 }
 
+
+@Composable
+private fun InstrumentPreviewWithCallouts(
+    manual: InstrumentManual,
+    modifier: Modifier = Modifier
+) {
+    val heightRatio = when (manual.id) {
+        "inst_scope", "inst_sine_reading" -> SCOPE_FACE_HEIGHT.toFloat() / SCOPE_FACE_WIDTH
+        "inst_fgen" -> (GEN_FACE_HEIGHT + 104f).toFloat() / GEN_FACE_WIDTH
+        "inst_dmm" -> 1279f / 885f
+        else -> 0.5f
+    }
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val previewHeight = maxWidth * heightRatio
+        Box(Modifier.fillMaxWidth().height(previewHeight)) {
+            Lab3InstrumentPreview(manual.id, Modifier.fillMaxWidth())
+            manual.callouts.forEach { callout ->
+                Box(
+                    modifier = Modifier
+                        .offset(
+                            x = maxWidth * callout.xFrac - 12.dp,
+                            y = previewHeight * callout.yFrac - 12.dp
+                        )
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(LabColors.gold)
+                        .border(2.dp, Color.White, RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = callout.number.toString(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF172033)
+                    )
+                }
+            }
+        }
+    }
+}
+
 private fun buildPartFallbackMarkdown(entry: ManualEntry): String = buildString {
     appendLine("# ${entry.title}")
     appendLine()
@@ -1602,7 +1645,7 @@ private fun buildInstrumentFallbackMarkdown(manual: InstrumentManual): String = 
         appendLine("## Controls")
         appendLine()
         manual.callouts.forEach { c ->
-            appendLine("- **${c.title}:** ${c.detail}")
+            appendLine("- **${c.number}. ${c.title}:** ${c.detail}")
         }
         appendLine()
     }

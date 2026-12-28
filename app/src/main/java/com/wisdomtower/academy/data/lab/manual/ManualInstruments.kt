@@ -15,7 +15,7 @@ object ManualInstruments {
             setup = "Open the oscilloscope above the circuit. Tap the wire or component pin you want to observe to attach a probe. Choose CH1, CH2, CH3 or CH4 as the input. The channel socket colours identify the matching traces. A signal needs a suitable circuit reference; an unconnected or floating point may not produce a meaningful trace.",
             steps = listOf(
                 "Connect a channel probe to the signal point. Use the same channel number when selecting the trace on the instrument.",
-                "Select CH1 or CH2 with its round channel key. The selected channel is the one adjusted by the vertical-position and trigger controls.",
+                "Select CH1 or CH2 with its round channel key. CH1 and CH2 can be selected with these keys. The four input sockets are available, while the displayed channel controls adjust CH1 and CH2.",
                 "Turn that channel's VOLTS/DIV knob until the waveform fits vertically. A smaller volts-per-division value makes the trace taller; a larger value makes it shorter.",
                 "Turn SEC/DIV to set the time represented by one horizontal grid division. Choose a scale that shows one or several complete cycles.",
                 "Use VERTICAL POSITION to move the trace up or down, and HORIZONTAL POSITION to move the time window backwards or forwards.",
@@ -25,21 +25,21 @@ object ManualInstruments {
             ),
             callouts = listOf(
                 ManualCallout(1, 0.32f, 0.34f, "Waveform screen", "The gridded display occupies the left side. Voltage is read vertically and time horizontally. The centre horizontal reference is the zero level for a centred trace. Count divisions between the waveform points you want to measure."),
-                ManualCallout(2, 0.82f, 0.22f, "Menu keys", "CURSORS shows measurement crosshairs. ACQUIRE cycles the acquisition/trigger mode. SAVE holds the picture currently displayed. DEFAULT restores the normal scale and position. MEASURE shows or hides the measurement table. The channel-coupling key cycles the active channel's coupling. UTILITY opens instrument settings and HELP opens the on-screen guide."),
-                ManualCallout(3, 0.72f, 0.39f, "Vertical POSITION", "The left knob in the VERTICAL group moves the active trace up or down. It changes where zero appears on the screen, not the volts-per-division scale."),
-                ManualCallout(4, 0.82f, 0.39f, "Horizontal POSITION", "The middle knob in the HORIZONTAL group moves the viewed time window backwards or forwards. It does not change the time-per-division setting."),
-                ManualCallout(5, 0.92f, 0.39f, "Trigger LEVEL", "The right knob in the TRIGGER group sets the voltage threshold at which a sweep is referenced. Place the level between the waveform's minimum and maximum so the selected edge crosses it."),
+                ManualCallout(2, 0.82f, 0.22f, "Menu keys", "CURSORS shows measurement crosshairs. ACQUIRE cycles the acquisition/trigger mode. SAVE freezes the current display; it does not save an image file. Use RUN/STOP for the same display-freeze function. DEFAULT restores the normal scale and position. MEASURE shows or hides the measurement table. The channel-coupling key cycles the active channel's coupling. UTILITY opens instrument settings and HELP opens the on-screen guide."),
+                ManualCallout(3, 0.72f, 0.39f, "Vertical POSITION", "The VERTICAL POSITION knob moves the active trace up or down. It changes where zero appears on the screen, not the volts-per-division scale."),
+                ManualCallout(4, 0.82f, 0.39f, "Horizontal POSITION", "The HORIZONTAL POSITION knob pans the viewed time window backwards, without changing SEC/DIV. It does not change the time-per-division setting."),
+                ManualCallout(5, 0.92f, 0.39f, "Trigger LEVEL", "The TRIGGER LEVEL knob sets the voltage threshold used to anchor the trace. Place the level between the waveform's minimum and maximum so the selected edge crosses it."),
                 ManualCallout(6, 0.72f, 0.59f, "CH1 and CH2 selectors", "The two round channel keys select the active trace. CH1 is orange and CH2 is blue. The active channel is the one affected by vertical position and its VOLTS/DIV control."),
                 ManualCallout(7, 0.72f, 0.79f, "CH1, CH2 and trigger-source knobs", "The left lower knob changes CH1 volts per division; the middle lower knob changes CH2 volts per division. The right lower knob cycles the trigger source between available channels. The printed labels below identify each control."),
-                ManualCallout(8, 0.82f, 0.91f, "Capture and edge keys", "SINGLE arms one triggered capture. AUTO restores continuous automatic triggering and scale. RUN/STOP freezes or resumes the trace. RISE/FALL changes whether the trigger responds to a rising or falling edge."),
+                ManualCallout(8, 0.82f, 0.91f, "Capture and edge keys", "SINGLE arms one triggered capture. AUTO returns to automatic triggering and automatically scales the display. RUN/STOP freezes or resumes the trace. RISE/FALL changes whether the trigger responds to a rising or falling edge."),
                 ManualCallout(9, 0.36f, 0.91f, "CH1–CH4 input sockets", "The four colour-coded sockets at the lower edge are the probe inputs. Connect the probe to the channel you intend to display. The channel number and colour correspond to the trace. Do not connect a probe reference to an arbitrary live point.")
             ),
             formulas = listOf(
-                "\$\$V_{\\\\mathrm{pp}}=V_{\\\\max}-V_{\\\\min}\$\$",
-                "\$\$V_{\\\\mathrm{rms}}=\\\\frac{V_{\\\\mathrm{pk}}}{\\\\sqrt{2}}\\\\quad(\\\\text{sine wave})\$\$",
-                "\$\$T=(\\\\text{horizontal divisions})\\\\times(\\\\text{s/div})\$\$",
-                "\$\$f=\\\\frac{1}{T}\$\$",
-                "\$\$V_{\\\\mathrm{pp}}=(\\\\text{vertical divisions})\\\\times(\\\\text{V/div})\$\$"
+                "\$\$V_{\\mathrm{pp}}=V_{\\max}-V_{\\min}\$\$",
+                "\$\$V_{\\mathrm{rms}}=\\frac{V_{\\mathrm{pk}}}{\\sqrt{2}}\\quad(\\text{sine wave})\$\$",
+                "\$\$T=(\\text{horizontal divisions})\\times(\\text{s/div})\$\$",
+                "\$\$f=\\frac{1}{T}\$\$",
+                "\$\$V_{\\mathrm{pp}}=(\\text{vertical divisions})\\times(\\text{V/div})\$\$"
             ),
             workedExample = "A sine trace spans 3 vertical divisions at 2 V/div. Its peak-to-peak voltage is 3 × 2 = 6 V, so its peak voltage is 3 V and its RMS voltage is 3/√2 ≈ 2.12 V. If one cycle spans 4 horizontal divisions at 0.5 ms/div, the period is 2 ms and the frequency is 1/0.002 = 500 Hz.",
             mistakes = listOf(
@@ -73,11 +73,11 @@ object ManualInstruments {
                 ManualCallout(3, 0.45f, 0.40f, "One complete period", "Measure between equivalent points on adjacent cycles, such as crest to crest. Two divisions × 500 µs/div = 1 ms.")
             ),
             formulas = listOf(
-                "\$\$V_{\\\\mathrm{pp}}=2V_{\\\\mathrm{pk}}=4.00\\\\,\\\\mathrm{V}\$\$",
-                "\$\$V_{\\\\mathrm{rms}}=\\\\frac{V_{\\\\mathrm{pk}}}{\\\\sqrt{2}}=1.414\\\\,\\\\mathrm{V}\$\$",
-                "\$\$T=2(500\\\\,\\\\mu\\\\mathrm{s})=1.00\\\\,\\\\mathrm{ms}\$\$",
-                "\$\$f=\\\\frac{1}{0.001\\\\,\\\\mathrm{s}}=1.00\\\\,\\\\mathrm{kHz}\$\$",
-                "\$\$V_{\\\\mathrm{avg}}=0\\\\,\\\\mathrm{V}\\\\quad(\\\\text{complete cycle, zero offset})\$\$"
+                "\$\$V_{\\mathrm{pp}}=2V_{\\mathrm{pk}}=4.00\\,\\mathrm{V}\$\$",
+                "\$\$V_{\\mathrm{rms}}=\\frac{V_{\\mathrm{pk}}}{\\sqrt{2}}=1.414\\,\\mathrm{V}\$\$",
+                "\$\$T=2(500\\,\\mu\\mathrm{s})=1.00\\,\\mathrm{ms}\$\$",
+                "\$\$f=\\frac{1}{0.001\\,\\mathrm{s}}=1.00\\,\\mathrm{kHz}\$\$",
+                "\$\$V_{\\mathrm{avg}}=0\\,\\mathrm{V}\\quad(\\text{complete cycle, zero offset})\$\$"
             ),
             workedExample = "If the same signal spans 3 divisions at 1 V/div, Vpp = 3 V and Vpk = 1.5 V. Its sine-wave RMS value is 1.5/√2 ≈ 1.06 V. If the period is 4 divisions at 250 µs/div, T = 1 ms and f = 1 kHz.",
             mistakes = listOf(
@@ -95,21 +95,21 @@ object ManualInstruments {
             summary = "A controllable signal source for producing periodic waveforms with adjustable frequency, amplitude, offset and duty ratio.",
             setup = "Connect OUTPUT 50Ω to the circuit input and use the circuit's intended return connection. The generator's output lamp indicates whether the output is enabled. The live strip below the panel reports the selected frequency, period, amplitude and waveform.",
             steps = listOf(
-                "Choose the required frequency decade using one of the RANGE keys: 1, 10, 100, 1k, 10k, 100k or 1M. The selected key sets the starting frequency for that decade.",
+                "Choose the required frequency decade using one of the RANGE keys: 1, 10, 100, 1k, 10k, 100k or 1M. Each RANGE key sets the frequency to the labelled value. The LOW–HIGH slider then adjusts continuously from that value towards the top of the selected decade.",
                 "Use the large FREQUENCY knob for coarse changes. Each clockwise step increases the value by about ten percent; an anticlockwise step decreases it by the reciprocal factor.",
                 "Use the FINE knob for smaller changes, or move the LOW–HIGH slider for continuous adjustment inside the selected decade.",
                 "Select SINE, SQUARE, TRIANGLE or SAWTOOTH in the FUNCTION row. The highlighted waveform key is the active shape.",
-                "Adjust AMPLITUDE with the right large knob. The live strip reports ordinary waveform amplitude as peak-to-peak, so check whether your circuit setting expects peak or peak-to-peak voltage.",
+                "Adjust AMPLITUDE with the right large knob. The live strip displays ordinary waveform amplitude as peak-to-peak: the displayed value is twice the peak setting used by the source.",
                 "Use −20 dB or −40 dB to reduce the output level. The attenuation keys reduce amplitude; they do not change frequency.",
                 "For non-pulse waveforms, use DC OFFSET to move the waveform's centre above or below zero. For square or pulse waveforms, use SYMMETRY to change the duty ratio.",
                 "Press POWER ON/OFF to enable or disable the signal. Confirm the output lamp and live strip before diagnosing the circuit."
             ),
             callouts = listOf(
                 ManualCallout(1, 0.23f, 0.29f, "Frequency display", "The large digital window shows the selected frequency. The unit label at the right changes between Hz and kHz. Read the unit as part of the number."),
-                ManualCallout(2, 0.72f, 0.25f, "Range keys", "The seven keys select 1, 10, 100, 1k, 10k, 100k or 1M Hz. Selecting a key moves the frequency to that decade; the fine controls then tune within it."),
+                ManualCallout(2, 0.72f, 0.25f, "Range keys", "The seven keys set the frequency to 1 Hz, 10 Hz, 100 Hz, 1 kHz, 10 kHz, 100 kHz or 1 MHz. The LOW–HIGH slider then tunes within the selected decade."),
                 ManualCallout(3, 0.10f, 0.58f, "FREQUENCY knob", "The left large knob makes coarse frequency changes. A clockwise step multiplies frequency by 1.1; an anticlockwise step divides it by 1.1."),
-                ManualCallout(4, 0.23f, 0.58f, "FINE knob", "The middle large knob makes smaller frequency changes, about one percent per step. Use it for accurate adjustment after choosing the range."),
-                ManualCallout(5, 0.37f, 0.58f, "AMPLITUDE knob", "The right large knob changes the signal level in steps of about fifteen percent. It changes amplitude, not frequency."),
+                ManualCallout(4, 0.23f, 0.58f, "FINE knob", "The middle large knob makes smaller frequency changes, multiplying or dividing the frequency by 1.01 per step. Use it for accurate adjustment after choosing the range."),
+                ManualCallout(5, 0.37f, 0.58f, "AMPLITUDE knob", "The right large knob multiplies or divides the source peak amplitude by 1.15 per step. It changes amplitude, not frequency."),
                 ManualCallout(6, 0.72f, 0.47f, "FUNCTION keys", "Choose SINE, SQUARE, TRIANGLE or SAWTOOTH. The illuminated key shows the selected waveform. Each shape has a different harmonic content and response in a circuit."),
                 ManualCallout(7, 0.72f, 0.70f, "LOW–HIGH fine slider", "Move the slider towards LOW or HIGH to tune smoothly within the selected frequency decade. The text above it displays the current frequency."),
                 ManualCallout(8, 0.10f, 0.82f, "POWER and attenuation keys", "POWER ON/OFF enables or disables the output. The −20 dB and −40 dB keys reduce signal amplitude. Selecting the same attenuation again returns to the unattenuated level."),
@@ -118,10 +118,10 @@ object ManualInstruments {
                 ManualCallout(11, 0.50f, 0.96f, "Live output strip", "The four readouts show frequency, period, amplitude and signal type. For a normal waveform, amplitude is displayed as Vpp; for pulse, the level is shown as high voltage.")
             ),
             formulas = listOf(
-                "\$\$T=\\\\frac{1}{f}\$\$",
-                "\$\$\\\\omega=2\\\\pi f\$\$",
-                "\$\$V_{\\\\mathrm{rms}}=\\\\frac{V_{\\\\mathrm{pk}}}{\\\\sqrt{2}}\\\\quad(\\\\text{sine wave})\$\$",
-                "\$\$A_{\\\\mathrm{out}}=A_{\\\\mathrm{in}}10^{-D/20}\$\$"
+                "\$\$T=\\frac{1}{f}\$\$",
+                "\$\$\\omega=2\\pi f\$\$",
+                "\$\$V_{\\mathrm{rms}}=\\frac{V_{\\mathrm{pk}}}{\\sqrt{2}}\\quad(\\text{sine wave})\$\$",
+                "\$\$A_{\\mathrm{out}}=A_{\\mathrm{in}}10^{-D/20}\$\$"
             ),
             workedExample = "Set a sine wave to 1 kHz and 4 Vpp. Its period is 1/1000 = 1 ms, its peak voltage is 2 V, and its RMS voltage is 2/√2 ≈ 1.414 V. A −20 dB attenuation reduces 4 Vpp to 4 × 0.1 = 0.4 Vpp. Confirm the result on the live strip and oscilloscope.",
             mistakes = listOf(
@@ -155,16 +155,16 @@ object ManualInstruments {
                 ManualCallout(3, 0.50f, 0.67f, "Rotary function dial", "The printed positions are OFF; 600m (600 mV DC); DC V; NCV; 750~ and 600~ AC ranges; AC V; µA; 6mA; 60mA; 20A; TEMP; Hz; diode test; Ω; and 60MΩ. Turn the pointer to the function before connecting the probes."),
                 ManualCallout(4, 0.31f, 0.83f, "mA input", "The upper-left red socket is for the milliamp ranges. The meter must be inserted in series. Select a range that is within the socket's stated current limit."),
                 ManualCallout(5, 0.68f, 0.83f, "VΩ Hz input", "The upper-right red socket is used for voltage, resistance, frequency and diode tests. Voltage is measured in parallel; resistance and diode tests require the circuit to be de-energised."),
-                ManualCallout(6, 0.31f, 0.92f, "20A input", "The lower-left red socket is the high-current input. Use it only within the marked current limit and permitted duration, with the meter connected in series."),
+                ManualCallout(6, 0.31f, 0.92f, "20A input", "The lower-left red socket is the high-current input. The face labels this input 20A MAX. Use only within the instrument's specified range and duration, with the meter in series."),
                 ManualCallout(7, 0.68f, 0.92f, "COM input", "The lower-right black socket is the common input. The black lead remains here for ordinary measurements."),
                 ManualCallout(8, 0.50f, 0.95f, "Fuse rating label", "The printed warning identifies the current-input fuse limits. A fuse protects the meter when current exceeds the permitted range; never bypass it or fit a higher-rated substitute."),
                 ManualCallout(9, 0.50f, 0.39f, "hFE transistor test area", "The blue strip is marked hFE, E, B, C, E and NPN/PNP. It identifies the transistor gain test positions. Match the transistor type and its emitter, base and collector pin order to the printed positions.")
             ),
             formulas = listOf(
                 "\$\$V_{AB}=V_A-V_B\$\$",
-                "\$\$I=\\\\frac{Q}{t}\$\$",
-                "\$\$R=\\\\frac{V}{I}\$\$",
-                "\$\$V_{\\\\mathrm{rms}}=\\\\sqrt{\\\\frac{1}{T}\\\\int_0^T v^2(t)\\\\,dt}\$\$"
+                "\$\$I=\\frac{Q}{t}\$\$",
+                "\$\$R=\\frac{V}{I}\$\$",
+                "\$\$V_{\\mathrm{rms}}=\\sqrt{\\frac{1}{T}\\int_0^T v^2(t)\\,dt}\$\$"
             ),
             workedExample = "A resistor has 5.00 V across it and carries 5.00 mA. Its resistance is R = V/I = 5.00/0.00500 = 1000 Ω = 1.00 kΩ. Measure the voltage with the meter in parallel, then measure the current with the meter in series and the red lead in the correct current socket.",
             mistakes = listOf(
@@ -196,8 +196,8 @@ object ManualInstruments {
                 ManualCallout(3, 0.78f, 0.68f, "Wire crossing", "Crossing lines are not automatically joined. A visible junction marker is required when the crossing is intended to be an electrical connection.")
             ),
             formulas = listOf(
-                "\$\$\\\\sum I_{\\\\mathrm{in}}=\\\\sum I_{\\\\mathrm{out}}\\\\quad(\\\\text{KCL})\$\$",
-                "\$\$V_{\\\\mathrm{GND}}=0\\\\,\\\\mathrm{V}\$\$",
+                "\$\$\\sum I_{\\mathrm{in}}=\\sum I_{\\mathrm{out}}\\quad(\\text{KCL})\$\$",
+                "\$\$V_{\\mathrm{GND}}=0\\,\\mathrm{V}\$\$",
                 "\$\$V_{AB}=V_A-V_B\$\$"
             ),
             workedExample = "A 12 V source drives two series resistors of 2 kΩ and 4 kΩ. The current is 12/(2 kΩ + 4 kΩ) = 2 mA. The drops are 4 V and 8 V. If ground is at the source negative terminal, the intermediate node is 8 V and the return node is 0 V.",
