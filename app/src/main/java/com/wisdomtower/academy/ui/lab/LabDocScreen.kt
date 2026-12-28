@@ -1566,14 +1566,15 @@ private fun InstrumentPreviewWithCallouts(
         else -> 0.5f
     }
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val previewHeight = maxWidth * heightRatio
+        val previewWidth = this.maxWidth
+        val previewHeight = previewWidth * heightRatio
         Box(Modifier.fillMaxWidth().height(previewHeight)) {
             Lab3InstrumentPreview(manual.id, Modifier.fillMaxWidth())
             manual.callouts.forEach { callout ->
                 Box(
                     modifier = Modifier
                         .offset(
-                            x = (maxWidth * callout.xFrac - 12.dp).coerceIn(0.dp, maxWidth - 24.dp),
+                            x = (previewWidth * callout.xFrac - 12.dp).coerceIn(0.dp, previewWidth - 24.dp),
                             y = (previewHeight * callout.yFrac - 12.dp).coerceIn(0.dp, previewHeight - 24.dp)
                         )
                         .size(24.dp)
