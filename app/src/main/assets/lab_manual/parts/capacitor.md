@@ -62,6 +62,10 @@ The most common failure on aging boards is an electrolytic drying out: its elect
 
 In the Virtual Lab, the capacitor is idealised: equivalent series resistance, lead inductance, leakage current, dielectric absorption and ceramic voltage derating are not represented. A real electrolytic capacitor must be connected with the correct polarity. Excess reverse voltage can damage it, and a capacitor can retain a dangerous charge after the supply is disconnected. Discharge it safely before handling or measuring a real circuit.
 
+## What a real capacitor adds
+
+The Virtual Lab idealises the capacitor and does not reproduce every real-world loss. A physical part has equivalent series resistance, lead inductance and leakage. Electrolytic capacitors must be connected with the correct polarity, and a capacitor can retain charge after the supply is removed. Discharge it safely before handling or measuring a real circuit.
+
 ## Bench experiment
 
 Wire a $5\,\text{V}$ DC source in series with a $1\,\text{k}\Omega$ resistor and a $100\,\mu\text{F}$ capacitor to ground ($\tau = 100\,\text{ms}$). Attach CH1 of the oscilloscope to the RC junction, set $1\,\text{V/div}$ and $50\,\text{ms/div}$ ($10$ divisions $= 0.5\,\text{s} = 5\tau$), press Reset, then Run. The voltage rises from $0\,\text{V}$, crosses $5(1 - e^{-1}) \approx 3.16\,\text{V}$ at $100\,\text{ms}$ (two divisions right), and settles above $4.96\,\text{V}$ at the right edge of the screen.

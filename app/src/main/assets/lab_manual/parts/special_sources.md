@@ -36,8 +36,6 @@ By **Carson's rule**, roughly $98\%$ of the FM signal's power sits inside bandwi
 
 Every source in this group is an idealized mathematical generator:
 
-- BatteryDevice has constant $E$ and $r$—it **never discharges**, never overheats, and never limits peak short-circuit current beyond $E/r$ ($3.7/0.15 = 24.7\,\text{A}$ default!). Real Li-ion packs require protection circuits against short circuits, over-charge ($>4.2\,\text{V}$), and deep discharge ($<2.5$–$3.0\,\text{V}$).
-- SolarCellDevice uses $I_{\text{sc}} = I \times \text{light}$ across a silicon diode ($V_T = 0.02585\,\text{V}$, $n = 1.5$), ignoring series/shunt leakage resistances, temperature drift ($-2\,\text{mV/}^\circ\text{C}$ on $V_{oc}$), and shading hotspots.
 - audio_input/microphone, am_source, fm_source, noise_source, wobbulator, and antenna behave as **ideal zero-impedance voltage sources** with no thermal noise floor, no harmonic distortion, and no output current limit.
 
 ## Viewing sag, envelopes, and chirps on the scope
