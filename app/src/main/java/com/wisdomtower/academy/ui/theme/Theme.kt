@@ -196,8 +196,18 @@ private fun SyncSystemBars(dark: Boolean) {
   val barColor = AppBackground.selected.base
   SideEffect {
     val window = view.context.findHostActivity()?.window ?: return@SideEffect
-    window.statusBarColor = barColor.toArgb()
-    window.navigationBarColor = barColor.toArgb()
+    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(barColor.toArgb()))
+    window.statusBarColor = android.graphics.Color.TRANSPARENT
+    window.navigationBarColor = android.graphics.Color.TRANSPARENT
+    if (android.os.Build.VERSION.SDK_INT >= 28) {
+      val attrs = window.attributes
+      attrs.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+      window.attributes = attrs
+    }
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+      window.isStatusBarContrastEnforced = false
+      window.isNavigationBarContrastEnforced = false
+    }
     val controller = WindowCompat.getInsetsController(window, view)
     controller.isAppearanceLightStatusBars = !dark
     controller.isAppearanceLightNavigationBars = !dark

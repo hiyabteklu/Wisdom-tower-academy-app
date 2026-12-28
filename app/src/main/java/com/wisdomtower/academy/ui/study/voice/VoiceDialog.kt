@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.systemBars
@@ -121,10 +122,26 @@ fun VoiceDialog() {
     val top = maxOf(bars.calculateTopPadding(), 28.dp)
     val bottom = maxOf(bars.calculateBottomPadding(), 24.dp)
 
+    // a Dialog resets the density, so carry the app's own UI scale into it
+    val outer = androidx.compose.ui.platform.LocalDensity.current
+    val appDensity = androidx.compose.ui.unit.Density(outer.density, outer.fontScale.coerceAtMost(1.1f))
+    val page = WisdomBackground
+
     Dialog(
         onDismissRequest = { VoiceSheet.close() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        // the dialog has its own window: stretch it under the status and navigation bars
+        val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        androidx.compose.runtime.SideEffect {
+            window?.let { w ->
+                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                w.setDimAmount(0f)
+                w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(page.toArgb()))
+            }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides appDensity) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -142,7 +159,7 @@ fun VoiceDialog() {
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
 
             Section("Who reads to you") {
@@ -250,6 +267,7 @@ fun VoiceDialog() {
                 }
             )
         }
+        }
     }
 }
 
@@ -290,8 +308,8 @@ private fun Say(text: String, size: Int, color: Color, bold: Boolean = false, mo
         text,
         modifier = modifier,
         color = color,
-        fontSize = size.sp,
-        lineHeight = (size * 1.45f).sp,
+        fontSize = (size * 0.85f).sp,
+        lineHeight = (size * 1.22f).sp,
         fontFamily = PlusJakartaSansFontFamily,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
     )
@@ -299,15 +317,15 @@ private fun Say(text: String, size: Int, color: Color, bold: Boolean = false, mo
 
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(WisdomInk.copy(alpha = 0.045f))
             .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Say(title, 17, WisdomInk, true)
         content()
@@ -319,11 +337,11 @@ private fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit)
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
         shape = RoundedCornerShape(999.dp),
         colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White)
     ) {
-        Text(label, fontSize = 15.sp, fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold)
+        Text(label, fontSize = 12.5.sp, fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -349,7 +367,7 @@ private fun Pill(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(40.dp)
             .clip(shape)
             .background(WisdomInk.copy(alpha = 0.06f))
             .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
@@ -390,7 +408,7 @@ private fun Avatar(name: String, woman: Boolean, on: Boolean, enabled: Boolean, 
     ) {
         Canvas(
             Modifier
-                .size(104.dp)
+                .size(68.dp)
                 .border(BorderStroke(if (on) 3.dp else 1.dp, if (on) ring else WisdomBorderWhite), CircleShape)
                 .padding(5.dp)
                 .clip(CircleShape)

@@ -24,127 +24,71 @@ private fun limits(meshes: List<GlbMesh>): Pair<FloatArray, FloatArray> {
     return low to high
 }
 
-/** The part with its own legs moved into its holes, or null when its feet cannot be found. */
-internal fun fittedModel(part: PlacedPart, meshes: List<GlbMesh>, glow: Float, pressed: Boolean): Model? {
+/** The part's body over its holes, with straight legs that start exactly in those holes. */
+internal fun fittedModel(part: PlacedPart, meshes: List<GlbMesh>, glow: Float, pressed: Boolean, legs: MutableList<Item>): Model? {
     val pins = part.holes.map { it.position() }
+    val body = meshes.filter { !it.leg }
+    val wires = meshes.filter { it.leg }
+    if (body.isEmpty() || wires.isEmpty()) return null
+    val (low, high) = limits(body)
+    val (wireLow, wireHigh) = limits(wires)
+    val alongX = wireHigh[0] - wireLow[0] >= wireHigh[2] - wireLow[2]
     val cx = (pins.first().x + pins.last().x) / 2
     val cz = (pins.first().z + pins.last().z) / 2
-    val rel = pins.map { BoardPoint(it.x - cx, it.z - cz) }
-    val key = "${System.identityHashCode(meshes)} ${part.type} $rel"
-    if (!fitted.containsKey(key)) fitted[key] = fit(part.type, rel, meshes)
-    val shaped = fitted[key] ?: return null
-    val lift = if (part.type == "push_switch" && pressed) -0.2f else 0f
-    return Model(shaped, translation(cx, lift, cz), glow)
-}
-
-private fun fit(type: String, pins: List<BoardPoint>, meshes: List<GlbMesh>): List<GlbMesh>? {
-    val (low, high) = limits(meshes)
-    val height = max(high[1] - low[1], 1e-6f)
-    val wide = max(high[0] - low[0], high[2] - low[2])
-
-    // Feet: clusters of the lowest vertices, as [sumX, sumZ, count].
-    val sums = ArrayList<FloatArray>()
-    meshes.forEach { m ->
-        for (i in m.data.indices step 8) {
-            if (m.data[i + 1] > low[1] + 0.1f * height) continue
-            val x = m.data[i]
-            val z = m.data[i + 2]
-            val near = sums.firstOrNull { hypot(it[0] / it[2] - x, it[1] / it[2] - z) < 0.14f * wide }
-            if (near == null) sums.add(floatArrayOf(x, z, 1f)) else {
-                near[0] += x
-                near[1] += z
-                near[2] += 1f
-            }
-        }
-    }
-    val button = type == "push_switch"
-    if (sums.size < 2 || (!button && sums.size != pins.size)) return null
-    val feet = sums.map { BoardPoint(it[0] / it[2], it[1] / it[2]) }
-
-    var from = feet[0]
-    var to = feet[1]
-    feet.forEach { a ->
-        feet.forEach { b ->
-            if (hypot(b.x - a.x, b.z - a.z) > hypot(to.x - from.x, to.z - from.z)) {
-                from = a
-                to = b
-            }
-        }
-    }
-    val span = max(hypot(to.x - from.x, to.z - from.z), 1e-6f)
-    val ux = (to.x - from.x) / span
-    val uz = (to.z - from.z) / span
-    val mx = feet.map { it.x }.average().toFloat()
-    val mz = feet.map { it.z }.average().toFloat()
-    fun along(x: Float, z: Float) = (x - mx) * ux + (z - mz) * uz
-    fun across(x: Float, z: Float) = -(x - mx) * uz + (z - mz) * ux
-    val sorted = feet.sortedBy { along(it.x, it.z) }
-
     val dx = pins.last().x - pins.first().x
     val dz = pins.last().z - pins.first().z
     val gap = max(hypot(dx, dz), 1e-3f)
     val tx = dx / gap
     val tz = dz / gap
-
-    val axial = type == "resistor" || type == "diode"
-    val half = span / 2
-    val scale = when {
-        axial -> min(2.4f / height, gap / 2 / (0.75f * half))
-        button -> gap / span
-        else -> (if (type == "reg_7805") 4.5f else 3.2f) / height
+    val length = max(if (alongX) high[0] - low[0] else high[2] - low[2], 1e-6f)
+    val depth = max(if (alongX) high[2] - low[2] else high[0] - low[0], 1e-6f)
+    val height = max(high[1] - low[1], 1e-6f)
+    val axial = part.type == "resistor" || part.type == "diode"
+    val button = part.type == "push_switch"
+    val wide = when (part.type) {
+        "resistor", "diode" -> gap * 0.6f
+        "led" -> 1.7f
+        "capacitor" -> 1.9f
+        "inductor" -> 2.2f
+        "npn" -> 2.4f
+        "reg_7805" -> 3f
+        else -> gap + 0.6f
     }
+    val scale = if (axial) min(wide / length, 1.1f / depth) else min(wide / max(length, depth), 3f / height)
+    val bottom = if (axial) 0.6f else if (button) 0.2f else 0.9f
+    val sink = if (button && pressed) -0.15f else 0f
 
-    // Body bottom: the lowest point that is clearly not part of a leg.
-    var spacing = span
-    feet.forEachIndexed { i, a ->
-        feet.forEachIndexed { j, b -> if (i != j) spacing = min(spacing, hypot(a.x - b.x, a.z - b.z)) }
-    }
-    var shoulder = high[1]
-    meshes.forEach { m ->
-        for (i in m.data.indices step 8) {
-            if (feet.all { hypot(it.x - m.data[i], it.z - m.data[i + 2]) > 0.35f * spacing }) {
-                shoulder = min(shoulder, m.data[i + 1])
+    val key = "${System.identityHashCode(meshes)} ${part.type} $gap $tx $tz"
+    val shaped = fitted.getOrPut(key) {
+        val midX = (low[0] + high[0]) / 2
+        val midZ = (low[2] + high[2]) / 2
+        body.map { m ->
+            val out = m.data.copyOf()
+            for (i in out.indices step 8) {
+                val a = (if (alongX) m.data[i] - midX else m.data[i + 2] - midZ) * scale
+                val b = (if (alongX) m.data[i + 2] - midZ else midX - m.data[i]) * scale
+                out[i] = a * tx - b * tz
+                out[i + 1] = (m.data[i + 1] - low[1]) * scale + bottom
+                out[i + 2] = a * tz + b * tx
+                val na = if (alongX) m.data[i + 3] else m.data[i + 5]
+                val nb = if (alongX) m.data[i + 5] else -m.data[i + 3]
+                out[i + 3] = na * tx - nb * tz
+                out[i + 5] = na * tz + nb * tx
             }
+            GlbMesh(out, m.color, m.texture)
         }
-    }
-    if (shoulder - low[1] < 0.08f * height) shoulder = low[1] + 0.3f * height
+    } ?: return null
 
-    return meshes.map { m ->
-        val out = m.data.copyOf()
-        for (i in out.indices step 8) {
-            val x = m.data[i]
-            val y = m.data[i + 1]
-            val z = m.data[i + 2]
-            var a = along(x, z)
-            var b = across(x, z) * scale
-            if (axial) {
-                val body = 0.7f * half
-                a = if (abs(a) <= body) a * scale
-                else sign(a) * (body * scale + (abs(a) - body) * (gap / 2 - body * scale) / (half - body))
-            } else if (button) {
-                a *= scale
-            } else {
-                a *= scale
-                val weight = ((shoulder - y) / (shoulder - low[1])).coerceIn(0f, 1f)
-                if (weight > 0f) {
-                    val k = sorted.indices.minByOrNull { hypot(sorted[it].x - x, sorted[it].z - z) } ?: 0
-                    val foot = sorted[k]
-                    val pinAlong = pins[k].x * tx + pins[k].z * tz
-                    val pinAcross = -pins[k].x * tz + pins[k].z * tx
-                    a += weight * (pinAlong - along(foot.x, foot.z) * scale)
-                    b += weight * (pinAcross - across(foot.x, foot.z) * scale)
-                }
-            }
-            out[i] = a * tx - b * tz
-            out[i + 1] = (y - low[1]) * scale - 0.35f
-            out[i + 2] = a * tz + b * tx
-            val na = m.data[i + 3] * ux + m.data[i + 5] * uz
-            val nb = -m.data[i + 3] * uz + m.data[i + 5] * ux
-            out[i + 3] = na * tx - nb * tz
-            out[i + 5] = na * tz + nb * tx
-        }
-        GlbMesh(out, m.color, m.texture)
+    val half = length * scale / 2
+    pins.forEach { p ->
+        val along = (p.x - cx) * tx + (p.z - cz) * tz
+        val join = if (axial) sign(along) * half * 0.95f else along.coerceIn(-0.6f * half, 0.6f * half)
+        val joinY = sink + if (axial) bottom + height * scale / 2 else bottom + 0.05f
+        val knee = if (axial) joinY else bottom * 0.5f
+        legs.add(leadItem(p.x, -0.35f, p.z, p.x, knee, p.z))
+        legs.add(leadItem(p.x, knee, p.z, cx + tx * join, joinY, cz + tz * join))
     }
+    return Model(shaped, translation(cx, sink, cz), glow)
 }
 
 /**
@@ -231,7 +175,7 @@ internal fun boardModel(meshes: List<GlbMesh>): Model = boards.getOrPut(meshes) 
         }
         GlbMesh(out, m.color, m.texture)
     }
-    Model(shaped, translation(0f, 0f, 0f), 0f)
+    Model(shaped, translation(-0.7f, 0f, 0.2f), 0f)
 }
 
 /** A flat cyan dot marking a chosen hole. */

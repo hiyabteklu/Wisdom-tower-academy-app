@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import com.wisdomtower.academy.ui.theme.WisdomAccentSky
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -328,25 +329,25 @@ fun LabGamesScreen(onBack: () -> Unit) {
                         // Big, clean primary action button for building a circuit
                         Button(
                             onClick = { building = true },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = WisdomCyan,
-                                contentColor = WisdomDarkOnCyan
+                                containerColor = WisdomAccentSky.copy(alpha = 0.20f),
+                                contentColor = WisdomAccentSky
                             ),
+                            border = BorderStroke(1.dp, WisdomAccentSky.copy(alpha = 0.65f)),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 14.dp)
-                                .height(54.dp)
+                                .padding(vertical = 10.dp)
+                                .height(42.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Build,
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Build your own circuit",
-                                fontSize = 16.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -395,16 +396,17 @@ private fun NavChevronButton(forward: Boolean, onClick: () -> Unit, modifier: Mo
 
 @Composable
 private fun Chip(label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(999.dp)
     Text(
         text = label,
-        color = if (active) WisdomDarkOnCyan else WisdomInk,
-        fontSize = 13.5.sp,
+        maxLines = 1,
+        color = if (active) WisdomAccentSky else WisdomInk,
+        fontSize = 12.sp,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
         modifier = modifier
             .clip(shape)
-            .background(if (active) WisdomCyan else WisdomInk.copy(alpha = 0.10f))
-            .border(BorderStroke(1.dp, if (active) WisdomCyan else WisdomBorderWhite), shape)
+            .background(if (active) WisdomAccentSky.copy(alpha = 0.20f) else WisdomInk.copy(alpha = 0.06f))
+            .border(BorderStroke(1.dp, if (active) WisdomAccentSky.copy(alpha = 0.65f) else WisdomBorderWhite), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     )
@@ -763,7 +765,7 @@ private fun Stage(
             leads.add(leadItem(b.x, 0f, b.z, x, 0.4f, z))
             extra.addAll(if (p.type == "bulb") bulbItems(x, z, glow) else switchItems(x, z, p.id in closed))
         } else {
-            val shaped = library[fileFor(p)]?.let { fittedModel(p, it, if (p.type == "led") glow else 0f, p.id == held) }
+            val shaped = library[fileFor(p)]?.let { fittedModel(p, it, if (p.type == "led") glow else 0f, p.id == held, leads) }
             if (shaped != null) models.add(shaped)
             else extra.addAll(breadScene(BreadBoard().copy(parts = listOf(p)), Solved(emptyMap()), null, emptySet(), p.id == held, power)
                 .drop(breadScene(BreadBoard(), Solved(emptyMap()), null, emptySet(), false, power).size))
@@ -889,8 +891,15 @@ private fun Stage(
             }
         }
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(WisdomInk.copy(alpha = 0.06f))
+                .border(BorderStroke(1.dp, WisdomBorderWhite), RoundedCornerShape(999.dp))
+                .horizontalScroll(rememberScrollState())
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (wave == null) Chip(if (power) "Power on" else "Power off", active = power) { power = !power }
             Chip("Wire", active = wiring) {

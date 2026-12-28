@@ -10,7 +10,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** Triangles in world space: x y z, nx ny nz, u v per vertex. */
-internal class GlbMesh(val data: FloatArray, val color: FloatArray, val texture: Bitmap?)
+internal class GlbMesh(val data: FloatArray, val color: FloatArray, val texture: Bitmap?, val leg: Boolean = false)
 
 /**
  * Small GLB reader for the files in lab_games/parts.
@@ -75,7 +75,7 @@ internal fun readGlb(bytes: ByteArray, keepLayout: Boolean): List<GlbMesh> {
         )
     }
 
-    fun primitive(p: JSONObject, m: FloatArray) {
+    fun primitive(p: JSONObject, m: FloatArray, leg: Boolean) {
         if (p.optInt("mode", 4) != 4) return
         val attributes = p.getJSONObject("attributes")
         val pos = read(attributes.getInt("POSITION")).first
@@ -115,11 +115,12 @@ internal fun readGlb(bytes: ByteArray, keepLayout: Boolean): List<GlbMesh> {
             }
             if (uvs != null) { data[i * 8 + 6] = uvs[k * 2]; data[i * 8 + 7] = uvs[k * 2 + 1] }
         }
-        out.add(GlbMesh(data, factor, texture))
+        out.add(GlbMesh(data, factor, texture, leg))
     }
 
-    fun walk(index: Int, parent: FloatArray, root: Boolean) {
+    fun walk(index: Int, parent: FloatArray, root: Boolean, inLeg: Boolean) {
         val n = nodes.getJSONObject(index)
+        val leg = inLeg || n.optString("name").startsWith("Legs")
         val world = if (root && keepLayout) {
             parent
         } else {
@@ -127,13 +128,13 @@ internal fun readGlb(bytes: ByteArray, keepLayout: Boolean): List<GlbMesh> {
         }
         if (n.has("mesh")) {
             val primitives = json.getJSONArray("meshes").getJSONObject(n.getInt("mesh")).getJSONArray("primitives")
-            for (i in 0 until primitives.length()) primitive(primitives.getJSONObject(i), world)
+            for (i in 0 until primitives.length()) primitive(primitives.getJSONObject(i), world, leg)
         }
-        n.optJSONArray("children")?.let { kids -> for (i in 0 until kids.length()) walk(kids.getInt(i), world, false) }
+        n.optJSONArray("children")?.let { kids -> for (i in 0 until kids.length()) walk(kids.getInt(i), world, false, leg) }
     }
 
     val identity = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     val roots = json.getJSONArray("scenes").getJSONObject(0).getJSONArray("nodes")
-    for (i in 0 until roots.length()) walk(roots.getInt(i), identity, true)
+    for (i in 0 until roots.length()) walk(roots.getInt(i), identity, true, false)
     return out
 }
