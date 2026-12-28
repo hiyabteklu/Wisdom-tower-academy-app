@@ -207,16 +207,75 @@ for idx, (code, title, slug) in enumerate(ece_s2):
         'sortOrder': idx + 1
     })
 
+# Grade 9 Subjects (missing subjects added per PLAN_GRADE_MISSING_SUBJECTS.md)
+g9_subs = [
+    ('english', 'English', 'g9-english', 'Reading, grammar and writing'),
+    ('citizenship-education', 'Citizenship Education', 'g9-citizenship', 'Rights, duties and society'),
+    ('it', 'IT', 'g9-it', 'Computers, software and digital skills')
+]
+for idx, (sid, sname, stem, sdesc) in enumerate(g9_subs):
+    courses.append({
+        'id': f'grade-9-{sid}',
+        'packageId': 'grade-9',
+        'semesterId': None,
+        'name': sname,
+        'code': None,
+        'description': sdesc,
+        'image': f'code-cover://grade-9/{stem}',
+        'path': f'/academy/grades/9/{sid}',
+        'sortOrder': idx + 1
+    })
+
+# Grade 10 Subjects (missing subjects added per PLAN_GRADE_MISSING_SUBJECTS.md)
+g10_subs = [
+    ('english', 'English', 'g10-english', 'Reading, grammar and writing'),
+    ('citizenship-education', 'Citizenship Education', 'g10-citizenship', 'Rights, duties and society'),
+    ('it', 'IT', 'g10-it', 'Computers, software and digital skills')
+]
+for idx, (sid, sname, stem, sdesc) in enumerate(g10_subs):
+    courses.append({
+        'id': f'grade-10-{sid}',
+        'packageId': 'grade-10',
+        'semesterId': None,
+        'name': sname,
+        'code': None,
+        'description': sdesc,
+        'image': f'code-cover://grade-10/{stem}',
+        'path': f'/academy/grades/10/{sid}',
+        'sortOrder': idx + 1
+    })
+
+# Grade 11 Subjects (missing subjects added per PLAN_GRADE_MISSING_SUBJECTS.md)
+g11_subs = [
+    ('english', 'English', 'g11-english', 'Reading, grammar and writing'),
+    ('it', 'IT', 'g11-it', 'Computers, software and digital skills'),
+    ('agriculture', 'Agriculture', 'g11-agriculture', 'Crops, livestock and natural resources')
+]
+for idx, (sid, sname, stem, sdesc) in enumerate(g11_subs):
+    courses.append({
+        'id': f'grade-11-{sid}',
+        'packageId': 'grade-11',
+        'semesterId': None,
+        'name': sname,
+        'code': None,
+        'description': sdesc,
+        'image': f'code-cover://grade-11/{stem}',
+        'path': f'/academy/grades/11/{sid}',
+        'sortOrder': idx + 1
+    })
+
 # Grade 12 Subjects
 g12_subs = [
+    ('english', 'English', 'Matriculation reading comprehension, syntax and rhetoric'),
     ('mathematics', 'Mathematics', 'Exam-ready pure and applied math'),
     ('physics', 'Physics', 'Electromagnetism, modern physics, nuclear physics'),
     ('chemistry', 'Chemistry', 'Organic, analytical, and physical chemistry'),
     ('biology', 'Biology', 'Molecular genetics, human physiology, ecology'),
-    ('english', 'English', 'Matriculation reading comprehension, syntax and rhetoric'),
     ('economics', 'Economics', 'Macroeconomic models and development finance'),
     ('geography', 'Geography', 'Geomorphology, climate change, and demographic analysis'),
-    ('history', 'History', 'Modern Ethiopian diplomacy and world conflicts')
+    ('history', 'History', 'Modern Ethiopian diplomacy and world conflicts'),
+    ('it', 'IT', 'Computers, software and digital skills'),
+    ('agriculture', 'Agriculture', 'Crops, livestock and natural resources')
 ]
 for idx, (sid, sname, sdesc) in enumerate(g12_subs):
     courses.append({

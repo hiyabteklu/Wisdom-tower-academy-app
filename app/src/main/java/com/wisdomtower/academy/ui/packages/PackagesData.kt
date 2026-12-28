@@ -469,33 +469,42 @@ private fun gradeImg(grade: String, file: String): String =
     codeCoverUri("grade-$grade/${file.substringBeforeLast('.')}")
 
 val GRADE_9_SUBJECTS = listOf(
+    NativeGradeSubject("english", "English", "Reading, grammar and writing", "9", "/academy/grades/9/english", gradeImg("9", "g9-english.jpg")),
     NativeGradeSubject("chemistry", "Chemistry", "Matter, atoms, reactions", "9", "/academy/grades/9/chemistry", gradeImg("9", "g9-chemistry.jpg")),
     NativeGradeSubject("mathematics", "Math", "Algebra, geometry, number work", "9", "/academy/grades/9/mathematics", gradeImg("9", "g9-math.jpg")),
     NativeGradeSubject("physics", "Physics", "Motion, forces, energy", "9", "/academy/grades/9/physics", gradeImg("9", "g9-physics.jpg")),
     NativeGradeSubject("biology", "Biology", "Cells, organisms, life processes", "9", "/academy/grades/9/biology", gradeImg("9", "g9-biology.jpg")),
     NativeGradeSubject("geography", "Geography", "Earth systems and places", "9", "/academy/grades/9/geography", gradeImg("9", "g9-geography.jpg")),
     NativeGradeSubject("history", "History", "Past societies and change", "9", "/academy/grades/9/history", gradeImg("9", "g9-history.jpg")),
-    NativeGradeSubject("economics", "Economics", "Resources, markets, choices", "9", "/academy/grades/9/economics", gradeImg("9", "g9-economics.jpg"))
+    NativeGradeSubject("economics", "Economics", "Resources, markets, choices", "9", "/academy/grades/9/economics", gradeImg("9", "g9-economics.jpg")),
+    NativeGradeSubject("citizenship-education", "Citizenship Education", "Rights, duties and society", "9", "/academy/grades/9/citizenship-education", gradeImg("9", "g9-citizenship.jpg")),
+    NativeGradeSubject("it", "IT", "Computers, software and digital skills", "9", "/academy/grades/9/it", gradeImg("9", "g9-it.jpg"))
 )
 
 val GRADE_10_SUBJECTS = listOf(
+    NativeGradeSubject("english", "English", "Reading, grammar and writing", "10", "/academy/grades/10/english", gradeImg("10", "g10-english.jpg")),
     NativeGradeSubject("mathematics", "Math", "Functions, geometry, statistics", "10", "/academy/grades/10/mathematics", gradeImg("10", "g10-math.jpg")),
     NativeGradeSubject("biology", "Biology", "Systems, ecology, health", "10", "/academy/grades/10/biology", gradeImg("10", "g10-biology.jpg")),
     NativeGradeSubject("chemistry", "Chemistry", "Bonding, stoichiometry", "10", "/academy/grades/10/chemistry", gradeImg("10", "g10-chemistry.jpg")),
     NativeGradeSubject("physics", "Physics", "Waves, electricity foundations", "10", "/academy/grades/10/physics", gradeImg("10", "g10-physics.jpg")),
     NativeGradeSubject("geography", "Geography", "Human and physical geography", "10", "/academy/grades/10/geography", gradeImg("10", "g10-geography.jpg")),
     NativeGradeSubject("history", "History", "Regional and world contexts", "10", "/academy/grades/10/history", gradeImg("10", "g10-history.jpg")),
-    NativeGradeSubject("economics", "Economics", "Production and national economy", "10", "/academy/grades/10/economics", gradeImg("10", "g10-economics.jpg"))
+    NativeGradeSubject("economics", "Economics", "Production and national economy", "10", "/academy/grades/10/economics", gradeImg("10", "g10-economics.jpg")),
+    NativeGradeSubject("citizenship-education", "Citizenship Education", "Rights, duties and society", "10", "/academy/grades/10/citizenship-education", gradeImg("10", "g10-citizenship.jpg")),
+    NativeGradeSubject("it", "IT", "Computers, software and digital skills", "10", "/academy/grades/10/it", gradeImg("10", "g10-it.jpg"))
 )
 
 val GRADE_11_SUBJECTS = listOf(
+    NativeGradeSubject("english", "English", "Reading, grammar and writing", "11", "/academy/grades/11/english", gradeImg("11", "g11-english.jpg")),
     NativeGradeSubject("mathematics", "Math", "Advanced algebra and exam path", "11", "/academy/grades/11/mathematics", gradeImg("11", "g11-math.jpeg")),
     NativeGradeSubject("biology", "Biology", "Genetics, physiology, ecology", "11", "/academy/grades/11/biology", gradeImg("11", "g11-biology.jpeg")),
     NativeGradeSubject("physics", "Physics", "Mechanics, energy, fields", "11", "/academy/grades/11/physics", gradeImg("11", "g11-physics.jpeg")),
     NativeGradeSubject("chemistry", "Chemistry", "Structure, reactions, equilibrium", "11", "/academy/grades/11/chemistry", gradeImg("11", "g11-chemistry.jpg")),
     NativeGradeSubject("economics", "Economics", "Markets, macro, development", "11", "/academy/grades/11/economics", gradeImg("11", "g11-economics.jpeg")),
     NativeGradeSubject("geography", "Geography", "Population, development, Ethiopia", "11", "/academy/grades/11/geography", gradeImg("11", "g11-geography.jpeg")),
-    NativeGradeSubject("history", "History", "Ethiopia and global history", "11", "/academy/grades/11/history", gradeImg("11", "g11-history.jpeg"))
+    NativeGradeSubject("history", "History", "Ethiopia and global history", "11", "/academy/grades/11/history", gradeImg("11", "g11-history.jpeg")),
+    NativeGradeSubject("it", "IT", "Computers, software and digital skills", "11", "/academy/grades/11/it", gradeImg("11", "g11-it.jpg")),
+    NativeGradeSubject("agriculture", "Agriculture", "Crops, livestock and natural resources", "11", "/academy/grades/11/agriculture", gradeImg("11", "g11-agriculture.jpg"))
 )
 
 // Grade 12: "Exam tips" was removed from the website (commit ce89c43), so it is removed here too.
@@ -508,6 +517,8 @@ val GRADE_12_SUBJECTS = listOf(
     NativeGradeSubject("geography", "Geography", "Exam depth in geo systems", "12", "/academy/grades/12/geography", gradeImg("12", "g12-geography.jpeg")),
     NativeGradeSubject("economics", "Economics", "Exam depth in economic theory", "12", "/academy/grades/12/economics", gradeImg("12", "g12-economics.jpeg")),
     NativeGradeSubject("history", "History", "Exam depth in historical analysis", "12", "/academy/grades/12/history", gradeImg("12", "g12-history.jpeg")),
+    NativeGradeSubject("it", "IT", "Computers, software and digital skills", "12", "/academy/grades/12/it", gradeImg("12", "g12-it.jpg")),
+    NativeGradeSubject("agriculture", "Agriculture", "Crops, livestock and natural resources", "12", "/academy/grades/12/agriculture", gradeImg("12", "g12-agriculture.jpg")),
     NativeGradeSubject("sat", "SAT", "SAT-style practice and strategies", "12", "/academy/grades/12/sat", gradeImg("12", "sat.jpeg"))
 )
 

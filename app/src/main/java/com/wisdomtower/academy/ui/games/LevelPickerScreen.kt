@@ -11,15 +11,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,33 +45,34 @@ import com.wisdomtower.academy.data.games.GameLevel
 import com.wisdomtower.academy.data.games.GameLocalBest
 import com.wisdomtower.academy.data.games.MatchTuning
 import com.wisdomtower.academy.data.games.WisdomDefenseTuning
+import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.LocalReduceMotion
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
+import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
+import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
-import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMotion
-import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
 
 /**
  * Full-screen "Choose level" step (docs/GAMES_COOL_PLAN.md slices G2 and G3).
- * Three cards (Easy green, Medium amber, Hard rose). Tap a card to select it, then Play.
+ * Three cards styled with brand capsule colors (Easy cyan, Medium amber, Hard rose).
+ * Tap a card to select it, then Play.
  * [initial] is the level used last time. Back is handled by the parent (GameTabScreen BackHandler).
  * [describe] gives the card text of one level; use [defenseLevelLine] or [matchLevelLine] so the text
  * is always built from the real tuning numbers and can never disagree with the game.
  * Slice R3 (first part): [bestFor] gives the best result kept on this phone for a level (null = never played); a card
  * with a result shows "Best" stars and how many times it was played.
  *
- * PLAY BUTTON FIX (2026-12-02, owner: the Play button was sometimes cut off at the bottom, on small phones and on the
- * owner's phone): the three level cards now sit in their own scrollable area that takes whatever height is left, and the
- * Play button is pinned under it, outside the scroll. So the Play button is always on screen, whatever the phone height,
- * font size or number of "Best" lines; if the cards do not fit they scroll instead of pushing the button out.
+ * PLAY BUTTON FIX (2026-12-02): the three level cards sit in their own scrollable area that takes whatever height is
+ * left, and the Play pill is pinned under it, outside the scroll so it is always on screen.
  */
 @Composable
 fun LevelPickerScreen(
@@ -80,6 +87,10 @@ fun LevelPickerScreen(
     var selected by remember { mutableStateOf(initial) }
     val metrics = LocalWisdomGridMetrics.current
     val hapticsView = LocalView.current
+    val isDark = AppThemeMode.isDark
+    val pillShape = RoundedCornerShape(999.dp)
+    val trackBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val activeAccent = levelColor(selected)
 
     Box(modifier = modifier.wisdomScreenEntrance().fillMaxSize()) { // V6 lists entrance
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
@@ -89,28 +100,47 @@ fun LevelPickerScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = metrics.sideMargin, vertical = 12.dp)
         ) {
-            Text(
-                "Back",
-                color = WisdomCyan,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.wisdomTouchFeel().clickable {
-                    performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
-                    onBack()
-                }.padding(8.dp)
-            )
-            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .wisdomTouchFeel()
+                    .clip(pillShape)
+                    .background(WisdomGlassFill)
+                    .border(1.dp, WisdomGlassBorder, pillShape)
+                    .clickable {
+                        performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
+                        onBack()
+                    }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    tint = WisdomCyan,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    "Back",
+                    color = WisdomInk,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.height(14.dp))
             Text(
                 "Choose level",
                 color = WisdomInk,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
             Text(
                 gameTitle,
-                color = WisdomMuted,
+                color = WisdomCyan,
                 fontSize = 14.sp,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
             )
             Spacer(Modifier.height(16.dp))
 
@@ -139,24 +169,33 @@ fun LevelPickerScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Pinned: always visible.
-            val playShape = RoundedCornerShape(28.dp)
-            Box(
+            // Pinned brand capsule Play pill matching the bottom navigation bar style.
+            Row(
                 Modifier.wisdomTouchFeel()
                     .fillMaxWidth()
                     .height(54.dp)
-                    .clip(playShape)
-                    .background(levelColor(selected))
+                    .clip(pillShape)
+                    .background(trackBacking)
+                    .background(activeAccent.copy(alpha = if (isDark) 0.22f else 0.14f))
+                    .border(1.5.dp, activeAccent.copy(alpha = 0.72f), pillShape)
                     .clickable {
                         performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
                         onPick(selected)
                     },
-                contentAlignment = Alignment.Center
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = activeAccent,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.size(6.dp))
                 Text(
                     "Play " + selected.label,
-                    color = Color(0xFF0B1220),
-                    fontSize = 17.sp,
+                    color = activeAccent,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -166,9 +205,9 @@ fun LevelPickerScreen(
 }
 
 private fun levelColor(level: GameLevel): Color = when (level) {
-    GameLevel.EASY -> Color(0xFF34D399)
-    GameLevel.MEDIUM -> Color(0xFFF59E0B)
-    GameLevel.HARD -> Color(0xFFF43F5E)
+    GameLevel.EASY -> WisdomCyan
+    GameLevel.MEDIUM -> WisdomAccentAmber
+    GameLevel.HARD -> WisdomAccentRose
 }
 
 /** Card text for Wisdom Defense, built from [WisdomDefenseTuning]. */

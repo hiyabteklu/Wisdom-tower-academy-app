@@ -56,21 +56,24 @@ private fun subjectNode(packageId: String?, scopePath: String, id: String, name:
 
 private val GRADE_SUBJECTS: Map<String, List<Pair<String, String>>> = mapOf(
     "9" to listOf(
-        "chemistry" to "Chemistry", "mathematics" to "Math", "physics" to "Physics", "biology" to "Biology",
-        "geography" to "Geography", "history" to "History", "economics" to "Economics"
+        "english" to "English", "chemistry" to "Chemistry", "mathematics" to "Math", "physics" to "Physics",
+        "biology" to "Biology", "geography" to "Geography", "history" to "History", "economics" to "Economics",
+        "citizenship-education" to "Citizenship Education", "it" to "IT"
     ),
     "10" to listOf(
-        "mathematics" to "Math", "biology" to "Biology", "chemistry" to "Chemistry", "physics" to "Physics",
-        "geography" to "Geography", "history" to "History", "economics" to "Economics"
+        "english" to "English", "mathematics" to "Math", "biology" to "Biology", "chemistry" to "Chemistry",
+        "physics" to "Physics", "geography" to "Geography", "history" to "History", "economics" to "Economics",
+        "citizenship-education" to "Citizenship Education", "it" to "IT"
     ),
     "11" to listOf(
-        "mathematics" to "Math", "biology" to "Biology", "physics" to "Physics", "chemistry" to "Chemistry",
-        "economics" to "Economics", "geography" to "Geography", "history" to "History"
+        "english" to "English", "mathematics" to "Math", "biology" to "Biology", "physics" to "Physics",
+        "chemistry" to "Chemistry", "economics" to "Economics", "geography" to "Geography", "history" to "History",
+        "it" to "IT", "agriculture" to "Agriculture"
     ),
     "12" to listOf(
         "english" to "English", "chemistry" to "Chemistry", "biology" to "Biology", "mathematics" to "Math",
         "physics" to "Physics", "geography" to "Geography", "economics" to "Economics", "history" to "History",
-        "sat" to "SAT"
+        "it" to "IT", "agriculture" to "Agriculture", "sat" to "SAT"
     )
 )
 

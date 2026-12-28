@@ -117,12 +117,14 @@ object GameHubIndex {
         return scopes.sorted().map { GameHubSubject(readableName(it), it) }
     }
 
-    /** `uat/mathematics` becomes `Mathematics`, `remedial/cpp-programming` becomes `Cpp Programming`. */
+    /** `uat/mathematics` becomes `Mathematics`, `remedial/cpp-programming` becomes `Cpp Programming`, `grade/9/it` becomes `IT`. */
     private fun readableName(scopePath: String): String =
         scopePath.substringAfterLast('/')
             .split('-', '_')
             .filter { it.isNotEmpty() }
-            .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+            .joinToString(" ") { word ->
+                if (word.equals("it", ignoreCase = true)) "IT" else word.replaceFirstChar { it.uppercase() }
+            }
 
     /** POST `rpc/<name>` with the public key (the list holds no questions). */
     private fun post(name: String, body: JSONObject, client: OkHttpClient): String {
