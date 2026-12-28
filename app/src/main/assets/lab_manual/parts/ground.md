@@ -1,85 +1,58 @@
 # Ground
 
-> The reference point of a circuit, defined as $0\,\text{V}$. Every other node voltage is measured from it.
+> Ground is the point in a circuit chosen as the zero of electric potential. All other node voltages are stated relative to it.
 
-## What it is and how it is built
+## Why a zero is needed
 
-Ground has one pin. On a real board it is usually a large copper area or a thick track that many parts connect to.
+Voltage is the work needed per unit charge to move between two points, so it always belongs to a pair of points. Saying "this wire is at 5 volts" only makes sense once we agree what it is 5 volts above. That agreed point is ground.
 
-Three things are often called ground:
+It works like height. A table can be 1 m above the floor and 2401 m above sea level. Both are correct, and the table has not moved. Choosing a different ground changes the numbers on the nodes, but no current changes and no voltage across any part changes.
 
-- **Signal ground:** the shared return and reference inside a circuit.
-- **Chassis ground:** the metal case of a device.
-- **Earth ground:** a real connection into the soil, used for safety.
-
-## The physics
-
-Voltage is the difference in energy per unit charge between two points. A single point has no voltage on its own. Choosing one node as zero gives every other node a definite number.
-
-Current that leaves a source must return to it. Ground wiring is often that return path.
-
-## The equation
-
-By definition
-
-$$v_{ground} = 0\,\text{V}$$
-
-The voltage across a part between nodes $a$ and $b$ is
+For a part connected between nodes $a$ and $b$:
 
 $$v_{ab} = v_a - v_b$$
 
-with every value in volts. Moving the ground changes the node voltages, but it does not change any voltage across a part or any current.
+## Three things called ground
 
-The simulator solves [[Kirchhoff's current law]] at every other node:
+- **Signal ground** ($\perp$) is the shared return inside a circuit. A battery-powered radio has one, although nothing touches the soil.
+- **Chassis ground** is the metal frame or case of a device.
+- **Earth ground** is a real conductor buried in the soil. It exists for safety.
 
-$$\sum i = 0$$
+They are often joined, but they are not the same thing.
 
-## Behaviour
+## Wiring it on the board
 
-**DC, switch-on and AC:** ideal ground stays at exactly $0\,\text{V}$ at all times and at every frequency. It has no transient behaviour.
+The symbol has a single pin. Connect it to the negative terminal of your supply. Every ground symbol you place is the same node, so two of them are already connected to each other. The solver needs at least one, and will ask you to add it if it is missing.
 
-## Real parts and our model
+Current is not swallowed by ground. It flows along the return path and back to the source.
 
-- A real ground wire has resistance, so two points on it can differ by some millivolts.
-- It has inductance, which matters for fast signals and causes noise.
-- On a real oscilloscope the probe ground clips are usually connected to earth. Clipping one to a live node can short that node.
-- Our ground is ideal. All ground symbols are treated as the same point.
+## See the choice of zero
 
-## Measure it here
-
-1. Build a $10\,\text{V}$ DC source with two $1\,\text{k}\Omega$ resistors in series.
-2. Ground the $-$ pin and press Run. The midpoint reads $5\,\text{V}$ and the top reads $10\,\text{V}$.
+1. Connect two $1\,\text{k}\Omega$ resistors in series across a $10\,\text{V}$ source.
+2. Ground the negative terminal and run. The top reads $10\,\text{V}$ and the midpoint $5\,\text{V}$.
 3. Move the ground to the midpoint. The top now reads $+5\,\text{V}$ and the bottom $-5\,\text{V}$.
-4. On the scope at $2\,\text{V/div}$, the traces sit $2.5$ divisions above and below zero.
-5. The current is $5\,\text{mA}$ in both cases.
+4. Check the current. It is $5\,\text{mA}$ both times.
 
-## Worked examples
+This is also how a split supply is made: join two sources in series and ground the joint to get, for example, $+6\,\text{V}$ and $-6\,\text{V}$.
 
-### 1. Basic
+## Measuring from ground
 
-Node A is at $7\,\text{V}$ and node B is at $3\,\text{V}$. Then $v_{AB} = 4\,\text{V}$.
+On a real multimeter, put the black lead on ground and move the red lead from node to node. A negative reading means that node is below ground. To find the voltage across a part with neither end grounded, measure both ends and subtract, or place the two leads directly across it.
 
-### 2. Exam style
+## Safety
 
-Three $1\,\text{k}\Omega$ resistors in series are fed by $12\,\text{V}$, with the bottom grounded. The node voltages from the top are
+==An oscilloscope's ground clip is normally connected to mains earth. Clip it only to your circuit's ground. On any other node it can short that node to earth, destroying parts or the probe.==
 
-$$12\,\text{V}, \quad 8\,\text{V}, \quad 4\,\text{V}, \quad 0\,\text{V}$$
+- In mains equipment, the earth wire gives fault current a safe path so that a fuse or breaker opens. Never remove the earth pin from a plug.
+- A metal case that is not earthed can become live after a fault and shock whoever touches it.
+- Do not practise on mains wiring. Use low-voltage supplies.
 
-### 3. Design
+## Real wires are not perfect
 
-You need $+6\,\text{V}$ and $-6\,\text{V}$ from two $6\,\text{V}$ sources. Connect them in series and ground the joint between them.
+A ground wire has a little resistance and inductance. With $1\,\text{A}$ flowing through $0.05\,\Omega$, its two ends differ by $50\,\text{mV}$. That is enough to disturb a sensitive sensor, so heavy motor currents are usually given their own return path. The simulator's ground is ideal and shows none of this.
 
-## Mistakes to watch for
+## Think it through
 
-- **No ground at all.** The simulator says to add one.
-- **Grounding both ends of a part.** The part is shorted and carries no useful voltage.
-- **Thinking ground absorbs current.** Current returns through it to the source.
-- **Reading a scope channel as the voltage across a floating part.** A channel reads from ground. Subtract the two node voltages.
-
-## Check yourself
-
-1. What is the voltage of the ground node? **Answer:** $0\,\text{V}$, by definition.
-2. Does moving ground change the current? **Answer:** No.
-3. Node X is at $-3\,\text{V}$ and node Y at $2\,\text{V}$. What is $v_{XY}$? **Answer:** $-5\,\text{V}$.
-4. Are two separate ground symbols connected? **Answer:** Yes.
-5. Why can a single point not have a voltage alone? **Answer:** Voltage is always a difference between two points.
+1. Node X is at $-3\,\text{V}$ and node Y at $2\,\text{V}$. Find $v_{XY}$. **Answer:** $-5\,\text{V}$.
+2. You move ground to another node. What happens to the current in a resistor? **Answer:** Nothing.
+3. Three equal resistors in series span $12\,\text{V}$, bottom grounded. What are the node voltages from the top? **Answer:** $12$, $8$, $4$ and $0\,\text{V}$.
