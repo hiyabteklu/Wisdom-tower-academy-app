@@ -1,0 +1,801 @@
+diff --git a/app/src/main/assets/notes/lecture-fx.js b/app/src/main/assets/notes/lecture-fx.js
+index 315f480e..f6f2f4f7 100644
+--- a/app/src/main/assets/notes/lecture-fx.js
++++ b/app/src/main/assets/notes/lecture-fx.js
+@@ -118,53 +118,27 @@
+     art.appendChild(g);
+   }
+ 
+-  /* keep the newest thing a little below the middle, without pushing the drawing being explained off the top;
+-   * an open quiz is put in the middle */
++  /* keep the newest thing a little below the middle, without pushing the drawing being explained off the top */
+   function aim(original) {
+     return function (options) {
+-      var target = quiz && quiz.isConnected ? quiz : tip;
++      var target = tip;
+       if (!target || !target.isConnected) return original(options);
+       var h = scroller.clientHeight, base = scroller.getBoundingClientRect().top - scroller.scrollTop;
+       var box = target.getBoundingClientRect(), bottom = box.bottom - base, want = bottom - h * 0.62;
+-      if (target === quiz) {
+-        want = box.top - base - Math.max(60, (h - box.height) / 2);
+-      } else {
+-        var pics = lesson.querySelectorAll(".beat:not(.ahead) .pic"), pic = pics[pics.length - 1];
+-        if (pic) {
+-          var top = pic.getBoundingClientRect().top - base;
+-          if (bottom - top <= h - 90) want = Math.min(want, top - 60);
+-        }
+-        want = Math.max(want, bottom - h + 90);
++      var pics = lesson.querySelectorAll(".beat:not(.ahead) .pic"), pic = pics[pics.length - 1];
++      if (pic) {
++        var top = pic.getBoundingClientRect().top - base;
++        if (bottom - top <= h - 90) want = Math.min(want, top - 60);
+       }
++      want = Math.max(want, bottom - h + 90);
+       original({ top: Math.max(0, want), behavior: "smooth" });
+     };
+   }
+ 
+-  /* the quiz spotlight: question and choices in one frame, the rest of the screen dimmed */
+-  function clearQuiz() {
+-    if (quiz) quiz.classList.remove("on");
+-    quiz = null;
+-  }
+-  function frameQuiz(choices) {
+-    var question = choices.previousElementSibling;
+-    if (!question || !question.classList.contains("question")) return;
+-    clearQuiz();
+-    var frame = document.createElement("div");
+-    frame.className = "wtquiz on";
+-    choices.parentNode.insertBefore(frame, question);
+-    frame.appendChild(question);
+-    frame.appendChild(choices);
+-    frame.insertAdjacentHTML("beforeend", '<svg class="ring" aria-hidden="true"><rect pathLength="100" rx="18"/></svg>');
+-    quiz = tip = frame;
+-    requestAnimationFrame(function () { scroller.scrollTo({}); });
+-  }
+-
+   function seen(node) {
+     if (node.nodeType !== 1 || !node.parentNode || !node.parentNode.classList || !node.parentNode.classList.contains("beat")) return;
+     if (node.classList.contains("wtquiz")) return;
+     if (!node.classList.contains("emoji")) {
+-      if (node.classList.contains("choices")) { frameQuiz(node); return; }
+-      if (!node.classList.contains("question")) clearQuiz();
+       tip = node;
+       return;
+     }
+@@ -185,22 +159,9 @@
+     style.textContent = ".lesson{padding:120px 0 520px!important}" +
+       ".emoji{position:fixed!important;left:0;right:0;top:30%;margin:0!important;z-index:5;pointer-events:none;font-size:140px!important;animation:wtfxemoji 2s ease-out both!important}" +
+       ".still .emoji{display:none!important}" +
+-      "@keyframes wtfxemoji{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1.25)}30%,70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-70px) scale(1.1)}}" +
+-      ".wtquiz{position:relative;padding:16px 14px 4px;margin:10px 0 24px;border-radius:18px}" +
+-      ".wtquiz .ring{display:none;position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 0 6px #fde047) drop-shadow(0 0 14px #f59e0b)}" +
+-      ".wtquiz .ring rect{x:2px;y:2px;width:calc(100% - 4px);height:calc(100% - 4px);fill:none;stroke:#fde047;stroke-width:4px;stroke-linecap:round;stroke-dasharray:30 20}" +
+-      ".wtquiz.on{z-index:4;box-shadow:0 0 0 4000px rgba(0,0,0,.74),inset 0 0 0 1px rgba(253,224,71,.45)}" +
+-      ".wtquiz.on .ring{display:block}" +
+-      ".wtquiz.on .ring rect{animation:wtfxrun 2.4s linear infinite!important}" +
+-      /* the dimmed surround is dark by day too, so the frame keeps a solid page colour of its own */
+-      ".day .wtquiz.on{background:#faf8f2}" +
+-      "@keyframes wtfxrun{to{stroke-dashoffset:-100}}";
++      "@keyframes wtfxemoji{0%{opacity:0;transform:scale(.2)}18%{opacity:1;transform:scale(1.25)}30%,70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-70px) scale(1.1)}}";
+     host.shadowRoot.appendChild(style);
+     scroller.scrollTo = aim(scroller.scrollTo.bind(scroller));
+-    /* an answer, the play button or close lifts the dimming */
+-    host.shadowRoot.addEventListener("click", function (e) {
+-      if (e.target.closest && e.target.closest('.choices button,.main,[aria-label="Close lecture"]')) clearQuiz();
+-    }, true);
+     new MutationObserver(function (changes) {
+       changes.forEach(function (c) { Array.prototype.forEach.call(c.addedNodes, seen); });
+     }).observe(lesson, { childList: true, subtree: true });
+diff --git a/app/src/main/assets/notes/lecture.js b/app/src/main/assets/notes/lecture.js
+index 00e5e264..49d79f8a 100644
+--- a/app/src/main/assets/notes/lecture.js
++++ b/app/src/main/assets/notes/lecture.js
+@@ -9,6 +9,7 @@
+ if (window.wtLectureInit) return;
+ var beats = [], at = 0, built = -1, playing = false, waiting = false, ended = false, following = true;
+ var peak = 0, token = 0, rate = 1, silent = false, sfx = true, began = 0, timer = 0, clock = 0, hideTimer = 0, frame = 0;
++var quizEl = null, quizTick = 0, mid;
+ var host, ui, stage, scroller, lesson, hud, top1, fill, knob, nowT, allT, playBtn, liveBtn, note1, startBtn, watcher;
+ var pending = [], audio = null, out = null, noise = null, box = null, variant = 0, dragging = false;
+ var scenes = window.wtArtScenes = {};
+@@ -107,6 +108,8 @@ var SOUNDS = {
+   zap: function (d) { tone(d, 1600, 180, 0.09, 0.07, "sawtooth"); hiss(d, 6000, 2000, 0.06, 0.08, "highpass"); },
+   ding: function (d) { tone(d, 1318, 1318, 0.26, 0.1, "triangle"); tone(d + 0.06, 1976, 1976, 0.3, 0.07, "triangle"); },
+   riser: function (d) { tone(d, 220, 1300, 0.26, 0.07, "triangle"); hiss(d, 600, 5000, 0.26, 0.08, "bandpass", 0.22); },
++  count: function (d) { tone(d, 880, 860, 0.07, 0.09, "triangle"); hiss(d, 4200, 3200, 0.018, 0.05, "highpass"); },
++  urgent: function (d) { tone(d, 1320, 1290, 0.09, 0.13, "triangle"); tone(d + 0.12, 1320, 1290, 0.06, 0.06, "triangle"); },
+   wrong: function (d) { tone(d, 210, 105, 0.22, 0.12, "square"); },
+   win: function (d) { [523, 659, 784, 1047].forEach(function (f, i) { tone(d + i * 0.065, f, f, 0.2, 0.12, "triangle"); }); }
+ };
+@@ -503,7 +506,7 @@ function draw(spec) {
+ }
+ function visual(c) {
+   var k = c.kind, t = c.text;
+-  if (k === "question") { add(el("div", "question", t)); choices(c.beat); if (moving()) sound("riser"); }
++  if (k === "question") { add(el("div", "question", t)); choices(c.beat); if (moving()) { openQuiz(c.beat); sound("riser"); } }
+   else if (k === "title") title(t);
+   else if (k === "section") add(el("div", "section", t));
+   else if (k === "write") write(t);
+@@ -520,32 +523,102 @@ function visual(c) {
+   else if (k === "art" && scenes[t]) picture(svg(scenes[t](), 160));
+ }
+ function choices(b) {
+-  var d = el("div", "choices"), answered = false, correct = [];
+-  b.choices.forEach(function (o) {
++  var d = el("div", "choices"), answered = false, inline = [], correct = -1;
++  b.choices.forEach(function (o, i) {
+     o = o.trim();
+-    var right = o[0] === "*";
++    if (o[0] === "*") correct = i;
+     var btn = d.appendChild(el("button", "", o.replace(/^\*/, "")));
+-    if (right) correct.push(btn);
+-    btn.onclick = function (e) {
+-      e.stopPropagation();
+-      if (answered) return;
+-      answered = true;
+-      btn.className = right ? "right" : "bad";
+-      correct.forEach(function (c) { c.className = "right"; });
+-      sound(right ? "win" : "wrong");
+-      /* an old question the student scrolled back to does not move the lecture */
+-      if (beats[at] !== b || ended) return;
+-      halt();
+-      flush();
+-      waiting = true;
+-      setPlaying(false);
+-      say(right ? "Correct!" : "Not this one. The right answer is in green.");
+-      timer = setTimeout(resume, 1800);
+-    };
++    inline.push(btn);
++    btn.onclick = function (e) { e.stopPropagation(); b.pick(i); };
+   });
++  /* i is -1 when the time ran out */
++  b.pick = function (i) {
++    if (answered) return;
++    answered = true;
++    var right = i >= 0 && i === correct;
++    var live = quizEl && quizEl.beat === b;
++    [inline, live ? quizEl.options : []].forEach(function (list) {
++      list.forEach(function (btn, j) {
++        if (j === correct) btn.classList.add("right");
++        else if (j === i) btn.classList.add("bad");
++      });
++    });
++    sound(right ? "win" : "wrong");
++    if (live) verdict(right, i < 0);
++    /* an old question the student scrolled back to does not move the lecture */
++    if (beats[at] !== b || ended) return;
++    halt();
++    flush();
++    waiting = true;
++    setPlaying(false);
++    timer = setTimeout(resume, right ? 1300 : 2400);
++  };
+   add(d);
+ }
+ 
++/* ---- quiz time: the whole video area, a countdown on top and the question card under it ---- */
++var PRAISE = ["Exactly!", "Perfect!", "Spot on!", "Well done!"], praised = 0;
++function closeQuiz() {
++  clearInterval(quizTick);
++  if (quizEl) quizEl.remove();
++  quizEl = null;
++}
++function openQuiz(b) {
++  if (quizEl && quizEl.beat === b) return;
++  closeQuiz();
++  var q = stage.appendChild(el("div", "qz"));
++  quizEl = q;
++  q.beat = b;
++  q.options = [];
++  var body = q.appendChild(el("div", "qzin"));
++  var gauge = body.appendChild(el("div", "gauge"));
++  gauge.innerHTML = '<svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52" pathLength="100"/></svg><b>10</b>';
++  q.gauge = gauge;
++  var card = body.appendChild(el("div", "card"));
++  card.appendChild(el("div", "qztag", "Quick check"));
++  card.appendChild(el("div", "qzq wtline")).innerHTML = rich(b.text);
++  b.choices.forEach(function (o, i) {
++    var btn = card.appendChild(el("button", "opt"));
++    btn.appendChild(el("i", "", "ABCDEF".charAt(i)));
++    btn.appendChild(el("span", "wtline")).innerHTML = rich(o.trim().replace(/^\*/, ""));
++    btn.onclick = function (e) { e.stopPropagation(); if (b.pick) b.pick(i); };
++    q.options.push(btn);
++  });
++  q.say = body.appendChild(el("div", "verdict"));
++  q.go = body.appendChild(el("button", "go", "Skip"));
++  q.go.onclick = function (e) { e.stopPropagation(); halt(); resume(); };
++}
++function countdown(b) {
++  var q = quizEl, left = 10, arc = q.gauge.querySelector(".arc"), num = q.gauge.querySelector("b");
++  clearInterval(quizTick);
++  void arc.getBoundingClientRect();
++  arc.style.strokeDashoffset = 10;
++  quizTick = setInterval(function () {
++    left--;
++    num.textContent = left;
++    num.style.animation = "none";
++    void num.offsetWidth;
++    num.style.animation = "wtcount .45s cubic-bezier(.2,1.5,.4,1)";
++    arc.style.strokeDashoffset = Math.min(100, (11 - left) * 10);
++    q.gauge.classList.toggle("hurry", left <= 3);
++    sound(left === 0 ? "thud" : left <= 3 ? "urgent" : "count");
++    if (left > 0) return;
++    clearInterval(quizTick);
++    if (b.choices.length && b.pick) b.pick(-1);
++    else resume();
++  }, 1000);
++}
++function verdict(right, late) {
++  var q = quizEl;
++  clearInterval(quizTick);
++  q.gauge.className = "gauge done " + (right ? "yes" : "no");
++  q.gauge.querySelector("b").textContent = right ? "\u2714" : late ? "0" : "\u2716";
++  q.gauge.querySelector(".arc").style.strokeDashoffset = 0;
++  q.say.textContent = right ? PRAISE[praised++ % PRAISE.length] : (late ? "Time's up." : "Not quite.") + " The green one is right.";
++  q.say.className = "verdict " + (right ? "yes" : "no");
++  q.go.textContent = "Continue";
++}
++
+ /* ---- building beats; a built beat stays on the screen ---- */
+ function cancelPending(apply) {
+   var left = pending;
+@@ -607,6 +680,8 @@ function setPlaying(on) {
+   if (window.WTVoice) window.WTVoice.keepAwake(on);
+ }
+ function pause() {
++  /* leaving during a question asks it again on return */
++  if (quizEl) { closeQuiz(); if (waiting) { halt(); waiting = false; } }
+   if (!playing) {
+     if (waiting) { halt(); say("Press play to continue."); }
+     return;
+@@ -617,6 +692,7 @@ function pause() {
+ }
+ function playAt(i, scroll) {
+   halt();
++  closeQuiz();
+   flush();
+   at = Math.max(0, Math.min(beats.length - 1, i));
+   if (scroll) peak = 0;
+@@ -649,8 +725,9 @@ function done(b) {
+     flush();
+     waiting = true;
+     setPlaying(false);
+-    say("Your turn: pick an answer. The lecture continues in 10 seconds.");
+-    timer = setTimeout(resume, 10000);
++    say("");
++    openQuiz(b);
++    countdown(b);
+     return;
+   }
+   if (at < beats.length - 1) return playAt(at + 1);
+@@ -658,11 +735,13 @@ function done(b) {
+ }
+ /* go on after a question */
+ function resume() {
++  closeQuiz();
+   if (at < beats.length - 1) return playAt(at + 1, true);
+   waiting = false;
+   finish();
+ }
+ function finish() {
++  closeQuiz();
+   flush();
+   ended = true;
+   setPlaying(false);
+@@ -712,6 +791,7 @@ function progress(preview) {
+ }
+ /* jump to a beat; keeps playing or paused as it was */
+ function seek(i) {
++  closeQuiz();
+   var was = playing || ended;
+   i = Math.max(0, Math.min(beats.length - 1, i));
+   initAudio();
+@@ -742,12 +822,14 @@ function skip(seconds) {
+ function wake() {
+   clearTimeout(hideTimer);
+   hud.classList.remove("off");
++  mid.classList.remove("off");
+   top1.classList.remove("off");
+   if (playing) hideTimer = setTimeout(hide, 5000);
+ }
+ function hide() {
+   if (dragging || !playing) return;
+   hud.classList.add("off");
++  mid.classList.add("off");
+   top1.classList.add("off");
+ }
+ 
+@@ -788,6 +870,22 @@ var CSS = ":host{all:initial}*{box-sizing:border-box}" +
+   ".question{font-size:22px;text-align:center;margin:18px 0 12px}.choices{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}" +
+   ".choices button{font:600 15px Roboto,sans-serif;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:14px;padding:12px}" +
+   ".choices button.right{background:#15803d;border-color:#15803d;color:#fff}.choices button.bad{background:#b91c1c;border-color:#b91c1c;color:#fff}" +
++  ".qz{position:absolute;inset:0;z-index:10;overflow-y:auto;background:radial-gradient(120% 70% at 50% 0%,#123247 0%,#0a1322 55%,#070c16 100%);animation:wtqzin .25s ease-out both}" +
++  ".qzin{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px 16px;max-width:560px;margin:0 auto;color:#eef1f6}" +
++  ".gauge{position:relative;width:104px;height:104px;flex:none;--g:#5fc6d6}.gauge.hurry{--g:#f08a6c}.gauge.yes{--g:#4ade80}.gauge.no{--g:#f87171}" +
++  ".gauge svg{width:100%;height:100%;transform:rotate(-90deg)}.gauge circle{fill:none;stroke-width:8}.gauge .track{stroke:rgba(148,163,184,.18)}" +
++  ".gauge .arc{stroke:var(--g);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;transition:stroke-dashoffset 1s linear,stroke .3s}" +
++  ".gauge b{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font:800 38px Roboto,sans-serif;color:var(--g)}" +
++  ".card{width:100%;border-radius:24px;padding:18px 14px 14px;border:1px solid transparent;background:linear-gradient(165deg,#16263c,#0d1728) padding-box,linear-gradient(150deg,#e9c46a,rgba(95,198,214,.35) 38%,rgba(95,198,214,.08) 70%,rgba(233,196,106,.5)) border-box;box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05)}" +
++  ".qztag{width:max-content;margin:0 auto 12px;padding:3px 14px;border-radius:20px;font:700 12px Roboto,sans-serif;color:#e9c46a;background:rgba(233,196,106,.12)}" +
++  ".qzq{text-align:center;font-size:21px;line-height:1.45;margin-bottom:16px;" + NOTE_FONT + "}" +
++  ".opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:9px;padding:11px 12px;border-radius:16px;border:1px solid rgba(148,163,184,.22);background:rgba(255,255,255,.04);color:inherit;font:600 15px Roboto,sans-serif}" +
++  ".opt i{flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:800 13px Roboto,sans-serif;font-style:normal;color:#5fc6d6;background:rgba(95,198,214,.13)}" +
++  ".opt:active{transform:scale(.98)}.opt.right{background:rgba(22,163,74,.28);border-color:#4ade80}.opt.right i{background:#16a34a;color:#fff}.opt.bad{background:rgba(220,38,38,.26);border-color:#f87171}.opt.bad i{background:#dc2626;color:#fff}" +
++  ".verdict{min-height:30px;text-align:center;font:800 19px Roboto,sans-serif}.verdict.yes{color:#4ade80;animation:wtbounce .45s both}.verdict.no{color:#fca5a5;animation:wtin .3s both}" +
++  ".go{border:0;border-radius:24px;padding:11px 34px;font:700 14px Roboto,sans-serif;background:#0e7490;color:#fff}" +
++  ".day .qz{background:#f1ede3}.day .qzin{color:#0b1b33}.day .card{background:linear-gradient(#fbf9f4,#fbf9f4) padding-box,linear-gradient(150deg,#b7791f,rgba(3,105,161,.3) 45%,rgba(183,121,31,.45)) border-box;box-shadow:0 12px 30px rgba(11,27,51,.14)}.day .qztag{color:#8a5a0a}.day .opt i{color:#0e7490}.day .verdict.yes{color:#15803d}.day .verdict.no{color:#b91c1c}" +
++  "@keyframes wtqzin{from{opacity:0}}@keyframes wtcount{from{opacity:.2;transform:scale(1.5)}}" +
+   "button{cursor:pointer}.top{position:absolute;right:0;top:0;padding:8px 10px;transition:opacity .35s}" +
+   ".top.off{opacity:0;pointer-events:none}.top .chip{background:var(--dock)}" +
+   ".chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:18px;min-width:52px;height:34px;padding:0 12px;font:700 13px Roboto,sans-serif}" +
+@@ -797,9 +895,11 @@ var CSS = ":host{all:initial}*{box-sizing:border-box}" +
+   ".fill{height:100%;background:var(--cyan);transform-origin:left;transform:scaleX(0);transition:transform .25s linear}" +
+   ".knob{position:absolute;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--gold);transition:left .25s linear}" +
+   ".times{display:flex;justify-content:space-between;font:600 11px Roboto,sans-serif;color:var(--soft);margin-top:-3px}" +
+-  ".row{display:flex;align-items:center;justify-content:space-between}.round{border:0;background:transparent;color:var(--ink);width:52px;height:52px;padding:10px;filter:drop-shadow(0 0 5px var(--dock))}.round svg{width:32px;height:32px;display:block}" +
+-  ".main{width:68px;height:68px;padding:0;border-radius:50%;background:#6d28d9;color:#fff;display:flex;align-items:center;justify-content:center}.main svg{width:36px;height:36px}.main:active,.round:active{transform:scale(.9)}" +
+-  ".golive{display:none;position:absolute;left:50%;bottom:158px;transform:translateX(-50%);white-space:nowrap;border:0;border-radius:20px;padding:9px 16px;background:#0e7490;color:#fff;font:700 13px Roboto,sans-serif}" +
++  ".mid{position:absolute;left:0;right:0;top:50%;margin-top:-38px;height:76px;display:flex;align-items:center;justify-content:center;gap:34px;pointer-events:none;transition:opacity .35s}" +
++  ".mid button{pointer-events:auto}.mid.off{opacity:0}.mid.off button{pointer-events:none}.mid .round:not(.main){background:var(--dock);border-radius:50%}" +
++  ".round{border:0;background:transparent;color:var(--ink);width:52px;height:52px;padding:10px;filter:drop-shadow(0 0 5px var(--dock))}.round svg{width:32px;height:32px;display:block}" +
++  ".main{width:76px;height:76px;padding:0;border-radius:50%;background:#6d28d9;color:#fff;display:flex;align-items:center;justify-content:center}.main svg{width:36px;height:36px}.main:active,.round:active{transform:scale(.9)}" +
++  ".golive{display:none;position:absolute;left:50%;bottom:96px;transform:translateX(-50%);white-space:nowrap;border:0;border-radius:20px;padding:9px 16px;background:#0e7490;color:#fff;font:700 13px Roboto,sans-serif}" +
+   "@keyframes wtin{from{opacity:0;transform:translateY(12px) scale(.9)}to{opacity:1;transform:none}}" +
+   "@keyframes wtword{from{opacity:0;transform:translateY(.8em) scale(1.4);color:#fde047}60%{color:#fde047}to{opacity:1;transform:none}}" +
+   "@keyframes wtleft{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}" +
+@@ -898,7 +998,8 @@ liveBtn = stage.appendChild(button("golive", "Back to where it is playing", func
+   var times = hud.appendChild(el("div", "times"));
+   nowT = times.appendChild(el("span"));
+   allT = times.appendChild(el("span"));
+-  var row = hud.appendChild(el("div", "row"));
++  mid = stage.appendChild(el("div", "mid"));
++  var row = mid;
+   var back = row.appendChild(button("round", "", function () { skip(-15); }, "Back 15 seconds"));
+   back.innerHTML = svgIcon("back");
+   playBtn = row.appendChild(button("round main", "", toggle));
+diff --git a/app/src/main/assets/notes/lecture/zz-calm.js b/app/src/main/assets/notes/lecture/zz-calm.js
+index f6faadc8..567c3d3c 100644
+--- a/app/src/main/assets/notes/lecture/zz-calm.js
++++ b/app/src/main/assets/notes/lecture/zz-calm.js
+@@ -15,7 +15,7 @@ var CSS = ".stage .pic.calm *{animation-play-state:paused!important}" +
+   ".stage .spot{position:absolute;inset:0;z-index:20}" +
+   ".stage .spot button{position:absolute;border-radius:50%;background:transparent;border:3px solid #22e0ff;box-shadow:0 0 0 200vmax rgba(0,0,0,.78);padding:0}" +
+   ".stage .spot div{position:absolute;right:16px;left:16px;text-align:right;white-space:pre-line;color:#fff;font:700 20px/1.6 Roboto,sans-serif;pointer-events:none}" +
+-  ".stage .main{background:rgba(34,225,255,.16);border:1.5px solid rgba(103,232,249,.6);color:#67e8f9}" +
++  ".stage .main{background:rgba(10,30,44,.86);border:1.5px solid rgba(95,198,214,.6);color:#8fd6e0;box-shadow:0 6px 22px rgba(0,0,0,.35)}" +
+   ".stage .golive{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);color:#eef1f6;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 4px 18px rgba(0,0,0,.28);transition:opacity .18s}" +
+   ".stage .golive.gone{opacity:0;pointer-events:none}" +
+   ".stage.day .golive{background:rgba(255,255,255,.55);border-color:rgba(11,27,51,.14);color:#0b1b33}" +
+diff --git a/app/src/main/java/com/wisdomtower/academy/ui/study/LectureHost.kt b/app/src/main/java/com/wisdomtower/academy/ui/study/LectureHost.kt
+index 54750203..ebcd5b2d 100644
+--- a/app/src/main/java/com/wisdomtower/academy/ui/study/LectureHost.kt
++++ b/app/src/main/java/com/wisdomtower/academy/ui/study/LectureHost.kt
+@@ -22,6 +22,7 @@ import com.wisdomtower.academy.data.auth.AuthStateManager
+ import com.wisdomtower.academy.ui.study.voice.LectureAudio
+ import com.wisdomtower.academy.ui.study.voice.LectureMusic
+ import com.wisdomtower.academy.ui.study.voice.NaturalVoice
++import com.wisdomtower.academy.ui.study.voice.Speakable
+ import com.wisdomtower.academy.ui.study.voice.VoiceDialog
+ import com.wisdomtower.academy.ui.study.voice.VoiceGate
+ import com.wisdomtower.academy.ui.study.voice.VoiceGateScreen
+@@ -188,7 +189,7 @@ class LectureVoice(private val web: WebView) {
+     private fun say(id: String, text: String, rate: Float) {
+         val engine = tts ?: return
+         engine.setSpeechRate(rate)
+-        if (engine.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) done(id, false)
++        if (engine.speak(Speakable.clean(text).take(3900), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) done(id, false)
+     }
+ 
+     private fun done(id: String, ok: Boolean) {
+diff --git a/app/src/main/java/com/wisdomtower/academy/ui/study/voice/LectureAudio.kt b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/LectureAudio.kt
+index 63691abd..398b30c4 100644
+--- a/app/src/main/java/com/wisdomtower/academy/ui/study/voice/LectureAudio.kt
++++ b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/LectureAudio.kt
+@@ -36,7 +36,10 @@ object LectureAudio {
+ 
+     fun file(c: Context, voice: String, line: String): File {
+         // lines with more than one sentence now hold pauses, so their older audio is made again
+-        val key = if (Regex("[.!?]\\s+\\S").containsMatchIn(line)) "gap1\n$line" else line
++        val gap = if (Regex("[.!?]\\s+\\S").containsMatchIn(line)) "gap1\n$line" else line
++        // lines whose spoken form changed are made again
++        val spoken = Speakable.clean(line)
++        val key = if (spoken != line) "say1\n$spoken" else gap
+         val name = MessageDigest.getInstance("SHA-1").digest(key.toByteArray())
+             .joinToString("") { "%02x".format(it) }
+         val speaker = VoiceSpeaker.load(c)
+diff --git a/app/src/main/java/com/wisdomtower/academy/ui/study/voice/NaturalVoice.kt b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/NaturalVoice.kt
+index de398c0c..69ab27d5 100644
+--- a/app/src/main/java/com/wisdomtower/academy/ui/study/voice/NaturalVoice.kt
++++ b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/NaturalVoice.kt
+@@ -99,7 +99,7 @@ object NaturalVoice {
+         alive: () -> Boolean, emit: (Chunk) -> Unit
+     ): Boolean {
+         val chunks = mutableListOf<Chunk>()
+-        val parts = pieces(text)
++        val parts = pieces(Speakable.clean(text))
+         for ((i, piece) in parts.withIndex()) {
+             if (!alive()) return false
+             val chunk = make(c, engine, piece)
+diff --git a/app/src/main/java/com/wisdomtower/academy/ui/study/voice/Portraits.kt b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/Portraits.kt
+new file mode 100644
+index 00000000..8b2094e3
+--- /dev/null
++++ b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/Portraits.kt
+@@ -0,0 +1,70 @@
++package com.wisdomtower.academy.ui.study.voice
++
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.Path
++import androidx.compose.ui.graphics.drawscope.DrawScope
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.drawscope.scale
++import androidx.compose.ui.graphics.vector.PathParser
++
++/** The two readers, drawn from vector paths on a 100 x 100 board. */
++internal class PortraitLayer(val path: Path, val color: Color, val line: Boolean)
++
++private fun layer(data: String, color: Long, line: Boolean = false) =
++    PortraitLayer(PathParser().parsePathString(data).toPath(), Color(color), line)
++
++internal val selamPortrait: List<PortraitLayer> by lazy {
++    listOf(
++        layer("M22,52C18,20 34,8 50,8C68,8 84,20 79,52C77,68 84,80 86,90C74,96 62,88 62,80L38,80C38,88 26,96 14,90C17,78 24,68 22,52Z", 0xFF1B1210),
++        layer("M12,100C14,82 28,77 39,75C43,83 57,83 61,75C72,77 86,82 88,100Z", 0xFFEDE7DA),
++        layer("M38,75C42,85 58,85 62,75L65,76C61,90 39,90 35,76Z", 0xFF0E7490),
++        layer("M39.5,79l3,2.500l-3,2.500l-2,-3ZM47,83.500l3,2.800l3,-2.800l-3,-2ZM60.500,79l-3,2.500l3,2.500l2,-3Z", 0xFFE9C46A),
++        layer("M41,58L59,58L60,75C57,81 43,81 40,75Z", 0xFFB9774F),
++        layer("M41,62C45,71 55,71 59,62L59,67C55,74 45,74 41,67Z", 0xFF94593A),
++        layer("M24.5,47a4,6 0 1,0 8,0a4,6 0 1,0 -8,0ZM67.5,47a4,6 0 1,0 8,0a4,6 0 1,0 -8,0Z", 0xFFB9774F),
++        layer("M29,42C29,24 38,19 50,19C62,19 71,24 71,42C71,58 61,70 50,70C39,70 29,58 29,42Z", 0xFFB9774F),
++        layer("M28,45C25,23 37,15 50,15C64,15 75,23 72,45C69,33 62,27 51,26C43,32 34,33 30,38Z", 0xFF1B1210),
++        layer("M50,17C44,21 36,25 31,33M51,18C49,21 45,25 39,29M52,18C60,20 66,25 69,33", 0xFF3A2620, line = true),
++        layer("M35,41C38,38.500 43,38.500 46,40.500M54,40.500C57,38.500 62,38.500 65,41", 0xFF1B1210, line = true),
++        layer("M36,46.500C38.500,43.300 43.500,43.300 46,46.500C43.500,49 38.500,49 36,46.500ZM54,46.500C56.500,43.300 61.500,43.300 64,46.500C61.500,49 56.500,49 54,46.500Z", 0xFFFBF7F2),
++        layer("M38.900000000000006,46.2a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0ZM56.5,46.2a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0Z", 0xFF2A1810),
++        layer("M41.3,45.4a0.7,0.7 0 1,0 1.4,0a0.7,0.7 0 1,0 -1.4,0ZM58.9,45.4a0.7,0.7 0 1,0 1.4,0a0.7,0.7 0 1,0 -1.4,0Z", 0xFFFFFFFF),
++        layer("M35.500,46.200C38.500,42.500 43.500,42.500 46.500,46.200M53.500,46.200C56.500,42.500 61.500,42.500 64.500,46.200", 0xFF1B1210, line = true),
++        layer("M49,47C48.500,51 46.500,54 46.500,55.500C48,57.200 52,57.200 53.500,55.500", 0xFF94593A, line = true),
++        layer("M42,61C45,60 47.500,59.500 50,61C52.500,59.500 55,60 58,61C55,66.500 45,66.500 42,61Z", 0xFF9E4A45),
++        layer("M43.500,61.500C47,62.800 53,62.800 56.500,61.500C54,64 46,64 43.500,61.500Z", 0xFFFBF7F2),
++        layer("M26.7,54a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0ZM69.7,54a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0Z", 0xFFE9C46A),
++    )
++}
++
++internal val davePortrait: List<PortraitLayer> by lazy {
++    listOf(
++        layer("M10,100C12,82 27,77 38,74L50,82L62,74C73,77 88,82 90,100Z", 0xFF0F4C5C),
++        layer("M38,74L50,82L43,89L35,77ZM62,74L50,82L57,89L65,77Z", 0xFFEDE7DA),
++        layer("M41,58L59,58L60,75C57,81 43,81 40,75Z", 0xFFA0633F),
++        layer("M41,62C45,71 55,71 59,62L59,67C55,74 45,74 41,67Z", 0xFF7D482C),
++        layer("M24.5,47a4,6 0 1,0 8,0a4,6 0 1,0 -8,0ZM67.5,47a4,6 0 1,0 8,0a4,6 0 1,0 -8,0Z", 0xFFA0633F),
++        layer("M29,41C29,23 38,18 50,18C62,18 71,23 71,41C71,55 67,63 59,68C54,71.500 46,71.500 41,68C33,63 29,55 29,41Z", 0xFFA0633F),
++        layer("M28.500,43C25,20 38,13 51,13C65,13 75,21 71.500,43C70,35 68,30 65,28C55,25.500 45,25.500 35,28C32,30 30,35 28.500,43Z", 0xFF1B1210),
++        layer("M36,20C43,16 54,15 63,19", 0xFF3A2620, line = true),
++        layer("M35,41C38,38.500 43,38.500 46,40.500M54,40.500C57,38.500 62,38.500 65,41", 0xFF1B1210, line = true),
++        layer("M36,46.500C38.500,43.300 43.500,43.300 46,46.500C43.500,49 38.500,49 36,46.500ZM54,46.500C56.500,43.300 61.500,43.300 64,46.500C61.500,49 56.500,49 54,46.500Z", 0xFFFBF7F2),
++        layer("M38.900000000000006,46.2a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0ZM56.5,46.2a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0Z", 0xFF2A1810),
++        layer("M41.3,45.4a0.7,0.7 0 1,0 1.4,0a0.7,0.7 0 1,0 -1.4,0ZM58.9,45.4a0.7,0.7 0 1,0 1.4,0a0.7,0.7 0 1,0 -1.4,0Z", 0xFFFFFFFF),
++        layer("M35.500,46.200C38.500,42.500 43.500,42.500 46.500,46.200M53.500,46.200C56.500,42.500 61.500,42.500 64.500,46.200", 0xFF1B1210, line = true),
++        layer("M49,47C48.500,51 46.500,54 46.500,55.500C48,57.200 52,57.200 53.500,55.500", 0xFF7D482C, line = true),
++        layer("M42,61C45,60 47.500,59.500 50,61C52.500,59.500 55,60 58,61C55,66.500 45,66.500 42,61Z", 0xFF7E3F38),
++        layer("M43.500,61.500C47,62.800 53,62.800 56.500,61.500C54,64 46,64 43.500,61.500Z", 0xFFFBF7F2),
++    )
++}
++
++internal fun DrawScope.portrait(layers: List<PortraitLayer>) {
++    val s = size.width / 100f
++    scale(s, s, pivot = androidx.compose.ui.geometry.Offset.Zero) {
++        layers.forEach {
++            if (it.line) drawPath(it.path, it.color, style = Stroke(width = 1.6f, cap = StrokeCap.Round))
++            else drawPath(it.path, it.color)
++        }
++    }
++}
+diff --git a/app/src/main/java/com/wisdomtower/academy/ui/study/voice/Speakable.kt b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/Speakable.kt
+new file mode 100644
+index 00000000..8506fb3a
+--- /dev/null
++++ b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/Speakable.kt
+@@ -0,0 +1,34 @@
++package com.wisdomtower.academy.ui.study.voice
++
++/**
++ * Rewrites short technical names so the voices say them as letters: "DC" or "D.C." becomes "dee-see".
++ * Only what is SPOKEN changes. The text on screen stays as the lesson wrote it.
++ */
++object Speakable {
++    private val letters = mapOf(
++        'A' to "ay", 'B' to "bee", 'C' to "see", 'D' to "dee", 'E' to "ee", 'F' to "eff", 'G' to "jee",
++        'J' to "jay", 'K' to "kay", 'L' to "ell", 'M' to "em", 'N' to "en", 'P' to "pee", 'R' to "ar",
++        'S' to "ess", 'T' to "tee", 'V' to "vee", 'W' to "double-you"
++    )
++
++    // only listed names, so ordinary words written in capitals are left alone
++    private val names = listOf(
++        "DC", "AC", "CE", "CB", "CC", "CS", "CG", "CD", "BJT", "FET", "JFET", "IC", "LC", "RC", "RL",
++        "DB", "BW", "GBW", "KVL", "KCL", "PNP", "NPN", "SR"
++    )
++    private val word = Regex("(?<![A-Za-z0-9])(" + names.sortedByDescending { it.length }.joinToString("|") + ")(?=s?(?![A-Za-z0-9]))")
++    private val dotted = Regex("(?<![A-Za-z0-9.])([AaDd])\\.([Cc])(\\.(?=\\s*[a-z0-9,]))?")
++
++    private fun spell(name: String) = name.map { letters[it] ?: it.toString() }.joinToString("-")
++
++    fun clean(text: String): String {
++        // "D.C." would otherwise be cut into two sentences with a pause between them
++        val joined = dotted.replace(text) { (it.groupValues[1] + it.groupValues[2]).uppercase() }
++        return word.replace(joined) { spell(it.value) }
++            .replace("A\u03b2", "A beta ")
++            .replace("\u03b2", " beta ")
++            .replace(Regex("\\bAf\\b"), "A eff")
++            .replace(Regex(" {2,}"), " ")
++            .trim()
++    }
++}
+diff --git a/app/src/main/java/com/wisdomtower/academy/ui/study/voice/VoiceDialog.kt b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/VoiceDialog.kt
+index 1b156d2a..d0cc2cc5 100644
+--- a/app/src/main/java/com/wisdomtower/academy/ui/study/voice/VoiceDialog.kt
++++ b/app/src/main/java/com/wisdomtower/academy/ui/study/voice/VoiceDialog.kt
+@@ -4,6 +4,12 @@ import android.app.ActivityManager
+ import android.content.Context
+ import androidx.compose.animation.core.animateDpAsState
+ import androidx.compose.foundation.BorderStroke
++import androidx.compose.ui.graphics.luminance
++import androidx.compose.material3.SwitchDefaults
++import androidx.compose.material3.AlertDialog
++import androidx.compose.foundation.layout.systemBars
++import androidx.compose.foundation.layout.asPaddingValues
++import androidx.compose.foundation.layout.WindowInsets
+ import androidx.compose.foundation.Canvas
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
+@@ -22,7 +28,6 @@ import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.offset
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+-import androidx.compose.foundation.layout.systemBarsPadding
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
+@@ -48,8 +53,6 @@ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+-import androidx.compose.ui.geometry.Offset
+-import androidx.compose.ui.geometry.Size
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.text.font.FontWeight
+@@ -61,7 +64,6 @@ import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+ import com.wisdomtower.academy.ui.theme.WisdomBackground
+ import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+ import com.wisdomtower.academy.ui.theme.WisdomCyan
+-import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
+ import com.wisdomtower.academy.ui.theme.WisdomInk
+ import com.wisdomtower.academy.ui.theme.WisdomMuted
+ import java.io.File
+@@ -86,6 +88,13 @@ internal fun totalRamMb(c: Context): Long {
+     return info.totalMem / (1024 * 1024)
+ }
+ 
++/** The brand's deep teal, used here in place of the bright cyan. */
++private val BrandTeal = Color(0xFF0E7490)
++
++/** Teal that stays readable on text: soft at night, the theme's deep teal by day. */
++@Composable
++private fun accent(): Color = if (WisdomBackground.luminance() > 0.5f) WisdomCyan else Color(0xFF7FC8D4)
++
+ /** The one lecture settings screen: voice, lesson audio and background music. */
+ @Composable
+ fun VoiceDialog() {
+@@ -106,23 +115,35 @@ fun VoiceDialog() {
+     val ready = voiceId != null && voiceId in VoiceStore.installed
+     val natural = ready && VoiceStore.selected == voiceId
+     val ram = remember { totalRamMb(c) }
++    var phoneNotice by remember { mutableStateOf(false) }
++    // read outside the dialog: inside it the insets can come back as zero and cut off the bottom button
++    val bars = WindowInsets.systemBars.asPaddingValues()
++    val top = maxOf(bars.calculateTopPadding(), 28.dp)
++    val bottom = maxOf(bars.calculateBottomPadding(), 24.dp)
+ 
+-    Dialog(onDismissRequest = { VoiceSheet.close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
++    Dialog(
++        onDismissRequest = { VoiceSheet.close() },
++        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
++    ) {
+         Column(
+             modifier = Modifier
+                 .fillMaxSize()
+                 .background(WisdomBackground)
+-                .systemBarsPadding()
+-                .verticalScroll(rememberScrollState())
+-                .padding(20.dp),
+-            verticalArrangement = Arrangement.spacedBy(16.dp)
++                .padding(top = top, bottom = bottom)
+         ) {
+-            Row(verticalAlignment = Alignment.CenterVertically) {
++            Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                 Say("Lecture settings", 24, WisdomInk, true, Modifier.weight(1f))
+                 IconButton(onClick = { VoiceSheet.close() }) {
+                     Icon(Icons.Default.Close, contentDescription = "Close settings", tint = WisdomInk)
+                 }
+             }
++            Column(
++                modifier = Modifier
++                    .weight(1f)
++                    .verticalScroll(rememberScrollState())
++                    .padding(horizontal = 20.dp, vertical = 8.dp),
++                verticalArrangement = Arrangement.spacedBy(16.dp)
++            ) {
+ 
+             Section("Who reads to you") {
+                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+@@ -134,18 +155,20 @@ fun VoiceDialog() {
+                         }
+                     }
+                 }
+-                if (ready) {
++                if (VoiceStore.supported) {
+                     Pill(
+                         labels = VoiceSpeaker.all.map { it.second } + "Phone",
+                         selected = if (!natural) VoiceSpeaker.all.size else VoiceSpeaker.all.indexOfFirst { it.first == VoiceSpeaker.current }
+                     ) { i ->
+                         if (i == VoiceSpeaker.all.size) {
+-                            VoiceStore.choose(c, null)
++                            phoneNotice = true
+                         } else {
+                             VoiceSpeaker.choose(c, VoiceSpeaker.all[i].first)
+-                            if (VoiceStore.selected != voiceId) VoiceStore.choose(c, voiceId)
++                            if (ready && VoiceStore.selected != voiceId) VoiceStore.choose(c, voiceId)
+                         }
+                     }
++                }
++                if (ready) {
+                     Say(if (natural) "Natural voice is on. It works without internet." else "Your phone voice is on. It may sound robotic.", 14, WisdomMuted)
+                 } else {
+                     Say("Selam and Dave sound natural and clear. One download gives you both. Until then your phone voice reads, which may sound robotic.", 14, WisdomMuted)
+@@ -175,7 +198,11 @@ fun VoiceDialog() {
+             Section("Background music") {
+                 Row(verticalAlignment = Alignment.CenterVertically) {
+                     Say("Soft music while the lesson plays", 14, WisdomMuted, false, Modifier.weight(1f))
+-                    Switch(checked = music, onCheckedChange = { music = it; LectureMusic.setEnabled(c, it) })
++                    Switch(
++                        checked = music,
++                        onCheckedChange = { music = it; LectureMusic.setEnabled(c, it) },
++                        colors = SwitchDefaults.colors(checkedTrackColor = BrandTeal, checkedThumbColor = Color.White)
++                    )
+                 }
+             }
+ 
+@@ -193,7 +220,35 @@ fun VoiceDialog() {
+                 }
+             }
+ 
+-            Primary("Done") { VoiceSheet.close() }
++            }
++            Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp)) {
++                Primary("Done") { VoiceSheet.close() }
++            }
++        }
++        if (phoneNotice) {
++            AlertDialog(
++                onDismissRequest = { phoneNotice = false },
++                containerColor = if (WisdomBackground.luminance() > 0.5f) Color(0xFFFBF9F4) else Color(0xFF111C2E),
++                title = { Say("Phone voice may sound robotic", 17, WisdomInk, true) },
++                text = { Say("We recommend downloading Selam or Dave. They sound natural and work without internet.", 14, WisdomMuted) },
++                confirmButton = {
++                    TextButton(onClick = {
++                        phoneNotice = false
++                        if (ready) {
++                            if (VoiceStore.selected != voiceId) VoiceStore.choose(c, voiceId)
++                        } else if (libri != null && VoiceStore.downloading == null) {
++                            VoiceStore.download(c, libri)
++                        }
++                    }) {
++                        Say(if (ready) "Use Selam or Dave" else if (libri != null) "Download" else "OK", 14, accent(), true)
++                    }
++                },
++                dismissButton = {
++                    TextButton(onClick = { phoneNotice = false; VoiceStore.choose(c, null) }) {
++                        Say("Use phone voice", 14, WisdomMuted, true)
++                    }
++                }
++            )
+         }
+     }
+ }
+@@ -223,7 +278,7 @@ private fun PrepareSection(c: Context, id: String, natural: Boolean) {
+             }
+             running != null -> Say("Another lesson is being prepared. Please wait.", 14, WisdomInk)
+             !natural -> Say("Choose Selam or Dave above to use this.", 14, WisdomInk)
+-            saved -> Say("Audio is ready \u2713", 15, WisdomCyan, true)
++            saved -> Say("Audio is ready \u2713", 15, accent(), true)
+             else -> Primary("Prepare audio") { LectureAudio.start(c, id) }
+         }
+     }
+@@ -266,7 +321,7 @@ private fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit)
+         enabled = enabled,
+         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+         shape = RoundedCornerShape(999.dp),
+-        colors = ButtonDefaults.buttonColors(containerColor = WisdomCyan, contentColor = WisdomDarkOnCyan)
++        colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White)
+     ) {
+         Text(label, fontSize = 15.sp, fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold)
+     }
+@@ -274,7 +329,7 @@ private fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit)
+ 
+ @Composable
+ private fun Link(label: String, onClick: () -> Unit) {
+-    TextButton(onClick = onClick) { Say(label, 14, WisdomCyan, true) }
++    TextButton(onClick = onClick) { Say(label, 14, accent(), true) }
+ }
+ 
+ @Composable
+@@ -282,7 +337,7 @@ private fun Bar(progress: Float) {
+     LinearProgressIndicator(
+         progress = { progress },
+         modifier = Modifier.fillMaxWidth(),
+-        color = WisdomCyan,
++        color = BrandTeal,
+         trackColor = WisdomBorderWhite
+     )
+ }
+@@ -308,8 +363,8 @@ private fun Pill(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+                 .width(each)
+                 .fillMaxHeight()
+                 .clip(shape)
+-                .background(WisdomCyan.copy(alpha = 0.20f))
+-                .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.65f)), shape)
++                .background(BrandTeal.copy(alpha = 0.35f))
++                .border(BorderStroke(1.dp, accent().copy(alpha = 0.65f)), shape)
+         )
+         Row(Modifier.fillMaxSize()) {
+             labels.forEachIndexed { i, label ->
+@@ -317,18 +372,17 @@ private fun Pill(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+                     Modifier.weight(1f).fillMaxHeight().clip(shape).clickable { onSelect(i) },
+                     contentAlignment = Alignment.Center
+                 ) {
+-                    Say(label, 14, if (i == selected) WisdomCyan else WisdomMuted, true)
++                    Say(label, 14, if (i == selected) accent() else WisdomMuted, true)
+                 }
+             }
+         }
+     }
+ }
+ 
+-/** A small portrait drawn in code, in the app's colours. */
++/** A reader's portrait with a ring when chosen. */
+ @Composable
+ private fun Avatar(name: String, woman: Boolean, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
+-    val main = WisdomCyan
+-    val face = WisdomInk
++    val ring = accent()
+     Column(
+         horizontalAlignment = Alignment.CenterHorizontally,
+         verticalArrangement = Arrangement.spacedBy(8.dp),
+@@ -336,19 +390,13 @@ private fun Avatar(name: String, woman: Boolean, on: Boolean, enabled: Boolean,
+     ) {
+         Canvas(
+             Modifier
+-                .size(96.dp)
++                .size(104.dp)
++                .border(BorderStroke(if (on) 3.dp else 1.dp, if (on) ring else WisdomBorderWhite), CircleShape)
++                .padding(5.dp)
+                 .clip(CircleShape)
+-                .background(main.copy(alpha = if (on) 0.24f else 0.08f))
+-                .border(BorderStroke(if (on) 3.dp else 1.dp, main.copy(alpha = if (on) 1f else 0.35f)), CircleShape)
++                .background(Color(0xFF16324A))
+         ) {
+-            val w = size.width
+-            fun oval(color: Color, x: Float, y: Float, wide: Float, tall: Float) =
+-                drawOval(color, Offset(w * x, w * y), Size(w * wide, w * tall))
+-            // hair behind, shoulders, head, fringe
+-            if (woman) oval(main, 0.24f, 0.14f, 0.52f, 0.62f)
+-            oval(main.copy(alpha = 0.75f), 0.17f, 0.69f, 0.66f, 0.62f)
+-            oval(face.copy(alpha = 0.92f), 0.33f, 0.24f, 0.34f, 0.42f)
+-            drawArc(main, 180f, 180f, true, Offset(w * 0.31f, w * 0.20f), Size(w * 0.38f, w * if (woman) 0.26f else 0.22f))
++            portrait(if (woman) selamPortrait else davePortrait)
+         }
+         Say(name, 15, if (on) WisdomInk else WisdomMuted, true)
+     }
