@@ -24,7 +24,10 @@ data class Lab3TipDrag(val channel: Int, val position: Offset)
 private val Coax = Color(0xFF6E767E)
 private val RedLead = Color(0xFFE53935)
 
-/** A thin lead plugged into each used socket, ending in a signal tip and a ground lead. Takes no touches. */
+/**
+ * A thin lead plugged into each socket. A connected lead ends in a signal tip and a ground lead;
+ * a detached one is parked beside its instrument. Takes no touches.
+ */
 @Composable
 fun Lab3Cables(
     circuit: LabCircuit,
@@ -42,25 +45,48 @@ fun Lab3Cables(
         // Screen pixels for one panel unit at the current zoom.
         val unit = viewport.cellPx / BENCH_CELL_DP / 2f
 
-        /** Screen position of a socket given in panel units on an instrument. */
+        /** Screen position of a point given in panel units on an instrument. */
         fun socket(instrument: Offset, x: Int, y: Int) = Offset(
             viewport.gridToScreenX(instrument.x + x / 2f / BENCH_CELL_DP),
             viewport.gridToScreenY(instrument.y + (BENCH_HANDLE_DP + y / 2f) / BENCH_CELL_DP)
         )
 
         if (scopeShown) {
-            for ((channel, ref) in probes) {
+            // CH1 and CH2 always have a lead; CH3 and CH4 only while in use.
+            for (channel in 0..3) {
+                val ref = probes.firstOrNull { it.first == channel }?.second
                 val tip = if (drag != null && drag.channel == channel) drag.position
-                else lab3PinOffset(circuit, viewport, ref) ?: continue
-                lead(socket(bench.scope, SCOPE_JACK_X[channel], SCOPE_JACK_Y), tip, ground, unit, Lab3TraceColors[channel])
+                else ref?.let { lab3PinOffset(circuit, viewport, it) }
+                val from = socket(bench.scope, SCOPE_JACK_X[channel], SCOPE_JACK_Y)
+                val color = Lab3TraceColors[channel]
+                if (tip != null) lead(from, tip, ground, unit, color)
+                else if (channel < 2) parked(from, socket(bench.scope, -24, 500 + channel * 70), unit, color)
             }
         }
 
         val source = lab3Source(circuit) ?: return@Canvas
-        val pin: PinRef? = lab3ProbePin(circuit, source.id)
-        val tip = pin?.let { lab3PinOffset(circuit, viewport, it) } ?: return@Canvas
-        lead(socket(bench.generator, GEN_OUT_X, GEN_OUT_Y), tip, ground, unit, BenchGold)
+        val from = socket(bench.generator, GEN_OUT_X, GEN_OUT_Y)
+        val tip = lab3ProbePin(circuit, source.id)?.let { lab3PinOffset(circuit, viewport, it) }
+        if (tip != null) lead(from, tip, ground, unit, BenchGold)
+        else parked(from, socket(bench.generator, GEN_FACE_WIDTH + 24, 380), unit, BenchGold)
     }
+}
+
+/** A lead at rest: it droops from its plug and its tip sits just outside the case at [rest]. */
+private fun DrawScope.parked(socket: Offset, rest: Offset, unit: Float, band: Color) {
+    val start = plug(socket, unit, band)
+    val path = Path().apply {
+        moveTo(start.x, start.y)
+        cubicTo(start.x, start.y + 70f * unit, rest.x, rest.y + 110f * unit, rest.x, rest.y)
+    }
+    drawPath(path, Coax, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
+    drawRoundRect(
+        band,
+        topLeft = Offset(rest.x - 9f * unit, rest.y - 34f * unit),
+        size = Size(18f * unit, 36f * unit),
+        cornerRadius = CornerRadius(7f * unit)
+    )
+    drawCircle(RedLead, 6f * unit, Offset(rest.x, rest.y - 38f * unit))
 }
 
 private fun DrawScope.curve(from: Offset, to: Offset, color: Color, width: Float) {

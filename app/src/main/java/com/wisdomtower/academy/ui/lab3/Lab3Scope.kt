@@ -119,7 +119,7 @@ fun Lab3ScopePane(
             text = {
                 Text(
                     "Tap a wire or part to probe it. The trace scrolls with time and the newest point " +
-                        "stays at the right. Turn a knob by dragging up or down. CH1 and CH2 knobs set " +
+                        "stays at the right. Turn a knob by circling your finger around it. CH1 and CH2 knobs set " +
                         "volts/div, SEC/DIV sets the time scale and HORIZONTAL POSITION looks back in time. " +
                         "RUN/STOP freezes the screen."
                 )
