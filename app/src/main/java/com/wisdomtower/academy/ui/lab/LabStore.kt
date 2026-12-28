@@ -38,7 +38,10 @@ object LabStore {
     }
 
     fun save(context: Context, circuit: LabCircuit, existingFileName: String? = null): String {
-        val targetName = existingFileName ?: sanitizeFileName(circuit.name)
+        // A new copy never overwrites an earlier save that has the same name.
+        val targetName = existingFileName ?: sanitizeFileName(circuit.name).let {
+            if (File(dir(context), it).exists()) "${it.removeSuffix(".json")}_${System.currentTimeMillis()}.json" else it
+        }
         val file = File(dir(context), targetName)
         file.writeText(LabJsonCodec.encode(circuit))
         return targetName
