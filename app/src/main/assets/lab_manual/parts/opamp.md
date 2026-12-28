@@ -91,3 +91,8 @@ A Schmitt trigger swinging between $+5\,\text{V}$ and $-5\,\text{V}$ with $R_1 =
 $$V_{TH} = \pm 5\,\text{V} \times \frac{10}{10 + 10} = \pm 2.5\,\text{V}$$
 
 giving a $5\,\text{V}$ noise-immune dead band.
+
+## Check yourself
+
+1. A non-inverting amplifier has $R_f=9\,\text{k}\Omega$ and $R_g=1\,\text{k}\Omega$. Find its ideal closed-loop gain. **Answer:** $A_v=1+R_f/R_g=10$.
+2. If the input is $0.2\,\text{V}$ and the gain is 10, what output is requested before checking the supply rails? **Answer:** $2.0\,\text{V}$. The actual output must still remain within the amplifier's output swing limits.

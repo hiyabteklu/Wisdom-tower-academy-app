@@ -38,3 +38,8 @@ At $L = 1.00$, $R = 2.20\,\text{k}\Omega$:
 $$V_{\text{out}} = 5.0 \times \frac{10.0}{10.0 + 2.20} = 4.098\,\text{V}$$
 
 Setting a downstream comparator (or Schmitt trigger) threshold near **$2.0\,\text{V}$** sits cleanly inside the transition band, switching reliably between dim and bright lighting—solving $5 \times 10/(10 + R) = 2.0$ gives $R = 15.0\,\text{k}\Omega$, corresponding to $L \approx 0.869$.
+
+## Check yourself
+
+1. An LDR is placed in the upper leg of a divider and a fixed resistor is connected from the midpoint to ground. What happens to midpoint voltage as the LDR resistance falls in brighter light? **Answer:** The midpoint voltage rises.
+2. A $10\,\text{k}\Omega$ fixed resistor is connected below an LDR of $10\,\text{k}\Omega$ across $5\,\text{V}$. Find the midpoint voltage. **Answer:** $2.5\,\text{V}$, because the two equal resistances divide the supply equally.

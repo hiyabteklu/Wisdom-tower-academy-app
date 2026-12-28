@@ -72,3 +72,8 @@ For an abrupt silicon varactor with $C_0 = 40\,\text{pF}$, $\phi = 0.7\,\text{V}
 $$C_j(10\,\text{V}) = \frac{40}{\sqrt{1 + 10/0.7}} = \frac{40}{\sqrt{15.29}} = 10.2\,\text{pF}$$
 
 Nearly a $4{:}1$ capacitance shift—doubling resonant LC frequency ($\propto 1/\sqrt{LC}$).
+
+## Check yourself
+
+1. Why is a photodiode commonly operated in reverse bias? **Answer:** Reverse bias widens the depletion region and lets light-generated current be measured with a fast, approximately linear response over its operating range.
+2. What physical property of a varactor is used in electronic tuning? **Answer:** Its junction capacitance changes with reverse-bias voltage, allowing an LC resonant frequency to be adjusted.

@@ -56,3 +56,8 @@ Without a heatsink, a bare TO-220 package ($\theta_{JA} \approx 50$–$65\,^\cir
 ### Picking between 78xx and AMS1117
 
 To generate $+3.3\,\text{V}$ from a regulated $+5.0\,\text{V}$ bus: a 78xx needs $3.3 + 2.0 = 5.3\,\text{V}$ minimum and fails into dropout, whereas an AMS1117 needs $3.3 + 1.1 = 4.4\,\text{V}$ minimum and keeps $0.6\,\text{V}$ of healthy margin.
+
+## Check yourself
+
+1. A linear regulator reduces $12\,\text{V}$ to $5\,\text{V}$ while supplying $0.2\,\text{A}$. Estimate regulator power dissipation. **Answer:** $P=(12-5)\times0.2=1.4\,\text{W}$, so thermal design is important.
+2. What happens when the input voltage falls too close to the required regulated output? **Answer:** The regulator enters dropout and can no longer maintain the specified output voltage.

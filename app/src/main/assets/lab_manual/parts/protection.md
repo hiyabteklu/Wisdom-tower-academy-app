@@ -41,3 +41,8 @@ Almost the entire energy ($I^2 R_s = 39.8\,\text{W}$) dumps into the series resi
 ### Picking a DC-rail MOV
 
 For a nominal $12\,\text{V}$ automotive/industrial bus (whose healthy charging voltage can reach $14.4\,\text{V}$), choosing $V_c = 12\,\text{V}$ forces continuous standby conduction. Picking **$V_c \approx 18\,\text{V}$** keeps leakage tiny at $14.4\,\text{V}$ while clamping high-energy load-dump transients well below downstream $30$–$40\,\text{V}$ regulators.
+
+## Check yourself
+
+1. Where is a metal-oxide varistor normally connected to protect a supply line? **Answer:** Across the line being protected, so it clamps a transient when the voltage rises sharply.
+2. How does a spark gap protect equipment during a large surge? **Answer:** It breaks down and provides a low-impedance path for surge current away from the protected circuit.

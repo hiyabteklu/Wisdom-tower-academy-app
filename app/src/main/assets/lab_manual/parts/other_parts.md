@@ -60,3 +60,8 @@ $$R(0.5) = 10000(0.5) + 100(0.5) = 5.05\,\text{k}\Omega$$
 ### Supply sizing lesson
 
 Powering a real DC motor from a current-limited supply set just above its $1.92\,\text{A}$ running current can prevent the shaft from ever breaking free of stall ($2.40\,\text{A}$ needed at start)—always budget for **stall/inrush current** or implement soft-start PWM ramping.
+
+## Check yourself
+
+1. What is back EMF in a DC motor? **Answer:** It is the voltage induced by the rotating motor that opposes the applied supply voltage and reduces armature current as speed rises.
+2. What makes a memristor different from an ordinary fixed resistor? **Answer:** Its resistance depends on the history of charge that has passed through it, so it can retain a state after the stimulus changes.

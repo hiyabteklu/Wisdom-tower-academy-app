@@ -73,3 +73,8 @@ zero tolerance error, zero temperature drift, zero thermal noise, and zero stray
 ## Worked examples
 
 Suppose you power a red LED ($V_F \approx 2.0\,\text{V}$ at $I_F = 10\,\text{mA}$) from a $9\,\text{V}$ battery. The series resistor must absorb $9.0 - 2.0 = 7.0\,\text{V}$ at $0.010\,\text{A}$, giving $R = 7.0/0.010 = 700\,\Omega$. The nearest lower E24 value is $680\,\Omega$, yielding $I_F = 7.0/680 \approx 10.3\,\text{mA}$ and power $P = 7.0 \times 0.0103 \approx 0.072\,\text{W}$, so a standard $0.25\,\text{W}$ resistor runs comfortably with more than $3\times$ headroom. Next check a loaded divider: two $1\,\text{k}\Omega$ resistors across $10\,\text{V}$ put $5.0\,\text{V}$ at the midpoint and draw $5.0\,\text{mA}$. Adding a $1\,\text{k}\Omega$ load from midpoint to ground puts two $1\,\text{k}\Omega$ legs in parallel ($500\,\Omega$), dropping the midpoint to $10 \times 500/(1000 + 500) = 3.33\,\text{V}$.
+
+## Check yourself
+
+1. Decode yellow–violet–red–gold. **Answer:** $47\times10^2=4.7\,\text{k}\Omega$ with $\pm5\%$ tolerance.
+2. A $2\,\text{k}\Omega$ and $3\,\text{k}\Omega$ pair is connected in series across $10\,\text{V}$. Find the voltage across the $3\,\text{k}\Omega$ resistor. **Answer:** $V=10\times3/(2+3)=6\,\text{V}$.
