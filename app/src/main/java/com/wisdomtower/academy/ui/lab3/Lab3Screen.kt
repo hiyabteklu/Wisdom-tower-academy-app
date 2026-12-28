@@ -170,6 +170,8 @@ fun Lab3Screen(
                         viewport = viewport,
                         cameraTick = cameraTick,
                         position = bench.scope,
+                        zoom = bench.scopeZoom,
+                        onZoom = bench::zoomScope,
                         onMove = { bench.scope += it },
                         onMoveEnd = ::benchMoved
                     ) {
@@ -187,6 +189,8 @@ fun Lab3Screen(
                         viewport = viewport,
                         cameraTick = cameraTick,
                         position = bench.generator,
+                        zoom = bench.generatorZoom,
+                        onZoom = bench::zoomGenerator,
                         onMove = { bench.generator += it },
                         onMoveEnd = ::benchMoved,
                         onHeightDp = { bench.generatorHeightDp = it }

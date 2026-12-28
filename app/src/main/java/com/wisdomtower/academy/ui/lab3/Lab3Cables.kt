@@ -42,33 +42,37 @@ fun Lab3Cables(
         if (cameraTick < 0) return@Canvas
         val ground = circuit.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }
             ?.let { lab3PinOffset(circuit, viewport, PinRef(it.id, 0)) }
-        // Screen pixels for one panel unit at the current zoom.
+        // Screen pixels for one panel unit at the current board zoom.
         val unit = viewport.cellPx / BENCH_CELL_DP / 2f
 
-        /** Screen position of a point given in panel units on an instrument. */
-        fun socket(instrument: Offset, x: Int, y: Int) = Offset(
-            viewport.gridToScreenX(instrument.x + x / 2f / BENCH_CELL_DP),
-            viewport.gridToScreenY(instrument.y + (BENCH_HANDLE_DP + y / 2f) / BENCH_CELL_DP)
+        /** Screen position of a point given in panel units on an instrument enlarged by [zoom]. */
+        fun socket(instrument: Offset, zoom: Float, x: Int, y: Int) = Offset(
+            viewport.gridToScreenX(instrument.x + zoom * x / 2f / BENCH_CELL_DP),
+            viewport.gridToScreenY(instrument.y + zoom * (BENCH_HANDLE_DP + y / 2f) / BENCH_CELL_DP)
         )
 
         if (scopeShown) {
+            val zoom = bench.scopeZoom
             // CH1 and CH2 always have a lead; CH3 and CH4 only while in use.
             for (channel in 0..3) {
                 val ref = probes.firstOrNull { it.first == channel }?.second
                 val tip = if (drag != null && drag.channel == channel) drag.position
                 else ref?.let { lab3PinOffset(circuit, viewport, it) }
-                val from = socket(bench.scope, SCOPE_JACK_X[channel], SCOPE_JACK_Y)
+                val from = socket(bench.scope, zoom, SCOPE_JACK_X[channel], SCOPE_JACK_Y)
                 val color = Lab3TraceColors[channel]
-                if (tip != null) lead(from, tip, ground, unit, color)
-                else if (channel < 2) parked(from, socket(bench.scope, -24, 500 + channel * 70), unit, color)
+                if (tip != null) lead(from, tip, ground, unit * zoom, color)
+                else if (channel < 2) {
+                    parked(from, socket(bench.scope, zoom, -24, 500 + channel * 70), unit * zoom, color)
+                }
             }
         }
 
         val source = lab3Source(circuit) ?: return@Canvas
-        val from = socket(bench.generator, GEN_OUT_X, GEN_OUT_Y)
+        val zoom = bench.generatorZoom
+        val from = socket(bench.generator, zoom, GEN_OUT_X, GEN_OUT_Y)
         val tip = lab3ProbePin(circuit, source.id)?.let { lab3PinOffset(circuit, viewport, it) }
-        if (tip != null) lead(from, tip, ground, unit, BenchGold)
-        else parked(from, socket(bench.generator, GEN_FACE_WIDTH + 24, 380), unit, BenchGold)
+        if (tip != null) lead(from, tip, ground, unit * zoom, BenchGold)
+        else parked(from, socket(bench.generator, zoom, GEN_FACE_WIDTH + 24, 380), unit * zoom, BenchGold)
     }
 }
 
