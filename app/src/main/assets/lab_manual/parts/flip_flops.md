@@ -33,9 +33,7 @@ $$f_k = \frac{f}{2^{k+1}}$$
 - **SIPO 4-bit shift register (sipo_4):** Serial-In, Parallel-Out. On each rising CLK edge, existing bits shift one stage deeper and the value at DATA enters Q0. After four clocks, four serial bits appear simultaneously across Q0..Q3.
 - **PISO 4-bit shift register (piso_4):** Parallel-In, Serial-Out. When LD is HIGH, the four parallel inputs D0..D3 load directly into the register; once LD goes LOW, rising CLK edges shift those bits out sequentially on OUT.
 
-## Timing hazards in real hardware vs. the Virtual Lab
-
-Real flip-flops fail silently if you violate two timing windows around every clock edge: **[[setup time]]** ($t_{su}$, how long data must be stable *before* the rising edge) and **[[hold time]]** ($t_h$, how long data must remain steady *after* the edge). Violating either can trap an internal latch halfway between 0 and 1—a condition called **[[metastability]]**, where Q hovers unpredictably before settling randomly many nanoseconds later. On a breadboard, an unconditioned push button bounces mechanically dozens of times in a few milliseconds, clocking a counter 5–30 steps on a single press unless debounced with an RC + Schmitt trigger or SR latch.
+zens of times in a few milliseconds, clocking a counter 5–30 steps on a single press unless debounced with an RC + Schmitt trigger or SR latch.
 
 In this lab's LogicDevices.kt and IcDevices.kt, **all flip-flops, counters, and shift registers share these exact model traits**:
 
