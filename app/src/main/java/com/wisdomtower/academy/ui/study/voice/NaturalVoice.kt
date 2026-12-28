@@ -26,6 +26,7 @@ object NaturalVoice {
 
     private const val THREADS = 2
     private const val AHEAD = 2
+    private const val SENTENCE_GAP_MS = 300
 
     private val end = Chunk(ShortArray(0), 0)
     private val failed = Chunk(ShortArray(0), 0)
@@ -98,11 +99,18 @@ object NaturalVoice {
         alive: () -> Boolean, emit: (Chunk) -> Unit
     ): Boolean {
         val chunks = mutableListOf<Chunk>()
-        for (piece in pieces(text)) {
+        val parts = pieces(text)
+        for ((i, piece) in parts.withIndex()) {
             if (!alive()) return false
             val chunk = make(c, engine, piece)
             chunks.add(chunk)
             emit(chunk)
+            // a short breath between sentences, none where a long one was cut at a comma
+            if (i < parts.lastIndex && piece.trimEnd().last() in ".!?") {
+                val rest = Chunk(ShortArray(chunk.rate * SENTENCE_GAP_MS / 1000), chunk.rate)
+                chunks.add(rest)
+                emit(rest)
+            }
         }
         if (chunks.isEmpty()) return false
         return save(out, chunks)

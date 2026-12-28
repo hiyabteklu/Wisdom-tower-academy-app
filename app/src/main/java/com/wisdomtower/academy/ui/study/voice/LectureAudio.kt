@@ -35,7 +35,9 @@ object LectureAudio {
     }
 
     fun file(c: Context, voice: String, line: String): File {
-        val name = MessageDigest.getInstance("SHA-1").digest(line.toByteArray())
+        // lines with more than one sentence now hold pauses, so their older audio is made again
+        val key = if (Regex("[.!?]\\s+\\S").containsMatchIn(line)) "gap1\n$line" else line
+        val name = MessageDigest.getInstance("SHA-1").digest(key.toByteArray())
             .joinToString("") { "%02x".format(it) }
         val speaker = VoiceSpeaker.load(c)
         // speaker 0 keeps the old folder, so audio already saved stays usable
