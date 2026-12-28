@@ -35,7 +35,7 @@ $$I_P = \frac{V_{PK} + \mu V_{GK}}{r_p} \quad \text{for } V_{PK} + \mu V_{GK} > 
 
 There is no filament heater warmup, no grid current when $V_{GK} > 0$, and no inter-electrode Miller capacitance.
 
-## Testing optical isolation on the canvas
+## Testing optical isolation in the Virtual Lab
 
 1. Drive the optocoupler LED (A–K) from a $5.0\,\text{V}$ source through a $330\,\Omega$ resistor ($I_F = (5.0 - 1.71)/330 = 9.96\,\text{mA}$).
 2. Wire an independent output loop: $+5.0\,\text{V}$ through a $1.0\,\text{k}\Omega$ pull-up resistor to C, and tie E to the output loop's return.

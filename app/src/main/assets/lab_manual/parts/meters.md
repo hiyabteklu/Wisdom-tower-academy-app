@@ -1,6 +1,6 @@
 # Meters and Node Probes
 
-> Non-intrusive virtual test instruments wired directly onto the schematic canvas: voltmeter, ammeter, ohmmeter, frequency_meter (freq_meter), and single-pin probe.
+> Non-intrusive virtual test instruments connected directly to the circuit diagram: voltmeter, ammeter, ohmmeter, frequency_meter (freq_meter), and single-pin probe.
 
 ## Measuring a circuit without rewriting it
 

@@ -58,7 +58,7 @@ The most common failure on aging boards is an electrolytic drying out: its elect
 
 ==Always discharge high-voltage or large bulk filter capacitors through a power resistor (not a screwdriver blade) before touching a board or attaching an ohmmeter.== A $470\,\mu\text{F}$ capacitor charged to $400\,\text{V}$ holds $\frac{1}{2}(470\times 10^{-6})(400)^2 = 37.6\,\text{J}$ — lethal shock territory and enough to weld metal tips together. To test a removed capacitor on the bench, use a meter's capacitance mode or an LCR/ESR tester; a basic resistance range only hints at health (a good electrolytic climbs smoothly from low ohms toward OL, whereas a shorted part stays near $0\,\Omega$).
 
-## in the Virtual Lab
+## Using a capacitor in the Virtual Lab
 
 In the Virtual Lab, the capacitor is idealised: equivalent series resistance, lead inductance, leakage current, dielectric absorption and ceramic voltage derating are not represented. A real electrolytic capacitor must be connected with the correct polarity. Excess reverse voltage can damage it, and a capacitor can retain a dangerous charge after the supply is disconnected. Discharge it safely before handling or measuring a real circuit.
 
