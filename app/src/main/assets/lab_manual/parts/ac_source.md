@@ -28,7 +28,8 @@ On AC mains work (far higher voltage and energy than any lab generator), remembe
 
 ## Reading waveforms accurately with the Virtual Lab
 
-In the Virtual Lab, all five sources stamp an ideal VoltageSourceDevice with $0\,\Omega$ output impedance, instant vertical transitions on square/pulse/sawtooth steps, and unlimited current capability. Note that Simulator.shortestSourcePeriodSec() tracks source frequencies so the scope adapts time step automatically, yet very high frequencies paired with long time-per-division windows can slow rendering or alias transitions if the step size exceeds a small fraction of the period. Simulator.kt halts immediately if a source's + and - pins are shorted directly together.
+The Virtual Lab presents ideal source waveforms. A physical generator has finite output resistance, current capability and rise time. At very high frequencies, a scope's time scale and sampling rate must be chosen carefully to avoid missing fast transitions.
+
 
 To inspect waveforms cleanly, wire an ac_source ($A = 5\,\text{V}$, $f = 1\,\text{kHz}$, offset $0\,\text{V}$) across a $1\,\text{k}\Omega$ resistor with - grounded. Place CH1 on +, dial $2\,\text{V/div}$ and $200\,\mu\text{s/div}$ ($10$ divisions $= 2\,\text{ms} = 2$ full cycles). Peaks land $2.5$ divisions above and below centre ($10\,\text{V}_{\text{pp}}$), and one cycle spans exactly $5$ divisions. Dial offset to $+2\,\text{V}$ and watch the whole wave lift exactly one division upward while RMS climbs from $3.54\,\text{V}$ to $\sqrt{2^2 + 3.536^2} \approx 4.06\,\text{V}$.
 

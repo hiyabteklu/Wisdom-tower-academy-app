@@ -17,11 +17,10 @@ zed brightness $b \in [0, 1]$:
 $$R_{\text{eff}} = R_{\text{cold}}\,(1 + 0.8\,b)$$
 
 Brightness lags slightly each step (0.9/0.1 thermal smoothing). While real filaments jump roughly $10\times$ from cold to hot, the simulated bulb climbs only **$1.8\times$** (from $20\,\Omega$ to $36\,\Omega$ at full brightness). Over-voltage burns it out permanently (BLOWN) in the Virtual Lab if voltage across it exceeds **$1.45 \times V_{\text{rated}}$** ($7.25\,\text{V}$ on a $5\,\text{V}$ bulb) for **$3\,\text{ms}$**.
-- **BuzzerDevice:** modeled as a pure resistor $R$ (default **$32\,\Omega$**). Displays ON whenever $|V| \ge$ threshold (default **$2.0\,\text{V}$**), regardless of polarity or waveform frequency.
-- **FuseDevice:** presents **$0.05\,\Omega$** while intact. If $|I|$ stays above its rated current for **$2\,\text{ms}$** accumulated time (cooling at half rate, $0.5\,\Delta t$, when current falls back below rating), it blows permanently to **$1\,\text{T}\Omega$** (BLOWN) until you reset the simulation. Real glass cartridge fuses follow an inverse-time $I^2 t$ curve—carrying $110\%$ rated current for hours, blowing at $200\%$ in seconds, and clearing dead shorts in milliseconds—and come in **fast-blow (F)** vs. **slow-blow / time-delay (T)** ratings to survive motor/capacitor inrush.
-- **Displays (SevenSegDisplayDevice, FourteenSegDisplayDevice, LedBarDevice):** referenced internally to ground with built-in pulldowns (**$1\,\text{M}\Omega$** per segment on 7-seg and 14-seg, **$100\,\text{k}\Omega$** per bar LED on the 8-LED bar). Unwired segments stay cleanly dark, and no external series resistors are required inside the Virtual Lab.
 
 ## Safety, wiring mistakes, and failure checks
+
+The Virtual Lab simplifies several loads and protection parts so their main behaviour is easy to study. A real lamp, buzzer, fuse and display has its own current, voltage, thermal and timing limits. Always choose real components from their datasheets rather than assuming a virtual rating applies to hardware.
 
 **Never place a fuse in parallel** across a power rail—it acts as a $0.05\,\Omega$ dead short and blows immediately. Always place a fuse **in series** on the ungrounded (positive or live) feed, close to the energy source, so it protects the entire downstream wire run. Never drive a $32\,\Omega$ buzzer or $20\,\Omega$ filament bulb directly from a raw microcontroller pin or $50\,\Omega$ logic gate: use an NPN transistor or logic-level MOSFET as a low-side driver (plus a flyback diode across magnetic coil buzzers).
 

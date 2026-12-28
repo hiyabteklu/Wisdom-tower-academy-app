@@ -76,7 +76,7 @@ With $R_g = 1\,\text{k}\Omega$, $R_f = 10\,\text{k}\Omega$, and $v_{in} = 0.3\,\
 
 $$v_o = \left(1 + \frac{10\,\text{k}}{1\,\text{k}}\right) \times 0.3 = 3.3\,\text{V}$$
 
-Swap to opamp_railed powered from $\pm 12\,\text{V}$ and apply $v_{in} = 2.0\,\text{V}$. Ideal math asks for $+22\,\text{V}$, so the railed simulator clamps OUT sharply at $+12\,\text{V}$ (a real non-rail-to-rail op-amp would stop near $+10$ to $+10.5\,\text{V}$).
+Swap to opamp_railed powered from $\pm 12\,\text{V}$ and apply $v_{in} = 2.0\,\text{V}$. Ideal math asks for $+22\,\text{V}$, so the powered virtual model limits OUT sharply at $+12\,\text{V}$ (a real non-rail-to-rail op-amp would stop near $+10$ to $+10.5\,\text{V}$).
 
 ### Weighted inverting summer
 

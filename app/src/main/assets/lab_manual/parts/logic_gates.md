@@ -16,9 +16,7 @@ On real benches, family prefixes tell you supply range and electrical rules:
 - **74HC / 74HCT (High-speed CMOS):** $2$–$6\,\text{V}$ supply (74HCT is $5\,\text{V}$ with TTL-compatible input thresholds). Extremely high input impedance ($>10^{12}\,\Omega$); **never leave a CMOS input floating**, because static charge biases it into the linear region and burns excessive current or triggers oscillation.
 - **CD4000 series (4001, 4011, 4071, 4081, 4093…):** older metal-gate CMOS running comfortably from $3\,\text{V}$ to $15\,\text{V}$—slower than 74HC (tens to hundreds of nanoseconds delay) but ideal for battery and $9$–$12\,\text{V}$ circuits.
 
-Every digital gate in the Virtual Lab (LogicGateDevice) uses a single unified standard: **0 V LOW**, **5 V HIGH**, **2.5 V switching threshold**, **50 Ω output resistance**, **no power-supply pins needed**, and a **one-simulation-step propagation delay** (new output values take effect after commit on the next step).
 
-One critical discrepancy deserves flagging explicitly: **the open-collector parts ic_7401 (NAND) and ic_7409 (AND) are modeled here as ordinary push-pull 50 Ω LogicGateDevice outputs, *not* true open-collector transistors.** On a real PCB, open-collector outputs can only pull LOW and rely on an external pull-up resistor to go HIGH (allowing wired-AND connections or level shifting to higher voltages). Do not wire two simulated ic_7401 outputs together expecting wired-AND—they will fight directly as push-pull drivers!
 
 ## Boolean functions, truth tables, and De Morgan equivalence
 
@@ -32,7 +30,7 @@ Four-input variants (gate_and4, gate_or4, gate_nand4, gate_nor4, plus 3-/4-input
 
 $$\overline{AB} = \overline{A} + \overline{B} \qquad \overline{A + B} = \overline{A}\,\overline{B}$$
 
-## Schmitt-trigger hysteresis (schmitt_not, schmitt_nand, ic_7414, ic_7424, ic_4093)
+## Schmitt-trigger hysteresis
 
 A slow ramp from a capacitor or a noisy mechanical switch hovering near $2.5\,\text{V}$ crosses an ordinary single-threshold gate multiple times, creating rapid unwanted output bursts called chatter. A [[Schmitt trigger]] separates the rising and falling trip points using internal positive feedback. In the Virtual Lab, the input must rise to **$\ge 3.4\,\text{V}$** before switching to the active-high input state, and then must fall all the way down to **$\le 1.6\,\text{V}$** before switching back—a **$1.8\,\text{V}$ hysteresis dead band**. Once the threshold snaps, small noise ripples smaller than $1.8\,\text{V}$ are ignored completely. Pairing a schmitt_not with an RC feedback loop ($R$ from output to input, $C$ from input to ground) creates a reliable single-gate relaxation oscillator.
 
@@ -51,7 +49,6 @@ Joining two active push-pull outputs together creates **bus contention**: if one
 
 ### Loading a simulated gate output
 
-Because every LogicGateDevice has an internal $50\,\Omega$ output resistance, driving a red LED ($V_F \approx 1.8\,\text{V}$) through a $330\,\Omega$ series resistor produces:
 
 $$I = \frac{5.0 - 1.8}{330 + 50} = 8.42\,\text{mA}$$
 
