@@ -62,7 +62,7 @@ fun Lab3Cables(
                 val color = Lab3TraceColors[channel]
                 if (tip != null) lead(from, tip, ground, unit * zoom, color)
                 else if (channel < 2) {
-                    parked(from, socket(bench.scope, zoom, -24, 500 + channel * 70), unit * zoom, color)
+                    parked(from, lab3ScopeRest(viewport, bench, channel), unit * zoom, color)
                 }
             }
         }
@@ -70,9 +70,11 @@ fun Lab3Cables(
         val source = lab3Source(circuit) ?: return@Canvas
         val zoom = bench.generatorZoom
         val from = socket(bench.generator, zoom, GEN_OUT_X, GEN_OUT_Y)
-        val tip = lab3ProbePin(circuit, source.id)?.let { lab3PinOffset(circuit, viewport, it) }
+        val tip = if (drag != null && drag.channel == -1) drag.position
+            else if (bench.genDetached) null
+            else lab3ProbePin(circuit, source.id)?.let { lab3PinOffset(circuit, viewport, it) }
         if (tip != null) lead(from, tip, ground, unit * zoom, BenchGold)
-        else parked(from, socket(bench.generator, zoom, GEN_FACE_WIDTH + 24, 380), unit * zoom, BenchGold)
+        else parked(from, lab3GenRest(viewport, bench), unit * zoom, BenchGold)
     }
 }
 

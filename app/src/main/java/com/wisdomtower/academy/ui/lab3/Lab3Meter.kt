@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.view.BoardViewport
 import com.wisdomtower.academy.ui.bread3d.MultimeterFace
@@ -35,7 +36,7 @@ private fun meterPoint(viewport: BoardViewport, bench: Lab3BenchLayout, x: Float
     val z = bench.meterZoom
     return Offset(
         viewport.gridToScreenX(bench.meter.x + z * x * k / BENCH_CELL_DP),
-        viewport.gridToScreenY(bench.meter.y + z * (BENCH_HANDLE_DP + y * k) / BENCH_CELL_DP)
+        viewport.gridToScreenY(bench.meter.y + z * (BENCH_HANDLE_DP + (y - 148f) * k) / BENCH_CELL_DP)
     )
 }
 
@@ -84,11 +85,13 @@ fun Lab3Meter(
         onZoom = bench::zoomMeter,
         onMove = { bench.meter += it },
         onMoveEnd = onMoveEnd,
-        widthDp = METER_WIDTH_DP
+        widthDp = METER_WIDTH_DP,
+        modifier = Modifier.zIndex(bench.z(2)),
+        onFront = { bench.raise(2) }
     ) {
         MultimeterFace(
             reading = reading,
-            modifier = Modifier.requiredSize(METER_WIDTH_DP.dp, (METER_WIDTH_DP * 1427f / 885f).dp),
+            modifier = Modifier.requiredSize(METER_WIDTH_DP.dp, (METER_WIDTH_DP * 1279f / 885f).dp),
             onMode = { mode = it }
         )
     }

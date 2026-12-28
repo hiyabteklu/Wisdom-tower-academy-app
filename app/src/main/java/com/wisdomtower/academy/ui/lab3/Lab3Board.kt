@@ -91,10 +91,7 @@ fun Lab3Board(
                 lab3Gestures(
                     onTap = { latestTap(hitAt(it)) },
                     onDragStart = { latestDragStart(it, hitAt) ?: pan },
-                    onZoom = { centroid, zoom, move ->
-                        viewport.zoomAt(centroid.x, centroid.y, zoom, move.x, move.y)
-                        latestCameraChange()
-                    }
+                    onZoom = { _, _, _ -> } // handled by lab3Pinch
                 )
             }
     ) {

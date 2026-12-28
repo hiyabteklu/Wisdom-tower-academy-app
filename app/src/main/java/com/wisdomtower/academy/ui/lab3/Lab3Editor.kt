@@ -124,7 +124,18 @@ class Lab3Editor(
                 return meterDragger(red, hitAt)
             }
         }
+        val source = lab3Source(circuit)
+        if (source != null) {
+            val home = lab3ProbePin(circuit, source.id)?.let { lab3PinOffset(circuit, viewport, it) }
+            val tip = if (bench.genDetached || home == null) lab3GenRest(viewport, bench) else home
+            if ((tip - start).getDistance() <= 26f * density) return genDragger(home)
+        }
         if (scope.visible) {
+            for (ch in 0..1) {
+                if (!scope.channels[ch].isConnected &&
+                    (lab3ScopeRest(viewport, bench, ch) - start).getDistance() <= 26f * density
+                ) return tipDragger(ch, hitAt)
+            }
             val probe = scope.channels.firstOrNull { ch ->
                 val id = ch.partId
                 if (!ch.isConnected || id == null) return@firstOrNull false
@@ -190,6 +201,21 @@ class Lab3Editor(
                 is Lab3Hit.Empty -> null
             }
             if (red) bench.meterRed = target else bench.meterBlack = target
+        }
+    }
+
+    private fun genDragger(home: Offset?) = object : Lab3Drag {
+        override fun move(position: Offset, delta: Offset) {
+            tipDrag = Lab3TipDrag(-1, position)
+        }
+
+        override fun cancel() {
+            tipDrag = null
+        }
+
+        override fun end(position: Offset) {
+            tipDrag = null
+            bench.genDetached = home == null || (home - position).getDistance() > 40f * density
         }
     }
 

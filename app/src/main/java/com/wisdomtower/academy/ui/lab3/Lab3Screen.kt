@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.view.BoardViewport
 import com.wisdomtower.academy.ui.lab.LabExperiment
@@ -146,7 +147,10 @@ fun Lab3Screen(
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().then(
+                if (dockTab == null) Modifier.lab3Pinch(viewport, bench, sim.scopeState.visible, { cameraTick++ }, ::benchMoved)
+                else Modifier
+            )) {
                 Lab3Board(
                     circuit = circuit,
                     viewport = viewport,
@@ -175,6 +179,8 @@ fun Lab3Screen(
                         position = bench.scope,
                         zoom = bench.scopeZoom,
                         onZoom = bench::zoomScope,
+                        modifier = Modifier.zIndex(bench.z(0)),
+                        onFront = { bench.raise(0) },
                         onMove = { bench.scope += it },
                         onMoveEnd = ::benchMoved
                     ) {
@@ -194,6 +200,8 @@ fun Lab3Screen(
                         position = bench.generator,
                         zoom = bench.generatorZoom,
                         onZoom = bench::zoomGenerator,
+                        modifier = Modifier.zIndex(bench.z(1)),
+                        onFront = { bench.raise(1) },
                         onMove = { bench.generator += it },
                         onMoveEnd = ::benchMoved,
                         onHeightDp = { bench.generatorHeightDp = it }
@@ -202,6 +210,7 @@ fun Lab3Screen(
                     }
                 }
                 Lab3Meter(viewport, cameraTick, controller, bench, sim.renderTick, ::benchMoved)
+                Box(Modifier.fillMaxSize().zIndex(1f)) {
                 Lab3Cables(circuit, viewport, cameraTick, probes, editor.tipDrag, bench, sim.scopeState.visible)
                 Lab3MeterLeads(circuit, viewport, cameraTick, bench, editor.meterDrag)
                 Lab3Actions(
@@ -254,6 +263,7 @@ fun Lab3Screen(
                             }
                         }
                     )
+                }
                 }
             }
             // Tapping the open section again returns to the board.

@@ -67,7 +67,7 @@ class Lab3BenchLayout {
 
     fun zoomMeter(factor: Float) {
         val next = (meterZoom * factor).coerceIn(0.6f, 3f)
-        meter -= Offset(METER_WIDTH_DP, METER_WIDTH_DP * 1427f / 885f + BENCH_HANDLE_DP) *
+        meter -= Offset(METER_WIDTH_DP, METER_WIDTH_DP * 1279f / 885f + BENCH_HANDLE_DP) *
             ((next - meterZoom) / 2f / BENCH_CELL_DP)
         meterZoom = next
     }
@@ -75,11 +75,16 @@ class Lab3BenchLayout {
     var scopeZoom by mutableFloatStateOf(1f)
     var generatorZoom by mutableFloatStateOf(1f)
     private var placedFor: String? = null
+    var genDetached by mutableStateOf(false)
+    private var order by mutableStateOf(listOf(0, 1, 2))
+    fun raise(id: Int) { order = order - id + id }
+    fun z(id: Int) = 0.1f * (order.indexOf(id) + 1)
 
     fun reset() {
         placedFor = null
         meterZoom = 1f
         meterRed = null
+        genDetached = false
         meterBlack = null
         scopeZoom = 1f
         generatorZoom = 1f
@@ -133,7 +138,7 @@ class Lab3BenchLayout {
         }
         // meter, including its hanging probes
         boxes += GridBounds(meter.x, meter.y, meter.x + meterZoom * METER_WIDTH_DP / BENCH_CELL_DP,
-            meter.y + meterZoom * (BENCH_HANDLE_DP + METER_WIDTH_DP * 1720f / 885f) / BENCH_CELL_DP)
+            meter.y + meterZoom * (BENCH_HANDLE_DP + METER_WIDTH_DP * 1572f / 885f) / BENCH_CELL_DP)
         run {
             val h = (generatorHeightDp + BENCH_HANDLE_DP) / BENCH_CELL_DP
             boxes += GridBounds(
@@ -159,6 +164,8 @@ fun Lab3Instrument(
     onMoveEnd: () -> Unit,
     onHeightDp: (Float) -> Unit = {},
     widthDp: Float = BENCH_WIDTH_DP,
+    modifier: Modifier = Modifier,
+    onFront: () -> Unit = {},
     content: @Composable () -> Unit
 ) {
     if (cameraTick < 0) return
@@ -173,8 +180,9 @@ fun Lab3Instrument(
     // A drag is measured in the instrument's own pixels, so its zoom counts.
     val currentZoom by rememberUpdatedState(zoom)
     var held by remember { mutableStateOf(false) }
+    val front by rememberUpdatedState(onFront)
     Column(
-        Modifier
+        modifier
             .offset { IntOffset(x, y) }
             .wrapContentSize(Alignment.TopStart, unbounded = true)
             .graphicsLayer {
@@ -184,21 +192,10 @@ fun Lab3Instrument(
                 transformOrigin = TransformOrigin(0f, 0f)
             }
             .requiredWidth(widthDp.dp)
-            // Watches first, so a second finger takes over from any knob or key.
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    var pinched = false
-                    do {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.changes.count { it.pressed } > 1) pinched = true
-                        if (pinched) {
-                            val factor = event.calculateZoom()
-                            if (factor != 1f) pinch(factor)
-                            event.changes.forEach { it.consume() }
-                        }
-                    } while (event.changes.any { it.pressed })
-                    if (pinched) moveEnd()
+                    front()
                 }
             },
         horizontalAlignment = Alignment.CenterHorizontally
