@@ -88,3 +88,8 @@ Taking the physical root below $V_{ov}$:
 $$V_{DS} = \frac{71 - \sqrt{71^2 - 400}}{20} = \frac{71 - 68.125}{20} = 0.144\,\text{V} \qquad I_D = 9.86\,\text{mA}$$
 
 The effective switch resistance is $R_{DS(\text{on})} = 0.144/0.00986 = 14.6\,\Omega$ (closely matching the small-$V_{DS}$ estimate $1/(k_p V_{ov}) = 14.3\,\Omega$), dissipating $1.42\,\text{mW}$. By contrast, a real power MOSFET passing $5\,\text{A}$ through $R_{DS(\text{on})} = 30\,\text{m}\Omega$ dissipates $I^2 R = 5^2 \times 0.03 = 0.75\,\text{W}$.
+
+## Check yourself
+
+1. An enhancement NMOS has threshold voltage $V_{th}=2\,\text{V}$. Is a gate-source voltage of $1\,\text{V}$ sufficient to form its channel? **Answer:** No. It is below threshold, so the device is in cutoff in the basic model.
+2. Why is the MOSFET gate described as insulated? **Answer:** A thin oxide separates the gate from the channel, so steady-state gate current is very small, although the gate capacitances still need charging during switching.

@@ -65,3 +65,8 @@ The redundant product term $A\overline{B}$ disappears because factoring out $A$ 
 ### Universal NAND realization
 
 To build OR from 2-input NAND gates alone, apply De Morgan's law: $A + B = \overline{\overline{A}\,\overline{B}}$. Invert $A$ with one NAND (inputs tied together), invert $B$ with a second NAND, and feed both results into a third NAND—three gates total.
+
+## Check yourself
+
+1. What output does a two-input NAND gate produce when both inputs are HIGH? **Answer:** LOW, because NAND is the inverse of AND.
+2. Why is NAND called a universal gate? **Answer:** Combinations of NAND gates alone can build NOT, AND, OR and therefore any Boolean logic function.

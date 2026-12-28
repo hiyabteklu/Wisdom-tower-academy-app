@@ -54,3 +54,8 @@ Protect a $12\,\text{V}$, $24\,\text{W}$ resistive heater or lamp array:
 $$I_{\text{nom}} = \frac{P}{V} = \frac{24}{12} = 2.00\,\text{A}$$
 
 Allowing typical $125\%$–$150\%$ continuous derating (so warm ambient temperatures and startup surges never nuisance-trip it), choose a **$3.0\,\text{A}$** fuse—and verify the supply wire gauge can safely carry more than $3\,\text{A}$ continuously. Across the Virtual Lab $0.05\,\Omega$ fuse resistance at $2.0\,\text{A}$, voltage drop is $0.10\,\text{V}$ and dissipation is $0.20\,\text{W}$.
+
+## Check yourself
+
+1. A lamp operates at $12\,\text{V}$ and draws $0.5\,\text{A}$. Find its electrical input power. **Answer:** $P=VI=6\,\text{W}$.
+2. Why must a fuse be placed in series with the circuit it protects? **Answer:** The protected current must pass through the fuse so an excessive current heats and opens its element.

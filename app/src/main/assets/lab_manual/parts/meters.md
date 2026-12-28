@@ -58,3 +58,8 @@ Choose at least a $0.25\,\text{W}$ or $0.5\,\text{W}$ precision four-terminal (K
 
 
 $$f = \frac{1}{0.004\,\text{s}} = 250\,\text{Hz}$$
+
+## Check yourself
+
+1. How should a voltmeter be connected to measure the voltage across a resistor? **Answer:** In parallel with the resistor.
+2. A $1\,\text{k}\Omega$ resistor is connected across $5\,\text{V}$. What current should an ideal ammeter in series read? **Answer:** $I=V/R=5/1000=5\,\text{mA}$.

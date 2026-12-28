@@ -68,3 +68,8 @@ $$\frac{1000}{125} = 8 = 2^3 = 2^{2+1} \implies \text{use } Q_2$$
 ### Serial shift sequence
 
 Starting from 0000, clock the serial stream 1, 0, 1, 1 (leftmost bit first) into sipo_4 (DATA sampled on rising CLK). Stepping through the four clocks shifts earlier bits from Q0 toward Q3: after pulse 1 0001, pulse 2 0010, pulse 3 0101, pulse 4 **Q3=1, Q2=0, Q1=1, Q0=1**. The most recently clocked bit always sits at Q0.
+
+## Check yourself
+
+1. A positive-edge D flip-flop has $D=1$ just before the active rising clock edge. What appears at $Q$ after that edge? **Answer:** $Q$ becomes $1$ and holds that state until a later active clock edge or control input changes it.
+2. A 4-bit binary counter divides its clock by what factor when using the most significant bit as the output? **Answer:** $16$; the MSB completes one cycle for every 16 input clock cycles.

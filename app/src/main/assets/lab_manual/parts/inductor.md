@@ -63,3 +63,8 @@ Typical failures include shorted enamel turns (causing severe overheating, hum, 
 ## Practical observation in the Virtual Lab
 
 Connect a $5\,\text{V}$ DC source, a $100\,\Omega$ resistor, and a $100\,\text{mH}$ inductor (rs = 0) to ground ($\tau = L/R = 1.0\,\text{ms}$). Probe the node between $R$ and $L$ with CH1 at $1\,\text{V/div}$ and $500\,\mu\text{s/div}$ ($5\tau$ full screen). Press Reset, then Run: voltage starts at $5.0\,\text{V}$, drops to $5e^{-1} \approx 1.84\,\text{V}$ at $1\,\text{ms}$ (two divisions across), and settles near $0\,\text{V}$ while a series ammeter climbs toward $50\,\text{mA}$.
+
+## Check yourself
+
+1. An inductor of $0.2\,\text{H}$ has current changing at $3\,\text{A/s}$. Find the magnitude of its induced voltage. **Answer:** $|V|=L|di/dt|=0.6\,\text{V}$.
+2. What happens to the current through an ideal inductor at the instant a DC supply is first connected? **Answer:** It cannot jump instantly; it begins changing at a rate set by the applied voltage and inductance.

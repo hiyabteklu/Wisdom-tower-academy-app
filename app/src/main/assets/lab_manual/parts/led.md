@@ -41,3 +41,8 @@ Test an LED out of circuit with a multimeter's diode mode; many handheld meters 
 ## Bench experiment
 
 Wire a $9\,\text{V}$ DC source, a $680\,\Omega$ resistor, an led pointing to ground, and a ground symbol. Measure CH1 on the anode: it settles near $2.14\,\text{V}$ while a series ammeter reads $(9.0 - 2.14)/680 \approx 10.1\,\text{mA}$. Raise the resistor tenfold to $6.8\,\text{k}\Omega$ and verify that current drops nearly tenfold (to $\approx 1.02\,\text{mA}$) while forward voltage barely nudges down to $\approx 2.04\,\text{V}$ — illustrating the steep exponential knee directly.
+
+## Check yourself
+
+1. A red LED has a forward drop of $2.0\,\text{V}$ and is powered from $9.0\,\text{V}$ at $10\,\text{mA}$. Find the series resistance. **Answer:** $R=(9-2)/0.010=700\,\Omega$; choose a suitable standard value and check the actual current.
+2. Why should an LED not normally be connected directly across a stiff voltage source? **Answer:** A small increase in forward voltage can cause a large current increase; a resistor or current driver is needed to limit current.
