@@ -25,7 +25,7 @@ Upgrade the two current games, multiple choice Defense and Matching, so they fee
 ## Constraints
 - App is about 12 MB now. It must stay under 20 MB.
 - Only free assets. Prefer CC0. Record each source and license in `docs/ASSET_LICENSES.md`.
-- Use the models in `app/src/main/assets/lab_games/war/` if present. Add only files actually used; never a whole pack. If a needed asset is missing, draw it in code and report it.
+- Use the models in `app/src/main/assets/question_games/war/` if present (roles and facing are in its `ASSET_LICENSES.md`). Add only files actually used; never a whole pack. If a needed asset is missing, draw it in code and report it.
 - Smooth on low-end phones: reuse objects, limit particles, pause when in background.
 - Works on 9:16 to 9:22 screens and 360x640 dp.
 
