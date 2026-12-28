@@ -1,71 +1,53 @@
-# Lab manual rewrite plan
+# Lab Manual Completion Record
 
-Work directly on `main`. Edit the existing files. Never create a branch.
+Work is performed directly on `main`. Changes are grouped into substantial commits; no workflow is dispatched for individual files.
 
-## Goal
-Each chapter reads like a manufacturer's component manual written by a good physics author: full, specific to that part, never a filled-in form. It introduces the component or instrument to a student.
+## Scope completed
 
-## Owner feedback (2026-12-28)
-1. **Never describe how the app works inside.** No file names, class or function names, internal part ids, solver terms or error class names. Code may be read to check facts, never mentioned. Say "In the Virtual Lab ..." and describe only what the student sees.
-2. **Native screen, real LaTeX.** No WebView.
-3. **Instruments need detail:** numbers on each knob, button, socket and screen area of the picture, and a matching numbered explanation of what each does and how to use it.
-4. Keep the component icons and instrument pictures already inserted.
+### Component chapters
 
-## Files (under app/src/main)
-- Chapters: `assets/lab_manual/parts/*.md`
-- Instruments: `assets/lab_manual/instruments/<id>.md` (folder does not exist yet; pages are built from `InstrumentManual` data until it does)
-- Reader: `java/com/wisdomtower/academy/ui/lab/LabDocScreen.kt`, math in `LabMath.kt`
-- Card text: `definition` in `java/com/wisdomtower/academy/data/lab/manual/Manual*.kt`
+All 29 student-facing component chapters under `app/src/main/assets/lab_manual/parts/` have been reviewed and brought into the current authoring pass.
 
-## Steps, in order
-- **S1 Math renderer.** `LabMath.kt` and `scripts/patch_lab_math.py` are pushed. Waiting for the owner to run the workflow below, then Build Release APK. Check `git log` or look for `LabRichText(` in `LabDocScreen.kt` to see if it ran. After a green build, delete the unused `NativeEquationCard` code only via patch script.
-- **S2 Chapters.** Rewrite in small batches, push after each batch. `dc_source.md` is the style sample.
-- **S3 Instruments.** Numbered markers on the instrument picture plus the numbered guide.
-- **S4** Card definitions (one sentence, about 90 characters) and page styling.
+- Explanations describe the component, its physical principle, circuit behaviour, terminals, applications, practical limitations and safe measurement.
+- Internal source filenames, class names, solver implementation details and error messages have been removed from student-facing prose.
+- Worked calculations, bench observations and solved review questions are included across the chapter set.
+- Real hardware limitations are explained in student language where the Virtual Lab uses an idealised representation.
+- Existing component symbols and illustrations are retained.
 
-## Workflow for S1 (owner adds it once as `.github/workflows/apply-patch-main.yml`)
-```yaml
-name: Apply patch to main
-on:
-  workflow_dispatch:
-    inputs:
-      script:
-        description: "File name inside scripts/"
-        required: true
-        default: "patch_lab_math.py"
-permissions:
-  contents: write
-jobs:
-  patch:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - env:
-          SCRIPT: ${{ inputs.script }}
-        run: |
-          python3 "scripts/$SCRIPT"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || git commit -m "Apply $SCRIPT"
-          git push origin main
-```
+### Instrument guides
 
-## What every chapter must teach
-Ordered and titled to suit the part: definition and purpose; construction, materials, packages, types; operating principle with useful derivations; symbol, pins, polarity, identification; behaviour in circuits; ratings and markings; uses; wiring and safety; failures and testing; measurement on the bench and in the Virtual Lab; worked examples and questions with answers.
+The five guides are maintained in `ManualInstruments.kt`:
 
-## Rules
-- Do not reuse one set of headings across files.
-- Paragraphs for explanation; lists and tables only for list or table content.
-- Depth follows the part.
-- Ratings are typical unless tied to a named part number. Invent nothing.
-- Recalculate every number.
-- Markup: `$...$`, `$$...$$` (one equation per block), `==highlight==`, `[[term]]`, `>` summary, KaTeX `array` for tables.
+- Digital Storage Oscilloscope
+- Reading a Sine Wave
+- Function Generator
+- Digital Multimeter
+- Wiring, Junctions and Ground
 
-## Status
-- [x] `dc_source.md` rewritten to the rules above
-- [ ] S1 (pushed, not applied, not built)
-- [ ] the other 28 chapters (`ground.md` and `resistor.md` have an older first rewrite; redo them)
-- [ ] S3, S4
+The scope, sine-wave, generator and multimeter previews now show numbered markers over the actual native instrument artwork. The matching numbered explanations are displayed in the guide. The descriptions have been checked against the controls and sockets drawn by the native instrument components.
+
+The multimeter guide distinguishes working measurement functions from the TEMP and NCV positions that currently display N/A, and identifies the hFE strip as a printed guide rather than a working input.
+
+### Native reading and mathematics
+
+- `LabMath.kt` provides native Compose LaTeX rendering through JLatexMath.
+- `LabDocScreen.kt` uses the native inline and display-equation renderers; no WebView is used.
+- The instrument fallback guide no longer displays the obsolete “Full chapter not written yet” warning.
+- Existing native component-symbol and reader styling are retained.
+
+### Component-card copy
+
+Card definitions were reviewed for short, student-facing wording. Internal model terminology and unnecessary default-value details were removed from the definitions that needed correction.
+
+## Verification status
+
+**Writing and integration pass: complete.**
+
+**Consolidated verification: pending.** Run one build and the relevant unit tests after the writing pass, then inspect the instrument marker placement and equation rendering on an Android device. Do not run separate builds or workflows per chapter. Keep the legacy equation fallback until the consolidated build confirms the native renderer is stable.
+
+## Commit safety
+
+- Push substantial batches to `main`.
+- Use the expected current branch head when updating the reference.
+- Never force-push or rewrite history.
+- Do not dispatch the build workflow for each content batch.
