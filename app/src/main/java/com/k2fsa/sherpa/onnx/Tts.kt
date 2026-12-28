@@ -4,6 +4,7 @@
 package com.k2fsa.sherpa.onnx
 
 import androidx.annotation.Keep
+import com.wisdomtower.academy.ui.study.voice.VoiceSpeaker
 import java.io.File
 
 @Keep
@@ -129,11 +130,14 @@ private fun kittenIfPresent(config: OfflineTtsConfig): OfflineTtsConfig {
 class OfflineTts(config: OfflineTtsConfig) {
     private var ptr: Long = newFromFile(kittenIfPresent(config))
 
+    // fixed when the voice is loaded; changing the speaker reloads it
+    private val speaker = if (config.model.vits.model.contains("libri", ignoreCase = true)) VoiceSpeaker.current else 0
+
     init {
         require(ptr != 0L) { "Voice could not be loaded" }
     }
 
-    fun generate(text: String, speed: Float): GeneratedAudio = generateImpl(ptr, text, 0, speed)
+    fun generate(text: String, speed: Float): GeneratedAudio = generateImpl(ptr, text, speaker, speed)
 
     fun release() {
         if (ptr != 0L) {

@@ -72,6 +72,7 @@ fun VoiceDialog() {
     var loading by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         VoiceStore.init(c)
+        VoiceSpeaker.load(c)
         if (VoiceStore.supported) VoiceStore.loadCatalogue(c)
         loading = false
     }
@@ -145,19 +146,19 @@ private fun LibriCard(c: Context, voice: VoiceInfo?, loading: Boolean, ram: Long
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("RECOMMENDED", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text("Libri", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Our best lecture voice: natural, smooth and clear.", color = Soft, fontSize = 13.sp, lineHeight = 18.sp)
+        Text("Selam and Dawit", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Our lecture voices: a woman and a man, natural and clear.", color = Soft, fontSize = 13.sp, lineHeight = 18.sp)
         Benefit("Easier to follow than a basic phone voice")
         Benefit("Comfortable for long study sessions")
-        Benefit("Download once, then it speaks without internet")
+        Benefit("One download for both, then no internet needed")
 
         val weak = voice != null && voice.minRamMb > 0 && ram < voice.minRamMb * 0.85
-        if (weak) Text("This phone has little memory, so Libri may be slow here.", color = Warning, fontSize = 12.sp)
+        if (weak) Text("This phone has little memory, so these voices may be slow here.", color = Warning, fontSize = 12.sp)
 
         when {
-            !VoiceStore.supported -> Text("Libri does not work on this device.", color = Warning, fontSize = 13.sp)
+            !VoiceStore.supported -> Text("These voices do not work on this device.", color = Warning, fontSize = 13.sp)
             voice == null -> Text(
-                if (loading) "Getting Libri ready\u2026" else "Libri is not available right now. Check your internet and try again.",
+                if (loading) "Getting the voices ready\u2026" else "The voices are not available right now. Check your internet and try again.",
                 color = Soft,
                 fontSize = 13.sp
             )
@@ -172,16 +173,41 @@ private fun LibriCard(c: Context, voice: VoiceInfo?, loading: Boolean, ram: Long
                 TextButton(onClick = { VoiceStore.cancel(c) }) { Text("Cancel", color = Soft) }
             }
             voice.id in VoiceStore.installed -> {
-                if (VoiceStore.selected == voice.id) InUse()
-                else MainButton("Use Libri") { VoiceStore.choose(c, voice.id) }
+                if (VoiceStore.selected == voice.id) {
+                    InUse()
+                    SpeakerPicker(c)
+                } else {
+                    MainButton("Use these voices") { VoiceStore.choose(c, voice.id) }
+                }
                 TextButton(onClick = { VoiceStore.delete(c, voice.id) }) {
                     Text("Delete download", color = Soft, fontSize = 12.5.sp)
                 }
             }
             else -> MainButton(
-                "Download Libri \u00b7 ${(VoiceStore.downloadSize(c, voice) + 999_999) / 1_000_000} MB",
+                "Download \u00b7 ${(VoiceStore.downloadSize(c, voice) + 999_999) / 1_000_000} MB",
                 enabled = VoiceStore.downloading == null
             ) { VoiceStore.download(c, voice) }
+        }
+    }
+}
+
+@Composable
+private fun SpeakerPicker(c: Context) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        VoiceSpeaker.all.forEach { (speaker, name) ->
+            val on = VoiceSpeaker.current == speaker
+            Button(
+                onClick = { VoiceSpeaker.choose(c, speaker) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Accent.copy(alpha = 0.55f)),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (on) Accent else Color.Transparent,
+                    contentColor = if (on) OnAccent else Ink
+                )
+            ) {
+                Text(name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

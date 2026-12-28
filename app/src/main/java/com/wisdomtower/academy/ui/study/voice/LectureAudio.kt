@@ -20,7 +20,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlin.concurrent.thread
 
-/** Lecture lines saved as audio on this phone. One file per voice and line, so only edited lines are made again. */
+/** Lecture lines saved as audio on this phone. One file per voice, speaker and line, so only edited lines are made again. */
 object LectureAudio {
     var runningId by mutableStateOf<String?>(null)
     var done by mutableStateOf(0)
@@ -37,7 +37,10 @@ object LectureAudio {
     fun file(c: Context, voice: String, line: String): File {
         val name = MessageDigest.getInstance("SHA-1").digest(line.toByteArray())
             .joinToString("") { "%02x".format(it) }
-        return File(File(c.filesDir, "lecture_audio/$voice"), "$name.pcm")
+        val speaker = VoiceSpeaker.load(c)
+        // speaker 0 keeps the old folder, so audio already saved stays usable
+        val folder = if (speaker != 0 && voice.contains("libri", ignoreCase = true)) "$voice-$speaker" else voice
+        return File(File(c.filesDir, "lecture_audio/$folder"), "$name.pcm")
     }
 
     fun start(c: Context, id: String) {
