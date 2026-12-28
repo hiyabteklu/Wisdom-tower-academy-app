@@ -32,14 +32,7 @@ The **ic_7485** compares two unsigned 4-bit binary words—A = (A3 A2 A1 A0) and
 
 To drive a numeric readout without seven separate microcontroller pins, a decoder translates a 4-bit input (D3 D2 D1 D0, with D0 as the LSB) into seven active-high segment lines **a through g**, arranged clockwise around the top/right/bottom/left perimeter (a top, b top-right, c bottom-right, d bottom, e bottom-left, f top-left, g center bar). Digit 0 lights a, b, c, d, e, f; digit 1 lights b, c; digit 8 lights all seven.
 
-## Real hardware differences and circuit model notes
-
-All combinational blocks here use the Virtual Lab's unified LogicDevices.kt / IcDevices.kt conventions: threshold 2.5 V, output levels 0 V / 5 V, output resistance 50 Ω, and one simulation step of propagation delay (commit updates outputs on the next tick). Keep these two key differences from physical datasheets in mind:
-
-- **Hex decoding on bcd_7seg and ic_4511:** A real CD4511 blanks the display for invalid BCD codes 10–15 (1010–1111) and provides three extra control pins—Latch Enable (LE), Blanking (BI), and Lamp Test (LT). **This simulator's bcd_7seg and ic_4511 decode the full 4-bit hexadecimal range 0–F (0x3F..0x71)** and omit LE/BI/LT.
-- **No cascade pins on ic_7485:** A physical 74LS85/74HC85 carries three cascading inputs (I_GT, I_EQ, I_LT) so multiple chips chain into 8-bit or 16-bit comparators. The simulated ic_7485 compares only the single 4-bit pair A and B directly.
-
-In real designs, beware **static hazards (glitches)**: when several inputs change simultaneously across unequal gate delays, combinational outputs (like a multiplexer switching between two 1 inputs) can emit a brief nanosecond spike to 0. Always register combinational outputs with a flip-flop before clocking another stage.
+zards (glitches)**: when several inputs change simultaneously across unequal gate delays, combinational outputs (like a multiplexer switching between two 1 inputs) can emit a brief nanosecond spike to 0. Always register combinational outputs with a flip-flop before clocking another stage.
 
 ## Practical observation in the Virtual Lab
 
