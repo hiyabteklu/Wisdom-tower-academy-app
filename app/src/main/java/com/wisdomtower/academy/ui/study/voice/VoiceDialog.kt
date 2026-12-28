@@ -4,6 +4,12 @@ import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +28,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -48,8 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +64,6 @@ import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomBackground
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
 import com.wisdomtower.academy.ui.theme.WisdomCyan
-import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import java.io.File
@@ -86,6 +88,13 @@ internal fun totalRamMb(c: Context): Long {
     return info.totalMem / (1024 * 1024)
 }
 
+/** The brand's deep teal, used here in place of the bright cyan. */
+private val BrandTeal = Color(0xFF0E7490)
+
+/** Teal that stays readable on text: soft at night, the theme's deep teal by day. */
+@Composable
+private fun accent(): Color = if (WisdomBackground.luminance() > 0.5f) WisdomCyan else Color(0xFF7FC8D4)
+
 /** The one lecture settings screen: voice, lesson audio and background music. */
 @Composable
 fun VoiceDialog() {
@@ -106,23 +115,35 @@ fun VoiceDialog() {
     val ready = voiceId != null && voiceId in VoiceStore.installed
     val natural = ready && VoiceStore.selected == voiceId
     val ram = remember { totalRamMb(c) }
+    var phoneNotice by remember { mutableStateOf(false) }
+    // read outside the dialog: inside it the insets can come back as zero and cut off the bottom button
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    val top = maxOf(bars.calculateTopPadding(), 28.dp)
+    val bottom = maxOf(bars.calculateBottomPadding(), 24.dp)
 
-    Dialog(onDismissRequest = { VoiceSheet.close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = { VoiceSheet.close() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(WisdomBackground)
-                .systemBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(top = top, bottom = bottom)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Say("Lecture settings", 24, WisdomInk, true, Modifier.weight(1f))
                 IconButton(onClick = { VoiceSheet.close() }) {
                     Icon(Icons.Default.Close, contentDescription = "Close settings", tint = WisdomInk)
                 }
             }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
 
             Section("Who reads to you") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -134,18 +155,20 @@ fun VoiceDialog() {
                         }
                     }
                 }
-                if (ready) {
+                if (VoiceStore.supported) {
                     Pill(
                         labels = VoiceSpeaker.all.map { it.second } + "Phone",
                         selected = if (!natural) VoiceSpeaker.all.size else VoiceSpeaker.all.indexOfFirst { it.first == VoiceSpeaker.current }
                     ) { i ->
                         if (i == VoiceSpeaker.all.size) {
-                            VoiceStore.choose(c, null)
+                            phoneNotice = true
                         } else {
                             VoiceSpeaker.choose(c, VoiceSpeaker.all[i].first)
-                            if (VoiceStore.selected != voiceId) VoiceStore.choose(c, voiceId)
+                            if (ready && VoiceStore.selected != voiceId) VoiceStore.choose(c, voiceId)
                         }
                     }
+                }
+                if (ready) {
                     Say(if (natural) "Natural voice is on. It works without internet." else "Your phone voice is on. It may sound robotic.", 14, WisdomMuted)
                 } else {
                     Say("Selam and Dave sound natural and clear. One download gives you both. Until then your phone voice reads, which may sound robotic.", 14, WisdomMuted)
@@ -175,7 +198,11 @@ fun VoiceDialog() {
             Section("Background music") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Say("Soft music while the lesson plays", 14, WisdomMuted, false, Modifier.weight(1f))
-                    Switch(checked = music, onCheckedChange = { music = it; LectureMusic.setEnabled(c, it) })
+                    Switch(
+                        checked = music,
+                        onCheckedChange = { music = it; LectureMusic.setEnabled(c, it) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = BrandTeal, checkedThumbColor = Color.White)
+                    )
                 }
             }
 
@@ -193,7 +220,35 @@ fun VoiceDialog() {
                 }
             }
 
-            Primary("Done") { VoiceSheet.close() }
+            }
+            Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp)) {
+                Primary("Done") { VoiceSheet.close() }
+            }
+        }
+        if (phoneNotice) {
+            AlertDialog(
+                onDismissRequest = { phoneNotice = false },
+                containerColor = if (WisdomBackground.luminance() > 0.5f) Color(0xFFFBF9F4) else Color(0xFF111C2E),
+                title = { Say("Phone voice may sound robotic", 17, WisdomInk, true) },
+                text = { Say("We recommend downloading Selam or Dave. They sound natural and work without internet.", 14, WisdomMuted) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        phoneNotice = false
+                        if (ready) {
+                            if (VoiceStore.selected != voiceId) VoiceStore.choose(c, voiceId)
+                        } else if (libri != null && VoiceStore.downloading == null) {
+                            VoiceStore.download(c, libri)
+                        }
+                    }) {
+                        Say(if (ready) "Use Selam or Dave" else if (libri != null) "Download" else "OK", 14, accent(), true)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { phoneNotice = false; VoiceStore.choose(c, null) }) {
+                        Say("Use phone voice", 14, WisdomMuted, true)
+                    }
+                }
+            )
         }
     }
 }
@@ -223,7 +278,7 @@ private fun PrepareSection(c: Context, id: String, natural: Boolean) {
             }
             running != null -> Say("Another lesson is being prepared. Please wait.", 14, WisdomInk)
             !natural -> Say("Choose Selam or Dave above to use this.", 14, WisdomInk)
-            saved -> Say("Audio is ready \u2713", 15, WisdomCyan, true)
+            saved -> Say("Audio is ready \u2713", 15, accent(), true)
             else -> Primary("Prepare audio") { LectureAudio.start(c, id) }
         }
     }
@@ -266,7 +321,7 @@ private fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit)
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = RoundedCornerShape(999.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = WisdomCyan, contentColor = WisdomDarkOnCyan)
+        colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White)
     ) {
         Text(label, fontSize = 15.sp, fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold)
     }
@@ -274,7 +329,7 @@ private fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit)
 
 @Composable
 private fun Link(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) { Say(label, 14, WisdomCyan, true) }
+    TextButton(onClick = onClick) { Say(label, 14, accent(), true) }
 }
 
 @Composable
@@ -282,7 +337,7 @@ private fun Bar(progress: Float) {
     LinearProgressIndicator(
         progress = { progress },
         modifier = Modifier.fillMaxWidth(),
-        color = WisdomCyan,
+        color = BrandTeal,
         trackColor = WisdomBorderWhite
     )
 }
@@ -308,8 +363,8 @@ private fun Pill(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                 .width(each)
                 .fillMaxHeight()
                 .clip(shape)
-                .background(WisdomCyan.copy(alpha = 0.20f))
-                .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.65f)), shape)
+                .background(BrandTeal.copy(alpha = 0.35f))
+                .border(BorderStroke(1.dp, accent().copy(alpha = 0.65f)), shape)
         )
         Row(Modifier.fillMaxSize()) {
             labels.forEachIndexed { i, label ->
@@ -317,18 +372,17 @@ private fun Pill(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     Modifier.weight(1f).fillMaxHeight().clip(shape).clickable { onSelect(i) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Say(label, 14, if (i == selected) WisdomCyan else WisdomMuted, true)
+                    Say(label, 14, if (i == selected) accent() else WisdomMuted, true)
                 }
             }
         }
     }
 }
 
-/** A small portrait drawn in code, in the app's colours. */
+/** A reader's portrait with a ring when chosen. */
 @Composable
 private fun Avatar(name: String, woman: Boolean, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val main = WisdomCyan
-    val face = WisdomInk
+    val ring = accent()
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -336,19 +390,13 @@ private fun Avatar(name: String, woman: Boolean, on: Boolean, enabled: Boolean, 
     ) {
         Canvas(
             Modifier
-                .size(96.dp)
+                .size(104.dp)
+                .border(BorderStroke(if (on) 3.dp else 1.dp, if (on) ring else WisdomBorderWhite), CircleShape)
+                .padding(5.dp)
                 .clip(CircleShape)
-                .background(main.copy(alpha = if (on) 0.24f else 0.08f))
-                .border(BorderStroke(if (on) 3.dp else 1.dp, main.copy(alpha = if (on) 1f else 0.35f)), CircleShape)
+                .background(Color(0xFF16324A))
         ) {
-            val w = size.width
-            fun oval(color: Color, x: Float, y: Float, wide: Float, tall: Float) =
-                drawOval(color, Offset(w * x, w * y), Size(w * wide, w * tall))
-            // hair behind, shoulders, head, fringe
-            if (woman) oval(main, 0.24f, 0.14f, 0.52f, 0.62f)
-            oval(main.copy(alpha = 0.75f), 0.17f, 0.69f, 0.66f, 0.62f)
-            oval(face.copy(alpha = 0.92f), 0.33f, 0.24f, 0.34f, 0.42f)
-            drawArc(main, 180f, 180f, true, Offset(w * 0.31f, w * 0.20f), Size(w * 0.38f, w * if (woman) 0.26f else 0.22f))
+            portrait(if (woman) selamPortrait else davePortrait)
         }
         Say(name, 15, if (on) WisdomInk else WisdomMuted, true)
     }

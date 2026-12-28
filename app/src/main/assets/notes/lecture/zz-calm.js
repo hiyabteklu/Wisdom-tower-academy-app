@@ -15,7 +15,7 @@ var CSS = ".stage .pic.calm *{animation-play-state:paused!important}" +
   ".stage .spot{position:absolute;inset:0;z-index:20}" +
   ".stage .spot button{position:absolute;border-radius:50%;background:transparent;border:3px solid #22e0ff;box-shadow:0 0 0 200vmax rgba(0,0,0,.78);padding:0}" +
   ".stage .spot div{position:absolute;right:16px;left:16px;text-align:right;white-space:pre-line;color:#fff;font:700 20px/1.6 Roboto,sans-serif;pointer-events:none}" +
-  ".stage .main{background:rgba(34,225,255,.16);border:1.5px solid rgba(103,232,249,.6);color:#67e8f9}" +
+  ".stage .main{background:rgba(10,30,44,.86);border:1.5px solid rgba(95,198,214,.6);color:#8fd6e0;box-shadow:0 6px 22px rgba(0,0,0,.35)}" +
   ".stage .golive{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);color:#eef1f6;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 4px 18px rgba(0,0,0,.28);transition:opacity .18s}" +
   ".stage .golive.gone{opacity:0;pointer-events:none}" +
   ".stage.day .golive{background:rgba(255,255,255,.55);border-color:rgba(11,27,51,.14);color:#0b1b33}" +

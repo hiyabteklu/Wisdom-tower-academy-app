@@ -36,7 +36,10 @@ object LectureAudio {
 
     fun file(c: Context, voice: String, line: String): File {
         // lines with more than one sentence now hold pauses, so their older audio is made again
-        val key = if (Regex("[.!?]\\s+\\S").containsMatchIn(line)) "gap1\n$line" else line
+        val gap = if (Regex("[.!?]\\s+\\S").containsMatchIn(line)) "gap1\n$line" else line
+        // lines whose spoken form changed are made again
+        val spoken = Speakable.clean(line)
+        val key = if (spoken != line) "say1\n$spoken" else gap
         val name = MessageDigest.getInstance("SHA-1").digest(key.toByteArray())
             .joinToString("") { "%02x".format(it) }
         val speaker = VoiceSpeaker.load(c)

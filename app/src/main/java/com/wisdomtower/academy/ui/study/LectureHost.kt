@@ -22,6 +22,7 @@ import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.ui.study.voice.LectureAudio
 import com.wisdomtower.academy.ui.study.voice.LectureMusic
 import com.wisdomtower.academy.ui.study.voice.NaturalVoice
+import com.wisdomtower.academy.ui.study.voice.Speakable
 import com.wisdomtower.academy.ui.study.voice.VoiceDialog
 import com.wisdomtower.academy.ui.study.voice.VoiceGate
 import com.wisdomtower.academy.ui.study.voice.VoiceGateScreen
@@ -188,7 +189,7 @@ class LectureVoice(private val web: WebView) {
     private fun say(id: String, text: String, rate: Float) {
         val engine = tts ?: return
         engine.setSpeechRate(rate)
-        if (engine.speak(text.take(3900), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) done(id, false)
+        if (engine.speak(Speakable.clean(text).take(3900), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) done(id, false)
     }
 
     private fun done(id: String, ok: Boolean) {

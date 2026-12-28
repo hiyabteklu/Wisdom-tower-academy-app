@@ -99,7 +99,7 @@ object NaturalVoice {
         alive: () -> Boolean, emit: (Chunk) -> Unit
     ): Boolean {
         val chunks = mutableListOf<Chunk>()
-        val parts = pieces(text)
+        val parts = pieces(Speakable.clean(text))
         for ((i, piece) in parts.withIndex()) {
             if (!alive()) return false
             val chunk = make(c, engine, piece)
