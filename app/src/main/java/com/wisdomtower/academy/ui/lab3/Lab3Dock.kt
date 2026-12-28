@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Speed
@@ -56,6 +57,7 @@ import java.util.Date
 import java.util.Locale
 
 private val Tabs = listOf(
+    "Simulate" to Icons.Default.PlayArrow,
     "Instruments" to Icons.Default.Speed,
     "Examples" to Icons.Default.Science,
     "Components" to Icons.Default.Memory,
@@ -81,7 +83,7 @@ fun Lab3Dock(selected: Int?, onSelect: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Tabs.forEachIndexed { i, (label, icon) ->
-            val on = selected == i
+            val on = i == (selected?.plus(1) ?: 0)
             Row(
                 Modifier
                     .weight(if (on) 2.2f else 1f)
@@ -89,7 +91,7 @@ fun Lab3Dock(selected: Int?, onSelect: (Int) -> Unit) {
                     .clip(CircleShape)
                     .background(if (on) activeFill else Color.Transparent)
                     .border(1.dp, if (on) activeBorder else Color.Transparent, CircleShape)
-                    .clickable { onSelect(i) },
+                    .clickable { if (i > 0) onSelect(i - 1) else selected?.let(onSelect) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
