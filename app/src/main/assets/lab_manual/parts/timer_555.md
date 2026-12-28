@@ -86,3 +86,8 @@ Choose $C = 100\,\text{nF}$ and keep $R_1 = 1\,\text{k}\Omega$ so duty cycle sta
 $$R_1 + 2R_2 = \frac{1}{\ln(2) \times 1000 \times 10^{-7}} = 14.43\,\text{k}\Omega \implies R_2 = 6.71\,\text{k}\Omega$$
 
 Using the standard E12 value $R_2 = 6.8\,\text{k}\Omega$ yields $f = 1/(\ln(2) \times 14.6\,\text{k}\Omega \times 100\,\text{nF}) = 988.2\,\text{Hz}$ and $D = 7.8/14.6 = 53.4\%$.
+
+## Check yourself
+
+1. A 555 monostable uses $R=100\,\text{k}\Omega$ and $C=10\,\mu\text{F}$. Estimate the pulse duration. **Answer:** $t\approx1.1RC=1.1\,\text{s}$.
+2. In the standard astable circuit, which two internal reference levels control the timing capacitor? **Answer:** Approximately $1/3V_{CC}$ and $2/3V_{CC}$.

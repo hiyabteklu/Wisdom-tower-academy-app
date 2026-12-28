@@ -42,3 +42,8 @@ Over-powering a Zener without sufficient $R_s$ or heatsink copper cooks the junc
 ## Board experiment
 
 Connect a $12\,\text{V}$ DC source in series with $470\,\Omega$, then attach a $5.1\,\text{V}$ Zener with **cathode up** toward the resistor and anode grounded. CH1 on the cathode sits at $\approx 5.1\,\text{V}$ while $I_Z = (12 - 5.1)/470 \approx 14.7\,\text{mA}$ ($P_Z \approx 75\,\text{mW}$). Parallel a $1\,\text{k}\Omega$ load resistor across the Zener: load current pulls $5.1\,\text{mA}$, Zener current falls to $9.6\,\text{mA}$, and cathode voltage stays locked near $5.1\,\text{V}$.
+
+## Check yourself
+
+1. A $5.1\,\text{V}$ Zener is connected to a $12\,\text{V}$ supply through $470\,\Omega$. Estimate the current when the load is disconnected. **Answer:** $I=(12-5.1)/470\approx14.7\,\text{mA}$.
+2. What is the purpose of the series resistor in a Zener shunt regulator? **Answer:** It limits current and absorbs the excess supply voltage so the Zener and load remain within safe operating limits.

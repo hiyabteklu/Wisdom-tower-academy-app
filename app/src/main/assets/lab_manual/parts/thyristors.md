@@ -52,3 +52,8 @@ With a $5\,\text{V}$ control source, $1\,\text{k}\Omega$ series gate resistor, a
 $$V_{GK} = 5.0 \times \frac{500}{1000 + 500} = 1.67\,\text{V} \qquad I_G = \frac{5.0}{1500} = 3.33\,\text{mA}$$
 
 Exceeding the $0.65\,\text{V}$ turn-on threshold comfortably without overloading the gate.
+
+## Check yourself
+
+1. What happens to an SCR after a suitable gate pulse has triggered it and the anode current remains above the holding current? **Answer:** It stays latched in conduction even after the gate pulse is removed.
+2. How can a DC SCR normally be turned off? **Answer:** Reduce its anode current below the holding current, for example by opening the series circuit.

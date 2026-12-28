@@ -33,3 +33,8 @@ The Virtual Lab uses idealised switching: contacts change state immediately and 
 ## Circuit drill
 
 Wire a $5\,\text{V}$ DC source through an spst_switch to a $1\,\text{k}\Omega$ resistor grounded at the bottom. Open, CH1 at the switch–resistor node reads $0\,\text{V}$ while the full $5\,\text{V}$ drops across the open switch; closed, CH1 steps straight to $5.0\,\text{V}$ and $5.0\,\text{mA}$ flows. Add a $100\,\mu\text{F}$ capacitor across the resistor and toggle open: the capacitor holds charge and decays exponentially ($\tau = 100\,\text{ms}$) through the resistor instead of dropping vertically.
+
+## Check yourself
+
+1. In an SPDT switch, which terminal is connected to either of the two selectable outputs? **Answer:** The common terminal is switched between throw A and throw B.
+2. Why is a flyback or suppression component often placed across a relay coil? **Answer:** The coil's inductance produces a high voltage when current is interrupted; suppression limits that transient and protects the driver.

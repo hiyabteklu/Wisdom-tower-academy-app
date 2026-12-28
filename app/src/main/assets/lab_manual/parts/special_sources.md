@@ -63,3 +63,8 @@ $$V_{\max} = 5.0(1 + 0.5) = 7.5\,\text{V} \qquad V_{\min} = 5.0(1 - 0.5) = 2.5\,
 With peak deviation $\Delta f = 1500\,\text{Hz}$ and message tone $f_m = 500\,\text{Hz}$:
 
 $$\beta = \frac{1500}{500} = 3.0 \qquad B \approx 2(1500 + 500) = 4.0\,\text{kHz}$$
+
+## Check yourself
+
+1. In an amplitude-modulated signal, which property of the carrier changes in accordance with the message? **Answer:** The carrier amplitude changes; its carrier frequency remains nominally fixed.
+2. A chirp sweeps from $1\,\text{kHz}$ to $5\,\text{kHz}$ over $2\,\text{s}$. What is its average sweep rate? **Answer:** $(5000-1000)/2=2000\,\text{Hz/s}$.

@@ -64,3 +64,8 @@ At $10\,\text{mA}$ through the simulated optocoupler LED ($V_F \approx 1.71\,\te
 $$R = \frac{5.0 - 1.71}{0.010} = 329\,\Omega \quad (\text{standard } 330\,\Omega)$$
 
 On a real optocoupler passing $I_C = 5.0\,\text{mA}$ at $I_F = 10\,\text{mA}$: $\text{CTR} = (5.0/10.0) \times 100\% = 50\%$.
+
+## Check yourself
+
+1. What is the main purpose of an optocoupler? **Answer:** It transfers a signal using light while keeping the input and output circuits electrically isolated.
+2. Why does a Darlington pair provide high current gain? **Answer:** The first transistor's emitter current drives the second transistor's base, so the overall gain is approximately the product of the two individual gains.
