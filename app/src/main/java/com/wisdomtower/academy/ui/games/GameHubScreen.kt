@@ -404,36 +404,22 @@ private fun StepColumn(
     }
 }
 
-/** Matches the active bottom-nav capsule pill look in both dark/transparent and day modes. */
+// ChapterCardList v1
 @Composable
 private fun BrandCapsuleTag(label: String, showStar: Boolean) {
-    val isDark = AppThemeMode.isDark
-    val fill = WisdomCyan.copy(alpha = if (isDark) 0.16f else 0.12f)
-    val border = WisdomCyan.copy(alpha = if (isDark) 0.55f else 0.50f)
     Row(
         modifier = Modifier
             .clip(PILL_SHAPE)
-            .background(fill)
-            .border(1.dp, border, PILL_SHAPE)
+            .background(WisdomGlassFillQuiet)
+            .border(1.dp, WisdomGlassBorder, PILL_SHAPE)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         if (showStar) {
-            Icon(
-                imageVector = Icons.Filled.Star,
-                contentDescription = null,
-                tint = WisdomCyan,
-                modifier = Modifier.size(14.dp)
-            )
+            Icon(Icons.Filled.Star, contentDescription = null, tint = WisdomCyan, modifier = Modifier.size(14.dp))
         }
-        Text(
-            text = label,
-            color = WisdomCyan,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
+        Text(label, color = WisdomInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -445,42 +431,15 @@ private fun StatusText(text: String) {
 @Composable
 private fun MapSkeleton() {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        repeat(4) { idx ->
-            val nodeLeft = idx % 2 == 0
-            Row(
-                modifier = Modifier.fillMaxWidth().height(92.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!nodeLeft) {
-                    Column(Modifier.weight(1f).padding(end = 16.dp), horizontalAlignment = Alignment.End) {
-                        WisdomSkeletonBox(Modifier.width(150.dp).height(18.dp), RoundedCornerShape(8.dp))
-                        Spacer(Modifier.height(8.dp))
-                        WisdomSkeletonBox(Modifier.width(84.dp).height(30.dp), PILL_SHAPE)
-                    }
-                }
-                WisdomSkeletonBox(Modifier.size(NODE_DISC_SIZE), CircleShape)
-                if (nodeLeft) {
-                    Column(Modifier.weight(1f).padding(start = 16.dp), horizontalAlignment = Alignment.Start) {
-                        WisdomSkeletonBox(Modifier.width(150.dp).height(18.dp), RoundedCornerShape(8.dp))
-                        Spacer(Modifier.height(8.dp))
-                        WisdomSkeletonBox(Modifier.width(84.dp).height(30.dp), PILL_SHAPE)
-                    }
-                }
-            }
+        repeat(4) {
+            WisdomSkeletonBox(Modifier.fillMaxWidth().height(116.dp), RoundedCornerShape(18.dp))
         }
     }
 }
 
-/**
- * One alternating row of the winding chapter map:
- * - Behind the row: a smooth C1-continuous Bezier S-curve connecting this medallion's exact center
- *   to the previous and next medallions.
- * - Foreground: the 3D-pressable circular medallion (with offline download satellite badge for single-game mode)
- *   on one side, and the clean chapter title, star progress, and brand capsule Play pill(s) on the opposite side.
- */
 @Composable
 private fun ChapterPathRow(
     index: Int,
@@ -498,465 +457,116 @@ private fun ChapterPathRow(
     onEntryClick: (ChapterGameEntry) -> Unit,
     onEntryDownload: (ChapterGameEntry) -> Unit
 ) {
-    val nodeOnLeft = index % 2 == 0
-    val swayDp = if ((index % 4) >= 2) NODE_SWAY_DP else 0.dp
-    val isDark = AppThemeMode.isDark
-    val trackGrooveColor = WisdomInk.copy(alpha = if (isDark) 0.06f else 0.07f)
-    val doneLineColor = WisdomCyan.copy(alpha = if (isDark) 0.72f else 0.65f)
-    val upcomingLineColor = WisdomInk.copy(alpha = if (isDark) 0.25f else 0.20f)
-    val singleEntry = if (onlySingleGame) entries.firstOrNull() else null
-
-    Box(
+    val view = LocalView.current
+    val shape = RoundedCornerShape(18.dp)
+    val single = if (onlySingleGame) entries.firstOrNull() else null
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 118.dp)
+            .padding(vertical = 5.dp)
+            .clip(shape)
+            .background(WisdomGlassFillQuiet)
+            .border(1.dp, if (isCurrent) WisdomCyan else WisdomGlassBorder, shape)
+            .clickable(enabled = isAvailable, role = Role.Button) {
+                performWisdomHaptic(view, WisdomHaptic.Tick)
+                onNodeClick()
+            }
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Curved winding road connecting consecutive circular medallions.
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val slotHalfPx = (NODE_SLOT_SIZE / 2).toPx()
-            val swayPx = NODE_SWAY_DP.toPx()
-
-            fun centerXFor(i: Int): Float {
-                val offset = if ((i % 4) >= 2) swayPx else 0f
-                return if (i % 2 == 0) slotHalfPx + offset else size.width - slotHalfPx - offset
-            }
-
-            val cx = centerXFor(index)
-            val cy = size.height / 2f
-            val grooveWidth = 14.dp.toPx()
-            val innerWidth = 3.dp.toPx()
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f)
-
-            if (index > 0) {
-                val prevX = centerXFor(index - 1)
-                val midX = (prevX + cx) / 2f
-                val inPath = Path().apply {
-                    moveTo(midX, 0f)
-                    quadraticBezierTo(cx, size.height * 0.15f, cx, cy)
-                }
-                drawPath(
-                    path = inPath,
-                    color = trackGrooveColor,
-                    style = Stroke(width = grooveWidth, cap = StrokeCap.Round)
-                )
-                val inDone = prevCompleted && isCompleted
-                drawPath(
-                    path = inPath,
-                    color = if (inDone) doneLineColor else upcomingLineColor,
-                    style = Stroke(
-                        width = innerWidth,
-                        cap = StrokeCap.Round,
-                        pathEffect = if (inDone) null else dashEffect
-                    )
-                )
-            }
-
-            if (index < total - 1) {
-                val nextX = centerXFor(index + 1)
-                val midX = (cx + nextX) / 2f
-                val outPath = Path().apply {
-                    moveTo(cx, cy)
-                    quadraticBezierTo(cx, size.height * 0.85f, midX, size.height)
-                }
-                drawPath(
-                    path = outPath,
-                    color = trackGrooveColor,
-                    style = Stroke(width = grooveWidth, cap = StrokeCap.Round)
-                )
-                val outDone = isCompleted
-                drawPath(
-                    path = outPath,
-                    color = if (outDone) doneLineColor else upcomingLineColor,
-                    style = Stroke(
-                        width = innerWidth,
-                        cap = StrokeCap.Round,
-                        pathEffect = if (outDone) null else dashEffect
-                    )
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 118.dp)
-                .padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (nodeOnLeft) {
-                Spacer(Modifier.width(swayDp))
-                MedallionSlot(
-                    chapterNumber = chapterNumber,
-                    isOpen = isOpen,
-                    isAvailable = isAvailable,
-                    isCompleted = isCompleted,
-                    isCurrent = isCurrent,
-                    starsEarned = singleEntry?.best?.stars?.coerceIn(0, 3),
-                    downloadState = singleEntry?.downloadState,
-                    onNodeClick = onNodeClick,
-                    onDownloadClick = { singleEntry?.let(onEntryDownload) }
-                )
-                Spacer(Modifier.width(12.dp))
-                ChapterInfoSide(
-                    chapterNumber = chapterNumber,
-                    title = title,
-                    alignEnd = false,
-                    onlySingleGame = onlySingleGame,
-                    entries = entries,
-                    onEntryClick = onEntryClick,
-                    onEntryDownload = onEntryDownload,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                ChapterInfoSide(
-                    chapterNumber = chapterNumber,
-                    title = title,
-                    alignEnd = true,
-                    onlySingleGame = onlySingleGame,
-                    entries = entries,
-                    onEntryClick = onEntryClick,
-                    onEntryDownload = onEntryDownload,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(12.dp))
-                MedallionSlot(
-                    chapterNumber = chapterNumber,
-                    isOpen = isOpen,
-                    isAvailable = isAvailable,
-                    isCompleted = isCompleted,
-                    isCurrent = isCurrent,
-                    starsEarned = singleEntry?.best?.stars?.coerceIn(0, 3),
-                    downloadState = singleEntry?.downloadState,
-                    onNodeClick = onNodeClick,
-                    onDownloadClick = { singleEntry?.let(onEntryDownload) }
-                )
-                Spacer(Modifier.width(swayDp))
-            }
-        }
-    }
-}
-
-/**
- * Physical Duolingo-style circular medallion with real press-down 3D depth, optional pulsing
- * halo on the next unplayed chapter, mini star row underneath, and a frosted download satellite pill.
- */
-@Composable
-private fun MedallionSlot(
-    chapterNumber: Int,
-    isOpen: Boolean,
-    isAvailable: Boolean,
-    isCompleted: Boolean,
-    isCurrent: Boolean,
-    starsEarned: Int?,
-    downloadState: DownloadState?,
-    onNodeClick: () -> Unit,
-    onDownloadClick: () -> Unit
-) {
-    val view = LocalView.current
-    val isDark = AppThemeMode.isDark
-    val reduceMotion = LocalReduceMotion.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressOffset by animateDpAsState(
-        targetValue = if (isPressed && isAvailable) NODE_DEPTH_DP else 0.dp,
-        animationSpec = if (reduceMotion) snap() else tween(90),
-        label = "nodePressDepth"
-    )
-
-    // Subtle breathing ring only on the active/next chapter (disabled if reduce-motion is on).
-    val pulseScale: Float
-    val pulseAlpha: Float
-    if (isCurrent && !reduceMotion) {
-        val transition = rememberInfiniteTransition(label = "nextNodePulse")
-        val s by transition.animateFloat(
-            initialValue = 1.0f,
-            targetValue = 1.15f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1500, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "nextNodeScale"
-        )
-        val a by transition.animateFloat(
-            initialValue = 0.48f,
-            targetValue = 0.14f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1500, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "nextNodeAlpha"
-        )
-        pulseScale = s
-        pulseAlpha = a
-    } else {
-        pulseScale = 1.0f
-        pulseAlpha = if (isCurrent) 0.40f else 0f
-    }
-
-    val baseFill: Color
-    val topBrush: Brush
-    val rimBorder: Color
-    val rimWidth = if (isCurrent || isCompleted) 2.dp else 1.25.dp
-    val contentTint: Color
-
-    when {
-        !isOpen -> {
-            baseFill = WisdomInk.copy(alpha = if (isDark) 0.08f else 0.09f)
-            topBrush = Brush.verticalGradient(listOf(WisdomGlassFillQuiet, WisdomGlassFillQuiet))
-            rimBorder = WisdomGlassBorder
-            contentTint = WisdomMuted
-        }
-        isCurrent -> {
-            baseFill = WisdomCyanDark.copy(alpha = if (isDark) 0.72f else 0.85f)
-            topBrush = Brush.verticalGradient(listOf(WisdomCyan, WisdomCyanDark))
-            rimBorder = WisdomInk.copy(alpha = if (isDark) 0.36f else 0.25f)
-            contentTint = WisdomDarkOnCyan
-        }
-        isCompleted -> {
-            baseFill = WisdomCyan.copy(alpha = if (isDark) 0.38f else 0.30f)
-            val topFill = if (isDark) Color(0xD90E1D2F) else Color(0xEAF4FAFC)
-            topBrush = Brush.verticalGradient(listOf(topFill, WisdomCyan.copy(alpha = if (isDark) 0.26f else 0.18f)))
-            rimBorder = WisdomCyan.copy(alpha = 0.85f)
-            contentTint = WisdomCyan
-        }
-        else -> {
-            baseFill = WisdomInk.copy(alpha = if (isDark) 0.14f else 0.12f)
-            topBrush = Brush.verticalGradient(listOf(WisdomGlassFillStrong, WisdomGlassFillStrong))
-            rimBorder = WisdomGlassBorder
-            contentTint = WisdomInk
-        }
-    }
-
-    Box(
-        modifier = Modifier.size(width = NODE_SLOT_SIZE, height = NODE_SLOT_SIZE + 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        // Outer halo ring for the active next chapter.
-        if (isCurrent) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(NODE_DISC_SIZE + 10.dp)
-                    .offset(y = (-2).dp)
-                    .graphicsLayer {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
-                    }
-                    .border(
-                        width = 2.dp,
-                        color = WisdomCyan.copy(alpha = pulseAlpha),
-                        shape = CircleShape
-                    )
-            )
-        }
-
-        // 3D base + top pressable disc.
-        Box(
-            modifier = Modifier
-                .size(width = NODE_DISC_SIZE, height = NODE_DISC_SIZE + NODE_DEPTH_DP)
-                .offset(y = (-3).dp)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = isAvailable,
-                    role = Role.Button
-                ) {
-                    performWisdomHaptic(view, WisdomHaptic.Tick)
-                    onNodeClick()
-                }
-        ) {
-            // Physical bottom lip (depth thickness)
-            Box(
-                modifier = Modifier
-                    .size(NODE_DISC_SIZE)
-                    .align(Alignment.BottomCenter)
-                    .clip(CircleShape)
-                    .background(baseFill)
-            )
-            // Top disc that depresses smoothly downward onto the base lip
-            Box(
-                modifier = Modifier
-                    .size(NODE_DISC_SIZE)
-                    .offset(y = pressOffset)
-                    .align(Alignment.TopCenter)
-                    .clip(CircleShape)
-                    .background(topBrush)
-                    .border(BorderStroke(rimWidth, rimBorder), CircleShape),
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isCurrent) WisdomCyan else WisdomGlassFillStrong),
                 contentAlignment = Alignment.Center
             ) {
+                val tint = if (isCurrent) WisdomDarkOnCyan else WisdomInk
                 if (!isAvailable) {
-                    Icon(
-                        imageVector = Icons.Filled.Schedule,
-                        contentDescription = "Coming soon",
-                        tint = contentTint,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Icon(Icons.Filled.Schedule, contentDescription = "Coming soon", tint = tint, modifier = Modifier.size(20.dp))
                 } else if (!isOpen) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = "Locked",
-                        tint = contentTint,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = tint, modifier = Modifier.size(20.dp))
                 } else {
-                    Text(
-                        text = "$chapterNumber",
-                        color = contentTint,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
-                    )
+                    Text("$chapterNumber", color = tint, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
-        }
-
-        // Star pips tucked cleanly underneath the medallion rim (single-game mode with recorded plays).
-        if (starsEarned != null) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = (-1).dp)
-                    .clip(PILL_SHAPE)
-                    .background(if (isDark) Color(0xE60E1726) else Color(0xF2F8F5EE))
-                    .border(1.dp, WisdomCyan.copy(alpha = 0.45f), PILL_SHAPE)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(3) { s ->
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = if (s < starsEarned) WisdomCyan else WisdomMuted.copy(alpha = 0.30f),
-                        modifier = Modifier.size(11.dp)
-                    )
-                }
-            }
-        } else if (isCurrent) {
-            // Subtle brand capsule tag ("NEXT") matching bottom-nav active pill, placed at the bottom rim
-            // (where stars appear once played) so it never overlaps the top-right download badge.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = (-1).dp)
-                    .clip(PILL_SHAPE)
-                    .background(if (isDark) Color(0xE60E1726) else Color(0xF2F8F5EE))
-                    .border(1.dp, WisdomCyan.copy(alpha = 0.72f), PILL_SHAPE)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-            ) {
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = "NEXT",
-                    color = WisdomCyan,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.6.sp
+                    if (isCurrent) "CHAPTER $chapterNumber \u00B7 NEXT" else "CHAPTER $chapterNumber",
+                    color = WisdomMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                Text(
+                    title,
+                    color = WisdomInk,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-
-        // Offline download satellite badge (brand cyan, zero random green circle).
-        if (downloadState != null) {
-            val isDownloaded = downloadState == DownloadState.DOWNLOADED
-            val badgeBg = if (isDark) Color(0xEB0E1726) else Color(0xF5FBF9F4)
-            val badgeBorder = if (isDownloaded) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-1).dp, y = 4.dp)
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg)
-                    .border(1.dp, badgeBorder, CircleShape)
-                    .wisdomPressClickable(onClick = onDownloadClick),
-                contentAlignment = Alignment.Center
-            ) {
-                DownloadGauge(
-                    state = downloadState,
-                    progress = null,
-                    size = 16.dp,
-                    strokeWidth = 2.dp,
-                    color = WisdomCyan,
-                    downloadedColor = WisdomCyan,
-                    failedColor = WisdomAccentRose,
-                    trackColor = WisdomCyan.copy(alpha = 0.22f)
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val best = single?.best
+            if (best != null) {
+                Row {
+                    repeat(3) { s ->
+                        Icon(
+                            Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = if (s < best.stars) WisdomCyan else WisdomMuted.copy(alpha = 0.30f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                Text(single.level.label, color = WisdomMuted, fontSize = 12.sp)
             }
-        }
-    }
-}
-
-@Composable
-private fun ChapterInfoSide(
-    chapterNumber: Int,
-    title: String,
-    alignEnd: Boolean,
-    onlySingleGame: Boolean,
-    entries: List<ChapterGameEntry>,
-    onEntryClick: (ChapterGameEntry) -> Unit,
-    onEntryDownload: (ChapterGameEntry) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val horizAlign = if (alignEnd) Alignment.End else Alignment.Start
-    val textAlign = if (alignEnd) TextAlign.End else TextAlign.Start
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = horizAlign
-    ) {
-        Text(
-            text = "CHAPTER $chapterNumber",
-            color = WisdomMuted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp,
-            textAlign = textAlign,
-            maxLines = 1
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = title,
-            color = WisdomInk,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = 19.sp,
-            textAlign = textAlign,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(8.dp))
-
-        if (onlySingleGame) {
-            val entry = entries.first()
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (alignEnd && entry.best != null) {
-                    BestLevelLabel(entry.level)
+            Spacer(Modifier.weight(1f))
+            if (single != null) {
+                val state = single.downloadState
+                if (state != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .wisdomPressClickable(onClick = { onEntryDownload(single) }),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DownloadGauge(
+                            state = state,
+                            progress = null,
+                            size = 18.dp,
+                            strokeWidth = 2.dp,
+                            color = WisdomCyan,
+                            downloadedColor = WisdomCyan,
+                            failedColor = WisdomAccentRose,
+                            trackColor = WisdomGlassBorder
+                        )
+                    }
                 }
                 BrandActionPill(
-                    label = entry.lockedLabel ?: if (entry.available) "Play" else "Coming soon",
-                    isOpen = entry.available && entry.lockedLabel == null,
-                    isLocked = entry.available && entry.lockedLabel != null,
-                    enabled = entry.available,
-                    onClick = { onEntryClick(entry) }
+                    label = single.lockedLabel ?: if (single.available) "Play" else "Coming soon",
+                    isOpen = single.available && single.lockedLabel == null,
+                    isLocked = single.available && single.lockedLabel != null,
+                    enabled = single.available,
+                    onClick = { onEntryClick(single) }
                 )
-                if (!alignEnd && entry.best != null) {
-                    BestLevelLabel(entry.level)
-                }
-            }
-        } else {
-            // Dual-game hub view: show compact capsule pills for both games side by side.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            } else {
                 entries.forEach { entry ->
                     BrandActionPill(
                         label = entry.lockedLabel ?: if (entry.available) entry.label else "Soon",
                         isOpen = entry.available && entry.lockedLabel == null,
                         isLocked = entry.available && entry.lockedLabel != null,
                         enabled = entry.available,
-                        compact = true,
                         downloadState = entry.downloadState,
                         onDownloadClick = { onEntryDownload(entry) },
                         onClick = { onEntryClick(entry) }
@@ -968,89 +578,38 @@ private fun ChapterInfoSide(
 }
 
 @Composable
-private fun BestLevelLabel(level: GameLevel) {
-    Text(
-        text = level.label,
-        color = WisdomCyan,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1
-    )
-}
-
-/**
- * Capsule action pill styled directly after the bottom navigation bar's active pill
- * ([com.wisdomtower.academy.ui.theme.WisdomPillBar]) so buttons feel native across dark,
- * transparent, photo, and day modes with no random green buttons.
- */
-@Composable
 private fun BrandActionPill(
     label: String,
     isOpen: Boolean,
     isLocked: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
-    compact: Boolean = false,
     downloadState: DownloadState? = null,
     onDownloadClick: (() -> Unit)? = null
 ) {
     val view = LocalView.current
-    val isDark = AppThemeMode.isDark
-    val fill = when {
-        isOpen -> WisdomCyan.copy(alpha = if (isDark) 0.18f else 0.13f)
-        else -> WisdomGlassFillQuiet
-    }
-    val trackBacking = if (isDark) Color(0x990E1726) else Color(0xCCF8F5EE)
-    val border = when {
-        isOpen -> WisdomCyan.copy(alpha = if (isDark) 0.65f else 0.58f)
-        else -> WisdomGlassBorder
-    }
-    val tint = if (isOpen) WisdomCyan else WisdomMuted
-
+    val tint = if (isOpen) WisdomDarkOnCyan else WisdomMuted
     Row(
         modifier = Modifier
             .clip(PILL_SHAPE)
-            .background(trackBacking)
-            .background(fill)
-            .border(1.dp, border, PILL_SHAPE)
+            .background(if (isOpen) WisdomCyan else WisdomGlassFillStrong)
             .clickable(enabled = enabled, role = Role.Button) {
                 performWisdomHaptic(view, WisdomHaptic.Tick)
                 onClick()
             }
-            .padding(
-                horizontal = if (compact) 11.dp else 14.dp,
-                vertical = if (compact) 6.dp else 7.dp
-            ),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         if (isOpen) {
-            Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(14.dp)
-            )
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
         } else if (isLocked) {
-            Icon(
-                imageVector = Icons.Filled.Lock,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(12.dp)
-            )
+            Icon(Icons.Filled.Lock, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
         }
-        Text(
-            text = label,
-            color = tint,
-            fontSize = if (compact) 12.sp else 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(label, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         if (downloadState != null && onDownloadClick != null) {
             Box(
                 modifier = Modifier
-                    .padding(start = 2.dp)
                     .size(20.dp)
                     .clip(CircleShape)
                     .wisdomPressClickable(onClick = onDownloadClick),
@@ -1061,10 +620,10 @@ private fun BrandActionPill(
                     progress = null,
                     size = 14.dp,
                     strokeWidth = 1.8.dp,
-                    color = WisdomCyan,
-                    downloadedColor = WisdomCyan,
+                    color = tint,
+                    downloadedColor = tint,
                     failedColor = WisdomAccentRose,
-                    trackColor = WisdomCyan.copy(alpha = 0.22f)
+                    trackColor = WisdomGlassBorder
                 )
             }
         }
