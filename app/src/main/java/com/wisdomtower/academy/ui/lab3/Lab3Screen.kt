@@ -28,15 +28,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.wisdomtower.academy.data.lab.model.PinRef
-import com.wisdomtower.academy.data.lab.model.formatEngineering
 import com.wisdomtower.academy.data.lab.view.BoardViewport
 import com.wisdomtower.academy.ui.lab.LabExperiment
+import com.wisdomtower.academy.ui.lab.LabStore
 import com.wisdomtower.academy.ui.lab.LabViewModel
 import com.wisdomtower.academy.ui.lab2.Lab2SimController
-import com.wisdomtower.academy.ui.lab2.Lab2SpeedPresets
 import com.wisdomtower.academy.ui.lab2.Lab2ValueKnobDialog
 
 /** Lab3 workspace. The instruments sit on the board and zoom with it. */
@@ -49,6 +49,7 @@ fun Lab3Screen(
     onOpenExampleDoc: (LabExperiment) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val density = LocalDensity.current.density
     val circuit by vm.circuit.collectAsState()
     val canUndo by vm.canUndo.collectAsState()
@@ -63,6 +64,7 @@ fun Lab3Screen(
     val dots = remember { Lab3Dots() }
     var cameraTick by remember { mutableIntStateOf(0) }
     var showLibrary by remember { mutableStateOf(false) }
+    var dockTab by remember { mutableStateOf<Int?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var showScopeSheet by remember { mutableStateOf(false) }
     var knobPartId by remember { mutableStateOf<String?>(null) }
@@ -120,9 +122,10 @@ fun Lab3Screen(
             dots.advance(now, vm.circuit.value, latest.running, latest.snapshot.partCurrents)
         }
     }
-    BackHandler(enabled = showLibrary || showScopeSheet) {
+    BackHandler(enabled = showLibrary || showScopeSheet || dockTab != null) {
         showLibrary = false
         showScopeSheet = false
+        dockTab = null
     }
 
     fun loadExperiment(exp: LabExperiment) {
@@ -135,6 +138,7 @@ fun Lab3Screen(
         bench.reset()
         fit()
         showLibrary = false
+        dockTab = null
     }
 
     Box(modifier.fillMaxSize()) {
@@ -166,6 +170,8 @@ fun Lab3Screen(
                         viewport = viewport,
                         cameraTick = cameraTick,
                         position = bench.scope,
+                        zoom = bench.scopeZoom,
+                        onZoom = bench::zoomScope,
                         onMove = { bench.scope += it },
                         onMoveEnd = ::benchMoved
                     ) {
@@ -183,6 +189,8 @@ fun Lab3Screen(
                         viewport = viewport,
                         cameraTick = cameraTick,
                         position = bench.generator,
+                        zoom = bench.generatorZoom,
+                        onZoom = bench::zoomGenerator,
                         onMove = { bench.generator += it },
                         onMoveEnd = ::benchMoved,
                         onHeightDp = { bench.generatorHeightDp = it }
@@ -226,7 +234,25 @@ fun Lab3Screen(
                     Lab3RoundButton(Icons.Default.MoreVert, "Menu") { showMenu = true }
                 }
                 sim.snapshot.error?.let { Lab3ErrorCard(it, Modifier.align(Alignment.TopCenter)) }
+                dockTab?.let { tab ->
+                    Lab3DockSheet(
+                        tab = tab,
+                        onInstrument = { dockTab = null; onOpenInstrumentDoc(it) },
+                        onExample = ::loadExperiment,
+                        onGuide = { dockTab = null; onOpenExampleDoc(it) },
+                        onComponent = { dockTab = null; onOpenPartDoc(it) },
+                        onSaved = { file ->
+                            LabStore.load(context, file.fileName)?.let {
+                                editor.cancel()
+                                vm.loadCircuit(it, file.fileName, null)
+                                dockTab = null
+                            }
+                        }
+                    )
+                }
             }
+            // Tapping the open section again returns to the board.
+            Lab3Dock(dockTab) { dockTab = if (dockTab == it) null else it }
         }
         if (showScopeSheet && sim.scopeState.visible) {
             Lab3ScopeSheet(controller, sim.scopeState, onUserScaled) { showScopeSheet = false }

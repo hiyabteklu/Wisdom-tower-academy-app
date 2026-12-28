@@ -1,37 +1,39 @@
 package com.wisdomtower.academy.ui.lab3
 
-import androidx.compose.foundation.background
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,16 +55,37 @@ fun lab3Source(circuit: LabCircuit) = circuit.parts.firstOrNull { part ->
     part.type == "pulse_source" || FuncGenWave.entries.any { it.partType == part.type }
 }
 
-/** Where the instruments sit on the board, in grid cells. */
+/** Where the instruments sit on the board, in grid cells, and how far each is enlarged. */
 class Lab3BenchLayout {
     var scope by mutableStateOf(Offset.Zero)
     var generator by mutableStateOf(Offset.Zero)
     var generatorHeightDp by mutableFloatStateOf(320f)
+    var scopeZoom by mutableFloatStateOf(1f)
+    var generatorZoom by mutableFloatStateOf(1f)
     private var placedFor: String? = null
 
     fun reset() {
         placedFor = null
+        scopeZoom = 1f
+        generatorZoom = 1f
     }
+
+    /** Resizes the scope about its own centre. */
+    fun zoomScope(factor: Float) {
+        val next = (scopeZoom * factor).coerceIn(0.6f, 3f)
+        scope -= centreShift(next - scopeZoom, BENCH_SCOPE_HEIGHT_DP)
+        scopeZoom = next
+    }
+
+    /** Resizes the generator about its own centre. */
+    fun zoomGenerator(factor: Float) {
+        val next = (generatorZoom * factor).coerceIn(0.6f, 3f)
+        generator -= centreShift(next - generatorZoom, generatorHeightDp)
+        generatorZoom = next
+    }
+
+    private fun centreShift(change: Float, heightDp: Float) =
+        Offset(BENCH_WIDTH_DP, heightDp + BENCH_HANDLE_DP) * (change / 2f / BENCH_CELL_DP)
 
     /**
      * Puts the instruments above the circuit, once per circuit. The generator sits lower and
@@ -90,11 +113,14 @@ class Lab3BenchLayout {
         val boxes = mutableListOf<GridBounds>()
         if (scopeShown) {
             val h = (BENCH_SCOPE_HEIGHT_DP + BENCH_HANDLE_DP) / BENCH_CELL_DP
-            boxes += GridBounds(scope.x, scope.y, scope.x + width, scope.y + h)
+            boxes += GridBounds(scope.x, scope.y, scope.x + width * scopeZoom, scope.y + h * scopeZoom)
         }
         if (hasSource) {
             val h = (generatorHeightDp + BENCH_HANDLE_DP) / BENCH_CELL_DP
-            boxes += GridBounds(generator.x, generator.y, generator.x + width, generator.y + h)
+            boxes += GridBounds(
+                generator.x, generator.y,
+                generator.x + width * generatorZoom, generator.y + h * generatorZoom
+            )
         }
         return boxes.reduceOrNull { a, b ->
             GridBounds(min(a.minX, b.minX), min(a.minY, b.minY), max(a.maxX, b.maxX), max(a.maxY, b.maxY))
@@ -102,12 +128,14 @@ class Lab3BenchLayout {
     }
 }
 
-/** One instrument on the board: follows pan and zoom, moved by its top grip. */
+/** One instrument on the board: follows pan and zoom, moved by its top grip, resized by pinching it. */
 @Composable
 fun Lab3Instrument(
     viewport: BoardViewport,
     cameraTick: Int,
     position: Offset,
+    zoom: Float,
+    onZoom: (Float) -> Unit,
     onMove: (Offset) -> Unit,
     onMoveEnd: () -> Unit,
     onHeightDp: (Float) -> Unit = {},
@@ -116,11 +144,14 @@ fun Lab3Instrument(
     if (cameraTick < 0) return
     val density = LocalDensity.current.density
     val cellPx = BENCH_CELL_DP * density
-    val scale = viewport.cellPx / cellPx
+    val scale = viewport.cellPx / cellPx * zoom
     val x = viewport.gridToScreenX(position.x).roundToInt()
     val y = viewport.gridToScreenY(position.y).roundToInt()
     val move by rememberUpdatedState(onMove)
     val moveEnd by rememberUpdatedState(onMoveEnd)
+    val pinch by rememberUpdatedState(onZoom)
+    // A drag is measured in the instrument's own pixels, so its zoom counts.
+    val currentZoom by rememberUpdatedState(zoom)
     var held by remember { mutableStateOf(false) }
     Column(
         Modifier
@@ -132,7 +163,24 @@ fun Lab3Instrument(
                 translationY = if (held) -6.dp.toPx() * scale else 0f
                 transformOrigin = TransformOrigin(0f, 0f)
             }
-            .requiredWidth(BENCH_WIDTH_DP.dp),
+            .requiredWidth(BENCH_WIDTH_DP.dp)
+            // Watches first, so a second finger takes over from any knob or key.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var pinched = false
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.count { it.pressed } > 1) pinched = true
+                        if (pinched) {
+                            val factor = event.calculateZoom()
+                            if (factor != 1f) pinch(factor)
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                    if (pinched) moveEnd()
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -146,7 +194,7 @@ fun Lab3Instrument(
                         onDragCancel = { held = false; moveEnd() }
                     ) { change, drag ->
                         change.consume()
-                        move(Offset(drag.x / cellPx, drag.y / cellPx))
+                        move(drag * (currentZoom / cellPx))
                     }
                 },
             contentAlignment = Alignment.TopCenter
