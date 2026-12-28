@@ -1,49 +1,118 @@
-# Ground
+# Ground and reference connections
 
-> Ground is the node a circuit treats as zero volts, giving every other voltage in the schematic a common reference and every return current a continuous path back to its source.
+> Ground is the point a circuit chooses as zero volts. It gives every voltage a shared reference and provides a return path for current.
 
-## Voltage needs a benchmark
+## Why a circuit needs a reference
 
-Electric potential has no absolute zero that matters inside a closed circuit. Moving a coulomb of charge from point $a$ to point $b$ releases or absorbs an amount of energy determined solely by the difference between those two places, never by either number taken alone:
+A voltmeter measures the difference in electric potential between two points. A single point does not have a useful absolute voltage until we choose another point as the reference.
 
-$$v_{ab} = v_a - v_b$$
+Engineers normally label one node as ground and call it $0\,\text{V}$. Every other node voltage is then measured relative to it:
 
-Engineers pick one convenient conductor and declare its potential to be $0\,\text{V}$ so that a node voltage $v_a$ can stand as shorthand for $v_a - v_{\text{GND}}$. Relocating that label works exactly like shifting a surveyor's datum from sea level to the ground floor of a building. The elevation printed next to every doorway changes by the exact height of the lobby, yet every staircase keeps the same rise and run. In a circuit, moving the ground symbol shifts all printed node potentials by the same constant offset while leaving every branch voltage, every branch current, and every milliwatt of heat untouched.
+$$V_{AB}=V_A-V_B$$
 
-## Three meanings hiding behind one word
+If point A is at $8\,\text{V}$ and point B is at $3\,\text{V}$, the voltage from A to B is $5\,\text{V}$. Repositioning the ground symbol changes the displayed node voltages, but it does not change the voltage difference across a component or the current through it.
 
-Field technicians use the word ground for three physically different structures that only sometimes share a wire. A [[signal ground]] is an internal reference conductor — a copper plane on a printed circuit board, or the negative strap of a handheld battery pack — that lets amplifiers, microcontrollers, and sensors agree on zero volts without ever touching the planet. A [[chassis ground]] is the conductive metal enclosure of an instrument or appliance; bonding it to a reference shields delicate inner tracks from external electric fields and gives stray leakage currents a path to exit safely. An [[earth ground]] is a physical copper rod or buried grid bonded into damp soil and wired to the protective-earth prong of a mains outlet. Earth ground exists first for human safety: if a live wire frays and touches an earthed steel kettle body, fault current surges straight into earth and trips the breaker or blows the fuse before a hand touches the metal.
+Think of ground as the zero mark on a ruler. Moving the zero mark changes the numbers written beside each point, not the distance between the points.
 
-Confusion between those three concepts ruins equipment. A battery-powered multimeter floats relative to mains earth, so either probe can touch a live node without sending current to the floor. A bench oscilloscope is usually different: its BNC outer shell and alligator ground clip are wired through the power cord straight to mains earth. ==Clipping a grounded scope lead to any circuit node other than earth-referenced ground creates a dead short through the probe braid and can burn the board trace, blow the probe, or trip the bench supply.==
+## Three different meanings of ground
 
-## Anatomy of a real return path
+The word *ground* is used for several connections. They have related purposes, but they are not automatically the same conductor.
 
-On paper, ground is a single crisp triangle or three tapering bars; on hardware, it is a piece of copper that carries current and obeys physics. Printed circuit boards dedicate entire unbroken layers — ground planes — to the return path because a wide flat sheet of copper has far lower resistance and inductance than a skinny trace. In a standard $1\,\text{oz/ft}^2$ copper layer ($35\,\mu\text{m}$ thick, room-temperature resistivity $\rho \approx 1.72 \times 10^{-8}\,\Omega\cdot\text{m}$), a narrow $0.25\,\text{mm}$ trace that is $100\,\text{mm}$ long has resistance:
+**Signal ground** is the reference used by electronic signals. It is commonly the zero-volt line shared by sensors, amplifiers and digital circuits. In a battery-powered device it may be connected to the battery negative terminal.
 
-$$R = \frac{\rho L}{A} = \frac{1.72 \times 10^{-8} \times 0.10}{0.25 \times 10^{-3} \times 35 \times 10^{-6}} \approx 0.197\,\Omega$$
+**Chassis ground** is the conductive metal body of an instrument or appliance. It can provide shielding and a controlled path for fault current.
 
-If a motor pulse draws $2\,\text{A}$ down that trace, the "ground" end near the motor sits $0.39\,\text{V}$ above the power supply negative terminal. An analog sensor sharing that same strip mistakes the $0.39\,\text{V}$ bounce for a real signal, a failure known as [[ground bounce]] or common-impedance coupling. Audio consoles, battery chargers, and precision measurement rigs avoid the trap with [[star grounding]]: high-current motor or power returns run on separate heavy leads back to one central point at the supply bulk capacitor, meeting the sensitive signal return only at that single tie. On a PCB, widening a trace to a solid plane drops sheet resistance to roughly $0.5\,\text{m}\Omega$ per square and shrinks stray loop inductance so fast digital edges return directly underneath the signal trace that launched them.
+**Protective earth** is the safety conductor connected to the earth contact of a mains installation. It helps a fuse or circuit breaker disconnect a faulty appliance if a live conductor touches its exposed metal case.
 
-## Symbols, connections, and split supplies
+Do not assume that signal ground, chassis and protective earth are interchangeable. Their relationship depends on the equipment design. A battery-powered circuit may float relative to earth, while the ground clip of a mains-powered oscilloscope is commonly connected to protective earth. Connecting that clip to the wrong point can short a circuit. Use low-voltage isolated training circuits and follow the instrument's safety instructions.
 
-In schematics you will meet three distinct ground emblems: the stacked horizontal bars for earth ground, the open triangle for signal reference, and the diagonal rake for chassis ground. In this simulator there is a single `ground` symbol carrying one pin (`GND`, offset vertically at the top of the stacked bars). Every `ground` part you place on the board is merged into node $0$ inside the net builder, so two ground symbols placed on opposite corners of the canvas act as an ideal zero-ohm wire joining those nodes without drawing a line across the sheet.
+## Ground is a return path, not a place where charge disappears
 
-Ground is never a drain where charge vanishes. By Kirchhoff's current law, every milliampere leaving the positive terminal of a source and flowing downward into ground travels along the return copper back into the negative terminal of that same source. Connecting two $9\,\text{V}$ sources in series and placing ground at their junction produces a split supply of $+9\,\text{V}$ and $-9\,\text{V}$ relative to that centre node — the standard power rail arrangement for dual-supply audio amplifiers and op-amp circuits.
+Current does not vanish when it reaches ground. In a complete circuit, charge travels from a source, through the load, and back to the source. Ground is simply the chosen reference and, in many circuits, part of that return path.
 
-## When return paths fail
+Kirchhoff's current law states that the total current entering a node equals the total current leaving it:
 
-A broken or high-resistance ground connection rarely announces itself with smoke right away; instead it makes unrelated circuits misbehave together. When an automotive tail-light loses its chassis bolt to corrosion, current from the brake filament sneaks backward through the turn-signal bulb to find another return path, causing both lamps to glow dimly and blink out of phase. On a lab breadboard, a loose jumper to the negative rail lets an op-amp output rail unpredictably or fills an oscilloscope trace with steady $50\,\text{Hz}$ or $60\,\text{Hz}$ mains hum picked up capacitively from room wiring.
+$$\sum I_{\text{in}}=\sum I_{\text{out}}$$
 
-To verify a real ground path with a handheld meter, kill power first and measure resistance or continuity from each module's ground pad directly to the supply negative terminal; a healthy bond reads well under $0.5\,\Omega$ once you subtract the probe-lead resistance. Under load, switch to DC millivolts and place both probes along the return strap itself — one near the supply, one near the load — to measure the true voltage drop created by load current. Re-torque star lugs, clean oxidized washers, add a heavy parallel braid, or stitch PCB planes with vias to eliminate the voltage offset.
+For example, if $12\,\text{mA}$ enters a ground junction from one branch and $5\,\text{mA}$ enters from another, $17\,\text{mA}$ must leave through the return connection.
 
-## Safety and bench discipline
+A ground symbol therefore does not replace the need for a complete circuit. A source and load still need a conducting path between their terminals.
 
-Because protective earth saves lives on AC mains equipment, never tape over, cut off, or defeat the third prong of a mains plug with a two-pin adapter. Double-insulated appliances (marked with a square inside a square) omit the earth pin legally because two independent barriers isolate live copper from anything a user can touch. When probing a circuit powered from a mains wall adapter or grounded bench supply, confirm whether the negative output terminal is floating or tied to earth before clipping a scope lead; when in doubt, power low-voltage experiments from an isolated battery pack or bench transformer and stay away from live mains wiring.
+## Ground symbols and circuit connections
 
-## How the simulator treats ground
+Common schematic symbols include:
 
-The Modified Nodal Analysis solver in `Simulator.kt` anchors node $0$ at an exact mathematical $0\,\text{V}$ and requires at least one `ground` symbol anywhere in the circuit; omitting it halts simulation with a missing-ground error. Every node receives a tiny `GMIN` $= 10^{-12}\,\text{S}$ leakage path ($1\,\text{T}\Omega$) to node $0$ strictly to prevent singular matrices on floating islands. Unlike real copper foils and jumper leads, simulated ground has zero resistance, zero inductance, zero ground bounce, and zero mutual coupling between digital and analog currents. A real voltage probe's black lead belongs on signal ground; moving the red probe to any node reveals positive or negative potential relative to that anchor.
+- **Signal or circuit ground:** a downward-pointing triangle or a set of horizontal bars.
+- **Protective earth:** the earth symbol with three descending horizontal lines.
+- **Chassis ground:** a symbol indicating a connection to the equipment enclosure.
 
-## Worked reference-node check
+The symbol tells the reader what kind of reference is intended. Follow the circuit diagram rather than joining every ground-looking symbol without checking its meaning.
 
-Consider three resistors — $1\,\text{k}\Omega$, $2\,\text{k}\Omega$, and $3\,\text{k}\Omega$ — wired in series across a $12\,\text{V}$ DC supply. Total resistance is $6\,\text{k}\Omega$, so loop current is $I = 12/6000 = 2\,\text{mA}$. Voltage drops are $2\,\text{V}$, $4\,\text{V}$, and $6\,\text{V}$ respectively. If ground sits at the bottom of the $3\,\text{k}\Omega$ resistor, the four nodes from top to bottom read $12\,\text{V}$, $10\,\text{V}$, $6\,\text{V}$, and $0\,\text{V}$. Move the ground symbol to the node between the $1\,\text{k}\Omega$ and $2\,\text{k}\Omega$ resistors and the same four nodes immediately read $+2\,\text{V}$, $0\,\text{V}$, $-4\,\text{V}$, and $-10\,\text{V}$, while every voltage difference and the $2\,\text{mA}$ current remain identical.
+In the Virtual Lab, each ground symbol represents the same ideal circuit reference. Placing ground symbols in different parts of the drawing connects those points to one common reference even when a long wire is not drawn between them. This makes the schematic easier to read. It does not mean that real circuits can ignore the physical return conductor.
+
+## Ground planes, wires and voltage drop
+
+A real ground connection has resistance and inductance. Current flowing through it can create a small voltage difference between two points that are both labelled ground.
+
+For a conductor with resistivity $\rho$, length $L$ and cross-sectional area $A$:
+
+$$R=\frac{\rho L}{A}$$
+
+The voltage drop is:
+
+$$V_{\text{drop}}=IR$$
+
+A long, thin wire has more resistance than a short, thick one. Printed circuit boards often use broad copper ground planes to provide a low-impedance return path.
+
+If a motor draws a large changing current through a narrow shared return wire, the voltage of that wire can move slightly. A sensitive sensor connected to the same return may interpret this movement as part of its signal. This is one reason designers keep high-current and low-level signal return paths carefully arranged.
+
+A star-ground arrangement brings separate return wires to one common point. A ground plane gives current a broad area in which to return. The right method depends on circuit frequency, current and physical layout.
+
+## Ground in a split power supply
+
+Ground can be placed at the junction of two series-connected sources to create positive and negative supply rails.
+
+For two equal $9\,\text{V}$ batteries in series, connect the positive terminal of the lower battery to the negative terminal of the upper battery. Choose their junction as ground. The remaining outer terminals are then approximately $-9\,\text{V}$ and $+9\,\text{V}$ relative to the centre point.
+
+This arrangement is useful for circuits that need voltage both above and below their reference, such as many operational-amplifier circuits.
+
+## Measuring a ground connection
+
+A continuity or resistance test can help find an open or poor ground connection.
+
+1. Switch the circuit power off.
+2. Check that the circuit is safe to measure and that capacitors have discharged.
+3. Place one meter probe on the reference point and the other on the ground point being checked.
+4. A good low-resistance connection should read close to the resistance of the test leads. A high or unstable reading suggests a loose, damaged or corroded connection.
+
+For a powered low-voltage circuit, a voltage-drop test can reveal resistance in the return path. Measure the small voltage between two points along the return conductor while the load is operating. A larger-than-expected drop indicates that the connection or conductor may be inadequate.
+
+Never use the resistance or continuity range on a powered circuit.
+
+## What ground does in the Virtual Lab
+
+The Virtual Lab uses an ideal ground reference. It treats connected ground symbols as one zero-volt node, so there is no voltage drop along that ideal connection. Real wires, connectors and copper tracks do have resistance and inductance, so a physical circuit can behave differently.
+
+A circuit needs a ground reference before its node voltages can be interpreted. If the circuit has no ground symbol, add one to the intended reference node. Then connect the source return and other reference points as the circuit requires.
+
+## Worked example: changing the reference point
+
+Three resistors of $1\,\text{k}\Omega$, $2\,\text{k}\Omega$ and $3\,\text{k}\Omega$ are connected in series across a $12\,\text{V}$ source.
+
+The total resistance is:
+
+$$R_T=1+2+3=6\,\text{k}\Omega$$
+
+The current is:
+
+$$I=\frac{12}{6000}=2\,\text{mA}$$
+
+The voltage drops are $2\,\text{V}$, $4\,\text{V}$ and $6\,\text{V}$. If ground is at the bottom of the $3\,\text{k}\Omega$ resistor, the node voltages from top to bottom are $12\,\text{V}$, $10\,\text{V}$, $6\,\text{V}$ and $0\,\text{V}$.
+
+Move the reference to the node between the $1\,\text{k}\Omega$ and $2\,\text{k}\Omega$ resistors. The same nodes now read $+2\,\text{V}$, $0\,\text{V}$, $-4\,\text{V}$ and $-10\,\text{V}$. The voltage across every resistor and the $2\,\text{mA}$ current remain unchanged.
+
+## Check yourself
+
+1. A node is at $7\,\text{V}$ and another is at $2\,\text{V}$ relative to ground. What is the voltage from the first node to the second? **Answer:** $5\,\text{V}$.
+2. A $20\,\text{mA}$ current flows through a return wire with resistance $0.4\,\Omega$. What is the voltage drop? **Answer:** $8\,\text{mV}$.
+3. Does moving the ground symbol change the current through a resistor? **Answer:** No. It changes the node-voltage reference, not the voltage difference across the resistor.
