@@ -26,9 +26,9 @@ Second, opening contacts that carry inductive current (or turning off a transist
 
 Switch failures show up as intermittent high-resistance oxidation, bent internal springs, or contact points **welded shut** after an inrush surge (such as cold incandescent filaments or motor startup). Relay coils occasionally break open from thermal fatigue or vibration. Measure switches **unpowered** in continuity/resistance mode: a clean closed contact reads under $0.2\,\Omega$, open reads OL. For a relay, measure coil resistance first (typically $50$–$500\,\Omega$ for $5$–$12\,\text{V}$ miniature relays), then energise the coil and confirm COM–NC opens while COM–NO drops cleanly below $0.2\,\Omega$.
 
-## Exact simulator behaviour and gaps
+## Real switches and relays
 
-In the Virtual Lab, SwitchDevice, SpdtSwitchDevice, and DpdtSwitchDevice stamp pure resistances of **$1\,\text{m}\Omega$** (0.001 Ω) closed and **$1\,\text{T}\Omega$** (1e12 Ω) open, toggling cleanly with zero bounce, zero arc erosion, and zero current limit. In the Virtual Lab, RelayDevice models the exact same $1\,\text{m}\Omega$ / $1\,\text{T}\Omega$ contact pair, sets coil resistance to parameter r (default $100\,\Omega$), accepts either coil polarity (since it checks abs(V_c)), pulls in at vPull (default $3.5\,\text{V}$), and drops out below **0.6 * vPull** ($2.1\,\text{V}$). Notice the two major hardware differences: **the simulated relay coil has zero inductance** (pure resistor — no flyback spike is generated!) and **both switches and relays act instantaneously** with zero millisecond bounce or transit delay.
+The Virtual Lab uses idealised switching: contacts change state immediately and do not bounce or wear. A physical relay has coil inductance, a finite pull-in and release time, contact resistance, and possible contact bounce. A real inductive coil also needs suitable suppression to control the voltage spike when it is switched off.
 
 ## Circuit drill
 

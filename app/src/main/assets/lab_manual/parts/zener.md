@@ -38,7 +38,6 @@ Wire two Zeners back-to-back (anode-to-anode or cathode-to-cathode) across a sig
 
 Over-powering a Zener without sufficient $R_s$ or heatsink copper cooks the junction straight into a **short circuit** — which conveniently acts like a crowbar protecting a downstream load until the series resistor smokes open. Less commonly, massive surge energy fuses the lead open. To identify or test an unmarked Zener, power it safely through a $1\,\text{k}\Omega$ resistor from a current-limited bench supply (say $15\,\text{V}$ or higher): forward voltage reads $\sim 0.65\,\text{V}$, and reverse voltage settles directly at $V_Z$ (or check diode mode unpowered to rule out a $0.00\,\text{V}$ short or dual OL open).
 
-zener uses DiodeDevice(isSat = 1e-12, emissionN = 1.0, zenerV = vz). Forward voltage is $\approx 0.60\,\text{V}$ at $10\,\text{mA}$. Reverse breakdown is pinned analytically so current equals **$5.0\,\text{mA}$ at exactly vz**, rising steeply with a synthetic diode slope factor $1.4 V_T \approx 36.2\,\text{mV}$ per decade factor — meaning the simulated knee is *sharper* than a real $3.3\,\text{V}$ Zener's soft knee. Temperature coefficient and junction capacitance are absent. However, the Virtual Lab actively monitors Zener power (|I| * |V|) and blows the diode permanently open (BLOWN) if dissipation exceeds **$0.5\,\text{W}$** for $3\,\text{ms}$.
 
 ## Board experiment
 

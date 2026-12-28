@@ -38,7 +38,6 @@ Inside a CD4016 or CD405x chip, back-to-back **NMOS and PMOS transmission gates*
 Because each switch carries a finite on-resistance ($R_{\text{on}}$), feeding a low-impedance load forms a voltage divider that attenuates the signal and can vary with signal voltage on real silicon (creating slight distortion in audio paths unless the downstream load is at least $10\times$–$100\times$ larger than $R_{\text{on}}$).
 
 zero settling glitch.
-- **Ad633Device:** drives W through **$10\,\Omega$** with **no $\pm 10\,\text{V}$ supply clipping**—real AD633s run from $\pm 5\,\text{V}$ to $\pm 18\,\text{V}$ rails and clip just short of them.
 - **Switches (ic_4016, ic_4051..4053):** **$150\,\Omega$** ON resistance; OFF resistance is **$1\,\text{G}\Omega$** on ic_4016 and open-circuit on the multiplexers. Unlike physical CMOS switches (which destroy their ESD diodes if an analog signal exceeds $V_{DD}$ or drops below $V_{EE}$), the simulated switches impose **no supply-voltage clipping limit**.
 
 ## Practical observation in the Virtual Lab

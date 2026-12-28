@@ -20,11 +20,9 @@ Proposed by Leon Chua in 1971 as the fourth fundamental two-terminal passive ele
 
 A thin slice of piezoelectric quartz cut at a precise crystal angle vibrates mechanically at an extraordinarily stable natural frequency (typically $32.768\,\text{kHz}$ for watches or $4$–$40\,\text{MHz}$ for microcontrollers). Electrically, a real crystal behaves like a high-$Q$ ($Q = 10^4$ to $10^6$) series RLC branch shunted by holder capacitance $C_0$, giving part-per-million frequency accuracy far tighter than any RC oscillator.
 
-> **Critical simulator caveat:** CrystalDevice in AnalogExtraDevices.kt does **not** simulate a resonant RLC quartz crystal. It stamps a simplified time-varying conductance (qFactor / 40.0 modulated by $\sin 2\pi f t$), acting roughly like a small fluctuating resistor of tens of ohms. **Do not use it to build or test Pierce/Colpitts crystal oscillators in the Virtual Lab.**
 
 ### Wire junction (junction)
 
-A single-pin electrical tie node marking explicitly that crossing wires share one copper net. In schematic drawing, two lines crossing perpendicular **without** a junction dot stay completely insulated from one another; dropping a junction binds them together (NoOpDevice in the circuit model, purely topological).
 
 zes at **0.5** and updates every step by $\Delta x = I\,\Delta t \times 25.0$. Instantaneous resistance interpolates linearly between $R_{\text{off}}$ and $R_{\text{on}}$:
 

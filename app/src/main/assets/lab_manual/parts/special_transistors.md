@@ -30,9 +30,6 @@ Before semiconductors existed, amplification relied on boiling free electrons of
 
 ## Model approximations inside the Virtual Lab
 
-- **darlington_npn / darlington_pnp:** implemented as a **single BjtDevice with default $\beta = 1000.0$** and $I_S = 10^{-13}\,\text{A}$. It captures the massive current gain, **but drops only one single silicon $V_{BE} \approx 0.6\,\text{V}$ and saturates near $0\,\text{V}$**, unlike a real Darlington's $\sim 1.3\,\text{V}$ $V_{BE}$ and $\sim 0.8$–$1.0\,\text{V}$ $V_{CE(\text{sat})}$.
-- **OptocouplerDevice:** input LED uses DiodeDevice(isSat = 1e-20, emissionN = 1.6), giving **$V_F \approx 1.71\,\text{V}$ at $10\,\text{mA}$**. On the isolated output, C–E behaves as a variable resistor rather than a true saturating phototransistor: when $I_F \le 1\,\text{mA}$ it sits at **1 GΩ**; when $I_F > 1\,\text{mA}$ its resistance tracks $R_{\text{on}} = \operatorname{clamp}(0.1/I_F,\; 20\,\Omega,\; 5000\,\Omega)$—reaching **$20\,\Omega$** above $5\,\text{mA}$ (and at $10\,\text{mA}$). There is no CTR saturation limit or microsecond turn-off tail.
-- **TriodeDevice:** pins 0 = P, 1 = G, 2 = K, defaults **$\mu = 20.0$**, **$r_p = 5.0\,\text{k}\Omega$**. Uses a piecewise-linear law rather than Child–Langmuir's $3/2$ exponent:
 
 $$I_P = \frac{V_{PK} + \mu V_{GK}}{r_p} \quad \text{for } V_{PK} + \mu V_{GK} > 0, \qquad I_P = 0 \text{ otherwise}$$
 
