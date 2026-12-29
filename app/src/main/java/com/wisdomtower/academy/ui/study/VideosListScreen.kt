@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.study
 
+import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -615,7 +616,7 @@ fun VideosSettingsDialog(onDismiss: () -> Unit) {
                     Text("Background Music", color = WisdomInk, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     Text("Soft music while a video lesson plays", color = WisdomMuted, fontSize = 12.sp)
                 }
-                Switch(checked = musicOn, onCheckedChange = null)
+                Switch(checked = musicOn, onCheckedChange = null, colors = wisdomSwitchColors())
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

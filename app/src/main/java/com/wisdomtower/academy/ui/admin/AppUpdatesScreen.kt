@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.admin
 
+import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,7 +128,7 @@ fun AppUpdatesScreen(modifier: Modifier = Modifier) {
                 Text("Publish this release", color = WisdomTextPrimary, fontWeight = FontWeight.SemiBold)
                 Text("A published newer version blocks the older app.", color = WisdomMuted, fontSize = 12.sp)
             }
-            Switch(checked = published, onCheckedChange = { published = it })
+            Switch(checked = published, onCheckedChange = { published = it }, colors = wisdomSwitchColors())
         }
 
         AdminActionButton(

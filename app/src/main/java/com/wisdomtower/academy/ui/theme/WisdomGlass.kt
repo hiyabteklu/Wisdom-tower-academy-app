@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.theme
 
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,25 +47,13 @@ import androidx.compose.ui.unit.dp
  * while the Transparent background remains perceptible around each panel. Getter follows background changes.
  */
 val WisdomPopupFill: Color
-    get() = when (AppBackground.selected) {
-        AppBackgroundOption.Day -> Color(0xEEF8F5EE)       // 93% frosted ivory
-        AppBackgroundOption.Photo2 -> Color(0xEB2A3850)    // slate glass over the Transparent look
-        else -> Color(0xE60F1829)                          // 90% navy glass at night
-    }
+    get() = if (AppThemeMode.isDark) Color(0xF53A4A66) else Color(0xF7F8F5EE)
 val WisdomPopupFillLow: Color
-    get() = when (AppBackground.selected) {
-        AppBackgroundOption.Day -> Color(0xE6F3EFE6)       // 90% secondary ivory
-        AppBackgroundOption.Photo2 -> Color(0xE02A3850)    // secondary slate glass
-        else -> Color(0xD90F1829)                          // 85% secondary navy glass
-    }
+    get() = WisdomPopupFill
 val WisdomPopupSurfaceElevated: Color
     get() = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFFE4DFD3)
 val WisdomPopupScrim: Color
-    get() = when (AppBackground.selected) {
-        AppBackgroundOption.Day -> Color(0x780B1B33)              // 47% navy over ivory
-        AppBackgroundOption.Photo2 -> Color(0x99030812)           // 60% over the photo background
-        else -> Color(0xA6030812)                                  // 65% at night
-    }
+    get() = if (AppThemeMode.isDark) Color(0x66081020) else Color(0x590B1B33)
 
 val WisdomGlassFill: Color
     get() = if (AppBackground.selected.codeRelief) Color(0x690E1420) else if (AppThemeMode.isDark) Color.White.copy(alpha = 0.12f) else Color(0xD1F8F5EE)
@@ -130,7 +119,7 @@ fun WisdomGlassCard(
 
 /** THEME-AUDIT: the one soft-cyan button look (same family as the selected bottom-bar tab). */
 val WisdomButtonFill: Color
-    get() = if (AppThemeMode.isDark) Color(0xB3123A52) else WisdomLightPalette.cyan
+    get() = if (AppThemeMode.isDark) WisdomCyan.copy(alpha = 0.12f) else WisdomLightPalette.cyan
 val WisdomButtonEdge: Color
     get() = if (AppThemeMode.isDark) WisdomCyan.copy(alpha = 0.55f) else WisdomLightPalette.cyan
 val WisdomOnButton: Color
@@ -144,3 +133,13 @@ fun Modifier.wisdomButtonFill(shape: Shape, enabled: Boolean = true): Modifier =
 /** THEME-AUDIT: the one floating-bar fill (replaces the near-black navy bars). */
 val WisdomBarFill: Color
     get() = if (AppThemeMode.isDark) Color(0x993A4A66) else Color(0xE6F8F5EE)
+
+@Composable
+fun wisdomSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = WisdomCyan,
+    checkedTrackColor = WisdomCyan.copy(alpha = 0.30f),
+    checkedBorderColor = WisdomCyan.copy(alpha = 0.55f),
+    uncheckedThumbColor = WisdomInk.copy(alpha = 0.70f),
+    uncheckedTrackColor = WisdomInk.copy(alpha = 0.10f),
+    uncheckedBorderColor = WisdomGlassBorder
+)

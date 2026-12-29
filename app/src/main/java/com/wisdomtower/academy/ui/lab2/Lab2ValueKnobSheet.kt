@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab2
 
+import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -226,8 +227,7 @@ fun Lab2ValueKnobDialog(
                             workingValue = if (on) 1.0 else 0.0
                             onApplyParam(activeParam.key, workingValue)
                             performWisdomHaptic(view, WisdomHaptic.Tick)
-                        }
-                    )
+                        }, colors = wisdomSwitchColors())
                 }
             } else {
                 // Fine / Normal / Coarse mode selector

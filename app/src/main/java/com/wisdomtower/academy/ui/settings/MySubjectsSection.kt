@@ -179,13 +179,13 @@ private fun SubjectPill(text: String, selected: Boolean, outlined: Boolean = fal
             .clip(shape)
             .background(
                 when {
-                    selected -> WisdomInk
+                    selected -> WisdomCyan.copy(alpha = 0.18f)
                     outlined -> WisdomCyan.copy(alpha = 0.10f)
                     else -> WisdomInk.copy(alpha = 0.04f)
                 }
             )
             .border(
-                BorderStroke(1.dp, if (selected) WisdomInk else if (outlined) WisdomCyan.copy(alpha = 0.4f) else WisdomBorderWhite),
+                BorderStroke(1.dp, if (selected) WisdomCyan.copy(alpha = 0.65f) else if (outlined) WisdomCyan.copy(alpha = 0.4f) else WisdomBorderWhite),
                 shape
             )
             .then(tapModifier)
@@ -196,7 +196,7 @@ private fun SubjectPill(text: String, selected: Boolean, outlined: Boolean = fal
             text,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (selected) WisdomOnInk else if (outlined) WisdomCyan else WisdomInk
+            color = if (selected) WisdomCyan else if (outlined) WisdomCyan else WisdomInk
         )
     }
 }

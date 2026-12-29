@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.guides
 
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import android.content.Context
 import android.content.Intent
@@ -167,13 +169,11 @@ private fun Lines(block: Block) {
 
 @Composable
 private fun CapsuleButton(label: String, selected: Boolean = false, onClick: () -> Unit) {
-    val glass = WisdomBarFill
     Box(
         modifier = Modifier
             .wisdomTouchFeel()
             .clip(Capsule)
-            .background(glass)
-            .background(if (selected) WisdomCyan.copy(alpha = 0.18f) else Color.Transparent)
+            .background(if (selected) WisdomButtonFill else WisdomGlassFill)
             .border(1.dp, if (selected) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder, Capsule)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)

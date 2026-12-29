@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab3
 
+import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -239,14 +240,7 @@ private fun Lab3Toggle(label: String, checked: Boolean, rowSurface: Color, onTog
         Switch(
             checked = checked,
             onCheckedChange = onToggle,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = WisdomDarkOnCyan,
-                checkedTrackColor = WisdomCyan,
-                checkedBorderColor = WisdomCyan,
-                uncheckedThumbColor = if (isDark) Color(0xFFB6C2D2) else Color(0xFF64748B),
-                uncheckedTrackColor = if (isDark) Color(0x28FFFFFF) else Color(0x220B1B33),
-                uncheckedBorderColor = WisdomGlassBorder
-            )
+            colors = wisdomSwitchColors()
         )
     }
 }

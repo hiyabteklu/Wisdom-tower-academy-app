@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.settings
 
+import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import com.wisdomtower.academy.ui.theme.wisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import android.content.Context
@@ -858,13 +859,7 @@ private fun ToggleRow(
             checked = checked,
             onCheckedChange = null,
             modifier = Modifier.wisdomSelectionPop(checked, from = 0.88f), // V7 controls pop
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = WisdomOnInk,
-                checkedTrackColor = WisdomInk,
-                uncheckedThumbColor = WisdomInk,
-                uncheckedTrackColor = WisdomInk.copy(alpha = 0.15f),
-                uncheckedBorderColor = Color.Transparent
-            )
+            colors = wisdomSwitchColors()
         )
     }
 }

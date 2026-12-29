@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.admin
 
+import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -984,7 +985,7 @@ private fun CompToggleRow(label: String, checked: Boolean, onChange: (Boolean) -
             fontSize = 14.sp,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = onChange, colors = wisdomSwitchColors())
     }
 }
 

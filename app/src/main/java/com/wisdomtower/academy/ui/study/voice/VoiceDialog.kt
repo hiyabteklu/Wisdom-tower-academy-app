@@ -1,5 +1,11 @@
 package com.wisdomtower.academy.ui.study.voice
 
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
@@ -94,7 +100,7 @@ private val BrandTeal = Color(0xFF0E7490)
 
 /** Teal that stays readable on text: soft at night, the theme's deep teal by day. */
 @Composable
-private fun accent(): Color = if (WisdomBackground.luminance() > 0.5f) WisdomCyan else Color(0xFF7FC8D4)
+private fun accent(): Color = WisdomCyan
 
 /** The one lecture settings screen: voice, lesson audio and background music. */
 @Composable
@@ -125,7 +131,7 @@ fun VoiceDialog() {
     // a Dialog resets the density, so carry the app's own UI scale into it
     val outer = androidx.compose.ui.platform.LocalDensity.current
     val appDensity = androidx.compose.ui.unit.Density(outer.density, outer.fontScale.coerceAtMost(1.1f))
-    val page = WisdomBackground
+    val page = if (WisdomBackground.luminance() > 0.5f) WisdomBackground else Color(0xFF3A4A66)
 
     Dialog(
         onDismissRequest = { VoiceSheet.close() },
@@ -145,7 +151,7 @@ fun VoiceDialog() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(WisdomBackground)
+                .background(page)
                 .padding(top = top, bottom = bottom)
         ) {
             Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +224,7 @@ fun VoiceDialog() {
                     Switch(
                         checked = music,
                         onCheckedChange = { music = it; LectureMusic.setEnabled(c, it) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = BrandTeal, checkedThumbColor = Color.White)
+                        colors = wisdomSwitchColors()
                     )
                 }
             }
@@ -245,7 +251,7 @@ fun VoiceDialog() {
         if (phoneNotice) {
             AlertDialog(
                 onDismissRequest = { phoneNotice = false },
-                containerColor = if (WisdomBackground.luminance() > 0.5f) Color(0xFFFBF9F4) else Color(0xFF111C2E),
+                containerColor = WisdomPopupFill,
                 title = { Say("Phone voice may sound robotic", 17, WisdomInk, true) },
                 text = { Say("We recommend downloading Selam or Dave. They sound natural and work without internet.", 14, WisdomMuted) },
                 confirmButton = {
@@ -322,7 +328,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(WisdomInk.copy(alpha = 0.045f))
+            .background(WisdomGlassFill)
             .border(BorderStroke(1.dp, WisdomBorderWhite), shape)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -339,7 +345,8 @@ private fun Primary(label: String, enabled: Boolean = true, onClick: () -> Unit)
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
         shape = RoundedCornerShape(999.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = BrandTeal, contentColor = Color.White)
+        border = BorderStroke(1.dp, WisdomButtonEdge),
+        colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton)
     ) {
         Text(label, fontSize = 12.5.sp, fontFamily = PlusJakartaSansFontFamily, fontWeight = FontWeight.Bold)
     }
@@ -355,7 +362,7 @@ private fun Bar(progress: Float) {
     LinearProgressIndicator(
         progress = { progress },
         modifier = Modifier.fillMaxWidth(),
-        color = BrandTeal,
+        color = WisdomCyan,
         trackColor = WisdomBorderWhite
     )
 }
@@ -381,7 +388,7 @@ private fun Pill(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                 .width(each)
                 .fillMaxHeight()
                 .clip(shape)
-                .background(BrandTeal.copy(alpha = 0.35f))
+                .background(WisdomButtonFill)
                 .border(BorderStroke(1.dp, accent().copy(alpha = 0.65f)), shape)
         )
         Row(Modifier.fillMaxSize()) {

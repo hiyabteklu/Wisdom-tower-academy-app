@@ -1,5 +1,8 @@
 package com.wisdomtower.academy.ui.home
 
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -123,11 +126,10 @@ private fun parseScorePair(text: String): Pair<Float, Float>? {
 
 /* Shared brand-tinted frosted glass helpers for the Other Resources section */
 
-private fun resCardFill(): Color =
-    if (AppThemeMode.isDark) Color(0xB80E1726) else Color(0xE8F8F5EE)
+private fun resCardFill(): Color = Color.Transparent
 
 private fun resCardBorder(pressed: Boolean = false, accent: Color = WisdomCyan): Color =
-    accent.copy(alpha = if (pressed) 0.52f else if (AppThemeMode.isDark) 0.24f else 0.22f)
+    if (pressed) WisdomCyan.copy(alpha = 0.50f) else WisdomGlassBorder
 
 private fun resChipFill(accent: Color = WisdomCyan): Color =
     accent.copy(alpha = if (AppThemeMode.isDark) 0.14f else 0.10f)
@@ -262,30 +264,7 @@ internal fun FeaturedExtrasCard(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SubtleMetaPill(text = "BOOKS & VIDEOS", highlighted = true, accent = ResourceAccents.SuccessStories.readableInk)
-                    Text(
-                        text = "PDFs & lessons",
-                        fontFamily = PlusJakartaSansFontFamily,
-                        fontSize = 12.sp.atLeastPhysicalSp(11f),
-                        fontWeight = FontWeight.Medium,
-                        color = resSubtleInk(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                SilverCircleArrow(nudge = arrowNudge, accent = ResourceAccents.SuccessStories.readableInk)
-            }
+            ResOpenButton("Books & videos")
         }
     }
 }
@@ -383,16 +362,7 @@ private fun ResourceDirectoryTile(
                 label = tile.title.uppercase(Locale.US),
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                SubtleMetaPill(text = tile.meta, accent = tile.accent.readableInk)
-                SilverCircleArrow(nudge = arrowNudge, accent = tile.accent.readableInk)
-            }
+            ResOpenButton(tile.meta)
         }
     }
 }
@@ -812,5 +782,28 @@ internal fun UniversityCrestBar(
                 )
             }
         }
+    }
+}
+
+/** Same look as the Open button on the package cards. The whole card handles the tap. */
+@Composable
+private fun ResOpenButton(detail: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(10.dp)
+            .height(44.dp)
+            .wisdomButtonFill(RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "Open · $detail",
+            fontFamily = OutfitFontFamily,
+            fontSize = 12.5.sp.atLeastPhysicalSp(11f),
+            fontWeight = FontWeight.SemiBold,
+            color = WisdomOnButton,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

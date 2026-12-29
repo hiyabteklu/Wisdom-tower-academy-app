@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab2
 
+import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -1008,14 +1009,7 @@ private fun SettingToggleRow(
         Switch(
             checked = checked,
             onCheckedChange = onToggle,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = WisdomDarkOnCyan,
-                checkedTrackColor = WisdomCyan,
-                checkedBorderColor = WisdomCyan,
-                uncheckedThumbColor = if (isDark) Color(0xFFB6C2D2) else Color(0xFF64748B),
-                uncheckedTrackColor = if (isDark) Color(0x28FFFFFF) else Color(0x220B1B33),
-                uncheckedBorderColor = WisdomGlassBorder
-            )
+            colors = wisdomSwitchColors()
         )
     }
 }
