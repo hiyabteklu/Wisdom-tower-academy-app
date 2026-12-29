@@ -17,9 +17,8 @@ class TutorPicture(val dataUrl: String, val thumbUrl: String, val thumb: Bitmap)
 /**
  * Picture helper of the AI tutor (owner request 2026-11-08: attach pictures from the gallery to a tutor question).
  *
- * ADMIN ONLY for now: [isAllowed] is true only for the admin e-mail below (the same one the website route uses for the
- * NVIDIA tryout, `src/lib/aiTutorAdminModel.ts`). The server also ignores pictures from anyone else. To open the
- * feature to every student later, change [isAllowed] here AND the server check; nothing else.
+ * SWITCHED OFF (2026-12-29): the AI API in use does not accept pictures, so [isAllowed] answers false for everyone and
+ * the attach button is not shown. To turn it back on, restore the commented line in [isAllowed].
  *
  * [encode] reads a gallery picture, fixes its rotation, shrinks it (longest side 1280 px, lower if needed) and saves it
  * as a JPEG of about 170 KB at most, so a question never gets near the server's 4.5 MB request limit and stays cheap
@@ -35,8 +34,9 @@ object TutorImageUtil {
     /** (longest side, JPEG quality) tried in order until the file is small enough. */
     private val ATTEMPTS = listOf(1280 to 75, 1280 to 60, 1024 to 65, 1024 to 50, 800 to 55)
 
-    fun isAllowed(email: String?): Boolean =
-        !email.isNullOrBlank() && ADMIN_EMAILS.contains(email.trim().lowercase())
+    @Suppress("UNUSED_PARAMETER")
+    fun isAllowed(email: String?): Boolean = false
+    // !email.isNullOrBlank() && ADMIN_EMAILS.contains(email.trim().lowercase())
 
     fun encode(context: Context, uri: Uri): TutorPicture? {
         return try {

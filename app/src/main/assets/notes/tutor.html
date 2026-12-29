@@ -6,76 +6,83 @@
 <link rel="stylesheet" href="katex/katex.min.css">
 <link rel="stylesheet" href="richtext.css">
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: dark; --cy: #22e0ff; --edge: rgba(255,255,255,.1); --glass: rgba(12,20,36,.62); }
   html, body { margin: 0; padding: 0; background: #0a101d; }
-  body { color: #e2e8f0; font: 15px/1.6 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
-  #root { padding: 14px 12px 20px; max-width: 760px; margin: 0 auto; overflow-wrap: break-word; }
+  body { color: #f4f7fb; font: 15px/1.65 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  #root { padding: 14px 14px 20px; max-width: 760px; margin: 0 auto; overflow-wrap: break-word; }
+  button { font-family: inherit; }
 
-  .item { margin-bottom: 14px; }
+  .item { margin-bottom: 18px; animation: in .22s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .row { display: flex; }
   .row.usr { justify-content: flex-end; }
-  .bub { border-radius: 16px; padding: 12px 14px; max-width: 100%; box-sizing: border-box; }
-  .bub.b { width: 100%; background: rgba(12,22,40,.95); border: 1px solid rgba(255,255,255,.1); color: #f1f5f9; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-  .bub.b .body { font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-explanation, 17px); line-height: var(--wt-content-line-explanation, 26px); }
-  .bub.u { max-width: 88%; background: linear-gradient(90deg, #06b6d4, #3b82f6); color: #020617; font-weight: 500; border-bottom-right-radius: 4px; box-shadow: 0 2px 10px rgba(6,182,212,.2); }
+  .bub { box-sizing: border-box; max-width: 100%; }
+  .bub.b { width: 100%; padding: 14px 16px 10px; background: var(--glass); border: 1px solid var(--edge); border-radius: 6px 22px 22px 22px; }
+  .bub.u { max-width: 84%; padding: 10px 16px 8px; background: rgba(34,224,255,.14); border: 1px solid rgba(34,224,255,.42); border-radius: 22px 22px 6px 22px; }
+  .who { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--cy); }
+  .who i { width: 7px; height: 7px; border-radius: 50%; background: var(--cy); box-shadow: 0 0 8px var(--cy); }
+  /* chat text is upright sans, whatever the reading font of the notes is */
+  #root .bub .body { font-family: -apple-system, Roboto, "Segoe UI", sans-serif; font-style: normal; font-size: 15px; line-height: 1.65; }
   .bub .body > :first-child { margin-top: 0; }
   .bub .body > :last-child { margin-bottom: 0; }
 
-  /* Pictures the student attached to a question (admin picture feature, 2026-11-08): small thumbnails above the text */
   .imgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .imgs img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(2,6,23,.25); display: block; }
+  .imgs img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; display: block; }
 
-  /* Tables and wide equations scroll sideways inside their own box instead of breaking words letter by letter (tutor spec patch B) */
+  /* tables and wide equations scroll sideways inside their own box */
   .bub .body .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
   .bub .body table.study-table { width: max-content; min-width: 100%; }
   .bub .body table.study-table th, .bub .body table.study-table td { min-width: 96px; overflow-wrap: normal; word-break: normal; }
   .bub .body .katex-display { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
 
-  .meta { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; }
-  .bub.b .meta { color: #94a3b8; }
-  .bub.u .meta { color: rgba(2,6,23,.7); }
-  .cpy { background: transparent; border: 0; color: #94a3b8; font: 600 11px/1 -apple-system, Roboto, sans-serif; padding: 4px 6px; border-radius: 6px; }
-  .cpy:active { background: rgba(255,255,255,.1); }
+  .meta { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; color: #8d9bb0; }
+  .bub.u .meta { justify-content: flex-end; }
+  .cpy { background: transparent; border: 1px solid var(--edge); color: #aab6c8; font-size: 11px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
+  .cpy:active { background: rgba(34,224,255,.18); color: var(--cy); }
 
-  .sugs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 0 2px; }
-  .sug, .prompt { border: 1px solid rgba(34,211,238,.25); background: rgba(6,182,212,.1); color: #a5f3fc; font: 600 12px/1.3 -apple-system, Roboto, sans-serif; padding: 7px 12px; border-radius: 999px; text-align: left; }
-  .sug:active, .prompt:active { background: rgba(6,182,212,.3); color: #fff; }
+  .sugs { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin-top: 10px; }
+  .sug { border: 1px solid rgba(34,224,255,.3); background: rgba(34,224,255,.07); color: #b8f3ff; font-size: 13px; font-weight: 500; line-height: 1.35; padding: 8px 14px; border-radius: 999px; text-align: left; transition: transform .12s; }
 
-  #welcome { text-align: center; padding: 48px 12px 16px; }
-  #welcome h3 { margin: 0; font-size: 18px; color: #fff; letter-spacing: .02em; }
-  #welcome p { margin: 6px auto 0; max-width: 300px; color: #94a3b8; font-size: 12px; line-height: 1.5; }
-  #welcome .prompts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+  #welcome { padding: 28px 2px 16px; animation: in .3s ease-out; }
+  .orb { width: 68px; height: 68px; margin: 0 auto 16px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: rgba(34,224,255,.12); border: 1px solid rgba(34,224,255,.45); box-shadow: 0 0 34px rgba(34,224,255,.22); }
+  .orb svg { width: 34px; height: 34px; fill: var(--cy); }
+  #welcome h3 { margin: 0; font-size: 23px; line-height: 1.25; color: #fff; text-align: center; }
+  #welcome p { margin: 8px auto 0; max-width: 290px; color: #aab6c8; font-size: 13.5px; line-height: 1.55; text-align: center; }
+  .prompts { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
+  .prompt { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 14px; text-align: left; color: #f4f7fb; background: var(--glass); border: 1px solid var(--edge); border-radius: 20px; transition: transform .12s, border-color .12s; }
+  .prompt .ic { flex: none; width: 42px; height: 42px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: rgba(34,224,255,.12); color: var(--cy); font-size: 18px; font-weight: 700; }
+  .prompt .tx { flex: 1; min-width: 0; }
+  .prompt b { display: block; font-size: 14px; line-height: 1.35; }
+  .prompt small { display: block; font-size: 12px; color: #8d9bb0; }
+  .prompt .go { color: var(--cy); font-size: 18px; }
+  .prompt:active, .sug:active { transform: scale(.97); border-color: var(--cy); }
 
-  #think { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 999px; background: rgba(12,22,40,.95); border: 1px solid rgba(34,211,238,.25); color: #e2e8f0; }
-  #think .t { font-size: 12px; font-weight: 600; color: #67e8f9; letter-spacing: .02em; }
+  #think { display: inline-flex; align-items: center; gap: 10px; padding: 9px 16px; border-radius: 999px; background: var(--glass); border: 1px solid rgba(34,224,255,.3); }
+  #think .t { font-size: 12.5px; font-weight: 600; color: var(--cy); }
   #think .dots { display: inline-flex; gap: 4px; }
-  #think .dots i { width: 6px; height: 6px; border-radius: 50%; background: #22d3ee; display: block; animation: bn 1s infinite ease-in-out; }
+  #think .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--cy); animation: bn 1s infinite ease-in-out; }
   #think .dots i:nth-child(1) { animation-delay: -.3s; }
   #think .dots i:nth-child(2) { animation-delay: -.15s; }
-  @keyframes bn { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-5px); opacity: 1; } }
+  @keyframes bn { 0%, 80%, 100% { transform: translateY(0); opacity: .45; } 40% { transform: translateY(-5px); opacity: 1; } }
 
-  /* "jump to latest": a round arrow button, shown only when the reader has scrolled well above the newest message */
-  #jump { position: fixed; right: 14px; bottom: 14px; width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1px solid rgba(34,211,238,.4); background: rgba(12,22,40,.95); color: #a5f3fc; font: 700 20px/1 -apple-system, Roboto, sans-serif; display: none; align-items: center; justify-content: center; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
-  #jump:active { background: rgba(6,182,212,.3); color: #fff; }
+  #jump { position: fixed; right: 14px; bottom: 14px; width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1px solid rgba(34,224,255,.45); background: rgba(12,20,36,.95); color: var(--cy); font-size: 20px; font-weight: 700; display: none; align-items: center; justify-content: center; }
 
-  /* Custom background picture (owner request 2026-10-16). The app draws assets/backgrounds/tutor_bg.jpg behind this page
-   * and adds the class "bgimg" to <html>; without that class nothing below applies (opaque dark page as before). */
+  /* the app adds "bgimg" to <html> when it draws its own background behind the page */
   html.bgimg, html.bgimg body { background: transparent; }
-  html.bgimg .bub.b { background: rgba(8,16,32,.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  html.bgimg #think { background: rgba(8,16,32,.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-  html.bgimg #welcome p { color: #cbd5e1; }
-  html.bgimg #jump { background: rgba(8,16,32,.85); }
+
+  @media (prefers-reduced-motion: reduce) { .item, #welcome { animation: none; } }
 </style>
 </head>
 <body>
 <div id="root">
   <div id="welcome" style="display:none">
+    <div class="orb" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 2l2.2 6.8L20 11l-6.8 2.2L11 20l-2.2-6.8L2 11l6.8-2.2zM19 16l.9 2.6 2.6.9-2.6.9L19 23l-.9-2.6-2.6-.9 2.6-.9z"/></svg></div>
     <h3>Wisdom Tower AI Tutor</h3>
     <p>Ask any academic concept, formula, derivation, or Ethiopian exam problem.</p>
     <div class="prompts">
-      <button class="prompt" data-prompt="Ethiopian university GPA calculation">Ethiopian university GPA calculation</button>
-      <button class="prompt" data-prompt="Derivative power rule step-by-step">Derivative power rule step-by-step</button>
-      <button class="prompt" data-prompt="Newton's Laws with worked examples">Newton's Laws with worked examples</button>
+      <button class="prompt" data-prompt="Ethiopian university GPA calculation"><span class="ic">%</span><span class="tx"><b>University GPA</b><small>How Ethiopian GPA is calculated</small></span><span class="go">&#8250;</span></button>
+      <button class="prompt" data-prompt="Derivative power rule step-by-step"><span class="ic">&#8747;</span><span class="tx"><b>Derivative power rule</b><small>Worked step by step</small></span><span class="go">&#8250;</span></button>
+      <button class="prompt" data-prompt="Newton's Laws with worked examples"><span class="ic">F</span><span class="tx"><b>Newton's Laws</b><small>With worked examples</small></span><span class="go">&#8250;</span></button>
     </div>
   </div>
   <div id="list"></div>
@@ -123,7 +130,7 @@ function thumbsHtml(id) {
 }
 function msgHtml(m, showSug) {
   var bot = m.role === "assistant";
-  var h = '<div class="row ' + (bot ? "bot" : "usr") + '"><div class="bub ' + (bot ? "b" : "u") + '">' + (bot ? "" : thumbsHtml(m.id)) + '<div class="body">' + rich(m.content) +
+  var h = '<div class="row ' + (bot ? "bot" : "usr") + '"><div class="bub ' + (bot ? "b" : "u") + '">' + (bot ? '<div class="who"><i></i>AI Tutor</div>' : thumbsHtml(m.id)) + '<div class="body">' + rich(m.content) +
     '</div><div class="meta"><span>' + esc(m.timestamp) + "</span>" +
     (bot ? '<button class="cpy" data-copy="' + esc(m.id) + '">' + (copiedId === m.id ? "Copied" : "Copy") + "</button>" : "") +
     "</div></div></div>";
