@@ -46,6 +46,16 @@
   #welcome { padding: 28px 2px 16px; animation: in .3s ease-out; }
   .orb { width: 68px; height: 68px; margin: 0 auto 16px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: rgba(34,224,255,.12); border: 1px solid rgba(34,224,255,.45); box-shadow: 0 0 34px rgba(34,224,255,.22); }
   .orb svg { width: 34px; height: 34px; fill: var(--cy); }
+  .mark { position: relative; width: 72px; height: 72px; margin: 0 auto 16px; }
+  .mark img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 20px; }
+  .mark .load { object-fit: contain; animation: bye .6s ease 2.2s forwards; }
+  .mark .logo { object-fit: cover; opacity: 0; animation: hi .7s ease 2.4s forwards; }
+  @keyframes bye { to { opacity: 0; transform: scale(.7); } }
+  @keyframes hi { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+  .type { min-height: 22px; margin-top: 12px; text-align: center; font-size: 14px; font-weight: 600; color: var(--cy); }
+  .type::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 3px; vertical-align: -2px; background: var(--cy); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .mark .load { display: none; } .mark .logo { opacity: 1; animation: none; } .type::after { animation: none; } }
   #welcome h3 { margin: 0; font-size: 23px; line-height: 1.25; color: #fff; text-align: center; }
   #welcome p { margin: 8px auto 0; max-width: 290px; color: #aab6c8; font-size: 13.5px; line-height: 1.55; text-align: center; }
   .prompts { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
@@ -76,9 +86,10 @@
 <body>
 <div id="root">
   <div id="welcome" style="display:none">
-    <div class="orb" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 2l2.2 6.8L20 11l-6.8 2.2L11 20l-2.2-6.8L2 11l6.8-2.2zM19 16l.9 2.6 2.6.9-2.6.9L19 23l-.9-2.6-2.6-.9 2.6-.9z"/></svg></div>
+    <div class="mark" aria-hidden="true"><img class="load" alt="" src="../brand/animation.gif"><img class="logo" alt="" src="../brand/logo.png"></div>
     <h3>Wisdom Tower AI Tutor</h3>
     <p>Ask any academic concept, formula, derivation, or Ethiopian exam problem.</p>
+    <div class="type" aria-hidden="true"><span id="typed"></span></div>
     <div class="prompts">
       <button class="prompt" data-prompt="Ethiopian university GPA calculation"><span class="ic">%</span><span class="tx"><b>University GPA</b><small>How Ethiopian GPA is calculated</small></span><span class="go">&#8250;</span></button>
       <button class="prompt" data-prompt="Derivative power rule step-by-step"><span class="ic">&#8747;</span><span class="tx"><b>Derivative power rule</b><small>Worked step by step</small></span><span class="go">&#8250;</span></button>
@@ -136,7 +147,7 @@ function msgHtml(m, showSug) {
     "</div></div></div>";
   if (bot && showSug && m.suggestions && m.suggestions.length) {
     h += '<div class="sugs">' + m.suggestions.slice(0, 3).map(function (s) {
-      return '<button class="sug" data-sug="' + esc(s) + '">\u2726 ' + esc(s) + "</button>";
+      return '<button class="sug" data-sug="' + esc(s) + '">' + esc(s) + "</button>";
     }).join("") + "</div>";
   }
   return h;
@@ -195,6 +206,25 @@ window.wtTutorThumbs = function (id, json) {
   try { thumbsById[id] = JSON.parse(json); } catch (e) { return; }
   if (cur) apply(cur, false);
 };
+
+/* typed example questions on the welcome screen */
+(function () {
+  var el = document.getElementById("typed");
+  var lines = ["Explain photosynthesis simply", "Solve a quadratic step by step", "Why does ice float on water?", "Quiz me on Newton's Laws"];
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = lines[0]; return; }
+  var i = 0, n = 0, back = false;
+  (function tick() {
+    var wait = 400;
+    if (document.getElementById("welcome").style.display !== "none") {
+      n += back ? -1 : 1;
+      el.textContent = lines[i].slice(0, n);
+      wait = back ? 28 : 55;
+      if (!back && n >= lines[i].length) { back = true; wait = 1600; }
+      else if (back && n <= 0) { back = false; i = (i + 1) % lines.length; wait = 350; }
+    }
+    setTimeout(tick, wait);
+  })();
+})();
 
 window.addEventListener("scroll", updateJump, { passive: true });
 
