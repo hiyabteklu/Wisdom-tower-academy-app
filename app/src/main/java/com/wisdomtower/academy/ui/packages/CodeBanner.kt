@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.provider.Settings
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
@@ -104,6 +105,8 @@ fun CodeBanner(modifier: Modifier = Modifier) {
         modifier = modifier,
         factory = { ctx ->
             BannerWebView(ctx).apply {
+                // Without this the WebView's page has zero height and nothing is drawn.
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(Color.TRANSPARENT)
                 settings.javaScriptEnabled = true
                 settings.blockNetworkLoads = true
@@ -132,6 +135,8 @@ internal fun CodeBannerPreview(script: String, modifier: Modifier = Modifier) {
         modifier = modifier,
         factory = { ctx ->
             BannerWebView(ctx).apply {
+                // Without this the WebView's page has zero height and nothing is drawn.
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(Color.TRANSPARENT)
                 settings.javaScriptEnabled = true
                 settings.blockNetworkLoads = true
