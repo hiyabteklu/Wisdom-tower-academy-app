@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.data.content.StudyDayLogFetchResult
 import com.wisdomtower.academy.data.content.StudyDayLogReader
 import com.wisdomtower.academy.data.content.StudyDayRow
@@ -72,13 +73,19 @@ fun cumulativeStudySentence(totals: CappedStudyTotals?, streakDays: Int): String
     return "Your cumulative study time (all time) is ${formatStatusNumber(totals.hours)} hours (${totals.minutes} minutes).$limit $streak"
 }
 
+// Last totals per user, so a reopened screen shows numbers at once instead of a dash
+private var cappedCache: Pair<Any?, CappedStudyTotals>? = null
+
 /**
  * Reads the day log (saved copy first, then the server, so it also works offline) and returns the capped totals, or null
  * while nothing is known yet. Reads again by itself when the internet comes back or [reloadKey] changes.
  */
 @Composable
 fun rememberCappedStudyTotals(isLoggedIn: Boolean, reloadKey: Int = 0): CappedStudyTotals? {
-    var totals by remember { mutableStateOf<CappedStudyTotals?>(null) }
+    val userId: Any? = AuthStateManager.currentUser.value?.id
+    var totals by remember {
+        mutableStateOf(if (isLoggedIn) cappedCache?.takeIf { it.first == userId }?.second else null)
+    }
     val netBack = rememberNetworkReturnCount()
 
     LaunchedEffect(isLoggedIn, netBack, reloadKey) {
@@ -90,6 +97,7 @@ fun rememberCappedStudyTotals(isLoggedIn: Boolean, reloadKey: Int = 0): CappedSt
         if (saved != null) totals = cappedStudyTotals(saved.rows)
         val fresh = StudyDayLogReader.fetchRecent(CAPPED_FETCH_DAYS, force = reloadKey > 0)
         if (fresh is StudyDayLogFetchResult.Success) totals = cappedStudyTotals(fresh.rows)
+        totals?.let { cappedCache = userId to it }
     }
     return totals
 }

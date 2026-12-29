@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,9 @@ import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
 import java.util.Locale
 
+// Last shown rows, kept in memory so reopening the screen does not start from a blank skeleton.
+private var statusRowsCache: Pair<Any?, List<ProgressRow>>? = null
+
 // Clean HUD (owner 2026-12-29): numbers, gauges and charts only. No advice, alerts or standing labels.
 // Data rules are unchanged: real data only, a dash when unknown, My Subjects filter, saved copy first.
 @Composable
@@ -68,10 +72,12 @@ fun NativeStatusScreen(
 ) {
     val context = LocalContext.current
     var reloadKey by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(isLoggedIn) }
+    val cacheKey: Any? = AuthStateManager.currentUser.value?.id to educationLevel
+    val cached = if (isLoggedIn) statusRowsCache?.takeIf { it.first == cacheKey }?.second else null
+    var loading by remember { mutableStateOf(isLoggedIn && cached == null) }
     var failed by remember { mutableStateOf(false) }
     var offline by remember { mutableStateOf(false) }
-    var rows by remember { mutableStateOf<List<ProgressRow>?>(null) }
+    var rows by remember { mutableStateOf(cached) }
     val netBack = rememberNetworkReturnCount()
 
     LaunchedEffect(isLoggedIn, reloadKey, netBack) {
@@ -86,6 +92,7 @@ fun NativeStatusScreen(
             val picks = if (userId != null) MySubjectsStore.load(context, userId, educationLevel) else null
             if (picks == null || picks.keys.isEmpty()) {
                 rows = result.rows
+                statusRowsCache = cacheKey to result.rows
                 return true
             }
             val first = ResourceScopeIndex.get(context)
@@ -95,7 +102,9 @@ fun NativeStatusScreen(
                 first
             }
             if (index == null) return false
-            rows = MySubjectsStore.filterRows(result.rows, index.map, picks.keys)
+            val filtered = MySubjectsStore.filterRows(result.rows, index.map, picks.keys)
+            rows = filtered
+            statusRowsCache = cacheKey to filtered
             return true
         }
 
@@ -118,6 +127,8 @@ fun NativeStatusScreen(
     val track = remember(educationLevel, stream) { resolveStatusTrack(educationLevel, stream) }
     val summary = remember(rows, track) { rows?.let { computeStatus(it, track) } }
     val capped = rememberCappedStudyTotals(isLoggedIn, reloadKey = reloadKey)
+    // Starts at 1 when data is already there, so only a real first load fades in
+    val fade by animateFloatAsState(if (loading) 0f else 1f, tween(300), label = "statusFade")
 
     BackHandler(enabled = true) { onBack() }
 
@@ -155,70 +166,75 @@ fun NativeStatusScreen(
                             )
                         }
                     } else {
-                        if (failed) {
-                            WisdomMessageCard(message = "Connect to load your status.", onRetry = { reloadKey += 1 })
-                        }
-                        WisdomGlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
-                                Text("STUDY TIME", color = WisdomMuted, fontSize = 11.sp, letterSpacing = 2.sp)
-                                Row(verticalAlignment = Alignment.Bottom) {
-                                    CountText(
-                                        capped?.let { String.format(Locale.US, "%.1f", it.hours) } ?: "—",
-                                        TextStyle(brush = StatusGoldBrush, fontSize = 58.sp, fontWeight = FontWeight.ExtraBold)
-                                    )
-                                    Text(" h", color = StatusGold, fontSize = 18.sp, modifier = Modifier.padding(bottom = 12.dp))
-                                }
-                                summary?.let { s ->
-                                    Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                                        listOf(
-                                            "Correct" to s.questionsCorrect,
-                                            "Answered" to s.questionsAttempted,
-                                            "Items studied" to s.itemCount
-                                        ).forEachIndexed { i, (label, n) ->
-                                            Column(Modifier.weight(1f)) {
-                                                CountText(
-                                                    n.toString(),
-                                                    TextStyle(
-                                                        color = if (i == 0) StatusGold else WisdomInk,
-                                                        fontSize = 20.sp,
-                                                        fontWeight = FontWeight.ExtraBold
+                        Column(
+                            modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = fade },
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            if (failed) {
+                                WisdomMessageCard(message = "Connect to load your status.", onRetry = { reloadKey += 1 })
+                            }
+                            WisdomGlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+                                    Text("STUDY TIME", color = WisdomMuted, fontSize = 11.sp, letterSpacing = 2.sp)
+                                    Row(verticalAlignment = Alignment.Bottom) {
+                                        CountText(
+                                            capped?.let { String.format(Locale.US, "%.1f", it.hours) } ?: "—",
+                                            TextStyle(brush = StatusGoldBrush, fontSize = 58.sp, fontWeight = FontWeight.ExtraBold)
+                                        )
+                                        Text(" h", color = StatusGold, fontSize = 18.sp, modifier = Modifier.padding(bottom = 12.dp))
+                                    }
+                                    summary?.let { s ->
+                                        Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                            listOf(
+                                                "Correct" to s.questionsCorrect,
+                                                "Answered" to s.questionsAttempted,
+                                                "Items studied" to s.itemCount
+                                            ).forEachIndexed { i, (label, n) ->
+                                                Column(Modifier.weight(1f)) {
+                                                    CountText(
+                                                        n.toString(),
+                                                        TextStyle(
+                                                            color = if (i == 0) StatusGold else WisdomInk,
+                                                            fontSize = 20.sp,
+                                                            fontWeight = FontWeight.ExtraBold
+                                                        )
                                                     )
-                                                )
-                                                Text(label, color = WisdomMuted, fontSize = 10.sp)
+                                                    Text(label, color = WisdomMuted, fontSize = 10.sp)
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
+                            val focus = capped?.focusPct
+                            val accuracy = summary?.accuracyPct
+                            val streak = summary?.streakDays
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Gauge(
+                                    "FOCUS", focus?.let { "$it%" } ?: "—", (focus ?: 0) / 100f,
+                                    "all time", Modifier.weight(1f)
+                                )
+                                Gauge(
+                                    "ACCURACY",
+                                    accuracy?.let { String.format(Locale.US, "%.0f%%", it) } ?: "—",
+                                    ((accuracy ?: 0.0) / 100.0).toFloat(),
+                                    summary?.let { "${it.questionsCorrect}/${it.questionsAttempted}" } ?: "",
+                                    Modifier.weight(1f)
+                                )
+                                Gauge(
+                                    "STREAK", streak?.toString() ?: "—", (streak ?: 0) / 30f,
+                                    "of 30 days", Modifier.weight(1f), gold = true
+                                )
+                            }
+                            StatusDetailsPanel(reloadKey = reloadKey)
+                            StatusRangePanel(dailyGoalMinutes = dailyGoalMinutes, reloadKey = reloadKey)
+                            StatusSubjectsPanel(
+                                rows = rows.orEmpty(),
+                                educationLevel = educationLevel,
+                                progressKnown = rows != null
+                            )
+                            StatusCompetitionPanel()
                         }
-                        val focus = capped?.focusPct
-                        val accuracy = summary?.accuracyPct
-                        val streak = summary?.streakDays
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Gauge(
-                                "FOCUS", focus?.let { "$it%" } ?: "—", (focus ?: 0) / 100f,
-                                "all time", Modifier.weight(1f)
-                            )
-                            Gauge(
-                                "ACCURACY",
-                                accuracy?.let { String.format(Locale.US, "%.0f%%", it) } ?: "—",
-                                ((accuracy ?: 0.0) / 100.0).toFloat(),
-                                summary?.let { "${it.questionsCorrect}/${it.questionsAttempted}" } ?: "",
-                                Modifier.weight(1f)
-                            )
-                            Gauge(
-                                "STREAK", streak?.toString() ?: "—", (streak ?: 0) / 30f,
-                                "of 30 days", Modifier.weight(1f), gold = true
-                            )
-                        }
-                        StatusDetailsPanel(reloadKey = reloadKey)
-                        StatusRangePanel(dailyGoalMinutes = dailyGoalMinutes, reloadKey = reloadKey)
-                        StatusSubjectsPanel(
-                            rows = rows.orEmpty(),
-                            educationLevel = educationLevel,
-                            progressKnown = rows != null
-                        )
-                        StatusCompetitionPanel()
                     }
                 }
             }

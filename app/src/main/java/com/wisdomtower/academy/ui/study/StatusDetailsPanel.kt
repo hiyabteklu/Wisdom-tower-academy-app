@@ -36,6 +36,9 @@ import org.json.JSONObject
 
 private val client = OkHttpClient()
 
+// Last stats per user, kept in memory so the cards do not pop in again on every visit
+private var statsCache: Pair<Any?, JSONObject>? = null
+
 private val HUBS = listOf(
     "short-notes" to "Reading notes",
     "question-banks" to "Question banks",
@@ -78,11 +81,14 @@ private fun duration(seconds: Long): String {
 
 @Composable
 fun StatusDetailsPanel(reloadKey: Int) {
-    var stats by remember { mutableStateOf<JSONObject?>(null) }
+    val userId: Any? = AuthStateManager.currentUser.value?.id
+    var stats by remember { mutableStateOf(statsCache?.takeIf { it.first == userId }?.second) }
 
     LaunchedEffect(reloadKey) {
         try {
-            stats = loadStats()
+            val fresh = loadStats()
+            stats = fresh
+            statsCache = userId to fresh
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
