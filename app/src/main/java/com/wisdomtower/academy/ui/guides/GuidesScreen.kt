@@ -239,7 +239,7 @@ private fun GuideCard(
                 details.forEach { Lines(it) }
             }
         }
-        if (expandable || link.isNotBlank()) {
+        if (expandable || (link.isNotBlank() && link != "#")) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (expandable) CapsuleButton(if (open) "Show less" else "Read more", selected = true) { open = !open }
                 if (link.isNotBlank() && link != "#") CapsuleButton(linkLabel) { openLink(context, link) }
@@ -524,10 +524,14 @@ private fun Universities() {
     Filters(regions, region) { region = it }
     if (shown.isEmpty() && all.isNotEmpty()) FreeResourcesStateCard("No match", "Try another word or region.")
     Paged(shown, { it.id.toString() }) { uni ->
-        Surface { UniversityCardHeader(uni = uni) }
         val km = uni.distanceFromAddisKm
         GuideCard(
             title = "",
+            header = {
+                Box(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp)) {
+                    UniversityCardHeader(uni = uni)
+                }
+            },
             meta = facts(
                 uni.region,
                 if (km == null) "" else if (km == 0) "In the capital" else "$km km from Addis",
