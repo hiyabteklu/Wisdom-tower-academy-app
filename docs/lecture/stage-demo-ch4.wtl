@@ -1,0 +1,29 @@
+#@title Tank, amplifier and feedback
+#@stage lc
+#@part loop path d="M50 117V85H120V101M120 149V165H50V133" group=tank color=grey
+#@part in path d="M120 85H150V125H178" group=amp
+#@part amp tri x=200 y=125 group=amp color=cyan label="amp" lx=-6
+#@part dcw path d="M200 58V110" group=amp color=gold hidden=1
+#@part dc box x=200 y=45 w=90 group=amp color=gold label="DC supply" hidden=1
+#@part fb path d="M228 125H265V195H85V165" group=feedback color=pink hidden=1
+#@part fbq swarm on="M228 125H265V195H85V165" n=9 mode=flow group=feedback color=pink hidden=1
+#@part q swarm of=q on="M50 85H120V165H50Z" n=14 group=tank color=gold
+#@part c cap of=q x=50 y=125 group=tank
+#@part l coil of=q x=120 y=125 group=tank
+#@part out path d="M228 125L237 125L246 125L255 125L264 125L273 125L282 125L292 125" group=amp color=green
+#@part name text x=85 y=72 group=tank color=gold label="tank"
+#@part fbn text x=165 y=212 group=feedback color=pink label="feedback" hidden=1
+#@draw none
+A feedback oscillator can be understood through three main parts: a frequency-determining tank or network, an amplifier, and a feedback circuit.
+#@do lc focus tank ; run q
+#@draw none
+The frequency-determining element may be an LC tank, an RC network or a resonant crystal. The choice depends on the frequency and waveform required.
+#@do lc focus amp,tank ; show dc ; show dcw ; to q a=0.2 ; to q a=1 after=5
+#@draw none
+The amplifier receives energy from the DC supply and converts it into AC signal energy. It makes up for energy that the resonant network loses.
+#@do lc focus feedback ; show fb ; show fbq ; show fbn ; run fbq
+#@draw none
+The positive-feedback network returns part of the output signal to the tank or amplifier input. It must return that signal with the correct phase.
+#@do lc focus ; to out d="M228 125Q237 95 246 125T264 125T282 125T292 125"
+#@draw none
+The tank chooses the frequency, the amplifier replaces losses, and the feedback network returns the correct part of the output. These three jobs work together.
