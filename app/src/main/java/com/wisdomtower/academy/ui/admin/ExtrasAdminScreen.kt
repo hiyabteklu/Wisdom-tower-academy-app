@@ -112,7 +112,7 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                 body.put("storage_path", "appwrite:" + fileId)
                 size?.let { body.put("size_bytes", it) }
             }
-            val reply = AdminSupabase.post("learning_resources", body.toString(), "return=representation")
+            val reply = AdminSupabase.post("learning_resources?select=id", body.toString(), "return=representation")
             val id = if (reply.ok) runCatching { JSONArray(reply.body).getJSONObject(0).getString("id") }.getOrNull() else null
             if (id == null) {
                 message = reply.errorText()
@@ -127,7 +127,7 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
             }
             if (problem == null) problem = savePrice(id, price)
             if (problem == null) {
-                val shown = AdminSupabase.patch("learning_resources?id=eq.$id", JSONObject().put("published", true).toString())
+                val shown = AdminSupabase.patch("learning_resources?id=eq.$id&select=id", JSONObject().put("published", true).toString())
                 if (!shown.ok) problem = shown.errorText()
             }
             if (problem == null) {
@@ -158,6 +158,7 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
             AdminTextArea(value = script, onValueChange = { script = it }, placeholder = "Paste the video lesson script", minHeight = 180.dp)
         } else {
             key(formKey) { PaidPdfPicker(onUploaded = { id, bytes -> fileId = id; size = bytes }) }
+            AdminTextField(value = fileId, onValueChange = { fileId = it.trim(); size = null }, placeholder = "Appwrite File ID")
         }
         AdminActionButton(
             label = if (busy) "Saving..." else "Add item",
@@ -186,7 +187,7 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                     }, Modifier.weight(1f))
                     AdminActionButton(if (row.published) "Hide" else "Show", WisdomMuted, false, !busy, {
                         scope.launch {
-                            val reply = AdminSupabase.patch("learning_resources?id=eq.${row.id}", JSONObject().put("published", !row.published).toString())
+                            val reply = AdminSupabase.patch("learning_resources?id=eq.${row.id}&select=id", JSONObject().put("published", !row.published).toString())
                             message = if (reply.ok) "Saved" else reply.errorText()
                             reload += 1
                         }
@@ -207,7 +208,7 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
             onConfirm = {
                 deleteTarget = null
                 scope.launch {
-                    val reply = AdminSupabase.delete("learning_resources?id=eq.${target.id}")
+                    val reply = AdminSupabase.delete("learning_resources?id=eq.${target.id}&select=id")
                     message = if (reply.ok) "Deleted" else reply.errorText()
                     reload += 1
                 }
