@@ -312,12 +312,12 @@ private fun Filters(options: List<String>, selected: String, onSelect: (String) 
 }
 
 @Composable
-private fun <T> Paged(list: List<T>, id: (T) -> String, card: @Composable (T) -> Unit) {
-    var count by remember(list.size) { mutableStateOf(PAGE_SIZE) }
+private fun <T> Paged(list: List<T>, id: (T) -> String, pageSize: Int = PAGE_SIZE, card: @Composable (T) -> Unit) {
+    var count by remember(list.size) { mutableStateOf(pageSize) }
     list.take(count).forEach { item -> key(id(item)) { card(item) } }
     if (count < list.size) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CapsuleButton("Show more (${list.size - count})") { count += PAGE_SIZE }
+            CapsuleButton("Show more (${list.size - count})") { count += pageSize }
         }
     }
 }
@@ -505,7 +505,8 @@ private fun Universities() {
     Search(query, "Search name, short name or city") { query = it }
     Filters(regions, region) { region = it }
     if (shown.isEmpty() && all.isNotEmpty()) FreeResourcesStateCard("No match", "Try another word or region.")
-    Paged(shown, { it.id.toString() }) { uni ->
+    // Every university is listed to the end, with no "Show more" step (owner request 2026-12-29).
+    Paged(shown, { it.id.toString() }, pageSize = Int.MAX_VALUE) { uni ->
         val km = uni.distanceFromAddisKm
         GuideCard(
             title = "",
