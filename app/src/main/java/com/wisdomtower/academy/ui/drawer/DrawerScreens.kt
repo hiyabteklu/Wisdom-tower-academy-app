@@ -109,7 +109,7 @@ import kotlinx.coroutines.launch
  * scrolls into view rise in once per app session with wisdomReveal. No text, layout or logic changed.
  *
  * OWNER DECISION 2026-10-23 (Contact only): an "Other ways to reach us" card was ADDED under the contact
- * form (Telegram @wisdom_tower2, phone 0900763030, support@wisdomtower.tech). These are extra channels,
+ * form (Telegram @wisdom_tower_academy, phone 0900763030, support@wisdomtower.tech). These are extra channels,
  * the form and its text are unchanged. This is an intended difference from the website contact page.
  *
  * OWNER DECISION 2026-10-24 (FAQ only): the "Coming soon" FAQ is replaced by the native FAQ written by the
@@ -502,8 +502,8 @@ private fun ContactChannelsCard() {
             ContactChannelRow(
                 icon = Icons.AutoMirrored.Filled.Send,
                 label = "Join us on Telegram",
-                value = "@wisdom_tower2",
-                uri = "https://t.me/wisdom_tower2"
+                value = "@wisdom_tower_academy",
+                uri = "https://t.me/wisdom_tower_academy"
             )
             ContactChannelRow(
                 icon = Icons.Default.Phone,

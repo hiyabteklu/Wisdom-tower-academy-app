@@ -152,7 +152,7 @@ val PRIVACY_DOCUMENT = LegalDocument(
                     lines = listOf("Addis Ababa, Ethiopia"),
                     links = listOf(
                         Triple("Email: ", "support@wisdomtower.tech", "mailto:support@wisdomtower.tech"),
-                        Triple("Telegram: ", "@wisdom_tower2", "https://t.me/wisdom_tower2")
+                        Triple("Telegram: ", "@wisdom_tower_academy", "https://t.me/wisdom_tower_academy")
                     )
                 )
             )
@@ -253,7 +253,7 @@ val TERMS_DOCUMENT = LegalDocument(
                     lines = listOf("Addis Ababa, Ethiopia"),
                     links = listOf(
                         Triple("Email: ", "support@wisdomtower.tech", "mailto:support@wisdomtower.tech"),
-                        Triple("Telegram: ", "@wisdom_tower2", "https://t.me/wisdom_tower2")
+                        Triple("Telegram: ", "@wisdom_tower_academy", "https://t.me/wisdom_tower_academy")
                     )
                 )
             )
