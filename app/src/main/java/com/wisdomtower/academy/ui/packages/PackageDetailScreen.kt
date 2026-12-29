@@ -220,17 +220,22 @@ fun PackageDetailScreen(
                     fadeIn(snap()) togetherWith fadeOut(snap())
                 } else {
                     val forward = targetState.second >= initialState.second
-                    val enterSpec = tween<androidx.compose.ui.unit.IntOffset>(300, easing = WisdomMotion.EnterEasing)
-                    val exitSpec = tween<androidx.compose.ui.unit.IntOffset>(240, easing = WisdomMotion.ExitEasing)
-                    (slideInHorizontally(enterSpec) { if (forward) slidePx else -slidePx } +
-                        fadeIn(tween(300, easing = WisdomMotion.EnterEasing))) togetherWith
-                        (slideOutHorizontally(exitSpec) { if (forward) -slidePx else slidePx } +
-                            fadeOut(tween(240, easing = WisdomMotion.ExitEasing)))
+                    (slideInHorizontally(tween(220, delayMillis = 90, easing = WisdomMotion.EnterEasing)) {
+                        if (forward) slidePx else -slidePx
+                    } + fadeIn(tween(220, delayMillis = 90, easing = WisdomMotion.EnterEasing))) togetherWith
+                        fadeOut(tween(90, easing = WisdomMotion.ExitEasing))
                 }
             },
             label = "packageDrillTransition",
             modifier = Modifier.fillMaxSize()
-        ) { _ ->
+        ) { (shownKey, _) ->
+            // This layer draws the level it was created for, also while it fades out.
+            val parts = shownKey.split("|")
+            val eceSemester = eceSemesters.firstOrNull { it.id == parts[1] }
+            val eceStream = eceSemester?.streams?.firstOrNull { it.id == parts[2] }
+            val stream = if (isEntrance) ENTRANCE_STREAMS.firstOrNull { it.id == parts[3] } else null
+            val subject = stream?.subjects?.firstOrNull { it.id == parts[4] }
+            val heading = remember { pageTitle }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = metrics.sideMargin, end = metrics.sideMargin, top = 8.dp, bottom = 16.dp),
@@ -238,7 +243,7 @@ fun PackageDetailScreen(
             ) {
                 item(key = "page_heading") {
                     Text(
-                        text = pageTitle,
+                        text = heading,
                         fontSize = metrics.semesterTitleSp,
                         fontWeight = FontWeight.SemiBold,
                         color = WisdomMuted,
