@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -21,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,19 +36,26 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.wisdomtower.academy.data.lab.PartCatalog
+import com.wisdomtower.academy.data.lab.manual.LabManualCatalog
 import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.model.LabPart
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.model.Wire
 import com.wisdomtower.academy.data.lab.route.WireRouter
 import com.wisdomtower.academy.data.lab.view.BoardViewport
+import com.wisdomtower.academy.ui.lab.LabDocRequest
+import com.wisdomtower.academy.ui.lab.LabDocScreen
 import com.wisdomtower.academy.ui.lab.LabExperiment
+import com.wisdomtower.academy.ui.lab.LabExperiments
 import com.wisdomtower.academy.ui.lab.LabStore
 import com.wisdomtower.academy.ui.lab.LabViewModel
 import com.wisdomtower.academy.ui.lab2.Lab2SimController
 import com.wisdomtower.academy.ui.lab2.Lab2ValueKnobDialog
 
 private const val VIRTUAL_FGEN_ID = "__lab3_fgen__"
+
+/** One step in the workspace: a dock tab (null = the board) and the manual or guide open on it. */
+private data class Lab3Place(val tab: Int? = null, val docKind: String? = null, val docKey: String? = null)
 
 /**
  * Builds the circuit copy passed to the simulator:
@@ -117,7 +126,20 @@ fun Lab3Screen(
     var cameraTick by remember { mutableIntStateOf(0) }
     var showLibrary by remember { mutableStateOf(false) }
     var replaceMode by remember { mutableStateOf(false) }
-    var dockTab by remember { mutableStateOf<Int?>(null) }
+    var place by remember { mutableStateOf(Lab3Place()) }
+    val trail = remember { mutableStateListOf<Lab3Place>() }
+    val dockTab = place.tab
+    val listStates = remember { List(4) { LazyListState() } }
+    fun go(next: Lab3Place) {
+        if (next == place) return
+        trail.add(place)
+        if (trail.size > 30) trail.removeAt(0)
+        place = next
+    }
+    fun goBack() {
+        place = if (trail.isEmpty()) Lab3Place() else trail.removeAt(trail.lastIndex)
+    }
+    fun openDoc(tab: Int, kind: String, key: String) = go(Lab3Place(tab, kind, key))
     var showMenu by remember { mutableStateOf(false) }
     var showScopeSheet by remember { mutableStateOf(false) }
     var knobPartId by remember { mutableStateOf<String?>(null) }
@@ -211,12 +233,15 @@ fun Lab3Screen(
             dots.advance(now, vm.circuit.value, latest.running, latest.snapshot.partCurrents)
         }
     }
-    BackHandler(enabled = showLibrary || showScopeSheet || dockTab != null || editor.selectedPartIds.isNotEmpty()) {
+    BackHandler(
+        enabled = showLibrary || showScopeSheet || place != Lab3Place() || trail.isNotEmpty() ||
+            editor.selectedPartIds.isNotEmpty()
+    ) {
         when {
             showLibrary -> { showLibrary = false; replaceMode = false }
             showScopeSheet -> showScopeSheet = false
-            dockTab != null -> dockTab = null
-            else -> editor.clearMultiSelect()
+            dockTab == null && editor.selectedPartIds.isNotEmpty() -> editor.clearMultiSelect()
+            else -> goBack()
         }
     }
 
@@ -232,12 +257,13 @@ fun Lab3Screen(
         fit()
         showLibrary = false
         replaceMode = false
-        dockTab = null
+        go(Lab3Place())
     }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().then(
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+            Box(Modifier.fillMaxSize().clipToBounds().then(
                 if (dockTab == null) Modifier.lab3Pinch(viewport, bench, sim.scopeState.visible, { cameraTick++ }, ::benchMoved)
                     .lab3TipGrab(circuit, viewport, bench, editor, sim.scopeState.visible, probes, groundProbes, hitAt)
                 else Modifier
@@ -355,7 +381,7 @@ fun Lab3Screen(
                         cameraTick = cameraTick,
                         running = sim.running,
                         onValue = { knobPartId = it },
-                        onOpenPartDoc = onOpenPartDoc,
+                        onOpenPartDoc = { openDoc(2, "part", it) },
                         onReplace = {
                             editor.cancel()
                             replaceMode = true
@@ -369,9 +395,13 @@ fun Lab3Screen(
                         }
                     )
                     Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                        Lab3RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Exit lab") {
-                            controller.pause()
-                            onExit()
+                        Lab3RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back") {
+                            if (trail.isNotEmpty()) {
+                                goBack()
+                            } else {
+                                controller.pause()
+                                onExit()
+                            }
                         }
                     }
                     Row(
@@ -392,33 +422,49 @@ fun Lab3Screen(
                     sim.snapshot.error?.let { Lab3ErrorCard(it, Modifier.align(Alignment.TopCenter)) }
                 }
             }
-            // Tapping the open section again returns to the board.
-            Lab3Dock(dockTab) { dockTab = if (dockTab == it) null else it }
-        }
 
-        // Full opaque screens sit above the entire workspace and dock.
-        dockTab?.let { tab ->
-            Lab3DockSheet(
-                tab = tab,
-                iecSymbols = circuit.settings.iecSymbols,
-                onClose = { dockTab = null },
-                onInstrument = { dockTab = null; onOpenInstrumentDoc(it) },
-                onExample = ::loadExperiment,
-                onGuide = { dockTab = null; onOpenExampleDoc(it) },
-                onComponent = { dockTab = null; onOpenPartDoc(it) },
-                onImportComponents = { types ->
-                    val (cx, cy) = viewport.centerGridCell()
-                    vm.addPartsBatch(types, cx, cy, viewport::findNearestFreeSpot)
-                    dockTab = null
-                },
-                onSaved = { file ->
-                    LabStore.load(context, file.fileName)?.let {
-                        editor.cancelAll()
-                        vm.loadCircuit(it, file.fileName, null)
-                        dockTab = null
-                    }
+            // Tabs, manuals and guides fill the space above the dock, so the dock stays in reach.
+            val request = place.docKey?.let { key ->
+                when (place.docKind) {
+                    "part" -> LabManualCatalog.component(key)?.let { LabDocRequest.Part(it) }
+                    "instrument" -> LabManualCatalog.instrument(key)?.let { LabDocRequest.Instrument(it) }
+                    "example" -> LabExperiments.byId(key)?.let { LabDocRequest.Example(it) }
+                    else -> null
                 }
-            )
+            }
+            if (request != null) {
+                LabDocScreen(
+                    request = request,
+                    iecSymbols = circuit.settings.iecSymbols,
+                    onTryExample = { id -> LabExperiments.byId(id)?.let(::loadExperiment) },
+                    onBack = ::goBack,
+                    embedded = true
+                )
+            } else dockTab?.let { tab ->
+                Lab3DockSheet(
+                    tab = tab,
+                    iecSymbols = circuit.settings.iecSymbols,
+                    listState = listStates[tab],
+                    onInstrument = { openDoc(0, "instrument", it) },
+                    onExample = ::loadExperiment,
+                    onGuide = { openDoc(1, "example", it.id) },
+                    onComponent = { openDoc(2, "part", it) },
+                    onImportComponents = { types ->
+                        val (cx, cy) = viewport.centerGridCell()
+                        vm.addPartsBatch(types, cx, cy, viewport::findNearestFreeSpot)
+                        go(Lab3Place())
+                    },
+                    onSaved = { file ->
+                        LabStore.load(context, file.fileName)?.let {
+                            editor.cancelAll()
+                            vm.loadCircuit(it, file.fileName, null)
+                            go(Lab3Place())
+                        }
+                    }
+                )
+            }
+            }
+            Lab3Dock(dockTab) { go(Lab3Place(it)) }
         }
         if (showScopeSheet && sim.scopeState.visible) {
             Lab3ScopeSheet(controller, sim.scopeState, onUserScaled) { showScopeSheet = false }
@@ -429,9 +475,9 @@ fun Lab3Screen(
                 viewport = viewport,
                 replaceMode = replaceMode,
                 onLoadExperiment = ::loadExperiment,
-                onOpenPartDoc = onOpenPartDoc,
-                onOpenInstrumentDoc = onOpenInstrumentDoc,
-                onOpenExampleDoc = onOpenExampleDoc,
+                onOpenPartDoc = { openDoc(2, "part", it) },
+                onOpenInstrumentDoc = { openDoc(0, "instrument", it) },
+                onOpenExampleDoc = { openDoc(1, "example", it.id) },
                 onClose = {
                     showLibrary = false
                     replaceMode = false

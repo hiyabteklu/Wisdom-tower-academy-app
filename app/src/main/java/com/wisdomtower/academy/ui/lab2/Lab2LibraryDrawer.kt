@@ -118,8 +118,8 @@ fun Lab2LibraryDrawer(
             .imePadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // Header + close button
-        Row(
+        // Only replace mode needs a title; system back closes the library.
+        if (replaceMode) Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically

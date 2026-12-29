@@ -1,6 +1,7 @@
 package com.wisdomtower.academy.ui.lab3
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,11 +9,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
@@ -52,9 +53,11 @@ import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomMotion
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 private val Tabs = listOf(
     "Simulate" to Icons.Default.PlayArrow,
@@ -64,14 +67,16 @@ private val Tabs = listOf(
     "History" to Icons.Default.History
 )
 
-/** The app's pill navigation, with the four lab sections. */
+/** The app's pill navigation for the lab: five tabs, and the pill slides to the open one. */
 @Composable
-fun Lab3Dock(selected: Int?, onSelect: (Int) -> Unit) {
+fun Lab3Dock(selected: Int?, onSelect: (Int?) -> Unit) {
     val isDark = AppThemeMode.isDark
     val trackBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
     val activeFill = WisdomCyan.copy(alpha = if (isDark) 0.20f else 0.14f)
     val activeBorder = WisdomCyan.copy(alpha = 0.65f)
-    Row(
+    val current = selected?.plus(1) ?: 0
+    val pos by animateFloatAsState(current.toFloat(), WisdomMotion.SettleSpring, label = "labPill")
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -79,26 +84,41 @@ fun Lab3Dock(selected: Int?, onSelect: (Int) -> Unit) {
             .height(56.dp)
             .background(trackBacking, CircleShape)
             .border(1.dp, WisdomGlassBorder, CircleShape)
-            .padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(4.dp)
     ) {
-        Tabs.forEachIndexed { i, (label, icon) ->
-            val on = i == (selected?.plus(1) ?: 0)
-            Row(
-                Modifier
-                    .weight(if (on) 2.2f else 1f)
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(if (on) activeFill else Color.Transparent)
-                    .border(1.dp, if (on) activeBorder else Color.Transparent, CircleShape)
-                    .clickable { if (i > 0) onSelect(i - 1) else selected?.let(onSelect) },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(icon, label, tint = if (on) WisdomCyan else Lab2Colors.secondary)
-                if (on) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(label, color = WisdomCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        val at = pos.coerceIn(0f, (Tabs.size - 1).toFloat())
+        // The open tab is 2.2 slots wide; widths move smoothly while the pill travels.
+        val weights = List(Tabs.size) { 1f + 1.2f * (1f - abs(at - it)).coerceAtLeast(0f) }
+        val unit = maxWidth / weights.sum()
+        val first = at.toInt().coerceAtMost(Tabs.size - 2)
+        val part = at - first
+        val left = unit * (weights.take(first).sum() + part * weights[first])
+        val width = unit * (weights[first] * (1f - part) + weights[first + 1] * part)
+        Box(
+            Modifier
+                .offset(x = left)
+                .width(width)
+                .fillMaxHeight()
+                .background(activeFill, CircleShape)
+                .border(1.dp, activeBorder, CircleShape)
+        )
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Tabs.forEachIndexed { i, (label, icon) ->
+                val on = i == current
+                Row(
+                    Modifier
+                        .weight(weights[i])
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .clickable { onSelect(if (i == 0) null else i - 1) },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(icon, label, tint = if (on) WisdomCyan else Lab2Colors.secondary)
+                    if (on) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(label, color = WisdomCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }
@@ -115,7 +135,7 @@ fun Lab3Dock(selected: Int?, onSelect: (Int) -> Unit) {
 fun Lab3DockSheet(
     tab: Int,
     iecSymbols: Boolean = false,
-    onClose: () -> Unit = {},
+    listState: LazyListState,
     onInstrument: (String) -> Unit,
     onExample: (LabExperiment) -> Unit,
     onGuide: (LabExperiment) -> Unit,
@@ -132,27 +152,8 @@ fun Lab3DockSheet(
             .fillMaxSize()
             .background(AppBackground.selected.base)
             .pointerInput(Unit) { }
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .padding(horizontal = 16.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Lab2Colors.title)
-            }
-            Text(
-                listOf("Instrument manuals", "Worked examples", "Components", "History")[tab],
-                color = Lab2Colors.title,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
         if (tab == 2 && totalSelected > 0 && onImportComponents != null) {
             Row(
                 Modifier
@@ -193,8 +194,9 @@ fun Lab3DockSheet(
 
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)
         ) {
             when (tab) {
                 0 -> items(LabManualCatalog.allInstruments) { item ->

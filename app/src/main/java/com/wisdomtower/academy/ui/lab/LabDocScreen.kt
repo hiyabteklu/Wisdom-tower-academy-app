@@ -136,7 +136,9 @@ fun LabDocScreen(
     iecSymbols: Boolean,
     onTryExample: (String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Shown inside a workspace tab: no top bar and no system insets, the lab dock stays below. */
+    embedded: Boolean = false
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
@@ -158,11 +160,13 @@ fun LabDocScreen(
         modifier = modifier
             .fillMaxSize()
             .background(AppBackground.selected.base)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars)
+            .then(
+                if (embedded) Modifier
+                else Modifier.windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)
+            )
     ) {
         // Native top bar with sharp circuit symbol (no scaling distortion)
-        Row(
+        if (!embedded) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(58.dp)
