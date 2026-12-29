@@ -8,9 +8,10 @@ No screen, button, text, card, dialog, board or control is cut off or unreachabl
 2. No redesign, refactor, renaming, new libraries or "improvements".
 3. Do not show or enable any hidden payment or purchase UI. Keep its visibility exactly as it is.
 4. Never fix by hiding, deleting or clipping content. `overflow: hidden` is not a fix.
-5. One batch at a time. After each batch: build, commit, report, STOP and wait for "next".
-6. If unsure, or a fix needs a logic change, ASK.
+5. Do ALL batches in ONE pass, in order, without stopping or asking to continue. Build and commit after each batch, then go straight to the next.
+6. If a fix needs a logic change, skip that item, list it in the final report and continue.
 7. Never claim something was tested if it was only read in code.
+8. Do not finish until every screen in every batch is in the final report.
 
 ## Test sizes (width x height, dp)
 - 320x568 (small 9:16)
@@ -36,8 +37,8 @@ Each also with system font size 1.3x and with the keyboard open on input screens
 6. Readers, PDF, notes, books, downloads
 7. Home, hubs, profile, settings, AI tutor, drawer, all popups
 
-## Required report per batch
+## Final report (once, after batch 7)
 | Screen (file) | Problem | Fix | 320x568 | 360x640 | 360x840 |
 
 Mark each cell: TESTED, CODE-CHECKED or NOT CHECKED.
-List every screen found in the batch, including ones left unchanged. End with the list of changed files.
+List every screen, including unchanged and skipped ones. End with the list of changed files.
