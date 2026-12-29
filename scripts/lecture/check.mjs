@@ -4,6 +4,7 @@ import { compile } from "./load.mjs";
 
 const notes = new URL("../../app/src/main/assets/notes/", import.meta.url);
 const reg = JSON.parse(readFileSync(new URL("lecture/registry.json", notes), "utf8"));
+reg.commands.push("stage", "part", "do");
 
 const src = readFileSync(process.argv[2], "utf8");
 const problems = compile(src).errors;
