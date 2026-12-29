@@ -88,8 +88,7 @@ fun Lab3ScopeSheet(
                         .border(1.dp, WisdomGlassBorder, RoundedCornerShape(14.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         "CH${ch.index + 1}",
@@ -97,13 +96,18 @@ fun Lab3ScopeSheet(
                         fontWeight = FontWeight.Bold,
                         color = Lab3TraceColors[ch.index],
                         fontSize = 13.sp,
-                        modifier = Modifier.padding(end = 4.dp)
+                        modifier = Modifier.align(Alignment.CenterVertically).padding(end = 4.dp)
                     )
                     Lab3SheetButton("−") {
                         onUserScaled()
                         controller.mutateScope { stepVoltDiv(ch.index, -1) }
                     }
-                    Text("${formatEngineering(ch.voltDiv, "V")}/div", color = WisdomInk, fontSize = 12.sp)
+                    Text(
+                        "${formatEngineering(ch.voltDiv, "V")}/div",
+                        color = WisdomInk,
+                        fontSize = 12.sp,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
                     Lab3SheetButton("+") {
                         onUserScaled()
                         controller.mutateScope { stepVoltDiv(ch.index, 1) }
@@ -148,8 +152,7 @@ fun Lab3ScopeSheet(
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Lab3SheetButton(
                     if (state.showCrosshair) "Crosshair on" else "Crosshair off",
