@@ -148,6 +148,12 @@ private fun DeckWebView(metaJson: String, onProgress: (String) -> Unit, modifier
             modifier = modifier,
             factory = { ctx ->
                 WebView(ctx).apply {
+                    // Without explicit MATCH_PARENT the WebView can lay out as WRAP_CONTENT, where CSS vh / dvh are
+                    // about zero: the tall card then collapses to its min-height and crops the text. Keep this.
+                    layoutParams = android.view.ViewGroup.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
                     setBackgroundColor(AppBackdrop.webViewColor(ctx))
                     settings.javaScriptEnabled = true
                     settings.allowFileAccess = true
