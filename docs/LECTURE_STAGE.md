@@ -1,33 +1,17 @@
-# Stage commands (animation only)
-
-Content and speech rules stay in the content manual. Older apps show nothing for these commands, so publish only after the update is out.
+# Stage commands (animation)
 
 ```
-#@stage ID
+#@stage ID [upgrade]
 #@part NAME KIND key=value
 #@do ID verb part key=value ; verb part
-#@draw none
-Spoken line.
 ```
 
-Canvas 300 by 220. Put each `#@do` directly above the line it illustrates.
+Canvas 300 by 220. `upgrade` hides the older #@fx and #@on lines that follow (until the next title, section, figure or drawing), so older apps still show them.
 
-| Kind | Keys |
-|---|---|
-| path | d |
-| box | x y w h |
-| tri, coil, cap | x y; coil and cap take of=SWARM for glow and signs |
-| text | x y label |
-| swarm | on=path, n (30 at most), mode=flow (default swings to and fro) |
+Kinds: path (d), circle (radius), ellipse (rx ry), box (w h round), tri, text, cap, coil, swarm (on=path or area="x y w h", n, size, mode=flow).
 
-All parts: color, group, label, lx, ly, hidden=1.
+Keys: x y s r, color, fill, width, soft=1 (shading), label lx ly font ink, group, hidden=1, in=PARENT (joint), on=path with t=0..1 (travel).
 
-| Verb | Effect |
-|---|---|
-| show, hide | fade a part in or out |
-| focus a,b | dim other groups; `focus` alone clears |
-| run, stop | start or stop a swarm |
-| to part x= y= s= a= d= | move, scale, set swing size, or morph a path |
-| after=N | delay an action by N seconds |
+Verbs: show, hide, focus a,b (alone clears), run, stop, to (x y s r a t d color), loop (x y s r per spin; `loop part` stops), say part text="..", cam x y w h (`cam` alone resets). Add after=seconds to delay.
 
-Use a stage when parts move, change or interact. Keep kit figures for tables and lists.
+Colours: gold cyan pink green violet white grey red orange blue brown skin dark teal.
