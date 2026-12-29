@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -35,14 +36,14 @@ object OfflineDownloadManager {
     val finished = mutableFinished.asSharedFlow()
 
     fun isManagingUrl(url: String): Boolean = url.trim() in managedUrls
-    fun clearFailures(ids: Set<String>) { mutableFailed.value = mutableFailed.value - ids }
+    fun clearFailures(ids: Set<String>) { mutableFailed.update { it - ids } }
 
     fun start(context: Context, item: LearningResource): Boolean {
         val appContext = context.applicationContext
         synchronized(jobs) {
             if (jobs[item.id]?.isActive == true || bookJobs[item.id]?.isActive == true) return false
-            mutableFailed.value = mutableFailed.value - item.id
-            mutableProgress.value = mutableProgress.value + (item.id to -1f)
+            mutableFailed.update { it - item.id }
+            mutableProgress.update { it + (item.id to -1f) }
             val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 try {
                     if (item.contentType == "pdf") {
@@ -61,9 +62,9 @@ object OfflineDownloadManager {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    mutableFailed.value = mutableFailed.value + item.id
+                    mutableFailed.update { it + item.id }
                 } finally {
-                    mutableProgress.value = mutableProgress.value - item.id
+                    mutableProgress.update { it - item.id }
                     mutableFinished.tryEmit(item.id)
                 }
             }
@@ -83,18 +84,24 @@ object OfflineDownloadManager {
         onProgress: (Float) -> Unit = {}
     ): File {
         val appContext = context.applicationContext
+        // A saved book must open at once: it never waits in the download queue.
+        if (BookFileStore.getSavedFile(appContext, key) != null) {
+            val saved = BookFileStore.ensureFile(appContext, key, url, onProgress)
+            markDownloaded(appContext, key)
+            return saved
+        }
         knownSizeBytes?.takeIf { it > 0L }?.let { BookFileStore.saveCachedSize(appContext, key, it) }
         val deferred = synchronized(bookJobs) {
             val active = bookJobs[key]
             if (active != null && active.isActive) return@synchronized active
             val task = scope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 managedUrls.add(url.trim())
-                mutableFailed.value = mutableFailed.value - key
-                mutableProgress.value = mutableProgress.value + (key to -1f)
+                mutableFailed.update { it - key }
+                mutableProgress.update { it + (key to -1f) }
                 try {
                     queue.withPermit {
                         val file = BookFileStore.ensureFile(appContext, key, url) { fraction ->
-                            mutableProgress.value = mutableProgress.value + (key to fraction)
+                            mutableProgress.update { it + (key to fraction) }
                             onProgress(fraction)
                         }
                         markDownloaded(appContext, key)
@@ -103,11 +110,11 @@ object OfflineDownloadManager {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    mutableFailed.value = mutableFailed.value + key
+                    mutableFailed.update { it + key }
                     throw e
                 } finally {
                     managedUrls.remove(url.trim())
-                    mutableProgress.value = mutableProgress.value - key
+                    mutableProgress.update { it - key }
                 }
             }
             bookJobs[key] = task

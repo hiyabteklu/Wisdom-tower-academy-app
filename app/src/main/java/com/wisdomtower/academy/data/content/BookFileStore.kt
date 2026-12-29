@@ -3,15 +3,31 @@ package com.wisdomtower.academy.data.content
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.RandomAccessFile
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+
+/** How many connections share one PDF. */
+private const val STREAMS = 4
+
+/** Attempts in a row that receive nothing before the download gives up. */
+private const val MAX_EMPTY_ATTEMPTS = 8
 
 /**
  * Keeps book PDFs on the phone so they open offline after the first download (plan step N4).
@@ -29,12 +45,18 @@ import java.util.concurrent.TimeUnit
  * on the phone yet, so a saved paid PDF still opens offline with no server call. [probeFileSize] never probes a marker.
  * A refusal throws [BookLockedException] (an IllegalStateException).
  *
- * STATUS: written, NOT compiled, NOT tested on a device.
+ * 2026-12-29 (download speed and weak networks): a PDF is fetched over [STREAMS] connections, each part resumes where
+ * it stopped, and the download keeps retrying while data still arrives. A saved copy is deleted only when the server
+ * clearly refuses it, never because the access check could not be completed.
+ *
+ * STATUS: the 2026-12-29 change is NOT compiled and NOT tested on a device.
  */
 object BookFileStore {
+    // HTTP/1.1 gives each part its own connection; HTTP/2 would put them all on one
     private val http = OkHttpClient.Builder()
+        .protocols(listOf(Protocol.HTTP_1_1))
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
     private val probeHttp = http.newBuilder()
@@ -44,15 +66,22 @@ object BookFileStore {
 
     private val sizeMemoryCache = ConcurrentHashMap<String, Long>()
 
+    /** The signed address was refused; a paid PDF can ask for a new one. */
+    private class LinkRefused(val code: Int) : Exception()
+
     /** Same file-name rule for [ensureFile] and [delete]. */
     private fun safeName(key: String): String = key.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+
+    /** Every unfinished file of one book (joined file and parts), never the finished PDF. */
+    private fun unfinished(dir: File, safe: String): List<File> =
+        dir.listFiles().orEmpty().filter { it.name.startsWith("$safe.") && it.name != "$safe.pdf" }
 
     /** Removes the saved PDF (and an unfinished download) of [key] from the phone. Never throws. */
     fun delete(context: Context, key: String) {
         val dir = File(context.filesDir, "books")
         val safe = safeName(key)
         runCatching { File(dir, "$safe.pdf").delete() }
-        runCatching { File(dir, "$safe.part").delete() }
+        runCatching { unfinished(dir, safe).forEach { it.delete() } }
         sizeMemoryCache.remove(key)
         runCatching {
             context.getSharedPreferences("wt_book_sizes", Context.MODE_PRIVATE)
@@ -123,11 +152,11 @@ object BookFileStore {
             }
         } catch (e: Exception) {}
 
-        // 2) Range GET probe (1 byte: bytes=0-0)
+        // 2) Range GET probe (first two bytes)
         try {
             val reqRange = Request.Builder()
                 .url(url)
-                .header("Range", "bytes=0-0")
+                .header("Range", "bytes=0-1")
                 .get()
                 .build()
             probeHttp.newCall(reqRange).execute().use { resp ->
@@ -138,7 +167,7 @@ object BookFileStore {
                     return@withContext total
                 }
                 val cl = resp.header("Content-Length")?.toLongOrNull()
-                if (cl != null && cl > 1L) {
+                if (cl != null && cl > 2L) {
                     saveCachedSize(context, key, cl)
                     return@withContext cl
                 }
@@ -177,103 +206,48 @@ object BookFileStore {
         val dir = File(context.filesDir, "books").apply { mkdirs() }
         val safe = safeName(key)
         val target = File(dir, "$safe.pdf")
+        val isPaid = url.startsWith(LearningContentRepository.PAID_URL_PREFIX)
         if (target.exists() && target.length() > 0L) {
-            if (url.startsWith(LearningContentRepository.PAID_URL_PREFIX)) {
-                when (val access = LearningContentRepository.checkPaidBookAccess(context, key)) {
-                    is LearningContentRepository.PaidBookAccessCheck.Allowed -> Unit
-                    is LearningContentRepository.PaidBookAccessCheck.Unavailable -> {
-                        saveCachedSize(context, key, target.length())
-                        return@withContext target
-                    }
-                    is LearningContentRepository.PaidBookAccessCheck.Denied -> {
-                        delete(context, key)
-                        throw BookLockedException(
-                            access.message,
-                            status = access.status,
-                            gate = access.gate,
-                            minVersionCode = access.minVersionCode
-                        )
-                    }
+            if (isPaid) {
+                val access = LearningContentRepository.checkPaidBookAccess(context, key)
+                // "error" means the check could not be completed: keep the saved copy and open it
+                if (access is LearningContentRepository.PaidBookAccessCheck.Denied && access.status != "error") {
+                    if (access.status in setOf("locked", "not_found", "device_not_active")) delete(context, key)
+                    throw BookLockedException(
+                        access.message,
+                        status = access.status,
+                        gate = access.gate,
+                        minVersionCode = access.minVersionCode
+                    )
                 }
             }
             saveCachedSize(context, key, target.length())
             return@withContext target
         }
 
-        val isPaid = url.startsWith(LearningContentRepository.PAID_URL_PREFIX)
-        var realUrl = if (isPaid) {
-            LearningContentRepository.paidBookUrl(key)
-        } else {
-            url
-        }
-
         val part = File(dir, "$safe.part")
-        var attempt = 0
-        var tokenRefreshed = false
+        var realUrl: String? = if (isPaid) null else url
+        var emptyAttempts = 0
+        var bytesAtLastNewLink = -1L
+        fun savedBytes() = unfinished(dir, safe).sumOf { it.length() }
         while (true) {
-            attempt++
+            val before = savedBytes()
             try {
-                val existingBytes = part.takeIf { it.exists() }?.length() ?: 0L
-                val requestBuilder = Request.Builder().url(realUrl).get()
-                if (existingBytes > 0L) requestBuilder.header("Range", "bytes=$existingBytes-")
-                var retryWithFreshToken = false
-                http.newCall(requestBuilder.build()).execute().use { resp ->
-                    if (isPaid && !tokenRefreshed && (resp.code == 401 || resp.code == 403)) {
-                        retryWithFreshToken = true
-                    } else {
-                        if (resp.code in 500..599 || resp.code == 408 || resp.code == 429) {
-                            throw java.io.IOException("Temporary server response: HTTP ${resp.code}")
-                        }
-                        val append = existingBytes > 0L && resp.code == 206
-                        if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
-                        if (append && !resp.header("Content-Range").orEmpty().startsWith("bytes $existingBytes-"))
-                            throw java.io.IOException("Invalid resume range")
-                        if (!append && existingBytes > 0L) part.delete()
-                        val body = resp.body ?: throw IllegalStateException("Empty answer")
-                        val rangeTotal = resp.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: 0L
-                        val bodyLen = body.contentLength()
-                        val total = when {
-                            rangeTotal > 0L -> rangeTotal
-                            bodyLen > 0L && append -> existingBytes + bodyLen
-                            bodyLen > 0L -> bodyLen
-                            else -> getCachedFileSize(context, key) ?: -1L
-                        }
-                        var done = if (append) existingBytes else 0L
-                        onProgress(if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else -1f)
-                        body.byteStream().use { input ->
-                            java.io.FileOutputStream(part, append).use { out ->
-                                val buffer = ByteArray(64 * 1024)
-                                var lastReportedPct = -1
-                                while (true) {
-                                    ensureActive()
-                                    val read = input.read(buffer)
-                                    if (read < 0) break
-                                    out.write(buffer, 0, read)
-                                    done += read
-                                    if (total > 0L) {
-                                        val pct = (done * 100 / total).toInt().coerceIn(0, 100)
-                                        if (pct != lastReportedPct) {
-                                            lastReportedPct = pct
-                                            onProgress(pct / 100f)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (retryWithFreshToken) {
-                    tokenRefreshed = true
-                    realUrl = LearningContentRepository.paidBookUrl(key)
-                    attempt--
-                    continue
-                }
+                val address = realUrl ?: LearningContentRepository.paidBookUrl(key).also { realUrl = it }
+                fetchPdf(address, dir, safe, part, onProgress)
                 break
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                if (attempt >= 3 || e !is java.io.IOException) throw e
-                delay(400L * attempt)
+            } catch (e: LinkRefused) {
+                // the signed address lasts about 10 minutes; ask again as long as the download is moving
+                val now = savedBytes()
+                if (!isPaid || now <= bytesAtLastNewLink) throw IllegalStateException("HTTP ${e.code}")
+                bytesAtLastNewLink = now
+                realUrl = null
+            } catch (e: IOException) {
+                emptyAttempts = if (savedBytes() > before) 1 else emptyAttempts + 1
+                if (emptyAttempts >= MAX_EMPTY_ATTEMPTS) throw e
+                delay((1000L shl (emptyAttempts - 1)).coerceAtMost(10_000L))
             }
         }
 
@@ -290,8 +264,116 @@ object BookFileStore {
             part.copyTo(target, overwrite = true)
             part.delete()
         }
+        unfinished(dir, safe).forEach { it.delete() }
         saveCachedSize(context, key, target.length())
         onProgress(1f)
         target
+    }
+
+    private fun rangeRequest(url: String, from: Long, to: Long): Request =
+        Request.Builder().url(url).header("Range", "bytes=$from-$to").get().build()
+
+    private fun checkStatus(resp: Response) {
+        val code = resp.code
+        if (code == 401 || code == 403) throw LinkRefused(code)
+        if (code in 500..599 || code == 408 || code == 416 || code == 429) {
+            throw IOException("Temporary server response: HTTP $code")
+        }
+        if (!resp.isSuccessful) throw IllegalStateException("HTTP $code")
+    }
+
+    private suspend fun copy(input: InputStream, out: FileOutputStream, onRead: (Int) -> Unit) {
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val read = input.read(buffer)
+            if (read < 0) break
+            out.write(buffer, 0, read)
+            onRead(read)
+        }
+    }
+
+    /** Fills [part] with the whole file. Uses several connections when the server supports ranges. */
+    private suspend fun fetchPdf(url: String, dir: File, safe: String, part: File, onProgress: (Float) -> Unit) {
+        var rangeTotal: Long? = null
+        http.newCall(rangeRequest(url, 0L, 1L)).execute().use { resp ->
+            checkStatus(resp)
+            val body = resp.body ?: throw IOException("Empty answer")
+            if (resp.code == 206) {
+                rangeTotal = resp.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                    ?: throw IOException("No file size")
+            } else {
+                // no range support: this answer is the whole file, read it as one stream
+                val length = body.contentLength()
+                var done = 0L
+                body.byteStream().use { input ->
+                    FileOutputStream(part).use { out ->
+                        copy(input, out) { n ->
+                            done += n
+                            if (length > 0L) onProgress((done.toFloat() / length).coerceIn(0f, 1f))
+                        }
+                    }
+                }
+                if (length > 0L && part.length() != length) throw IOException("Cut off")
+            }
+        }
+        val total = rangeTotal ?: return
+
+        val streams = if (total < 512L * 1024) 1 else STREAMS
+        val pieces = (0 until streams).map { File(dir, "$safe.$total.p$it") }
+        val got = AtomicLong(0)
+        val lock = Any()
+        var lastPct = -1
+        fun report() = synchronized(lock) {
+            val pct = (got.get() * 100 / total).toInt().coerceIn(0, 100)
+            if (pct != lastPct) {
+                lastPct = pct
+                onProgress(pct / 100f)
+            }
+        }
+
+        coroutineScope {
+            pieces.forEachIndexed { i, piece ->
+                val start = total * i / streams
+                val length = total * (i + 1) / streams - start
+                if (piece.length() > length) piece.delete()
+                // some servers refuse a one byte range, so step back one byte
+                if (length > 1L && piece.length() == length - 1L) {
+                    RandomAccessFile(piece, "rw").use { it.setLength((length - 2L).coerceAtLeast(0L)) }
+                }
+                got.addAndGet(piece.length())
+                report()
+                launch(Dispatchers.IO) {
+                    val done = piece.length()
+                    if (done == length) return@launch
+                    val from = start + done
+                    http.newCall(rangeRequest(url, from, start + length - 1L)).execute().use { resp ->
+                        checkStatus(resp)
+                        if (resp.code != 206 || !resp.header("Content-Range").orEmpty().startsWith("bytes $from-")) {
+                            throw IOException("Invalid resume range")
+                        }
+                        val body = resp.body ?: throw IOException("Empty answer")
+                        body.byteStream().use { input ->
+                            FileOutputStream(piece, true).use { out ->
+                                copy(input, out) { n ->
+                                    got.addAndGet(n.toLong())
+                                    report()
+                                }
+                            }
+                        }
+                    }
+                    if (piece.length() != length) {
+                        if (piece.length() > length) piece.delete()
+                        throw IOException("Cut off")
+                    }
+                }
+            }
+        }
+
+        FileOutputStream(part).use { out ->
+            pieces.forEach { piece -> piece.inputStream().use { it.copyTo(out) } }
+        }
+        if (part.length() != total) throw IOException("Cut off")
+        pieces.forEach { it.delete() }
     }
 }
