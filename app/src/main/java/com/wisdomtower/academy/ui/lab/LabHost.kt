@@ -173,6 +173,10 @@ fun LabHost(
             page == "doc" -> closeDoc()
             page == "home" -> page = "board"
             else -> {
+                if (vm.unsaved.value) {
+                    val savedName = LabStore.save(activity, vm.circuit.value, vm.currentFileName.value)
+                    vm.markSaved(savedName, vm.circuit.value.name)
+                }
                 vm.pause()
                 if (!com.wisdomtower.academy.ui.lab3.labBackToLanding()) onExit()
             }
@@ -192,6 +196,10 @@ fun LabHost(
             com.wisdomtower.academy.ui.lab3.LabScreenSwitch(
                 vm = vm,
                 onExit = {
+                    if (vm.unsaved.value) {
+                        val savedName = LabStore.save(activity, vm.circuit.value, vm.currentFileName.value)
+                        vm.markSaved(savedName, vm.circuit.value.name)
+                    }
                     vm.pause()
                     onExit()
                 },

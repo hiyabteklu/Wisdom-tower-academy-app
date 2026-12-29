@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.games.climb
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -34,24 +35,14 @@ fun AtticScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler(onBack = onBack)
     Column(
         modifier
             .fillMaxSize()
             .background(Color(0xFF070C16))
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                tint = WisdomTextPrimary,
-                modifier = Modifier.clickable(onClick = onBack).padding(8.dp)
-            )
-            Text("Attic", color = WisdomCyan, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        }
         if (attic.isEmpty()) {
+            Text("Attic", color = WisdomMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 16.dp, top = 14.dp))
             Text(
                 "No missed questions yet. Climb a floor to collect reviews here.",
                 color = WisdomMuted,
@@ -59,6 +50,9 @@ fun AtticScreen(
             )
         } else {
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                item {
+                    Text("Attic", color = WisdomMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                }
                 items(attic, key = { it.questionId }) { entry ->
                     Column(
                         Modifier

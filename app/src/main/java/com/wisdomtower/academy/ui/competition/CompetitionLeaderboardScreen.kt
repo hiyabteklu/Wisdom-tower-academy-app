@@ -161,21 +161,12 @@ fun CompetitionLeaderboardScreen(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CompetitionPillButton(
-                        label = "Back",
-                        onClick = onBack,
-                        modifier = Modifier.widthIn(min = 76.dp)
-                    )
-                    Spacer(modifier = Modifier.size(12.dp))
-                    Text(
-                        text = title,
-                        color = WisdomInk,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                Text(
+                    text = title,
+                    color = LbMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
 
                 val res = result
                 val err = errorText

@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -64,12 +66,15 @@ import com.wisdomtower.academy.data.lab.manual.LabManualCatalog
 import com.wisdomtower.academy.data.lab.model.PartCategory
 import com.wisdomtower.academy.ui.lab.LabExperiment
 import com.wisdomtower.academy.ui.lab.LabExperiments
+import com.wisdomtower.academy.ui.lab.LabExport
 import com.wisdomtower.academy.ui.lab.LabStore
 import com.wisdomtower.academy.ui.lab.SavedLabFile
 import com.wisdomtower.academy.ui.lab.displayName
 import com.wisdomtower.academy.ui.lab.drawPartSymbol
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
+import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
@@ -575,13 +580,16 @@ private fun PartRowCard(
             }
         } else {
             if (hasManual) {
-                IconButton(onClick = onOpenManual, modifier = Modifier.size(34.dp)) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.MenuBook,
-                        contentDescription = "Open manual",
-                        tint = Lab2Colors.blue,
-                        modifier = Modifier.size(18.dp)
-                    )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(WisdomCyan.copy(alpha = 0.14f))
+                        .border(1.dp, WisdomCyan.copy(alpha = 0.48f), RoundedCornerShape(999.dp))
+                        .clickable(onClick = onOpenManual)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Guide", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = WisdomCyan)
                 }
             }
             Box(
@@ -610,6 +618,7 @@ private fun ExamplesTabContent(
     onDeleteSaved: (SavedLabFile) -> Unit,
     onShareSaved: (SavedLabFile) -> Unit
 ) {
+    val context = LocalContext.current
     val q = query.trim().lowercase()
     val filteredEx = remember(q) {
         if (q.isEmpty()) LabExperiments.all else LabExperiments.all.filter {
@@ -690,6 +699,16 @@ private fun ExamplesTabContent(
                     IconButton(onClick = { onRenameSaved(file) }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Default.Edit, contentDescription = "Rename", tint = Lab2Colors.blue, modifier = Modifier.size(16.dp))
                     }
+                    IconButton(onClick = {
+                        LabStore.load(context, file.fileName)?.let { LabExport.exportCircuitPdf(context, it) }
+                    }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = "Export PDF", tint = WisdomCyan, modifier = Modifier.size(16.dp))
+                    }
+                    IconButton(onClick = {
+                        LabStore.load(context, file.fileName)?.let { LabExport.exportCircuitPng(context, it) }
+                    }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Image, contentDescription = "Export image", tint = WisdomCyan, modifier = Modifier.size(16.dp))
+                    }
                     IconButton(onClick = { onShareSaved(file) }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Default.Share, contentDescription = "Share JSON", tint = Lab2Colors.secondary, modifier = Modifier.size(16.dp))
                     }
@@ -743,21 +762,22 @@ private fun ExamplesTabContent(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Lab2Colors.gold)
-                            .clickable { onOpenExperiment(exp) }
+                            .background(WisdomCyan.copy(alpha = 0.14f))
+                            .border(1.dp, WisdomCyan.copy(alpha = 0.48f), RoundedCornerShape(999.dp))
+                            .clickable { onOpenExampleDoc(exp) }
                             .padding(horizontal = 14.dp, vertical = 5.dp)
                     ) {
-                        Text("Open", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Lab2Colors.onGold)
+                        Text("Guide", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = WisdomCyan)
                     }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(WisdomGlassFillStrong)
-                            .border(1.dp, WisdomGlassBorder, RoundedCornerShape(999.dp))
-                            .clickable { onOpenExampleDoc(exp) }
+                            .background(WisdomAccentEmerald.copy(alpha = 0.14f))
+                            .border(1.dp, WisdomAccentEmerald.copy(alpha = 0.48f), RoundedCornerShape(999.dp))
+                            .clickable { onOpenExperiment(exp) }
                             .padding(horizontal = 14.dp, vertical = 5.dp)
                     ) {
-                        Text("Read guide", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Lab2Colors.blue)
+                        Text("Import +", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = WisdomAccentEmerald)
                     }
                 }
             }

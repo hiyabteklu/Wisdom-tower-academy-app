@@ -1,6 +1,5 @@
 package com.wisdomtower.academy.ui.labgames
 
-import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.SurfaceTexture
@@ -13,52 +12,56 @@ import android.view.ScaleGestureDetector
 import android.view.TextureView
 import android.view.View
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -68,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -80,21 +84,29 @@ import com.wisdomtower.academy.data.lab.scope.LabScopeEngine
 import com.wisdomtower.academy.data.lab.sim.Simulator
 import com.wisdomtower.academy.ui.bread3d.*
 import com.wisdomtower.academy.ui.lab.LabChrome
+import com.wisdomtower.academy.ui.lab.LabExport
 import com.wisdomtower.academy.ui.theme.AppBackground
-import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
+import com.wisdomtower.academy.ui.theme.WisdomAccentRose
+import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
 import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
-import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomPillBar
+import com.wisdomtower.academy.ui.theme.WisdomPillItem
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -135,8 +147,6 @@ private val KITS = listOf(
     Kit("7805", "reg_7805", listOf(0, 1, 2))
 )
 
-private val SLIDES = BENCH_CIRCUITS + BenchCircuit("Your own circuit", emptyList(), emptyList())
-
 private val HINTS = listOf(
     "A switch must close the loop before current flows.",
     "The resistor limits the LED current. Try the 10k one.",
@@ -155,26 +165,54 @@ private val HINTS = listOf(
     "A high-pass filter passes sudden changes.",
     "An inductor resists changes in current.",
     "L and C exchange energy at the resonant frequency.",
-    "The two LEDs face opposite ways, so they take turns.",
-    "Add parts, then use Wire to join them to the + and - rails."
+    "The two LEDs face opposite ways, so they take turns."
+)
+
+private val GAMES_TABS = listOf(
+    WisdomPillItem("Components", Icons.Default.Memory),
+    WisdomPillItem("Examples", Icons.Default.Science),
+    WisdomPillItem("New project", Icons.Default.AddCircleOutline),
+    WisdomPillItem("History", Icons.Default.History),
+    WisdomPillItem("Guide", Icons.AutoMirrored.Filled.HelpOutline)
 )
 
 private typealias Library = Map<String, List<GlbMesh>>
 
 /**
- * Lab Games: follows the app theme (Transparent / Night / Day), showcases one big auto-rotating
- * 3D component at a time (drag to rotate, pinch to zoom, looping swipe left/right), and offers a
- * prominent "Build a circuit" action button leading to the interactive breadboard circuits.
+ * 3D Games / Build your own circuit section using the exact same [WisdomPillBar] bottom nav:
+ * 0 = Components (3D viewer, auto-rotates until user touches),
+ * 1 = Examples (tapping opens on breadboard; first edit copies to New project),
+ * 2 = New project (empty or edited breadboard with floating transparent actions),
+ * 3 = History (saved designs with Open, Rename, Delete, Export PDF, Export image),
+ * 4 = Guide (wiring/controls help + steps and hints for the open example).
  */
 @Composable
 fun LabGamesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var building by remember { mutableStateOf(false) }
+    var tab by remember { mutableIntStateOf(0) } // 0..4, no tab history back stack
     var partIndex by remember { mutableIntStateOf(0) }
-    var interactPausedUntilMs by remember { mutableLongStateOf(0L) }
-    var page by remember { mutableIntStateOf(0) }
-    var version by remember { mutableIntStateOf(0) }
-    val boards = remember { mutableStateMapOf<Int, BreadBoard>() }
+
+    // Breadboard workspace state
+    var board by remember { mutableStateOf(BreadBoard()) }
+    var undoStack by remember { mutableStateOf<List<BreadBoard>>(emptyList()) }
+    var redoStack by remember { mutableStateOf<List<BreadBoard>>(emptyList()) }
+    var projectName by remember { mutableStateOf("New project") }
+    var savedFileName by remember { mutableStateOf<String?>(null) }
+    var isExampleUnedited by remember { mutableStateOf(false) }
+    var guideExampleIndex by remember { mutableStateOf<Int?>(null) }
+    var activeWave by remember { mutableStateOf<String?>(null) }
+    var activeFreq by remember { mutableStateOf(1000.0) }
+    var activeAmp by remember { mutableStateOf(5.0) }
+    var dirty by remember { mutableStateOf(false) }
+    var boardVersion by remember { mutableIntStateOf(0) }
+
+    // History state
+    var savedFiles by remember { mutableStateOf(BreadStore.list(context)) }
+    var renameTarget by remember { mutableStateOf<SavedBreadFile?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
+    var deleteTarget by remember { mutableStateOf<SavedBreadFile?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
+
     val library by produceState<Library>(emptyMap()) {
         value = withContext(Dispatchers.IO) {
             PARTS.mapNotNull { part ->
@@ -190,222 +228,615 @@ fun LabGamesScreen(onBack: () -> Unit) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
 
-    LaunchedEffect(showcaseParts.size, animate, building) {
-        if (building || !animate || showcaseParts.size <= 1) return@LaunchedEffect
-        while (true) {
-            delay(2200L)
-            if (System.currentTimeMillis() > interactPausedUntilMs) {
-                partIndex = (partIndex + 1) % showcaseParts.size
-            }
-        }
-    }
-
     DisposableEffect(Unit) {
         LabChrome.fullScreen = true
         onDispose { LabChrome.fullScreen = false }
     }
-    BackHandler {
-        if (building) building = false else onBack()
+
+    fun autosaveIfNeeded() {
+        if (dirty && !isExampleUnedited && (board.parts.isNotEmpty() || board.jumpers.isNotEmpty())) {
+            val saved = BreadStore.save(context, projectName, board, savedFileName)
+            savedFileName = saved
+            dirty = false
+            savedFiles = BreadStore.list(context)
+        }
     }
 
-    fun stepPart(by: Int, userTriggered: Boolean = true) {
+    fun applyEdit(next: BreadBoard, recordUndo: Boolean = true) {
+        if (next == board) return
+        if (recordUndo) {
+            undoStack = (undoStack + board).takeLast(40)
+            redoStack = emptyList()
+        }
+        // First edit to an opened example turns it into a new copy; original example stays unchanged.
+        if (isExampleUnedited) {
+            isExampleUnedited = false
+            savedFileName = null
+            projectName = "$projectName (copy)"
+        }
+        board = next
+        dirty = true
+    }
+
+    fun pushUndoSnapshot(snapshot: BreadBoard) {
+        if (undoStack.lastOrNull() != snapshot) {
+            undoStack = (undoStack + snapshot).takeLast(40)
+            redoStack = emptyList()
+        }
+    }
+
+    fun undo() {
+        val prev = undoStack.lastOrNull() ?: return
+        undoStack = undoStack.dropLast(1)
+        redoStack = (redoStack + board).takeLast(40)
+        board = prev
+        dirty = true
+    }
+
+    fun redo() {
+        val next = redoStack.lastOrNull() ?: return
+        redoStack = redoStack.dropLast(1)
+        undoStack = (undoStack + board).takeLast(40)
+        board = next
+        dirty = true
+    }
+
+    fun openEmptyProject() {
+        autosaveIfNeeded()
+        board = BreadBoard()
+        undoStack = emptyList()
+        redoStack = emptyList()
+        projectName = "New project"
+        savedFileName = null
+        isExampleUnedited = false
+        guideExampleIndex = null
+        activeWave = null
+        activeFreq = 1000.0
+        activeAmp = 5.0
+        dirty = false
+        boardVersion++
+    }
+
+    fun openExample(index: Int) {
+        autosaveIfNeeded()
+        val ex = BENCH_CIRCUITS[index]
+        board = ex.board()
+        undoStack = emptyList()
+        redoStack = emptyList()
+        projectName = ex.name
+        savedFileName = null
+        isExampleUnedited = true
+        guideExampleIndex = index
+        activeWave = ex.wave
+        activeFreq = ex.freq
+        activeAmp = ex.amp
+        dirty = false
+        boardVersion++
+        tab = 2
+    }
+
+    fun openSaved(file: SavedBreadFile) {
+        autosaveIfNeeded()
+        val loaded = BreadStore.load(context, file.fileName) ?: return
+        board = loaded.second
+        undoStack = emptyList()
+        redoStack = emptyList()
+        projectName = loaded.first
+        savedFileName = file.fileName
+        isExampleUnedited = false
+        guideExampleIndex = null
+        activeWave = null
+        activeFreq = 1000.0
+        activeAmp = 5.0
+        dirty = false
+        boardVersion++
+        tab = 2
+    }
+
+    fun stepPart(by: Int) {
         if (showcaseParts.isEmpty()) return
-        if (userTriggered) interactPausedUntilMs = System.currentTimeMillis() + 4500L
         partIndex = ((partIndex + by) % showcaseParts.size + showcaseParts.size) % showcaseParts.size
     }
 
-    fun turnCircuit(by: Int) {
-        page = (page + by).coerceIn(0, SLIDES.size - 1)
+    BackHandler(enabled = true) {
+        when {
+            confirmReset -> confirmReset = false
+            renameTarget != null -> renameTarget = null
+            deleteTarget != null -> deleteTarget = null
+            else -> {
+                autosaveIfNeeded()
+                onBack()
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Follows Night, Transparent, and Day automatically across the whole Lab Games section.
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
-            when {
-                library.isEmpty() || showcaseParts.isEmpty() -> {
-                    Text(
-                        text = "Loading 3D parts\u2026",
-                        color = WisdomMuted,
-                        fontSize = 14.sp,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                when (tab) {
+                    0 -> {
+                        if (library.isEmpty() || showcaseParts.isEmpty()) {
+                            Text(
+                                text = "Loading 3D parts\u2026",
+                                color = WisdomMuted,
+                                fontSize = 14.sp,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        } else {
+                            val safeIndex = partIndex % showcaseParts.size
+                            val activePart = showcaseParts[safeIndex]
+                            val meshes = library[activePart.file].orEmpty()
 
-                !building -> {
-                    val safeIndex = partIndex % showcaseParts.size
-                    val activePart = showcaseParts[safeIndex]
-                    val meshes = library[activePart.file].orEmpty()
-
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // Top bar with back button, component title, and position counter
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val isDark = AppThemeMode.isDark
-                            val pillBacking = WisdomBarFill
-                            IconButton(
-                                onClick = onBack,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(pillBacking)
-                                    .border(BorderStroke(1.dp, WisdomGlassBorder), CircleShape)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = WisdomInk,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
                             Column(
-                                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                                modifier = Modifier.fillMaxSize(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
-                                    text = activePart.label,
-                                    color = WisdomInk,
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    text = "${safeIndex + 1} / ${showcaseParts.size}",
+                                    text = "${activePart.label} \u00B7 ${safeIndex + 1} / ${showcaseParts.size}",
                                     color = WisdomMuted,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    textAlign = TextAlign.Center
                                 )
-                            }
-                            Spacer(modifier = Modifier.size(40.dp))
-                        }
-
-                        // Large single 3D component stage with auto-rotate, drag, pinch-zoom, and looping swipe
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                        ) {
-                            PartShowcaseAndroidView(
-                                meshes = meshes,
-                                animate = animate,
-                                onSwipe = { stepPart(it, userTriggered = true) },
-                                onInteract = { interactPausedUntilMs = System.currentTimeMillis() + 4500L },
-                                modifier = Modifier.fillMaxSize()
-                            )
-
-                            // Left & right arrows for easy looping navigation alongside swipe
-                            NavChevronButton(
-                                forward = false,
-                                onClick = { stepPart(-1, userTriggered = true) },
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .padding(start = 12.dp)
-                            )
-                            NavChevronButton(
-                                forward = true,
-                                onClick = { stepPart(1, userTriggered = true) },
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = 12.dp)
-                            )
-                        }
-
-                        // Subtle dots indicating position inside the looping component carousel
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
-                        ) {
-                            showcaseParts.indices.forEach { idx ->
-                                val selected = idx == safeIndex
                                 Box(
                                     modifier = Modifier
-                                        .size(width = if (selected) 18.dp else 6.dp, height = 6.dp)
-                                        .clip(CircleShape)
-                                        .background(if (selected) WisdomCyan else WisdomInk.copy(alpha = 0.25f))
-                                        .clickable {
-                                            interactPausedUntilMs = System.currentTimeMillis() + 4500L
-                                            partIndex = idx
-                                        }
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                ) {
+                                    PartShowcaseAndroidView(
+                                        meshes = meshes,
+                                        animate = animate,
+                                        onSwipe = { stepPart(it) },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    NavChevronButton(
+                                        forward = false,
+                                        onClick = { stepPart(-1) },
+                                        modifier = Modifier
+                                            .align(Alignment.CenterStart)
+                                            .padding(start = 12.dp)
+                                    )
+                                    NavChevronButton(
+                                        forward = true,
+                                        onClick = { stepPart(1) },
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .padding(end = 12.dp)
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+                                ) {
+                                    showcaseParts.indices.forEach { idx ->
+                                        val selected = idx == safeIndex
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = if (selected) 18.dp else 6.dp, height = 6.dp)
+                                                .clip(CircleShape)
+                                                .background(if (selected) WisdomCyan else WisdomInk.copy(alpha = 0.25f))
+                                                .clickable { partIndex = idx }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    1 -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            item(key = "examples_label") {
+                                Text(
+                                    text = "Examples",
+                                    color = WisdomMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
+                            }
+                            itemsIndexed(BENCH_CIRCUITS) { idx, ex ->
+                                val shape = RoundedCornerShape(14.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(shape)
+                                        .background(WisdomGlassFill)
+                                        .border(1.dp, WisdomGlassBorder, shape)
+                                        .clickable { openExample(idx) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = ex.name,
+                                            color = WisdomInk,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "${ex.parts.size} parts \u00B7 ${ex.wires.size} wires",
+                                            color = WisdomMuted,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(WisdomAccentEmerald.copy(alpha = 0.14f))
+                                            .border(1.dp, WisdomAccentEmerald.copy(alpha = 0.48f), RoundedCornerShape(999.dp))
+                                            .clickable { openExample(idx) }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("Open", color = WisdomAccentEmerald, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    2 -> {
+                        if (library.isEmpty()) {
+                            Text(
+                                text = "Loading 3D breadboard\u2026",
+                                color = WisdomMuted,
+                                fontSize = 14.sp,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        } else {
+                            key(boardVersion) {
+                                Stage(
+                                    projectName = projectName,
+                                    wave = activeWave,
+                                    freq = activeFreq,
+                                    amp = activeAmp,
+                                    animateIntro = animate,
+                                    board = board,
+                                    canUndo = undoStack.isNotEmpty(),
+                                    canRedo = redoStack.isNotEmpty(),
+                                    hint = guideExampleIndex?.let { HINTS.getOrNull(it) }
+                                        ?: "Add parts, tap Wire to connect two holes, or tap a part/wire to select and Delete.",
+                                    library = library,
+                                    onBoardEdit = { next, recordUndo -> applyEdit(next, recordUndo) },
+                                    onPushUndoSnapshot = ::pushUndoSnapshot,
+                                    onUndo = ::undo,
+                                    onRedo = ::redo,
+                                    onRequestReset = { confirmReset = true }
                                 )
                             }
                         }
+                    }
 
-                        Text(
-                            text = "Drag to rotate \u00B7 Pinch to zoom \u00B7 Swipe to browse",
-                            color = WisdomMuted,
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-                        )
-
-                        // Big, prominent brand capsule button positioned higher up
-                        val isDark = AppThemeMode.isDark
-                        val ctaBacking = WisdomBarFill
-                        Button(
-                            onClick = { building = true },
-                            shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = WisdomButtonFill,
-                                contentColor = WisdomOnButton
-                            ),
-                            border = BorderStroke(1.5.dp, WisdomButtonEdge),
-                            modifier = Modifier
-                                .padding(top = 8.dp, bottom = 58.dp)
-                                .fillMaxWidth(0.84f)
-                                .height(60.dp)
-                                .background(ctaBacking, RoundedCornerShape(999.dp))
+                    3 -> {
+                        val date = remember { SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()) }
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Build,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Build your own circuit",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            item(key = "history_label") {
+                                Text(
+                                    text = "History",
+                                    color = WisdomMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
+                            }
+                            if (savedFiles.isEmpty()) {
+                                item(key = "history_empty") {
+                                    Text(
+                                        text = "Saved breadboard designs appear here.",
+                                        color = WisdomMuted,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            } else {
+                                items(savedFiles, key = { it.fileName }) { file ->
+                                    val shape = RoundedCornerShape(14.dp)
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(shape)
+                                            .background(WisdomGlassFill)
+                                            .border(1.dp, WisdomGlassBorder, shape)
+                                            .clickable { openSaved(file) }
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column {
+                                            Text(file.name, color = WisdomInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "${date.format(Date(file.modifiedMs))} \u00B7 ${file.partCount} parts \u00B7 ${file.wireCount} wires",
+                                                color = WisdomMuted,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(WisdomButtonFill)
+                                                    .border(1.dp, WisdomButtonEdge, RoundedCornerShape(999.dp))
+                                                    .clickable { openSaved(file) }
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("Open", color = WisdomOnButton, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            }
+                                            Spacer(Modifier.weight(1f))
+                                            IconButton(
+                                                onClick = {
+                                                    renameTarget = file
+                                                    renameDraft = file.name
+                                                },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(Icons.Default.Edit, contentDescription = "Rename", tint = WisdomCyan, modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    BreadStore.load(context, file.fileName)?.let { (name, savedBoard) ->
+                                                        LabExport.exportSummaryPdf(
+                                                            context = context,
+                                                            title = name,
+                                                            subtitle = "${savedBoard.parts.size} parts \u00B7 ${savedBoard.jumpers.size} wires",
+                                                            lines = BreadStore.describe(savedBoard)
+                                                        )
+                                                    }
+                                                },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(Icons.Default.PictureAsPdf, contentDescription = "Export PDF", tint = WisdomCyan, modifier = Modifier.size(18.dp))
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    BreadStore.load(context, file.fileName)?.let { (name, savedBoard) ->
+                                                        LabExport.exportSummaryPng(
+                                                            context = context,
+                                                            title = name,
+                                                            subtitle = "${savedBoard.parts.size} parts \u00B7 ${savedBoard.jumpers.size} wires",
+                                                            lines = BreadStore.describe(savedBoard)
+                                                        )
+                                                    }
+                                                },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(Icons.Default.Image, contentDescription = "Export image", tint = WisdomCyan, modifier = Modifier.size(18.dp))
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(WisdomAccentRose.copy(alpha = 0.14f))
+                                                    .border(1.dp, WisdomAccentRose.copy(alpha = 0.48f), CircleShape)
+                                                    .clickable { deleteTarget = file },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = WisdomAccentRose, modifier = Modifier.size(17.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                }
 
-                else -> {
-                    val circuit = SLIDES[page]
-                    key(page, version) {
-                        val original = remember { circuit.board() }
-                        Stage(
-                            circuit = circuit,
-                            pageIndex = page,
-                            totalPages = SLIDES.size,
-                            animateIntro = animate,
-                            board = boards[page] ?: original,
-                            hint = HINTS.getOrElse(page) { "" },
-                            library = library,
-                            onBackToParts = { building = false },
-                            onBoard = { boards[page] = it },
-                            onReset = { boards.remove(page); version++ },
-                            onFlick = ::turnCircuit
-                        )
+                    else -> {
+                        val openExample = guideExampleIndex?.let { BENCH_CIRCUITS.getOrNull(it) }
+                        val openHint = guideExampleIndex?.let { HINTS.getOrNull(it) }
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            item(key = "guide_label") {
+                                Text(
+                                    text = "Guide",
+                                    color = WisdomMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
+                            }
+                            item(key = "guide_controls") {
+                                val shape = RoundedCornerShape(14.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(shape)
+                                        .background(WisdomGlassFill)
+                                        .border(1.dp, WisdomGlassBorder, shape)
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text("Wiring & controls", color = WisdomInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("• One finger drags the camera or a grabbed part.", color = WisdomMuted, fontSize = 13.sp)
+                                    Text("• Two fingers pinch to zoom, pan, and twist.", color = WisdomMuted, fontSize = 13.sp)
+                                    Text("• Double tap resets the camera view.", color = WisdomMuted, fontSize = 13.sp)
+                                    Text("• Tap Wire, then tap two holes to connect them.", color = WisdomMuted, fontSize = 13.sp)
+                                    Text("• Tap a part or wire to select it, then tap Delete.", color = WisdomMuted, fontSize = 13.sp)
+                                    Text("• Undo and Redo cover add, move, wire, and delete.", color = WisdomMuted, fontSize = 13.sp)
+                                    Text("• Red rail is +, blue rail is \u2212. Rows a\u2013e and f\u2013j are joined in columns.", color = WisdomMuted, fontSize = 13.sp)
+                                }
+                            }
+                            if (openExample != null) {
+                                item(key = "guide_example") {
+                                    val shape = RoundedCornerShape(14.dp)
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(shape)
+                                            .background(WisdomGlassFill)
+                                            .border(1.dp, WisdomGlassBorder, shape)
+                                            .padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(openExample.name, color = WisdomInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        openHint?.let {
+                                            Text("Hint: $it", color = WisdomCyan, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        }
+                                        Text("Parts", color = WisdomInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                                        openExample.parts.forEachIndexed { idx, part ->
+                                            Text(
+                                                "${idx + 1}. ${part.type} at ${part.pins.joinToString(", ")}",
+                                                color = WisdomMuted,
+                                                fontSize = 12.5.sp
+                                            )
+                                        }
+                                        if (openExample.wires.isNotEmpty()) {
+                                            Text("Wires", color = WisdomInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                                            openExample.wires.forEachIndexed { idx, (a, b) ->
+                                                Text(
+                                                    "${idx + 1}. Connect $a to $b",
+                                                    color = WisdomMuted,
+                                                    fontSize = 12.5.sp
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
+
+            // Shared 5-tab bottom navigation composable (exact same bar as main app & lab workspace)
+            WisdomPillBar(
+                items = GAMES_TABS,
+                selectedIndex = tab,
+                onItemSelected = { next ->
+                    if (next == 2 && tab != 2 && isExampleUnedited && board.parts.isEmpty() && board.jumpers.isEmpty()) {
+                        openEmptyProject()
+                    } else if (next == 3) {
+                        autosaveIfNeeded()
+                        savedFiles = BreadStore.list(context)
+                    } else if (next == 2 && tab != 2 && guideExampleIndex == null && savedFileName == null && !dirty) {
+                        openEmptyProject()
+                    }
+                    tab = next
+                },
+                selectionAccent = WisdomCyan,
+                reselectable = false
+            )
+        }
+
+        if (confirmReset) {
+            AlertDialog(
+                onDismissRequest = { confirmReset = false },
+                containerColor = WisdomPopupFill,
+                title = { Text("Reset breadboard?", color = WisdomInk) },
+                text = {
+                    Text(
+                        if (guideExampleIndex != null) "Restore this circuit to its original state?"
+                        else "Clear all parts and wires from the board?",
+                        color = WisdomMuted
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmReset = false
+                        val gIdx = guideExampleIndex
+                        if (gIdx != null) {
+                            board = BENCH_CIRCUITS[gIdx].board()
+                            isExampleUnedited = true
+                            projectName = BENCH_CIRCUITS[gIdx].name
+                            savedFileName = null
+                        } else {
+                            board = BreadBoard()
+                        }
+                        undoStack = emptyList()
+                        redoStack = emptyList()
+                        dirty = false
+                        boardVersion++
+                    }) {
+                        Text("Reset", color = WisdomAccentRose, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmReset = false }) {
+                        Text("Cancel", color = WisdomMuted)
+                    }
+                }
+            )
+        }
+
+        renameTarget?.let { target ->
+            AlertDialog(
+                onDismissRequest = { renameTarget = null },
+                containerColor = WisdomPopupFill,
+                title = { Text("Rename design", color = WisdomInk) },
+                text = {
+                    OutlinedTextField(
+                        value = renameDraft,
+                        onValueChange = { renameDraft = it.take(40) },
+                        singleLine = true,
+                        label = { Text("Name") }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        BreadStore.rename(context, target.fileName, renameDraft)
+                        savedFiles = BreadStore.list(context)
+                        renameTarget = null
+                    }) {
+                        Text("Save", color = WisdomCyan, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { renameTarget = null }) {
+                        Text("Cancel", color = WisdomMuted)
+                    }
+                }
+            )
+        }
+
+        deleteTarget?.let { target ->
+            AlertDialog(
+                onDismissRequest = { deleteTarget = null },
+                containerColor = WisdomPopupFill,
+                title = { Text("Delete design?", color = WisdomInk) },
+                text = { Text("Remove \"${target.name}\" from saved history?", color = WisdomMuted) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        BreadStore.delete(context, target.fileName)
+                        if (savedFileName == target.fileName) savedFileName = null
+                        savedFiles = BreadStore.list(context)
+                        deleteTarget = null
+                    }) {
+                        Text("Delete", color = WisdomAccentRose, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteTarget = null }) {
+                        Text("Cancel", color = WisdomMuted)
+                    }
+                }
+            )
         }
     }
 }
@@ -415,60 +846,65 @@ private fun NavChevronButton(
     forward: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    big: Boolean = false,
     enabled: Boolean = true
 ) {
-    val isDark = AppThemeMode.isDark
-    val backing = WisdomBarFill
-    val move = rememberInfiniteTransition(label = "arrow").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "nudge"
-    )
-    val strong = big && enabled
     IconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .offset { IntOffset(if (strong) ((if (forward) 6 else -6).dp.toPx() * move.value).roundToInt() else 0, 0) }
             .alpha(if (enabled) 1f else 0.30f)
-            .size(if (big) 50.dp else 42.dp)
+            .size(42.dp)
             .clip(CircleShape)
-            .background(backing)
-            .background(if (strong) WisdomButtonFill else Color.Transparent)
-            .border(BorderStroke(1.dp, if (strong) WisdomButtonEdge else WisdomGlassBorder), CircleShape)
+            .background(WisdomBarFill)
+            .border(BorderStroke(1.dp, WisdomGlassBorder), CircleShape)
     ) {
         Icon(
             imageVector = if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
             contentDescription = if (forward) "Next" else "Previous",
-            tint = if (strong) WisdomOnButton else WisdomInk,
-            modifier = Modifier.size(if (big) 32.dp else 26.dp)
+            tint = WisdomInk,
+            modifier = Modifier.size(26.dp)
         )
     }
 }
 
 @Composable
-private fun Chip(label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(999.dp)
-    val activeFill = WisdomButtonFill
-    val idleFill = WisdomGlassFillQuiet
-    Text(
-        text = label,
-        maxLines = 1,
-        color = if (active) WisdomOnButton else WisdomInk,
-        fontSize = 12.sp,
-        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-        modifier = modifier
-            .clip(shape)
-            .background(if (active) activeFill else idleFill)
-            .border(BorderStroke(1.dp, if (active) WisdomButtonEdge else WisdomGlassBorder), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-    )
+private fun FloatingBoardAction(
+    icon: ImageVector,
+    label: String,
+    active: Boolean = false,
+    enabled: Boolean = true,
+    tint: Color = if (active) WisdomCyan else WisdomInk,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .alpha(if (enabled) 1f else 0.32f)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
+        Text(
+            text = label,
+            color = tint,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
+    }
 }
 
 /**
  * Translucent OpenGL TextureView showing one large 3D GLB model over [AtmosphereBackground].
- * Auto-rotates smoothly on open, pauses during touch interaction, supports drag-rotate,
- * pinch-zoom, double-tap reset, and horizontal swipe left/right to loop through components.
+ * Auto-rotates until the user touches it; after that, the user controls rotation and zoom.
+ * Swipe left/right moves through the parts in order.
  */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class PartShowcaseView(
@@ -477,7 +913,6 @@ private class PartShowcaseView(
 ) : TextureView(context), TextureView.SurfaceTextureListener {
 
     var onSwipe: (Int) -> Unit = {}
-    var onInteract: () -> Unit = {}
 
     private val renderer = PartRenderer().apply {
         clear = floatArrayOf(0f, 0f, 0f, 0f)
@@ -489,7 +924,7 @@ private class PartShowcaseView(
     @Volatile private var running = false
     @Volatile private var wide = 0
     @Volatile private var high = 0
-    @Volatile private var interactPausedUntil = 0L
+    @Volatile private var userTouched = false
     @Volatile private var currentMeshes: List<GlbMesh> = emptyList()
     private var thread: Thread? = null
 
@@ -505,7 +940,7 @@ private class PartShowcaseView(
     private val pinchDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
             renderer.zoom = (renderer.zoom * detector.scaleFactor).coerceIn(0.55f, 4.5f)
-            interactPausedUntil = System.currentTimeMillis() + 2600L
+            userTouched = true
             return true
         }
     })
@@ -523,7 +958,7 @@ private class PartShowcaseView(
         renderer.pitch = 22f
         renderer.zoom = 1.0f
         renderer.dirty = true
-        interactPausedUntil = 0L
+        userTouched = false
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
@@ -574,9 +1009,8 @@ private class PartShowcaseView(
             if (windowVisibility == View.VISIBLE && wide > 0 && high > 0 && renderer.meshes.isNotEmpty()) {
                 renderer.onSurfaceChanged(null, wide, high)
                 GLES20.glViewport(0, 0, wide, high)
-                if (animate && System.currentTimeMillis() > interactPausedUntil) {
-                    renderer.yaw = (renderer.yaw + 1.65f) % 360f
-                    renderer.pitch = (renderer.pitch + 0.85f) % 360f
+                if (animate && !userTouched) {
+                    renderer.yaw = (renderer.yaw + 1.4f) % 360f
                 }
                 renderer.onDrawFrame(null)
                 EGL14.eglSwapBuffers(display, window)
@@ -604,21 +1038,17 @@ private class PartShowcaseView(
                 lastY = event.y
                 downTime = event.eventTime
                 pinched = false
-                interactPausedUntil = System.currentTimeMillis() + 3600L
-                onInteract()
+                userTouched = true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 pinched = true
-                interactPausedUntil = System.currentTimeMillis() + 3600L
-                onInteract()
+                userTouched = true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (event.pointerCount > 1) pinched = true
                 if (!pinched) {
                     renderer.yaw = (renderer.yaw + (event.x - lastX) / density * 0.65f) % 360f
                     renderer.pitch = (renderer.pitch + (event.y - lastY) / density * 0.55f) % 360f
-                    interactPausedUntil = System.currentTimeMillis() + 3600L
-                    onInteract()
                 }
                 lastX = event.x
                 lastY = event.y
@@ -635,13 +1065,10 @@ private class PartShowcaseView(
                             renderer.yaw = 28f
                             renderer.pitch = 22f
                             renderer.zoom = 1.0f
-                            interactPausedUntil = 0L
                         }
                         lastTap = event.eventTime
                     }
                 }
-                interactPausedUntil = System.currentTimeMillis() + 3600L
-                onInteract()
             }
         }
         return true
@@ -653,20 +1080,17 @@ private fun PartShowcaseAndroidView(
     meshes: List<GlbMesh>,
     animate: Boolean,
     onSwipe: (Int) -> Unit,
-    onInteract: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     AndroidView(
         factory = { ctx ->
             PartShowcaseView(ctx, animate).apply {
                 this.onSwipe = onSwipe
-                this.onInteract = onInteract
                 show(meshes)
             }
         },
         update = { view ->
             view.onSwipe = onSwipe
-            view.onInteract = onInteract
             view.show(meshes)
         },
         modifier = modifier
@@ -711,32 +1135,47 @@ private fun moved(board: BreadBoard, part: PlacedPart, target: Hole): BreadBoard
     return board.remove(part.id).place(part.copy(holes = holes))
 }
 
+private fun distToSegment(px: Float, py: Float, x1: Float, y1: Float, x2: Float, y2: Float): Float {
+    val dx = x2 - x1
+    val dy = y2 - y1
+    val lenSq = dx * dx + dy * dy
+    if (lenSq < 1e-4f) return hypot(px - x1, py - y1)
+    val t = (((px - x1) * dx + (py - y1) * dy) / lenSq).coerceIn(0f, 1f)
+    return hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+}
+
 private class Drag {
     var id: String? = null
     var x = 0f
     var y = 0f
     var moved = false
+    var snapshot: BreadBoard? = null
 }
 
 @Composable
 private fun Stage(
-    circuit: BenchCircuit,
-    pageIndex: Int,
-    totalPages: Int,
+    projectName: String,
+    wave: String?,
+    freq: Double,
+    amp: Double,
     animateIntro: Boolean,
     board: BreadBoard,
+    canUndo: Boolean,
+    canRedo: Boolean,
     hint: String,
     library: Library,
-    onBackToParts: () -> Unit,
-    onBoard: (BreadBoard) -> Unit,
-    onReset: () -> Unit,
-    onFlick: (Int) -> Unit
+    onBoardEdit: (BreadBoard, Boolean) -> Unit,
+    onPushUndoSnapshot: (BreadBoard) -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onRequestReset: () -> Unit
 ) {
     val density = LocalDensity.current.density
     val backdropBase = AppBackground.selected.base
     var closed by remember { mutableStateOf(emptySet<String>()) }
     var held by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf<String?>(null) }
+    var selectedPartId by remember { mutableStateOf<String?>(null) }
+    var selectedWireIndex by remember { mutableStateOf<Int?>(null) }
     var power by remember { mutableStateOf(true) }
     var wiring by remember { mutableStateOf(false) }
     var wireStart by remember { mutableStateOf<Hole?>(null) }
@@ -744,10 +1183,9 @@ private fun Stage(
     var glows by remember { mutableStateOf(emptyMap<String, Float>()) }
     val previous = remember { arrayOfNulls<Simulator>(1) }
     val drag = remember { Drag() }
-    val wave = circuit.wave
 
-    LaunchedEffect(board, power, closed, held) {
-        val source = if (wave != null) PlacedPart("src", wave, listOf(benchHole("+1"), benchHole("-1")), mapOf("amp" to circuit.amp, "f" to circuit.freq))
+    LaunchedEffect(board, power, closed, held, wave, freq, amp) {
+        val source = if (wave != null) PlacedPart("src", wave, listOf(benchHole("+1"), benchHole("-1")), mapOf("amp" to amp, "f" to freq))
         else PlacedPart("src", "dc_source", listOf(benchHole("+1"), benchHole("-1")), mapOf("v" to if (power) 9.0 else 0.0))
         val live = board.parts.map {
             if (it.type == "push_switch" || it.type == "spst_switch") {
@@ -756,7 +1194,7 @@ private fun Stage(
         }
         val full = board.copy(parts = listOf(source) + live)
         val dt = if (wave == null) 0.001 else LabScopeEngine.recommendedDtSec(
-            LabScopeEngine.stepValue(LabScopeEngine.TIME_DIV_STEPS, 0.25 / circuit.freq, 0), 1.0 / circuit.freq
+            LabScopeEngine.stepValue(LabScopeEngine.TIME_DIV_STEPS, 0.25 / freq, 0), 1.0 / freq
         )
         val sim = withContext(Dispatchers.Default) {
             runCatching {
@@ -771,8 +1209,8 @@ private fun Stage(
             return@LaunchedEffect
         }
         previous[0] = sim
-        val steps = if (wave == null) 33 else if (circuit.freq < 20) (0.033 / dt).roundToInt().coerceIn(1, 2000)
-        else (1.0 / circuit.freq / dt).roundToInt().coerceIn(50, 2000)
+        val steps = if (wave == null) 33 else if (freq < 20) (0.033 / dt).roundToInt().coerceIn(1, 2000)
+        else (1.0 / freq / dt).roundToInt().coerceIn(50, 2000)
         while (true) {
             glows = withContext(Dispatchers.Default) {
                 val light = HashMap<String, Double>()
@@ -815,32 +1253,33 @@ private fun Stage(
                 .drop(breadScene(BreadBoard(), Solved(emptyMap()), null, emptySet(), false, power).size))
             if (p.type == "led" && glow > 0f) extra.add(haloItem(p.holes, glow))
         }
-        if (p.id == selected) p.holes.forEach { extra.add(ringItem(it)) }
+        if (p.id == selectedPartId) p.holes.forEach { extra.add(ringItem(it)) }
+    }
+    selectedWireIndex?.let { idx ->
+        board.jumpers.getOrNull(idx)?.let { j ->
+            extra.add(ringItem(j.from))
+            extra.add(ringItem(j.to))
+        }
     }
     wireStart?.let { extra.add(ringItem(it)) }
     val base = breadScene(board.copy(parts = emptyList()), Solved(emptyMap()), null, emptySet(), held != null, power)
     val batteryEnd = breadScene(BreadBoard(), Solved(emptyMap()), null, emptySet(), false, power).size
-    val scene = (if (wave != null) base.filterIndexed { i, _ -> i < batteryEnd - 9 || i >= batteryEnd } else base).drop(if (library["breadboard"] != null) boardItemCount else 0) +
-        leads + extra
+    val scene = (if (wave != null) base.filterIndexed { i, _ -> i < batteryEnd - 9 || i >= batteryEnd } else base)
+        .drop(if (library["breadboard"] != null) boardItemCount else 0) + leads + extra
+
+    val hasSelection = selectedPartId != null || (selectedWireIndex != null && selectedWireIndex in board.jumpers.indices)
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Chip("3D Parts") { onBackToParts() }
-            PartStrip(
-                files = KITS.map { kit ->
-                    if (kit.type == "spst_switch") "switch"
-                    else fileFor(PlacedPart("icon", kit.type, kit.columns.map { Hole.Main('a', 1 + it) }, kit.params))
-                },
-                names = KITS.map { it.label },
-                library = library,
-                onPick = { add(board, KITS[it])?.let(onBoard) },
-                modifier = Modifier.weight(1f)
-            )
-        }
+        PartStrip(
+            files = KITS.map { kit ->
+                if (kit.type == "spst_switch") "switch"
+                else fileFor(PlacedPart("icon", kit.type, kit.columns.map { Hole.Main('a', 1 + it) }, kit.params))
+            },
+            names = KITS.map { it.label },
+            library = library,
+            onPick = { add(board, KITS[it])?.let { next -> onBoardEdit(next, true) } },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(
                 factory = { BenchView(it) },
@@ -850,7 +1289,6 @@ private fun Stage(
                         BenchCamera(radius = 13f, yaw = 90f, pitch = 62f, minPitch = 5f, maxPitch = 90f),
                         animateIntro = animateIntro
                     )
-                    v.onFlick = onFlick
                     fun near(x: Float, y: Float, wx: Float, wy: Float, wz: Float, reach: Float): Boolean {
                         val at = v.screenOf(wx, wy, wz) ?: return false
                         return hypot(at.first - x, at.second - y) < reach * density
@@ -865,6 +1303,7 @@ private fun Stage(
                                 drag.x = x
                                 drag.y = y
                                 drag.moved = false
+                                drag.snapshot = board
                                 if (part.type == "push_switch") held = part.id
                                 return@grab true
                             }
@@ -878,145 +1317,138 @@ private fun Stage(
                     v.onHold = hold@{ x, y ->
                         val part = board.parts.firstOrNull { it.id == drag.id } ?: return@hold
                         if (!drag.moved && hypot(x - drag.x, y - drag.y) < 12 * density) return@hold
+                        if (!drag.moved) {
+                            drag.snapshot?.let(onPushUndoSnapshot)
+                        }
                         drag.moved = true
                         held = null
-                        selected = part.id
-                        v.holeAt(x, y)?.let { hole -> moved(board, part, hole)?.let(onBoard) }
+                        selectedPartId = part.id
+                        selectedWireIndex = null
+                        v.holeAt(x, y)?.let { hole ->
+                            moved(board, part, hole)?.let { next -> onBoardEdit(next, false) }
+                        }
                     }
                     v.onRelease = { x, _ ->
                         val part = board.parts.firstOrNull { it.id == drag.id }
                         if (part != null && !drag.moved && x >= 0f) {
-                            selected = part.id
+                            selectedPartId = part.id
+                            selectedWireIndex = null
                             if (part.type == "spst_switch") closed = if (part.id in closed) closed - part.id else closed + part.id
                         }
                         drag.id = null
+                        drag.snapshot = null
                         held = null
                     }
                     v.onTap = tap@{ x, y ->
-                        if (!wiring) {
-                            selected = null
+                        if (wiring) {
+                            val hole = v.holeAt(x, y) ?: return@tap
+                            val start = wireStart
+                            val old = board.jumpers.firstOrNull { it.from == hole || it.to == hole }
+                            if (start == null && old != null) {
+                                onBoardEdit(board.copy(jumpers = board.jumpers - old), true)
+                            } else if (start == null) {
+                                if (board.isFree(hole)) wireStart = hole
+                            } else {
+                                board.connect(start, hole)?.let { onBoardEdit(it, true) }
+                                wireStart = null
+                            }
                             return@tap
                         }
-                        val hole = v.holeAt(x, y) ?: return@tap
-                        val start = wireStart
-                        val old = board.jumpers.firstOrNull { it.from == hole || it.to == hole }
-                        if (start == null && old != null) onBoard(board.copy(jumpers = board.jumpers - old))
-                        else if (start == null) {
-                            if (board.isFree(hole)) wireStart = hole
+                        // Tap a part to select it
+                        val hitPart = board.parts.firstOrNull { part ->
+                            val a = part.holes.first().position()
+                            val b = part.holes.last().position()
+                            near(x, y, (a.x + b.x) / 2, 1f, (a.z + b.z) / 2, 30f)
+                        }
+                        if (hitPart != null) {
+                            selectedPartId = hitPart.id
+                            selectedWireIndex = null
+                            return@tap
+                        }
+                        // Tap a wire to select it
+                        val hitWireIdx = board.jumpers.indexOfFirst { jumper ->
+                            val a = jumper.from.position()
+                            val b = jumper.to.position()
+                            val sa = v.screenOf(a.x, 0.5f, a.z) ?: return@indexOfFirst false
+                            val sb = v.screenOf(b.x, 0.5f, b.z) ?: return@indexOfFirst false
+                            distToSegment(x, y, sa.first, sa.second, sb.first, sb.second) < 18f * density
+                        }
+                        if (hitWireIdx >= 0) {
+                            selectedPartId = null
+                            selectedWireIndex = hitWireIdx
                         } else {
-                            board.connect(start, hole)?.let(onBoard)
-                            wireStart = null
+                            selectedPartId = null
+                            selectedWireIndex = null
                         }
                     }
                     v.show(scene, models)
                 },
                 modifier = Modifier.fillMaxSize()
             )
-            NavChevronButton(
-                forward = false,
-                onClick = { onFlick(-1) },
-                big = true,
-                enabled = pageIndex > 0,
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
-            )
-            NavChevronButton(
-                forward = true,
-                onClick = { onFlick(1) },
-                big = true,
-                enabled = pageIndex < totalPages - 1,
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
-            )
-            if (showHint || wiring) {
-                val bannerBg = WisdomPopupFill
-                Text(
-                    text = if (wiring) "Tap two holes to add a wire. Tap a wire end to remove it." else hint,
-                    color = WisdomInk,
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(bannerBg)
-                        .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                )
-            }
-        }
-        val barBacking = WisdomBarFill
-        val canGoNext = pageIndex < totalPages - 1
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = circuit.name,
-                    color = WisdomInk,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${pageIndex + 1} / $totalPages",
-                    color = WisdomMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
+
+            // Floating transparent action buttons along the outer edges (not a second bar or grid, never covering the board)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FloatingBoardAction(Icons.AutoMirrored.Filled.Undo, "Undo", enabled = canUndo, onClick = onUndo)
+                FloatingBoardAction(Icons.AutoMirrored.Filled.Redo, "Redo", enabled = canRedo, onClick = onRedo)
+                FloatingBoardAction(
+                    icon = Icons.Default.Delete,
+                    label = "Delete",
+                    enabled = hasSelection,
+                    tint = if (hasSelection) WisdomAccentRose else WisdomMuted,
+                    onClick = {
+                        val pid = selectedPartId
+                        val wIdx = selectedWireIndex
+                        when {
+                            pid != null -> {
+                                onBoardEdit(board.remove(pid), true)
+                                selectedPartId = null
+                            }
+                            wIdx != null && wIdx in board.jumpers.indices -> {
+                                val nextWires = board.jumpers.toMutableList().also { it.removeAt(wIdx) }
+                                onBoardEdit(board.copy(jumpers = nextWires), true)
+                                selectedWireIndex = null
+                            }
+                        }
+                    }
                 )
             }
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
-                    .alpha(if (canGoNext) 1f else 0.35f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(barBacking)
-                    .background(WisdomButtonFill)
-                    .border(BorderStroke(1.dp, WisdomButtonEdge), RoundedCornerShape(999.dp))
-                    .clickable(enabled = canGoNext) { onFlick(1) }
-                    .padding(start = 18.dp, end = 12.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Next",
-                    color = WisdomOnButton,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "Next circuit",
-                    tint = WisdomOnButton,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-        Row(
-            Modifier
-                .align(Alignment.CenterHorizontally)
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(barBacking)
-                .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(999.dp))
-                .horizontalScroll(rememberScrollState())
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (wave == null) Chip(if (power) "Power on" else "Power off", active = power) { power = !power }
-            Chip("Wire", active = wiring) {
-                wiring = !wiring
-                wireStart = null
-            }
-            Chip("Hint", active = showHint) { showHint = !showHint }
-            Chip("Reset") { onReset() }
-            selected?.let { id ->
-                Chip("Remove") {
-                    onBoard(board.remove(id))
-                    selected = null
+                FloatingBoardAction(Icons.Default.Timeline, "Wire", active = wiring) {
+                    wiring = !wiring
+                    wireStart = null
                 }
+                if (wave == null) {
+                    FloatingBoardAction(Icons.Default.Bolt, "Power", active = power) { power = !power }
+                }
+                FloatingBoardAction(Icons.Default.Lightbulb, "Hint", active = showHint) { showHint = !showHint }
+                FloatingBoardAction(Icons.Default.Refresh, "Reset", onClick = onRequestReset)
+            }
+
+            if (showHint || wiring) {
+                Text(
+                    text = if (wiring) "Tap two holes to add a wire. Tap a wire end to remove it." else "$projectName: $hint",
+                    color = WisdomInk,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(WisdomPopupFill)
+                        .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
             }
         }
     }

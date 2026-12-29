@@ -123,17 +123,12 @@ fun CompetitionReviewScreen(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CompetitionPillButton(label = "Back", onClick = onBack, modifier = Modifier.size(width = 76.dp, height = 40.dp))
-                    Spacer(modifier = Modifier.size(12.dp))
-                    Text(
-                        text = title,
-                        color = WisdomInk,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                Text(
+                    text = title,
+                    color = RvMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
                 if (loading && res == null) {
                     Text(text = "Loading...", color = RvMuted, fontSize = 14.sp)
                 } else if (res == null) {

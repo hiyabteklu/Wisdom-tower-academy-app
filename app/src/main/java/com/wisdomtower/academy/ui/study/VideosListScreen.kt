@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -81,13 +82,17 @@ import com.wisdomtower.academy.ui.study.voice.VoiceStore
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
+import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomEmptyState
 import com.wisdomtower.academy.ui.theme.WisdomErrorState
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import com.wisdomtower.academy.ui.theme.WisdomMessageCard
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
@@ -260,23 +265,15 @@ fun VideosListScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (updating && result is LectureListResult.Success) "Videos \u00B7 Updating\u2026" else "Videos",
-                                fontSize = metrics.semesterTitleSp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = WisdomMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = courseTitle,
-                                fontSize = 12.sp,
-                                color = WisdomMuted.copy(alpha = 0.78f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = if (updating && result is LectureListResult.Success) "Videos \u00B7 Updating\u2026" else "Videos",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = WisdomMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                         IconButton(onClick = { showSettings = true }) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
@@ -371,7 +368,7 @@ fun VideosListScreen(
                                 val rowLock = lockOf(lesson)
                                 val activeProgress = progressMap[lesson.resourceId]
                                 val hasFailed = lesson.resourceId in failedSet
-                                val outdated = savedMeta != null && LectureRepository.isLectureOutdated(savedMeta.updatedAt, lesson.updatedAt)
+                                val outdated = savedMeta != null && !offlineNotice && LectureRepository.isLectureOutdated(savedMeta.updatedAt, lesson.updatedAt)
                                 val needsUpdate = LectureRepository.needsAppUpdate(lesson.minClientVersion, BuildConfig.VERSION_CODE)
 
                                 VideoLessonRow(
@@ -387,13 +384,18 @@ fun VideosListScreen(
                                             rowLock != null -> lockedPopup = rowLock to lesson.title
                                             activeProgress != null -> LectureOfflineStore.cancel(lesson.resourceId)
                                             savedMeta != null && outdated -> LectureOfflineStore.startDownload(context, lesson)
-                                            savedMeta != null -> confirmRemove = lesson
                                             else -> LectureOfflineStore.startDownload(context, lesson)
                                         }
                                     },
+                                    onRemoveClick = {
+                                        if (rowLock == null && savedMeta != null) confirmRemove = lesson
+                                    },
                                     onPlayClick = {
-                                        if (rowLock != null) lockedPopup = rowLock to lesson.title
-                                        else onPlayLesson(lesson)
+                                        when {
+                                            rowLock != null -> lockedPopup = rowLock to lesson.title
+                                            outdated -> LectureOfflineStore.startDownload(context, lesson)
+                                            else -> onPlayLesson(lesson)
+                                        }
                                     }
                                 )
                             }
@@ -415,9 +417,11 @@ private fun VideoLessonRow(
     hasFailed: Boolean,
     lockedGate: HubGate?,
     onDownloadClick: () -> Unit,
+    onRemoveClick: () -> Unit,
     onPlayClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val pillShape = RoundedCornerShape(999.dp)
     val gaugeState = when {
         progress != null -> DownloadState.DOWNLOADING
         hasFailed -> DownloadState.FAILED
@@ -434,8 +438,7 @@ private fun VideoLessonRow(
             lockedGate == HubGate.PackageRequired -> "Package required"
             needsAppUpdate -> "Update app to play"
             progress != null -> "Tap gauge to cancel"
-            outdated -> "Update available"
-            savedMeta != null -> "Saved offline"
+            outdated -> if (hasFailed) "Update failed \u00B7 previous copy kept" else "Update available"
             else -> null
         }
     ).joinToString(" \u00B7 ")
@@ -449,49 +452,27 @@ private fun VideoLessonRow(
             .clickable(onClick = onPlayClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Leading play/lock button
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(if (lockedGate != null) WisdomInk.copy(alpha = 0.08f) else WisdomCyan.copy(alpha = 0.16f))
-                .border(
-                    BorderStroke(1.dp, if (lockedGate != null) WisdomBorderWhite else WisdomCyan.copy(alpha = 0.45f)),
-                    CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = if (lockedGate != null) Icons.Default.Lock else Icons.Default.PlayArrow,
-                contentDescription = if (lockedGate != null) "Locked" else "Play video",
-                tint = if (lockedGate != null) WisdomMuted else WisdomCyan,
-                modifier = Modifier.size(22.dp)
-            )
+        if (lockedGate != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(WisdomInk.copy(alpha = 0.08f))
+                    .border(BorderStroke(1.dp, WisdomBorderWhite), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = "Locked",
+                    tint = WisdomMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
 
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "VIDEO",
-                    color = WisdomCyan,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp
-                )
-                if (outdated && lockedGate == null) {
-                    Icon(
-                        imageVector = Icons.Default.Update,
-                        contentDescription = "Update available",
-                        tint = WisdomAccentAmber,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
-            }
             Text(
                 text = lesson.title,
                 color = WisdomInk,
@@ -511,21 +492,98 @@ private fun VideoLessonRow(
             }
         }
 
-        // Download / cancel / retry / update / remove control using the existing DownloadGauge
         if (lockedGate == null) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onDownloadClick),
-                contentAlignment = Alignment.Center
-            ) {
-                DownloadGauge(
-                    state = gaugeState,
-                    progress = progress,
-                    size = 28.dp,
-                    strokeWidth = 2.5.dp
-                )
+            if (progress != null) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onDownloadClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DownloadGauge(
+                        state = gaugeState,
+                        progress = progress,
+                        size = 28.dp,
+                        strokeWidth = 2.5.dp
+                    )
+                }
+            } else if (savedMeta != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (outdated) {
+                        Box(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(WisdomAccentAmber.copy(alpha = 0.14f))
+                                .border(1.dp, WisdomAccentAmber.copy(alpha = 0.48f), pillShape)
+                                .clickable(onClick = onDownloadClick)
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Update",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = WisdomAccentAmber,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(WisdomButtonFill)
+                                .border(1.dp, WisdomButtonEdge, pillShape)
+                                .clickable(onClick = onPlayClick)
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Open",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = WisdomOnButton,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(WisdomAccentRose.copy(alpha = 0.14f))
+                            .border(1.dp, WisdomAccentRose.copy(alpha = 0.48f), CircleShape)
+                            .clickable(onClick = onRemoveClick),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Remove download",
+                            tint = WisdomAccentRose,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onDownloadClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DownloadGauge(
+                        state = gaugeState,
+                        progress = null,
+                        size = 28.dp,
+                        strokeWidth = 2.5.dp
+                    )
+                }
             }
         }
     }

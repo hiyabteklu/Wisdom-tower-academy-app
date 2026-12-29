@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.games
 
+import androidx.activity.compose.BackHandler
 import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -85,6 +86,7 @@ fun LevelPickerScreen(
     modifier: Modifier = Modifier,
     bestFor: (GameLevel) -> GameLocalBest? = { null }
 ) {
+    BackHandler(onBack = onBack)
     var selected by remember { mutableStateOf(initial) }
     val metrics = LocalWisdomGridMetrics.current
     val hapticsView = LocalView.current
@@ -101,50 +103,6 @@ fun LevelPickerScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = metrics.sideMargin, vertical = 12.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .wisdomTouchFeel()
-                    .clip(pillShape)
-                    .background(WisdomGlassFill)
-                    .border(1.dp, WisdomGlassBorder, pillShape)
-                    .clickable {
-                        performWisdomHaptic(hapticsView, WisdomHaptic.Tick)
-                        onBack()
-                    }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
-                    tint = WisdomCyan,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    "Back",
-                    color = WisdomInk,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "Choose level",
-                color = WisdomInk,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-            Text(
-                gameTitle,
-                color = WisdomCyan,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-            )
-            Spacer(Modifier.height(16.dp))
-
             // The cards take the height that is left and scroll when they do not fit.
             Column(
                 modifier = Modifier
@@ -153,6 +111,13 @@ fun LevelPickerScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Text(
+                    "Choose level",
+                    color = WisdomInk.copy(alpha = 0.65f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
                 for (level in GameLevel.values()) {
                     val best = remember(level) { bestFor(level) }
                     LevelCard(

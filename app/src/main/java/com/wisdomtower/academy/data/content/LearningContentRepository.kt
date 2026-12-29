@@ -171,6 +171,7 @@ object LearningContentRepository {
     /** Columns of a list (no note text, no quiz/flashcard JSON; `item_count` replaces counting inside `meta`). */
     private const val LIGHT_COLUMNS =
         "id,package_id,scope_path,hub,title,chapter,sort_order,content_type,storage_path,published,item_count,size_bytes,description"
+    private const val LIGHT_COLUMNS_WITH_UPDATED = "$LIGHT_COLUMNS,updated_at"
 
     /** Freshness windows for public non-gated list/count caches to avoid repeated Supabase reads while navigating. */
     private const val LIST_FRESH_MS = 10L * 60L * 1000L
@@ -740,14 +741,19 @@ object LearningContentRepository {
     }
 
     private fun queryRows(scopeFilter: String, hubFilter: String, client: OkHttpClient): JSONArray {
-        val url = "$supabaseUrl/rest/v1/learning_resources_public".toHttpUrl().newBuilder()
-            .addQueryParameter("select", LIGHT_COLUMNS)
+        fun buildUrl(select: String) = "$supabaseUrl/rest/v1/learning_resources_public".toHttpUrl().newBuilder()
+            .addQueryParameter("select", select)
             .addQueryParameter("scope_path", scopeFilter)
             .addQueryParameter("hub", hubFilter)
             .addQueryParameter("published", "eq.true")
             .addQueryParameter("order", "sort_order.asc")
             .build().toString()
-        return JSONArray(get(url, client))
+        return try {
+            JSONArray(get(buildUrl(LIGHT_COLUMNS_WITH_UPDATED), client))
+        } catch (e: IllegalStateException) {
+            if (e.message == "HTTP 400") JSONArray(get(buildUrl(LIGHT_COLUMNS), client))
+            else throw e
+        }
     }
 
     /** GET with the public key. Network trouble throws IOException; any other HTTP error throws IllegalStateException. */
@@ -784,7 +790,8 @@ object LearningContentRepository {
             metaJson = row.optJSONObject("meta")?.toString() ?: "{}",
             itemCount = if (row.isNull("item_count")) null else row.optInt("item_count"),
             sizeBytes = if (row.isNull("size_bytes")) null else row.optLong("size_bytes").takeIf { it > 0L },
-            description = row.nstr("description")
+            description = row.nstr("description"),
+            updatedAt = row.nstr("updated_at")
         )
     }
 

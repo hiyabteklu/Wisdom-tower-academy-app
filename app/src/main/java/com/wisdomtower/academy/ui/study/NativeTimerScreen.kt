@@ -159,25 +159,6 @@ fun NativeTimerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
         Column(modifier = Modifier.fillMaxSize()) {
-            // Shared top toolbar: back arrow + title (48dp touch target, top-left)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ScreenBackButton(onBack)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Timer, contentDescription = null, tint = WisdomAccentSky, modifier = Modifier.size(20.dp))
-                    Text("Focus Pomodoro Station", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                }
-            }
-
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -187,6 +168,13 @@ fun NativeTimerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Text(
+                    "Timer",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WisdomMuted,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                )
                 Column(
                     modifier = Modifier
                         .widthIn(max = 720.dp)

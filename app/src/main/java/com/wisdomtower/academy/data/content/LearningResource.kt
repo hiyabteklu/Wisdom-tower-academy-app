@@ -29,7 +29,8 @@ data class LearningResource(
     val metaJson: String,
     val itemCount: Int? = null,
     val sizeBytes: Long? = null,
-    val description: String? = null
+    val description: String? = null,
+    val updatedAt: String? = null
 )
 
 /** Result of loading a list of resources. [fromCache] is true when the phone could not reach the server. */

@@ -236,28 +236,6 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
         Column(modifier = Modifier.fillMaxSize().imePadding()) {
-            // Shared top toolbar: back arrow + title (48dp touch target, top-left)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ScreenBackButton(onBack)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Folder, contentDescription = null, tint = WisdomAccentSky, modifier = Modifier.size(20.dp))
-                    Column {
-                        Text("Notebook", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                        Text("Study notes, formulas, and chapter summaries.", fontSize = 11.sp, color = NbSlate400)
-                    }
-                }
-            }
-
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -266,6 +244,12 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     .padding(horizontal = metrics.sideMargin, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Text(
+                    "Notebook",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WisdomMuted
+                )
                 // Header action buttons
                 Column(
                     modifier = Modifier

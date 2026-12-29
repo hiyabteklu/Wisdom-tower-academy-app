@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.FilledTonalButton
@@ -22,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,8 +52,8 @@ import com.wisdomtower.academy.ui.lab2.Lab2ValueKnobDialog
 
 private const val VIRTUAL_FGEN_ID = "__lab3_fgen__"
 
-/** One step in the workspace: a dock tab (null = the board) and the manual or guide open on it. */
-private data class Lab3Place(val tab: Int? = null, val docKind: String? = null, val docKey: String? = null)
+/** Open manual or guide overlay inside the workspace. */
+private data class Lab3Doc(val kind: String, val key: String)
 
 /**
  * Builds the circuit copy passed to the simulator:
@@ -126,20 +124,24 @@ fun Lab3Screen(
     var cameraTick by remember { mutableIntStateOf(0) }
     var showLibrary by remember { mutableStateOf(false) }
     var replaceMode by remember { mutableStateOf(false) }
-    var place by remember { mutableStateOf(Lab3Place()) }
-    val trail = remember { mutableStateListOf<Lab3Place>() }
-    val dockTab = place.tab
+    var dockTab by remember { mutableStateOf<Int?>(null) }
+    var activeDoc by remember { mutableStateOf<Lab3Doc?>(null) }
     val listStates = remember { List(4) { LazyListState() } }
-    fun go(next: Lab3Place) {
-        if (next == place) return
-        trail.add(place)
-        if (trail.size > 30) trail.removeAt(0)
-        place = next
+    fun switchTab(next: Int?) {
+        dockTab = next
+        activeDoc = null
     }
-    fun goBack() {
-        place = if (trail.isEmpty()) Lab3Place() else trail.removeAt(trail.lastIndex)
+    fun openDoc(kind: String, key: String) {
+        activeDoc = Lab3Doc(kind, key)
     }
-    fun openDoc(tab: Int, kind: String, key: String) = go(Lab3Place(tab, kind, key))
+    fun autosaveAndExit() {
+        if (vm.unsaved.value) {
+            val savedName = LabStore.save(context, vm.circuit.value, vm.currentFileName.value)
+            vm.markSaved(savedName, vm.circuit.value.name)
+        }
+        controller.pause()
+        onExit()
+    }
     var showMenu by remember { mutableStateOf(false) }
     var showScopeSheet by remember { mutableStateOf(false) }
     var knobPartId by remember { mutableStateOf<String?>(null) }
@@ -233,15 +235,15 @@ fun Lab3Screen(
             dots.advance(now, vm.circuit.value, latest.running, latest.snapshot.partCurrents)
         }
     }
-    BackHandler(
-        enabled = showLibrary || showScopeSheet || place != Lab3Place() || trail.isNotEmpty() ||
-            editor.selectedPartIds.isNotEmpty()
-    ) {
+    BackHandler(enabled = true) {
         when {
+            showMenu -> showMenu = false
+            knobPartId != null -> knobPartId = null
             showLibrary -> { showLibrary = false; replaceMode = false }
             showScopeSheet -> showScopeSheet = false
             dockTab == null && editor.selectedPartIds.isNotEmpty() -> editor.clearMultiSelect()
-            else -> goBack()
+            activeDoc != null -> activeDoc = null
+            else -> autosaveAndExit()
         }
     }
 
@@ -257,7 +259,7 @@ fun Lab3Screen(
         fit()
         showLibrary = false
         replaceMode = false
-        go(Lab3Place())
+        switchTab(null)
     }
 
     Box(modifier.fillMaxSize()) {
@@ -381,7 +383,7 @@ fun Lab3Screen(
                         cameraTick = cameraTick,
                         running = sim.running,
                         onValue = { knobPartId = it },
-                        onOpenPartDoc = { openDoc(2, "part", it) },
+                        onOpenPartDoc = { openDoc("part", it) },
                         onReplace = {
                             editor.cancel()
                             replaceMode = true
@@ -394,16 +396,6 @@ fun Lab3Screen(
                             showLibrary = true
                         }
                     )
-                    Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                        Lab3RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back") {
-                            if (trail.isNotEmpty()) {
-                                goBack()
-                            } else {
-                                controller.pause()
-                                onExit()
-                            }
-                        }
-                    }
                     Row(
                         Modifier.align(Alignment.TopEnd).padding(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -424,11 +416,11 @@ fun Lab3Screen(
             }
 
             // Tabs, manuals and guides fill the space above the dock, so the dock stays in reach.
-            val request = place.docKey?.let { key ->
-                when (place.docKind) {
-                    "part" -> LabManualCatalog.component(key)?.let { LabDocRequest.Part(it) }
-                    "instrument" -> LabManualCatalog.instrument(key)?.let { LabDocRequest.Instrument(it) }
-                    "example" -> LabExperiments.byId(key)?.let { LabDocRequest.Example(it) }
+            val request = activeDoc?.let { doc ->
+                when (doc.kind) {
+                    "part" -> LabManualCatalog.component(doc.key)?.let { LabDocRequest.Part(it) }
+                    "instrument" -> LabManualCatalog.instrument(doc.key)?.let { LabDocRequest.Instrument(it) }
+                    "example" -> LabExperiments.byId(doc.key)?.let { LabDocRequest.Example(it) }
                     else -> null
                 }
             }
@@ -437,7 +429,7 @@ fun Lab3Screen(
                     request = request,
                     iecSymbols = circuit.settings.iecSymbols,
                     onTryExample = { id -> LabExperiments.byId(id)?.let(::loadExperiment) },
-                    onBack = ::goBack,
+                    onBack = { activeDoc = null },
                     embedded = true
                 )
             } else dockTab?.let { tab ->
@@ -445,26 +437,26 @@ fun Lab3Screen(
                     tab = tab,
                     iecSymbols = circuit.settings.iecSymbols,
                     listState = listStates[tab],
-                    onInstrument = { openDoc(0, "instrument", it) },
+                    onInstrument = { openDoc("instrument", it) },
                     onExample = ::loadExperiment,
-                    onGuide = { openDoc(1, "example", it.id) },
-                    onComponent = { openDoc(2, "part", it) },
+                    onGuide = { openDoc("example", it.id) },
+                    onComponent = { openDoc("part", it) },
                     onImportComponents = { types ->
                         val (cx, cy) = viewport.centerGridCell()
                         vm.addPartsBatch(types, cx, cy, viewport::findNearestFreeSpot)
-                        go(Lab3Place())
+                        switchTab(null)
                     },
                     onSaved = { file ->
                         LabStore.load(context, file.fileName)?.let {
                             editor.cancelAll()
                             vm.loadCircuit(it, file.fileName, null)
-                            go(Lab3Place())
+                            switchTab(null)
                         }
                     }
                 )
             }
             }
-            Lab3Dock(dockTab) { go(Lab3Place(it)) }
+            Lab3Dock(dockTab) { switchTab(it) }
         }
         if (showScopeSheet && sim.scopeState.visible) {
             Lab3ScopeSheet(controller, sim.scopeState, onUserScaled) { showScopeSheet = false }
@@ -475,9 +467,9 @@ fun Lab3Screen(
                 viewport = viewport,
                 replaceMode = replaceMode,
                 onLoadExperiment = ::loadExperiment,
-                onOpenPartDoc = { openDoc(2, "part", it) },
-                onOpenInstrumentDoc = { openDoc(0, "instrument", it) },
-                onOpenExampleDoc = { openDoc(1, "example", it.id) },
+                onOpenPartDoc = { openDoc("part", it) },
+                onOpenInstrumentDoc = { openDoc("instrument", it) },
+                onOpenExampleDoc = { openDoc("example", it.id) },
                 onClose = {
                     showLibrary = false
                     replaceMode = false

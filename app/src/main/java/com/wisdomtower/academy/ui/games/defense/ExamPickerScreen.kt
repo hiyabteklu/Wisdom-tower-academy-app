@@ -115,17 +115,6 @@ fun ExamPickerScreen(
     }
 
     Column(modifier.wisdomScreenEntrance().fillMaxSize().background(Color(0xFF070C16))) { // V6 lists entrance
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back",
-                tint = WisdomTextPrimary,
-                modifier = Modifier.wisdomTouchFeel().clickable(onClick = onBack).padding(8.dp)
-            )
-            Column(Modifier.weight(1f)) {
-                Text("Tower Defense", color = WisdomCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text(courseTitle, color = WisdomTextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
-        }
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = WisdomCyan)
@@ -146,6 +135,8 @@ fun ExamPickerScreen(
                 val openExams = exams.filter { gateOf(it) == null }
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     item {
+                        Text("Tower Defense", color = WisdomMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text("Pick an exam run, or endless from all open exams.", color = WisdomMuted, fontSize = 13.sp)
                         Spacer(Modifier.height(8.dp))
                         if (openExams.isNotEmpty()) {

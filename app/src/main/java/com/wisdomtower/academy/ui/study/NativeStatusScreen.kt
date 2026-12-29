@@ -123,15 +123,6 @@ fun NativeStatusScreen(
     Box(modifier = modifier.fillMaxSize().wisdomScreenEntrance()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ScreenBackButton(onBack)
-                Text("STATUS", color = WisdomInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-                if (offline) Text("saved copy", color = WisdomMuted, fontSize = 11.sp)
-            }
             WisdomPullToRefresh(
                 isRefreshing = false,
                 onRefresh = { if (isLoggedIn) reloadKey += 1 },
@@ -146,6 +137,13 @@ fun NativeStatusScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Status", color = WisdomMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        if (offline) Text("saved copy", color = WisdomMuted, fontSize = 11.sp)
+                    }
                     if (!isLoggedIn) {
                         WisdomMessageCard(message = "Sign in to see your status.", showSignIn = true)
                     } else if (loading) {

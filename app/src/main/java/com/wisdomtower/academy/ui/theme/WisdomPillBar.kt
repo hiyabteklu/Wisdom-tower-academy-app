@@ -234,14 +234,14 @@ fun WisdomPillBar(
                                             text = item.label,
                                             color = tint,
                                             fontFamily = PlusJakartaSansFontFamily,
-                                            fontSize = 12.sp,
+                                            fontSize = 12.sp.atLeastPhysicalSp(11f),
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Clip,
                                             modifier = Modifier
                                                 .clearAndSetSemantics { }
-                                                .padding(start = 5.dp)
+                                                .padding(start = 6.dp)
                                         )
                                     }
                                 }
@@ -262,7 +262,7 @@ fun WisdomPillBar(
                 val weights = FloatArray(n) { i ->
                     when {
                         items[i].isPrimary -> 1.45f
-                        showSlider -> 1f + 1.35f * (1f - abs(p - i)).coerceAtLeast(0f)
+                        showSlider -> 1f + 1.55f * (1f - abs(p - i)).coerceAtLeast(0f)
                         else -> 1f
                     }
                 }

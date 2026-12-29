@@ -119,7 +119,7 @@ fun DownloadGauge(
             DownloadState.DOWNLOADED -> {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "Saved offline. Tap to remove",
+                    contentDescription = "Downloaded",
                     tint = downloadedColor,
                     modifier = Modifier
                         .size(iconSize)

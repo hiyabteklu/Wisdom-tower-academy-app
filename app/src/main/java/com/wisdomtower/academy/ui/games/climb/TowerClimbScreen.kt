@@ -290,19 +290,11 @@ private fun ClimbHeader(
     onAttic: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().background(Color(0xEE0A101C)).padding(horizontal = 8.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "Back",
-            tint = WisdomTextPrimary,
-            modifier = Modifier.clickable(onClick = onBack).padding(8.dp)
-        )
-        Column(Modifier.weight(1f)) {
-            Text("Tower Climb", color = WisdomCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(courseTitle, color = WisdomTextPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
+        Text("Tower Climb", color = WisdomMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.weight(1f))
         Text("XP $xp", color = GameTheme.gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.padding(6.dp))
         if (bestStreak > 0) {

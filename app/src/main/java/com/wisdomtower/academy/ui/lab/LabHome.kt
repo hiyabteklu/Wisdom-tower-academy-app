@@ -129,36 +129,6 @@ fun LabHome(
             .background(AppBackground.selected.base)
             .windowInsetsPadding(WindowInsets.statusBars)
     ) {
-        // Academy-style top bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-                .height(52.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(WisdomPopupFill)
-                .border(1.dp, WisdomGlassBorder, RoundedCornerShape(16.dp))
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onExit) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LabColors.title)
-            }
-            Text(
-                text = "Lab Library",
-                color = LabColors.title,
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
-            )
-            if (tab == 2) {
-                TextButton(onClick = { sortByName = !sortByName }) {
-                    Text(if (sortByName) "A-Z" else "Sort", color = LabColors.blue, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
         if (tab == 1) {
             OutlinedTextField(
                 value = compQuery,
@@ -174,7 +144,26 @@ fun LabHome(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item { Spacer(Modifier.height(2.dp)) }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp, start = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = pillItems[tab].label,
+                        color = LabColors.secondary,
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (tab == 2) {
+                        TextButton(onClick = { sortByName = !sortByName }) {
+                            Text(if (sortByName) "A-Z" else "Sort", color = LabColors.blue, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
             when (tab) {
                 0 -> items(LabManualCatalog.allInstruments, key = { it.id }) { manual ->
                     WisdomGlassCard(

@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.drawer
 
+import androidx.activity.compose.BackHandler
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import com.wisdomtower.academy.ui.theme.WisdomOnInk
@@ -121,41 +122,15 @@ fun DrawerHeaderBar(
     title: String,
     onBack: () -> Unit
 ) {
-    Row(
+    Text(
+        text = title,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        color = WisdomMuted,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 6.dp)
-            .wisdomReveal(key = "drawer_header_" + title, index = 0),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(WisdomGlassFillStrong)
-                .border(BorderStroke(1.dp, WisdomGlassBorder), CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(color = WisdomCyan.copy(alpha = 0.2f)),
-                    onClick = onBack
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                tint = WisdomInk,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = title,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            color = WisdomInk
-        )
-    }
+            .padding(bottom = 2.dp)
+    )
 }
 
 /* ---------------------------------------------------------------------------------------
@@ -228,6 +203,7 @@ fun AboutScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler(onBack = onBack)
     val pillars = listOf(
         Triple("21st-Century Learning Architecture", "Advanced EdTech", "Learning today requires active cognition, not passive consumption. We fuse adaptive question banks, interactive flashcard recall, and on-demand AI conceptual tutoring into a single frictionless workspace."),
         Triple("Aligned to the New Curriculum", "Official Alignment", "Built from the ground up to reflect Ethiopia’s reformed competence-based modular framework. Every chapter note, practice test, and syllabus track matches the exact standards taught across the nation."),
@@ -551,6 +527,7 @@ fun ContactScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -1107,6 +1084,7 @@ fun FaqScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler(onBack = onBack)
     var openIndex by rememberSaveable { mutableStateOf(0) }
     val accents = listOf(WisdomCyan, WisdomAccentAmber, WisdomAccentEmerald, WisdomAccentRose)
 
@@ -1238,6 +1216,7 @@ private fun LegalDocumentScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler(onBack = onBack)
     Box(modifier = modifier.fillMaxSize().wisdomScreenEntrance()) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 

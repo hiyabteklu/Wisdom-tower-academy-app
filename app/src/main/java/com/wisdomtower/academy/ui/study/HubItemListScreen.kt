@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
 import com.wisdomtower.academy.ui.theme.wisdomDialogEnter
@@ -74,9 +75,12 @@ import androidx.compose.ui.text.TextStyle
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
+import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomEmptyState
 import com.wisdomtower.academy.ui.theme.WisdomErrorState
@@ -88,6 +92,7 @@ import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomMessageCard
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import com.wisdomtower.academy.ui.theme.WisdomSkeletonBox
 import com.wisdomtower.academy.data.sync.RefreshCoordinator
 import com.wisdomtower.academy.ui.theme.WisdomPullToRefresh
@@ -246,7 +251,10 @@ fun HubItemListScreen(
     fun removeSaved(list: List<LearningResource>) {
         downloadScope.launch {
             withContext(Dispatchers.IO) {
-                for (item in list) SavedContent.delete(context, item)
+                for (item in list) {
+                    SavedContent.delete(context, item)
+                    OfflineDownloadManager.removeSavedUpdatedAt(context, item.id)
+                }
             }
             val ids = list.map { it.id }.toSet()
             downloaded = downloaded - ids
@@ -427,27 +435,37 @@ fun HubItemListScreen(
                                 val item = entry.item
                                 val isNew = item.id !in seen
                                 val rowLock = lockOf(item)
+                                val isSaved = item.id in downloaded
+                                val savedUpdatedAt = remember(item.id, isSaved, busy[item.id]) {
+                                    if (isSaved) OfflineDownloadManager.getSavedUpdatedAt(context, item.id) else null
+                                }
+                                val isOutdated = isSaved && !offlineNotice && OfflineDownloadManager.isOutdated(savedUpdatedAt, item.updatedAt)
+                                val openItem = {
+                                    if (rowLock != null) {
+                                        lockedPopup = rowLock to item.title
+                                    } else if (isOutdated) {
+                                        startDownload(item)
+                                    } else {
+                                        seen = seen + item.id
+                                        seenPrefs.edit().putStringSet("ids", seen.toSet()).apply()
+                                        onOpenItem(item)
+                                    }
+                                }
                                 Box(modifier = Modifier.animateItem().wisdomReveal("hub_${hubId}_${item.id}", rowIndex)) { // V6 lists entrance
                                     ItemRow(
                                         item = item,
                                         hubId = hubId,
                                         isNew = isNew && rowLock == null,
-                                        isDownloaded = item.id in downloaded,
+                                        isDownloaded = isSaved,
+                                        isOutdated = isOutdated,
                                         knownSize = if (hubId == "books") (fileSizeMap[item.id] ?: item.sizeBytes) else null,
                                         progress = busy[item.id],
                                         hasFailed = item.id in failed,
                                         lockedGate = rowLock,
                                         onDownload = { startDownload(item) },
-                                        onRemove = { confirmRemove = listOf(item) }
-                                    ) {
-                                        if (rowLock != null) {
-                                            lockedPopup = rowLock to item.title
-                                        } else {
-                                            seen = seen + item.id
-                                            seenPrefs.edit().putStringSet("ids", seen.toSet()).apply()
-                                            onOpenItem(item)
-                                        }
-                                    }
+                                        onRemove = { confirmRemove = listOf(item) },
+                                        onClick = openItem
+                                    )
                                 }
                             }
                         }
@@ -675,6 +693,7 @@ private fun ItemRow(
     hubId: String,
     isNew: Boolean,
     isDownloaded: Boolean,
+    isOutdated: Boolean,
     knownSize: Long?,
     progress: Float?,
     hasFailed: Boolean,
@@ -694,16 +713,6 @@ private fun ItemRow(
         knownSize != null && knownSize > 0L -> BookFileStore.formatBytes(knownSize)
         else -> null
     }
-    val typeLabel = when (hubId) {
-        "books" -> "VIDEO"
-        "short-notes" -> "NOTES"
-        "flashcards" -> "FLASHCARDS"
-        "question-banks" -> "QUESTION BANK"
-        "exams" -> "EXAM"
-        "life-savers" -> "LIFE SAVER"
-        "videos" -> "VIDEO"
-        else -> hubId.uppercase().replace('-', ' ')
-    }
     val lockText = when (lockedGate) {
         HubGate.ComingSoon -> "Coming soon"
         HubGate.PackageRequired -> "Package required"
@@ -718,10 +727,9 @@ private fun ItemRow(
     val footer = listOfNotNull(
         sizeText,
         countText,
-        lockText,
-        if (isDownloaded && lockedGate == null) "Saved offline" else null
+        lockText
     ).joinToString(" · ")
-    val chipShape = RoundedCornerShape(7.dp)
+    val pillShape = RoundedCornerShape(999.dp)
 
     WisdomGlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -731,33 +739,19 @@ private fun ItemRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
+                .padding(start = 14.dp, end = 10.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isNew) {
                     Text(
-                        text = typeLabel,
+                        text = "NEW",
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = WisdomCyan,
-                        modifier = Modifier
-                            .clip(chipShape)
-                            .background(WisdomGlassFillStrong)
-                            .border(1.dp, WisdomGlassBorder, chipShape)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                        fontWeight = FontWeight.Black,
+                        color = dayNight(Color(0xFFFECDD3), WisdomAccentRose),
+                        modifier = Modifier.padding(bottom = 4.dp)
                     )
-                    if (isNew) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "NEW",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            color = dayNight(Color(0xFFFECDD3), WisdomAccentRose)
-                        )
-                    }
                 }
-                Spacer(modifier = Modifier.height(7.dp))
                 Text(
                     text = item.title,
                     fontSize = 15.sp,
@@ -784,35 +778,10 @@ private fun ItemRow(
                         style = TextStyle(fontFeatureSettings = "tnum")
                     )
                 }
-                if (progress != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (progress >= 0f) {
-                        val barProgress by animateFloatAsState(
-                            targetValue = progress.coerceIn(0f, 1f),
-                            animationSpec = tween(250),
-                            label = "hubRowProgress"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(WisdomInk.copy(alpha = 0.1f))
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(barProgress)
-                                    .height(4.dp)
-                                    .background(WisdomCyan)
-                            )
-                        }
-                    } else {
-                        Text(text = "Connecting...", fontSize = 11.sp, color = WisdomCyan)
-                    }
-                } else if (hasFailed) {
+                if (hasFailed && progress == null) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Download failed. Check your connection and tap the button to try again.",
+                        text = if (isOutdated) "Update failed. Previous copy kept; tap Update to retry." else "Download failed. Check your connection and try again.",
                         fontSize = 11.sp,
                         color = RemoveRed
                     )
@@ -826,18 +795,80 @@ private fun ItemRow(
                     tint = WisdomMuted,
                     modifier = Modifier.padding(end = 8.dp).size(20.dp)
                 )
+            } else if (progress != null) {
+                DownloadButton(
+                    isDownloaded = false,
+                    progress = progress,
+                    failed = false,
+                    onClick = {}
+                )
+            } else if (isDownloaded) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (isOutdated) {
+                        Box(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(WisdomAccentAmber.copy(alpha = 0.14f))
+                                .border(1.dp, WisdomAccentAmber.copy(alpha = 0.48f), pillShape)
+                                .clickable(onClick = onDownload)
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Update",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = WisdomAccentAmber,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(WisdomButtonFill)
+                                .border(1.dp, WisdomButtonEdge, pillShape)
+                                .clickable(onClick = onClick)
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Open",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = WisdomOnButton,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(WisdomAccentRose.copy(alpha = 0.14f))
+                            .border(1.dp, WisdomAccentRose.copy(alpha = 0.48f), CircleShape)
+                            .clickable(onClick = onRemove),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = "Remove download",
+                            tint = WisdomAccentRose,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
             } else {
                 DownloadButton(
-                    isDownloaded = isDownloaded,
-                    progress = progress,
+                    isDownloaded = false,
+                    progress = null,
                     failed = hasFailed,
-                    onClick = if (isDownloaded) onRemove else onDownload
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = WisdomMuted,
-                    modifier = Modifier.size(22.dp)
+                    onClick = onDownload
                 )
             }
         }

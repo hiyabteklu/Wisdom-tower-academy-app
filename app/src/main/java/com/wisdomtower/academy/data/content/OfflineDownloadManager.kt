@@ -49,14 +49,14 @@ object OfflineDownloadManager {
                     if (item.contentType == "pdf") {
                         val url = LearningContentRepository.appwriteViewUrl(item.storagePath)
                             ?: throw IllegalStateException("No file address")
-                        ensureBookFile(appContext, item.id, url, knownSizeBytes = item.sizeBytes)
+                        ensureBookFile(appContext, item.id, url, knownSizeBytes = item.sizeBytes, updatedAt = item.updatedAt, forceRefresh = isOutdated(getSavedUpdatedAt(appContext, item.id), item.updatedAt))
                     } else {
                         queue.withPermit {
                             val result = LearningContentRepository.getResource(appContext, item.id, refresh = true)
                             val found = result as? ContentItemResult.Found
                                 ?: throw IllegalStateException("Material is not available")
                             if (found.fromCache) throw java.io.IOException("Offline")
-                            markDownloaded(appContext, item.id)
+                            markDownloaded(appContext, item.id, found.item.updatedAt ?: item.updatedAt)
                         }
                     }
                 } catch (e: CancellationException) {
@@ -81,13 +81,15 @@ object OfflineDownloadManager {
         key: String,
         url: String,
         knownSizeBytes: Long? = null,
+        updatedAt: String? = null,
+        forceRefresh: Boolean = false,
         onProgress: (Float) -> Unit = {}
     ): File {
         val appContext = context.applicationContext
-        // A saved book must open at once: it never waits in the download queue.
-        if (BookFileStore.getSavedFile(appContext, key) != null) {
+        // A saved book must open at once unless an update was explicitly requested.
+        if (!forceRefresh && BookFileStore.getSavedFile(appContext, key) != null) {
             val saved = BookFileStore.ensureFile(appContext, key, url, onProgress)
-            markDownloaded(appContext, key)
+            markDownloaded(appContext, key, updatedAt)
             return saved
         }
         knownSizeBytes?.takeIf { it > 0L }?.let { BookFileStore.saveCachedSize(appContext, key, it) }
@@ -100,11 +102,11 @@ object OfflineDownloadManager {
                 mutableProgress.update { it + (key to -1f) }
                 try {
                     queue.withPermit {
-                        val file = BookFileStore.ensureFile(appContext, key, url) { fraction ->
+                        val file = BookFileStore.ensureFile(appContext, key, url, forceRefresh = forceRefresh) { fraction ->
                             mutableProgress.update { it + (key to fraction) }
                             onProgress(fraction)
                         }
-                        markDownloaded(appContext, key)
+                        markDownloaded(appContext, key, updatedAt)
                         file
                     }
                 } catch (e: CancellationException) {
@@ -125,11 +127,33 @@ object OfflineDownloadManager {
         return deferred.await()
     }
 
-    private fun markDownloaded(context: Context, id: String) {
+    fun getSavedUpdatedAt(context: Context, id: String): String? {
+        val prefs = context.getSharedPreferences("wt_downloaded_resources", Context.MODE_PRIVATE)
+        return prefs.getString("updated_at_$id", null)?.ifBlank { null }
+    }
+
+    fun removeSavedUpdatedAt(context: Context, id: String) {
+        val prefs = context.getSharedPreferences("wt_downloaded_resources", Context.MODE_PRIVATE)
+        prefs.edit().remove("updated_at_$id").apply()
+    }
+
+    /** True only when both saved and remote timestamps are known and differ (offline or unknown allows Open). */
+    fun isOutdated(savedUpdatedAt: String?, remoteUpdatedAt: String?): Boolean {
+        val remote = remoteUpdatedAt?.trim().orEmpty()
+        if (remote.isEmpty()) return false
+        val saved = savedUpdatedAt?.trim().orEmpty()
+        if (saved.isEmpty()) return false
+        return saved != remote
+    }
+
+    private fun markDownloaded(context: Context, id: String, updatedAt: String? = null) {
         val prefs = context.getSharedPreferences("wt_downloaded_resources", Context.MODE_PRIVATE)
         val ids = prefs.getStringSet("ids", emptySet()).orEmpty().toMutableSet()
         ids.add(id)
-        prefs.edit().putStringSet("ids", ids).apply()
+        prefs.edit().apply {
+            putStringSet("ids", ids)
+            if (!updatedAt.isNullOrBlank()) putString("updated_at_$id", updatedAt)
+        }.apply()
         mutableCompleted.tryEmit(id)
     }
 }

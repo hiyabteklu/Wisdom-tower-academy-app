@@ -280,16 +280,14 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                ScreenBackButton(onBack)
                 Text(
                     "Timetable",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = WisdomInk,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f)
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WisdomMuted,
+                    maxLines = 1
                 )
                 Row(
                     modifier = Modifier.wisdomTouchFeel()

@@ -5,6 +5,7 @@ import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -340,6 +341,7 @@ fun GuidesScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     var activeSlug by remember(initialSlug) { mutableStateOf(initialSlug) }
@@ -376,27 +378,6 @@ fun GuidesScreen(
                 contentPadding = PaddingValues(top = 14.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                item(key = "top") {
-                    Row(Modifier.padding(horizontal = Side), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .wisdomTouchFeel()
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .border(1.dp, WisdomGlassBorder, CircleShape)
-                                .clickable(onClick = onBack),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = WisdomInk,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Heading(title, 22.sp, Modifier.padding(start = 12.dp))
-                    }
-                }
                 item(key = "tabs") {
                     LazyRow(
                         state = tabState,

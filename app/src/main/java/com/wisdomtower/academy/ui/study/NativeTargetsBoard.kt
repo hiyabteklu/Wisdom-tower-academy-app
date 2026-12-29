@@ -130,9 +130,8 @@ fun TargetsBoard(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ScreenBackButton(onBack)
-                Text("Targets", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = WisdomInk, modifier = Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text("Targets", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = WisdomMuted)
                 Text("$streak day streak", fontSize = 13.sp, color = WisdomCyan)
             }
 

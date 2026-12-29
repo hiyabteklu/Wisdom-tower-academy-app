@@ -201,13 +201,14 @@ object BookFileStore {
         context: Context,
         key: String,
         url: String,
+        forceRefresh: Boolean = false,
         onProgress: (Float) -> Unit
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, "books").apply { mkdirs() }
         val safe = safeName(key)
         val target = File(dir, "$safe.pdf")
         val isPaid = url.startsWith(LearningContentRepository.PAID_URL_PREFIX)
-        if (target.exists() && target.length() > 0L) {
+        if (!forceRefresh && target.exists() && target.length() > 0L) {
             if (isPaid) {
                 val access = LearningContentRepository.checkPaidBookAccess(context, key)
                 // "error" means the check could not be completed: keep the saved copy and open it

@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab2
 
+import androidx.activity.compose.BackHandler
 import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
@@ -32,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -231,6 +231,25 @@ fun Lab2Screen(
         performWisdomHaptic(view, WisdomHaptic.Confirm)
     }
 
+    fun autosaveAndExit() {
+        if (vm.unsaved.value) {
+            val savedName = LabStore.save(context, vm.circuit.value, vm.currentFileName.value)
+            vm.markSaved(savedName, vm.circuit.value.name)
+        }
+        controller.pause()
+        onExit()
+    }
+
+    BackHandler(enabled = true) {
+        when {
+            showMoreSheet -> showMoreSheet = false
+            showRenameDialog -> showRenameDialog = false
+            showValueKnobFor != null -> showValueKnobFor = null
+            showLibrary -> showLibrary = false
+            else -> autosaveAndExit()
+        }
+    }
+
     fun shareCircuitJson(name: String, json: String) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "application/json"
@@ -341,23 +360,9 @@ fun Lab2Screen(
                     .clip(RoundedCornerShape(16.dp))
                     .background(WisdomPopupFill)
                     .border(1.dp, WisdomGlassBorder, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 4.dp, vertical = 3.dp),
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = {
-                        controller.pause()
-                        onExit()
-                    },
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Exit lab",
-                        tint = Lab2Colors.title,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
                 Column(
                     modifier = Modifier
                         .weight(1f)

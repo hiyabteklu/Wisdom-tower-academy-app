@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.competition
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -124,6 +125,7 @@ fun CompetitionsHubScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler(onBack = onBack)
     var contests by remember { mutableStateOf<List<CompetitionSummary>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -234,22 +236,6 @@ fun CompetitionsHubScreen(
 
     // the base of this screen: the list of contests (this is the part MainActivity layers on top of the tabs)
     Column(modifier = modifier.wisdomScreenEntrance()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ScreenBackButton(onClick = onBack)
-            Text(
-                text = "Competitions",
-                color = WisdomInk,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
         val shownNotice = notice
         if (shownNotice != null) {
             Text(
@@ -299,6 +285,14 @@ fun CompetitionsHubScreen(
                     contentPadding = PaddingValues(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    item(key = "label") {
+                        Text(
+                            text = "Competitions",
+                            color = WisdomMuted,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                     itemsIndexed(rows, key = { _, item -> item.first.id }) { index, row ->
                         val contestId = row.first.id
                         CompetitionCard(

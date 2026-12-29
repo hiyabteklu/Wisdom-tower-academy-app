@@ -1,6 +1,7 @@
 package com.wisdomtower.academy.ui.notifications
 
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -100,6 +101,7 @@ fun NotificationsScreen(
     modifier: Modifier = Modifier,
     openId: String? = null
 ) {
+    BackHandler(onBack = onBack)
     val notices by NotificationRepository.notifications.collectAsState()
     val unreadCount by NotificationRepository.unreadCount.collectAsState()
     val isRefreshing by NotificationRepository.isRefreshing.collectAsState()
@@ -148,46 +150,6 @@ fun NotificationsScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Top row: back + mark all read
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.wisdomPressClickable(onClick = onBack).padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = WisdomMuted,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("Account", color = WisdomMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
-            if (unreadCount > 0) {
-                Row(
-                    modifier = Modifier
-                        .wisdomPressClickable(onClick = { NotificationRepository.markAllRead() })
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = WisdomAccentSky,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Mark all read", color = WisdomAccentSky, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
         WisdomPullToRefresh(
             isRefreshing = isRefreshing,
             onRefresh = {
@@ -202,53 +164,37 @@ fun NotificationsScreen(
                     start = 16.dp, end = 16.dp, bottom = 24.dp
                 )
             ) {
-            // Header
+            // Small muted scrolling label + Mark all read action
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(WisdomAccentSky.copy(alpha = 0.15f))
-                            .border(BorderStroke(1.dp, WisdomAccentSky.copy(alpha = 0.30f)), RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Notifications,
-                            contentDescription = null,
-                            tint = WisdomAccentSky,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        if (unreadCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(16.dp)
-                                    .background(WisdomAccentRose.copy(alpha = 0.16f), CircleShape)
-                                    .border(BorderStroke(1.dp, WisdomAccentRose.copy(alpha = 0.50f)), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (unreadCount > 9) "9+" else unreadCount.toString(),
-                                    color = WisdomAccentRose,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Notifications",
+                        color = WisdomMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (unreadCount > 0) {
+                        Row(
+                            modifier = Modifier
+                                .wisdomPressClickable(onClick = { NotificationRepository.markAllRead() })
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = WisdomAccentSky,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Mark all read", color = WisdomAccentSky, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text("Notifications", color = WisdomTextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(
-                            "Material updates, academic announcements, and study alerts.",
-                            color = WisdomMuted,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
                 }
-                Spacer(Modifier.height(20.dp))
             }
 
             // Filter tabs

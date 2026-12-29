@@ -124,34 +124,6 @@ fun NativeCalculatorScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         AtmosphereBackground(modifier = Modifier.fillMaxSize())
 
         Column(modifier = Modifier.fillMaxSize()) {
-            // Shared top toolbar: back arrow + title (48dp touch target, top-left)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ScreenBackButton(onBack)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(CcAccentBg.copy(alpha = 0.20f))
-                            .border(BorderStroke(1.dp, CcAccentEdge.copy(alpha = 0.30f)), RoundedCornerShape(8.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Calculate, contentDescription = null, tint = CcAccent, modifier = Modifier.size(18.dp))
-                    }
-                    Text("Scientific Calculator", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                }
-            }
-
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -160,6 +132,13 @@ fun NativeCalculatorScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Text(
+                    "Calculator",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WisdomMuted,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                )
                 Column(
                     modifier = Modifier
                         .widthIn(max = 520.dp)

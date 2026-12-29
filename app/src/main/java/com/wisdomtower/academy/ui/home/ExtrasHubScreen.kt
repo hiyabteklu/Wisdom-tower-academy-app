@@ -160,47 +160,13 @@ private fun ExtrasHubChooser(
                 .fillMaxSize()
                 .padding(horizontal = metrics.sideMargin, vertical = 14.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(pillShape)
-                    .background(WisdomGlassFill)
-                    .border(BorderStroke(1.dp, WisdomGlassBorder), pillShape)
-                    .clickable(onClick = onBack)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = WisdomCyan,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "Back",
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = WisdomInk
-                )
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
             Text(
-                text = "EXTRAS",
-                fontFamily = OutfitFontFamily,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Black,
-                color = WisdomInk
-            )
-            Text(
-                text = "Bonus PDF books and video lessons",
+                text = "Extras",
                 fontFamily = PlusJakartaSansFontFamily,
-                fontSize = 14.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = WisdomMuted,
-                modifier = Modifier.padding(top = 2.dp, bottom = 18.dp)
+                modifier = Modifier.padding(bottom = 12.dp)
             )
 
             Row(
