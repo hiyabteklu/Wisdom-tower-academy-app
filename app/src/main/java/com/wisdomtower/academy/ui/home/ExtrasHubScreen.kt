@@ -36,13 +36,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.content.LearningContentRepository
-import com.wisdomtower.academy.data.content.LearningResource
 import com.wisdomtower.academy.data.content.LectureLesson
 import com.wisdomtower.academy.ui.packages.CodeCover
-import com.wisdomtower.academy.ui.study.HubItemListScreen
 import com.wisdomtower.academy.ui.study.PdfReaderScreen
 import com.wisdomtower.academy.ui.study.VideoPlayerScreen
-import com.wisdomtower.academy.ui.study.VideosListScreen
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
@@ -63,7 +60,7 @@ private sealed interface ExtrasView {
     data object Hub : ExtrasView
     data object Books : ExtrasView
     data object Videos : ExtrasView
-    data class Pdf(val item: LearningResource) : ExtrasView
+    data class Pdf(val item: ExtraItem) : ExtrasView
     data class VideoPlayer(val lesson: LectureLesson) : ExtrasView
 }
 
@@ -99,33 +96,29 @@ internal fun ExtrasHubScreen(
             modifier = modifier
         )
 
-        ExtrasView.Books -> HubItemListScreen(
-            scopePath = EXTRAS_SCOPE,
-            hubId = "books",
-            hubName = "Books",
-            courseTitle = "Extras",
+        ExtrasView.Books -> ExtrasStoreScreen(
+            hub = "books",
+            title = "Books",
             onBack = { view = ExtrasView.Hub },
-            onOpenItem = { item ->
-                if (item.contentType == "pdf") {
-                    view = ExtrasView.Pdf(item)
-                }
-            },
-            modifier = modifier,
-            locks = null
+            onOpen = { view = ExtrasView.Pdf(it) },
+            modifier = modifier
         )
 
-        ExtrasView.Videos -> VideosListScreen(
-            scopePath = EXTRAS_SCOPE,
-            courseTitle = "Extras",
-            locks = null,
+        ExtrasView.Videos -> ExtrasStoreScreen(
+            hub = "videos",
+            title = "Videos",
             onBack = { view = ExtrasView.Hub },
-            onPlayLesson = { lesson -> view = ExtrasView.VideoPlayer(lesson) },
+            onOpen = { item ->
+                view = ExtrasView.VideoPlayer(
+                    LectureLesson(item.id, "extras", EXTRAS_SCOPE, null, 0, item.title, item.sizeBytes, 0, null)
+                )
+            },
             modifier = modifier
         )
 
         is ExtrasView.Pdf -> PdfReaderScreen(
             title = shown.item.title,
-            url = LearningContentRepository.appwriteViewUrl(shown.item.storagePath),
+            url = LearningContentRepository.appwriteViewUrl("appwrite-paid:"),
             cacheKey = shown.item.id,
             onBack = { view = ExtrasView.Books },
             modifier = modifier,

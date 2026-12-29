@@ -109,6 +109,11 @@ private fun blankItem(packageId: String, scopePath: String, hub: String, sortOrd
 @Composable
 internal fun CourseContentScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    var showExtras by rememberSaveable { mutableStateOf(false) }
+    if (showExtras) {
+        ExtrasAdminScreen(onBack = { showExtras = false }, modifier = modifier)
+        return
+    }
     var pathKey by rememberSaveable { mutableStateOf("") }
     var result by remember { mutableStateOf<AdminContentResult?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -258,6 +263,18 @@ internal fun CourseContentScreen(modifier: Modifier = Modifier) {
                     }
                 }
 
+                if (node == null) {
+                    item(key = "extrasSale") {
+                        AdminActionButton(
+                            label = "Extras \u00B7 sell single PDFs and videos",
+                            tone = WisdomCyan,
+                            filled = true,
+                            enabled = true,
+                            onClick = { showExtras = true },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
                 if (!isHub) {
                     items(folderRows, key = { row -> "row-" + row[0].id }) { row ->
                         FolderRow(row = row, onOpen = { picked ->
