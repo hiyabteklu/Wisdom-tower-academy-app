@@ -46,10 +46,9 @@ object PaymentMethods {
         "coc" -> "COC Package"
         "exit-exam" -> "Exit Exam Package"
         "remedial" -> "Remedial Package"
-        "ece-y3-sem-1" -> "ECE Year 3: Semester 1"
-        "ece-y3-sem-2" -> "ECE Year 3: Semester 2"
         "ece-y1-sem-1", "ece-y1-sem-2" -> "ECE Year 1 (full year)"
         "ece-y2-sem-1", "ece-y2-sem-2" -> "ECE Year 2 (full year)"
+        "ece-y3-sem-1", "ece-y3-sem-2" -> "ECE Year 3 (full year)"
         "ece-y4-sem-1", "ece-y4-sem-2" -> "ECE Year 4 (full year)"
         "ece-y5-sem-1", "ece-y5-sem-2" -> "ECE Year 5 (full year)"
         else -> packageId

@@ -187,7 +187,11 @@ private typealias Library = Map<String, List<GlbMesh>>
  * 4 = Guide (wiring/controls help + steps and hints for the open example).
  */
 @Composable
-fun LabGamesScreen(onBack: () -> Unit) {
+fun LabGamesScreen(
+    onBack: () -> Unit,
+    canEdit: Boolean = false,
+    onEditLocked: () -> Unit = {}
+) {
     val context = LocalContext.current
     var tab by remember { mutableIntStateOf(0) } // 0..4, no tab history back stack
     var partIndex by remember { mutableIntStateOf(0) }
@@ -233,7 +237,14 @@ fun LabGamesScreen(onBack: () -> Unit) {
         onDispose { LabChrome.fullScreen = false }
     }
 
+    fun requireEdit(): Boolean {
+        if (canEdit) return true
+        onEditLocked()
+        return false
+    }
+
     fun autosaveIfNeeded() {
+        if (!canEdit) return
         if (dirty && !isExampleUnedited && (board.parts.isNotEmpty() || board.jumpers.isNotEmpty())) {
             val saved = BreadStore.save(context, projectName, board, savedFileName)
             savedFileName = saved
@@ -243,6 +254,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
     }
 
     fun applyEdit(next: BreadBoard, recordUndo: Boolean = true) {
+        if (!requireEdit()) return
         if (next == board) return
         if (recordUndo) {
             undoStack = (undoStack + board).takeLast(40)
@@ -259,6 +271,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
     }
 
     fun pushUndoSnapshot(snapshot: BreadBoard) {
+        if (!canEdit) return
         if (undoStack.lastOrNull() != snapshot) {
             undoStack = (undoStack + snapshot).takeLast(40)
             redoStack = emptyList()
@@ -266,6 +279,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
     }
 
     fun undo() {
+        if (!requireEdit()) return
         val prev = undoStack.lastOrNull() ?: return
         undoStack = undoStack.dropLast(1)
         redoStack = (redoStack + board).takeLast(40)
@@ -274,6 +288,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
     }
 
     fun redo() {
+        if (!requireEdit()) return
         val next = redoStack.lastOrNull() ?: return
         redoStack = redoStack.dropLast(1)
         undoStack = (undoStack + board).takeLast(40)
@@ -516,11 +531,13 @@ fun LabGamesScreen(onBack: () -> Unit) {
                                     hint = guideExampleIndex?.let { HINTS.getOrNull(it) }
                                         ?: "Add parts, tap Wire to connect two holes, or tap a part/wire to select and Delete.",
                                     library = library,
+                                    canEdit = canEdit,
+                                    onEditLocked = onEditLocked,
                                     onBoardEdit = { next, recordUndo -> applyEdit(next, recordUndo) },
                                     onPushUndoSnapshot = ::pushUndoSnapshot,
                                     onUndo = ::undo,
                                     onRedo = ::redo,
-                                    onRequestReset = { confirmReset = true }
+                                    onRequestReset = { if (requireEdit()) confirmReset = true }
                                 )
                             }
                         }
@@ -590,6 +607,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
                                             Spacer(Modifier.weight(1f))
                                             IconButton(
                                                 onClick = {
+                                                    if (!requireEdit()) return@IconButton
                                                     renameTarget = file
                                                     renameDraft = file.name
                                                 },
@@ -600,12 +618,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
                                             IconButton(
                                                 onClick = {
                                                     BreadStore.load(context, file.fileName)?.let { (name, savedBoard) ->
-                                                        LabExport.exportSummaryPdf(
-                                                            context = context,
-                                                            title = name,
-                                                            subtitle = "${savedBoard.parts.size} parts \u00B7 ${savedBoard.jumpers.size} wires",
-                                                            lines = BreadStore.describe(savedBoard)
-                                                        )
+                                                        LabExport.exportBreadboardPdf(context, name, savedBoard)
                                                     }
                                                 },
                                                 modifier = Modifier.size(34.dp)
@@ -615,12 +628,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
                                             IconButton(
                                                 onClick = {
                                                     BreadStore.load(context, file.fileName)?.let { (name, savedBoard) ->
-                                                        LabExport.exportSummaryPng(
-                                                            context = context,
-                                                            title = name,
-                                                            subtitle = "${savedBoard.parts.size} parts \u00B7 ${savedBoard.jumpers.size} wires",
-                                                            lines = BreadStore.describe(savedBoard)
-                                                        )
+                                                        LabExport.exportBreadboardPng(context, name, savedBoard)
                                                     }
                                                 },
                                                 modifier = Modifier.size(34.dp)
@@ -633,7 +641,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
                                                     .clip(CircleShape)
                                                     .background(WisdomAccentRose.copy(alpha = 0.14f))
                                                     .border(1.dp, WisdomAccentRose.copy(alpha = 0.48f), CircleShape)
-                                                    .clickable { deleteTarget = file },
+                                                    .clickable { if (requireEdit()) deleteTarget = file },
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(Icons.Default.Delete, contentDescription = "Delete", tint = WisdomAccentRose, modifier = Modifier.size(17.dp))
@@ -1164,6 +1172,8 @@ private fun Stage(
     canRedo: Boolean,
     hint: String,
     library: Library,
+    canEdit: Boolean,
+    onEditLocked: () -> Unit,
     onBoardEdit: (BreadBoard, Boolean) -> Unit,
     onPushUndoSnapshot: (BreadBoard) -> Unit,
     onUndo: () -> Unit,
@@ -1277,7 +1287,10 @@ private fun Stage(
             },
             names = KITS.map { it.label },
             library = library,
-            onPick = { add(board, KITS[it])?.let { next -> onBoardEdit(next, true) } },
+            onPick = {
+                if (!canEdit) onEditLocked()
+                else add(board, KITS[it])?.let { next -> onBoardEdit(next, true) }
+            },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -1317,6 +1330,13 @@ private fun Stage(
                     v.onHold = hold@{ x, y ->
                         val part = board.parts.firstOrNull { it.id == drag.id } ?: return@hold
                         if (!drag.moved && hypot(x - drag.x, y - drag.y) < 12 * density) return@hold
+                        if (!canEdit) {
+                            drag.id = null
+                            drag.snapshot = null
+                            held = null
+                            onEditLocked()
+                            return@hold
+                        }
                         if (!drag.moved) {
                             drag.snapshot?.let(onPushUndoSnapshot)
                         }
@@ -1426,8 +1446,12 @@ private fun Stage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FloatingBoardAction(Icons.Default.Timeline, "Wire", active = wiring) {
-                    wiring = !wiring
-                    wireStart = null
+                    if (!canEdit) {
+                        onEditLocked()
+                    } else {
+                        wiring = !wiring
+                        wireStart = null
+                    }
                 }
                 if (wave == null) {
                     FloatingBoardAction(Icons.Default.Bolt, "Power", active = power) { power = !power }

@@ -37,6 +37,8 @@ fun LabScreenSwitch(
     onOpenPartDoc: (String) -> Unit,
     onOpenInstrumentDoc: (String) -> Unit,
     onOpenExampleDoc: (LabExperiment) -> Unit,
+    canEdit: Boolean = false,
+    onEditLocked: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val toLanding = {
@@ -52,7 +54,11 @@ fun LabScreenSwitch(
             )
         }
         labSection == "games" -> Box(Modifier.fillMaxSize().zIndex(1f)) {
-            LabGamesScreen(onBack = toLanding)
+            LabGamesScreen(
+                onBack = toLanding,
+                canEdit = canEdit,
+                onEditLocked = onEditLocked
+            )
         }
         USE_LAB3 -> Lab3Screen(vm, toLanding, onOpenPartDoc, onOpenInstrumentDoc, onOpenExampleDoc, modifier)
         else -> Lab2Screen(

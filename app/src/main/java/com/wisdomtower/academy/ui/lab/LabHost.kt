@@ -193,6 +193,7 @@ fun LabHost(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
+            val canEdit by vm.canEdit.collectAsState()
             com.wisdomtower.academy.ui.lab3.LabScreenSwitch(
                 vm = vm,
                 onExit = {
@@ -206,6 +207,8 @@ fun LabHost(
                 onOpenPartDoc = { partType -> openDoc("part", partType) },
                 onOpenInstrumentDoc = { instId -> openDoc("instrument", instId) },
                 onOpenExampleDoc = { example -> openDoc("example", example.id) },
+                canEdit = canEdit,
+                onEditLocked = { vm.requestEditLocked() },
                 modifier = Modifier.fillMaxSize()
             )
         }

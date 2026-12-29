@@ -55,6 +55,10 @@ val CORE_INCLUDES = listOf(
     "And more!"
 )
 
+private val ECE_INCLUDES = listOf(
+    "Advanced real-life grade simulation workspace and games"
+) + CORE_INCLUDES
+
 val CATALOG_PACKAGES = listOf(
     // Grades 9–12
     NativePackage(
@@ -215,7 +219,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("All Year 1 Semester 1 engineering courses") + CORE_INCLUDES
+        includes = listOf("All Year 1 Semester 1 engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y1-sem-2",
@@ -227,7 +231,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("All Year 1 Semester 2 engineering courses") + CORE_INCLUDES
+        includes = listOf("All Year 1 Semester 2 engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y2-sem-1",
@@ -239,7 +243,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("All Year 2 Semester 1 engineering courses") + CORE_INCLUDES
+        includes = listOf("All Year 2 Semester 1 engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y2-sem-2",
@@ -251,7 +255,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("All Year 2 Semester 2 engineering courses") + CORE_INCLUDES
+        includes = listOf("All Year 2 Semester 2 engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y3-sem-1",
@@ -263,7 +267,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("All 7 Year 3 Semester 1 engineering courses") + CORE_INCLUDES
+        includes = listOf("All 7 Year 3 Semester 1 engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y3-sem-2",
@@ -275,7 +279,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("All 7 Year 3 Semester 2 engineering courses") + CORE_INCLUDES
+        includes = listOf("All 7 Year 3 Semester 2 engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y4-sem-1",
@@ -287,7 +291,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("All Year 4 Semester 1 engineering courses") + CORE_INCLUDES
+        includes = listOf("All Year 4 Semester 1 engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y4-sem-2",
@@ -299,7 +303,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("Year 4 Semester 2 streams and engineering courses") + CORE_INCLUDES
+        includes = listOf("Year 4 Semester 2 streams and engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y5-sem-1",
@@ -311,7 +315,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("Year 5 Semester 1 streams and engineering courses") + CORE_INCLUDES
+        includes = listOf("Year 5 Semester 1 streams and engineering courses") + ECE_INCLUDES
     ),
     NativePackage(
         id = "ece-y5-sem-2",
@@ -323,7 +327,7 @@ val CATALOG_PACKAGES = listOf(
         enrolledLabel = "Special track",
         group = "special",
         accentColor = WisdomAccentViolet,
-        includes = listOf("Year 5 Semester 2 streams and engineering courses") + CORE_INCLUDES
+        includes = listOf("Year 5 Semester 2 streams and engineering courses") + ECE_INCLUDES
     )
 )
 

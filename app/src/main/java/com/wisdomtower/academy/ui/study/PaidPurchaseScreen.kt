@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.SportsEsports
@@ -116,13 +117,8 @@ private val ECE_ID = Regex("^ece-y([1-5])-sem-([12])$")
 private fun packageInfo(packageId: String): PackageInfo {
     val ece = ECE_ID.matchEntire(packageId)
     if (ece != null) {
-        val (year, sem) = ece.destructured
-        // Year 3 sells its semesters separately; the other years are one full-year package.
-        return if (year == "3") {
-            PackageInfo("ECE Year 3 \u00B7 Semester $sem", "Everything for ECE Year 3, Semester $sem", null)
-        } else {
-            PackageInfo("ECE Year $year", "Everything for ECE Year $year", "Both semesters (full year)")
-        }
+        val (year, _) = ece.destructured
+        return PackageInfo("ECE Year $year", "Everything for ECE Year $year", "Both semesters (full year)")
     }
     val full = "Both semesters (full year)"
     return when {
@@ -150,6 +146,9 @@ private fun benefits(packageId: String, term: String?): List<Pair<ImageVector, S
     list += Icons.Filled.Quiz to "Question bank"
     list += Icons.Filled.EditNote to "Exams"
     list += Icons.Filled.SportsEsports to "2 games"
+    if (ECE_ID.matches(packageId)) {
+        list += Icons.Filled.Memory to "Advanced real-life grade simulation workspace and games"
+    }
     list += Icons.Filled.AutoAwesome to "AI tutor"
     list += Icons.Filled.Build to "10+ advanced productivity tools, free"
     if (packageId == "freshman") list += Icons.Filled.Check to "COC ያለ ተጨማሪ ክፍያ"
