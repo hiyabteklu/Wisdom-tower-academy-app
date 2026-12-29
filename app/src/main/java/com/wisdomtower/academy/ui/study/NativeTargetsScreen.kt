@@ -84,6 +84,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun NativeTargetsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    TargetsBoard(onBack, modifier)
+    return
     val context = LocalContext.current
     LaunchedEffect(Unit) { NativeTargetsState.init(context) }
     val goals = NativeTargetsState.goals
