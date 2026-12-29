@@ -49,16 +49,16 @@ sub(m, "                }\n                Spacer(Modifier.height(8.dp))\n      
        "                }\n                }\n                Spacer(Modifier.height(8.dp))\n                GameSecondaryButton(")
 sub(m, "compact: Boolean,", "height: Dp,")
 sub(m, "    Box(\n        Modifier\n            .zIndex",
-       "    var size by remember(text, height) { mutableFloatStateOf(16f) }\n\n"
+       "    var textSize by remember(text, height) { mutableFloatStateOf(16f) }\n\n"
        "    Box(\n        Modifier\n            .zIndex")
 sub(m, ".aspectRatio(1.15f)\n            .drawWithContent", ".height(height)\n            .drawWithContent")
 sub(m, ".padding(if (compact) 7.dp else 12.dp),", ".padding(if (height < 120.dp) 7.dp else 12.dp),")
 sub(m, "fontSize = if (compact) 13.sp else 16.sp,",
-       "fontSize = size.sp,\n                lineHeight = (size * 1.25f).sp,")
+       "fontSize = textSize.sp,\n                lineHeight = (textSize * 1.25f).sp,")
 sub(m, "maxLines = if (compact) 5 else 6,\n                overflow = TextOverflow.Ellipsis",
        "overflow = TextOverflow.Ellipsis,\n"
        "                onTextLayout = {\n"
-       "                    if (size > 9f && (it.hasVisualOverflow || it.isLineEllipsized(it.lineCount - 1))) size -= 1f\n"
+       "                    if (textSize > 9f && (it.hasVisualOverflow || it.isLineEllipsized(it.lineCount - 1))) textSize -= 1f\n"
        "                }")
 
 # --- Soft sounds ---
