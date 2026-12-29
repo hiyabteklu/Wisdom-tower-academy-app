@@ -35,7 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
@@ -189,7 +189,7 @@ val STUDY_TOOLS_TILES = listOf(
     StudyToolTile("goals", "Targets", Icons.Default.CheckCircle, "/learning?tool=goals"),
     StudyToolTile("notes", "Notebook", Icons.Default.Folder, "/learning?tool=notes"),
     StudyToolTile("calculator", "Calculator", Icons.Default.Calculate, "/learning?tool=calculator"),
-    StudyToolTile("tutor", "AI Tutor", Icons.Default.AutoAwesome, "/learning?tool=tutor"),
+    StudyToolTile("tutor", "AI Tutor", Icons.Default.Psychology, "/learning?tool=tutor"),
     StudyToolTile("analytics", "Your status", Icons.AutoMirrored.Filled.TrendingUp, "/learning?tool=analytics"),
     StudyToolTile("cover", "Cover Page", Icons.Default.Description, "/learning?tool=cover")
 )
@@ -438,7 +438,7 @@ fun LearningScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
@@ -447,15 +447,15 @@ fun LearningScreen(
                             fontWeight = FontWeight.Bold,
                             color = WisdomMuted,
                             letterSpacing = 1.0.sp,
-                            modifier = Modifier.padding(start = 2.dp)
+                            modifier = Modifier.padding(start = 2.dp, bottom = 4.dp)
                         )
 
                         // 4x2 Grid of wide landscape toolbar tiles (w:h = 1.67, gap = 1.2% W)
-                        Column(verticalArrangement = Arrangement.spacedBy(metrics.toolGap)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             // Row 1 (Timer, Planner, Targets, Notebook)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(metrics.toolGap)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 STUDY_TOOLS_TILES.take(4).forEach { tile ->
                                     Box(modifier = Modifier.weight(1f)) {
@@ -483,7 +483,7 @@ fun LearningScreen(
                             // Row 2 (Calculator, AI Tutor, Your status, Cover Page)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(metrics.toolGap)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 STUDY_TOOLS_TILES.drop(4).forEach { tile ->
                                     Box(modifier = Modifier.weight(1f)) {
@@ -643,12 +643,12 @@ private fun ToolTileButton(
     val edge = if (highlight) WisdomCyan.copy(alpha = 0.70f) else WisdomGlassBorder
     val plate = if (highlight) WisdomCyan.copy(alpha = 0.18f) else WisdomGlassFillStrong
     val tileShape = RoundedCornerShape(12.dp)
-    var labelSp by remember(tile.title, metrics.width) { mutableStateOf(11f) }
+    var labelSp by remember(tile.title, metrics.width) { mutableStateOf(12f) }
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(metrics.toolTileAspectRatio)
+            .aspectRatio(0.95f)
             .wisdomPressable(
                 shape = tileShape,
                 haptic = WisdomHaptic.Tick,
@@ -661,8 +661,8 @@ private fun ToolTileButton(
             .padding(horizontal = 4.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        val badgeSize = (maxWidth * 0.28f).coerceIn(22.dp, 34.dp)
-        val iconSize = (badgeSize * 0.56f).coerceIn(13.dp, 19.dp)
+        val badgeSize = (maxWidth * 0.48f).coerceIn(32.dp, 42.dp)
+        val iconSize = (badgeSize * 0.56f).coerceIn(18.dp, 23.dp)
         val badgeShape = RoundedCornerShape((badgeSize.value * 0.30f).dp)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -683,7 +683,7 @@ private fun ToolTileButton(
                     modifier = Modifier.size(iconSize)
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(7.dp))
             Text(
                 text = tile.title,
                 fontSize = labelSp.sp,
