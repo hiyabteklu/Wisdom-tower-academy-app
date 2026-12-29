@@ -71,6 +71,12 @@ private class SkyBridge(
         }
     }
 
+    /** The finished scene is on screen: fade it in. */
+    @JavascriptInterface
+    fun ready() {
+        web.post { web.animate().alpha(1f).setDuration(350L) }
+    }
+
     @JavascriptInterface
     fun over(won: Boolean, killed: Int, hearts: Int, bestCombo: Int) {
         web.post { onOver(SkyResult(won, killed, hearts, bestCombo)) }
@@ -195,16 +201,20 @@ fun WisdomDefenseScreen(
                             settings.domStorageEnabled = true
                             settings.mediaPlaybackRequiresUserGesture = false
                             setBackgroundColor(android.graphics.Color.rgb(13, 27, 51))
+                            // stays invisible until the finished scene has drawn, so the old scene never flashes
+                            alpha = 0f
                             addJavascriptInterface(SkyBridge(this, payload, { result = it }, onExit), "Android")
                             webViewClient = object : WebViewClient() {
                                 override fun onPageFinished(view: WebView, url: String?) {
                                     view.evaluateJavascript(
-                                        "(function(){var s=document.createElement('script');s.src='sky_fx.js';document.body.appendChild(s)})()",
+                                        "(function(){var s=document.createElement('script');s.src='sky_fx.js';s.onload=s.onerror=function(){setTimeout(function(){Android.ready()},250)};document.body.appendChild(s)})()",
                                         null
                                     )
                                 }
                             }
                             loadUrl("file:///android_asset/games/sky_recall.html")
+                            // safety net: never leave the screen hidden
+                            postDelayed({ animate().alpha(1f).setDuration(350L) }, 4000L)
                         }
                     },
                     onRelease = { it.destroy() }
