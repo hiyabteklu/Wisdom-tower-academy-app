@@ -29,7 +29,15 @@ private class Tip(
     val unit: Float,
     val drag: (Offset?) -> Unit,
     val drop: (Offset) -> Unit
-)
+) {
+    var dir = LAB3_UP
+    var attached = false
+    fun aim(circuit: LabCircuit, ref: PinRef?, aim: Lab3Aim) {
+        if (ref == null) return
+        dir = lab3ProbeDir(circuit, ref, aim)
+        attached = true
+    }
+}
 
 /** Drags probe tips without covering the instruments with a touch layer. */
 @Composable
@@ -61,10 +69,10 @@ fun Modifier.lab3TipGrab(
                     ?: if (signal != null) ground else null
                 out += Tip(0, pin(signal) ?: lab3ScopeRest(viewport, bench, ch), unit,
                     { p -> editor.tipDrag = p?.let { Lab3TipDrag(ch, it, false) } },
-                    { p -> editor.dropScopeSignal(ch, editor.resolvePinAt(p, s.hitAt)) })
+                    { p -> editor.dropScopeSignal(ch, editor.resolvePinAt(p, s.hitAt)) }).also { it.aim(s.circuit, signal, Lab3Aim.scope(ch)) }
                 out += Tip(0, pin(ref) ?: lab3ScopeGndRest(viewport, bench, ch), unit,
                     { p -> editor.tipDrag = p?.let { Lab3TipDrag(ch, it, true) } },
-                    { p -> editor.dropScopeGround(ch, editor.resolvePinAt(p, s.hitAt)) })
+                    { p -> editor.dropScopeGround(ch, editor.resolvePinAt(p, s.hitAt)) }).also { it.aim(s.circuit, ref, Lab3Aim.scope(ch)) }
             }
         }
         val genUnit = bench.generatorZoom * cell / 2f
@@ -73,13 +81,13 @@ fun Modifier.lab3TipGrab(
                 ?: if (signal) lab3GenRest(viewport, bench) else lab3GenGndRest(viewport, bench)
             out += Tip(1, at, genUnit,
                 { p -> editor.genDrag = p?.let { Lab3GenTipDrag(signal, it) } },
-                { p -> editor.dropGenTip(signal, editor.resolvePinAt(p, s.hitAt)) })
+                { p -> editor.dropGenTip(signal, editor.resolvePinAt(p, s.hitAt)) }).also { it.aim(s.circuit, if (signal) bench.genSigPin else bench.genGndPin, Lab3Aim.GEN) }
         }
         val meterUnit = bench.meterZoom * cell * METER_WIDTH_DP / 885f
         for (red in listOf(true, false)) {
             out += Tip(2, lab3MeterTip(s.circuit, viewport, bench, red), meterUnit,
                 { p -> editor.meterDrag = p?.let { Lab3MeterDrag(red, it) } },
-                { p -> editor.dropMeterTip(red, editor.resolvePinAt(p, s.hitAt)) })
+                { p -> editor.dropMeterTip(red, editor.resolvePinAt(p, s.hitAt)) }).also { it.aim(s.circuit, if (red) bench.meterRed else bench.meterBlack, Lab3Aim.METER) }
         }
         return out
     }
@@ -105,9 +113,13 @@ fun Modifier.lab3TipGrab(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val s = scene
-            fun distance(t: Tip) = lab3SegmentDistance(down.position, t.at, lab3ProbeTail(t.at, t.unit))
+            fun distance(t: Tip) = lab3SegmentDistance(
+                down.position,
+                if (t.attached) t.at + (lab3ProbeTail(t.at, t.unit, t.dir) - t.at) * 0.7f else t.at,
+                lab3ProbeTail(t.at, t.unit, t.dir)
+            )
             val tip = tips(s)
-                .filter { distance(it) <= 26f * density && !covered(down.position, it.layer, s.scopeShown) }
+                .filter { distance(it) <= (if (it.attached) 16f else 26f) * density && !covered(down.position, it.layer, s.scopeShown) }
                 .minByOrNull { distance(it) }
                 ?: return@awaitEachGesture
             down.consume()

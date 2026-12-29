@@ -212,6 +212,17 @@ fun Lab3Screen(
     LaunchedEffect(circuit, bench.genRevision, bench.genSigPin, bench.genGndPin, bench.genPowerOn) {
         val newCircuit = circuit.name != synced.name
         if (circuit != synced || bench.genRevision != syncedGenRev) {
+            val types = setOf("ac_source", "square_source", "triangle_source", "sawtooth_source", "pulse_source")
+            val added = circuit.parts.lastOrNull { p -> p.type in types && synced.parts.none { it.id == p.id } }
+            if (!newCircuit) {
+                if (circuit.parts.none { it.id == bench.genSigPin?.partId }) bench.genSigPin = null
+                if (circuit.parts.none { it.id == bench.genGndPin?.partId }) bench.genGndPin = null
+                if (added != null) {
+                    bench.genSigPin = PinRef(added.id, 0)
+                    bench.genGndPin = PinRef(added.id, 1)
+                    bench.genPowerOn = true
+                }
+            }
             synced = circuit
             syncedGenRev = bench.genRevision
             if (newCircuit) {
@@ -225,6 +236,17 @@ fun Lab3Screen(
                 viewport.recomputeBoardBounds(circuit, benchBounds())
                 cameraTick++
             }
+        }
+    }
+    // Tapping a source while the generator leads are free plugs them into it.
+    LaunchedEffect(partId) {
+        val src = circuit.parts.firstOrNull { it.id == partId }
+        val types = setOf("ac_source", "square_source", "triangle_source", "sawtooth_source", "pulse_source")
+        if (src != null && src.type in types && bench.genSigPin == null && bench.genGndPin == null) {
+            bench.genSigPin = PinRef(src.id, 0)
+            bench.genGndPin = PinRef(src.id, 1)
+            bench.genPowerOn = true
+            bench.genRevision++
         }
     }
     DisposableEffect(controller) { onDispose { controller.dispose() } }

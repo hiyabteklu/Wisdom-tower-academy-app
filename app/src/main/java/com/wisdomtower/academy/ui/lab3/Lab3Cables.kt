@@ -20,6 +20,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.wisdomtower.academy.data.lab.NodeBuilder
+import com.wisdomtower.academy.data.lab.PartCatalog
+import com.wisdomtower.academy.data.lab.model.pinGridPos
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import com.wisdomtower.academy.data.lab.model.LabCircuit
 import com.wisdomtower.academy.data.lab.model.PinRef
 import com.wisdomtower.academy.data.lab.view.BoardViewport
@@ -52,43 +57,48 @@ private fun panelSocket(viewport: BoardViewport, instrument: Offset, zoom: Float
     viewport.gridToScreenY(instrument.y + zoom * (BENCH_HANDLE_DP + y / 2f) / BENCH_CELL_DP)
 )
 
-/** Returns the tail end of a long multimeter-style probe body ending at [tip]. */
-internal fun lab3ProbeTail(tip: Offset, unit: Float): Offset =
-    tip - Offset(0f, max(175f * unit, 44f))
+internal val LAB3_UP = Offset(0f, -1f)
 
-/** Draws a long, easy-to-grab multimeter-style probe body with a metal point. */
+/** Approach angles in degrees: for a vertical part (side entry) and for a horizontal part (from above). */
+internal class Lab3Aim(val vertical: Float, val horizontal: Float) {
+    companion object {
+        fun scope(ch: Int): Lab3Aim {
+            val s = floatArrayOf(-18f, 18f, -40f, 40f)[ch]
+            return Lab3Aim(180f + s, -125f + s)
+        }
+        val GEN = Lab3Aim(-18f, -80f)
+        val METER = Lab3Aim(22f, -45f)
+    }
+}
+
+/** Unit vector from a tip toward its handle. Each instrument fans out differently so leads don't stack. */
+internal fun lab3ProbeDir(circuit: LabCircuit, ref: PinRef?, aim: Lab3Aim): Offset {
+    val part = circuit.parts.firstOrNull { it.id == ref?.partId } ?: return LAB3_UP
+    val pin = PartCatalog.get(part.type)?.pins?.firstOrNull { it.index == ref?.pin } ?: return LAB3_UP
+    val (x, y) = pinGridPos(part, pin)
+    val degrees = if (abs(y - part.y) > abs(x - part.x)) aim.vertical else aim.horizontal
+    val rad = Math.toRadians(degrees.toDouble())
+    return Offset(cos(rad).toFloat(), sin(rad).toFloat())
+}
+
+internal fun lab3ProbeTail(tip: Offset, unit: Float, dir: Offset = LAB3_UP): Offset =
+    tip + dir * max(120f * unit, 70f)
+
+/** Slim probe with a long metal point, so the pin and part stay visible. */
 internal fun DrawScope.drawProbeBody(
     tip: Offset,
     unit: Float,
     bodyColor: Color,
-    bandColor: Color
+    bandColor: Color,
+    dir: Offset = LAB3_UP
 ) {
-    val needleLen = max(55f * unit, 13f)
-    val bodyLen = max(175f * unit, 44f)
-    val bodyWidth = max(44f * unit, 11f)
-    val needleWidth = max(12f * unit, 3f)
-    val collar = tip - Offset(0f, needleLen)
-    val tail = tip - Offset(0f, bodyLen)
-    // Metal needle point
-    drawLine(MetalTip, collar, tip, needleWidth, StrokeCap.Round)
-    // Insulated probe body
-    drawLine(bodyColor, tail, collar, bodyWidth, StrokeCap.Round)
-    // Colored identification ring near the grip
-    drawLine(
-        bandColor,
-        collar - Offset(0f, (bodyLen - needleLen) * 0.25f),
-        collar - Offset(0f, (bodyLen - needleLen) * 0.08f),
-        bodyWidth * 1.06f,
-        StrokeCap.Butt
-    )
-    // Subtle specular highlight along handle
-    drawLine(
-        Color.White.copy(alpha = 0.22f),
-        tail + Offset(-bodyWidth * 0.2f, bodyWidth * 0.3f),
-        collar + Offset(-bodyWidth * 0.2f, -bodyWidth * 0.2f),
-        max(bodyWidth * 0.14f, 1.2f),
-        StrokeCap.Round
-    )
+    val bodyLen = max(120f * unit, 70f)
+    val needleLen = bodyLen * 0.35f
+    val width = max(24f * unit, 6f)
+    val collar = tip + dir * needleLen
+    drawLine(MetalTip, collar, tip, max(7f * unit, 2f), StrokeCap.Round)
+    drawLine(bodyColor, tip + dir * bodyLen, collar, width, StrokeCap.Round)
+    drawLine(bandColor, tip + dir * (needleLen * 1.15f), tip + dir * (needleLen * 1.45f), width * 1.06f, StrokeCap.Butt)
 }
 
 /** BNC plug seated on the socket at [at]; returns where the cable leaves it. */
@@ -107,11 +117,11 @@ private fun DrawScope.drawBncPlug(at: Offset, unit: Float, band: Color): Offset 
     return Offset(at.x, at.y + 52f * unit)
 }
 
-private fun DrawScope.drawLeadCurve(from: Offset, to: Offset, color: Color, width: Float) {
+private fun DrawScope.drawLeadCurve(from: Offset, to: Offset, color: Color, width: Float, endDir: Offset = LAB3_UP) {
     val bend = maxOf((to.y - from.y) * 0.45f, 30f)
     val path = Path().apply {
         moveTo(from.x, from.y)
-        cubicTo(from.x, from.y + bend, to.x, to.y - bend, to.x, to.y)
+        cubicTo(from.x, from.y + bend, to.x + endDir.x * bend, to.y + endDir.y * bend, to.x, to.y)
     }
     drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round))
 }
@@ -193,14 +203,19 @@ fun Lab3ScopeLeads(
             else gRef?.let { lab3PinOffset(circuit, viewport, it) }
                 ?: (if (sRef != null && defaultGnd != null) defaultGnd else lab3ScopeGndRest(viewport, bench, ch))
 
-            val sTail = lab3ProbeTail(sTip, unit)
-            val gTail = lab3ProbeTail(gTip, unit)
+            val gPin = gRef ?: if (sRef != null) circuit.parts.firstOrNull { it.type == NodeBuilder.GROUND_TYPE }
+                ?.let { PinRef(it.id, 0) } else null
+            val dragged = drag?.takeIf { it.channel == ch }
+            val sDir = if (dragged?.isGround == false) LAB3_UP else lab3ProbeDir(circuit, sRef, Lab3Aim.scope(ch))
+            val gDir = if (dragged?.isGround == true) LAB3_UP else lab3ProbeDir(circuit, gPin, Lab3Aim.scope(ch))
+            val sTail = lab3ProbeTail(sTip, unit, sDir)
+            val gTail = lab3ProbeTail(gTip, unit, gDir)
             val split = Offset((start.x + sTail.x) * 0.5f, max(start.y + 40f * unit, (start.y + min(sTail.y, gTail.y)) * 0.5f))
             drawLeadCurve(start, split, Coax, cableW)
-            drawLeadCurve(split, sTail, color, cableW * 0.9f)
-            drawLeadCurve(split, gTail, BlackLead, cableW * 0.85f)
-            drawProbeBody(gTip, unit, BlackLead, Color(0xFF8A9199))
-            drawProbeBody(sTip, unit, color, color.copy(alpha = 0.7f))
+            drawLeadCurve(split, sTail, color, cableW * 0.9f, sDir)
+            drawLeadCurve(split, gTail, BlackLead, cableW * 0.85f, gDir)
+            drawProbeBody(gTip, unit, BlackLead, Color(0xFF8A9199), gDir)
+            drawProbeBody(sTip, unit, color, color.copy(alpha = 0.7f), sDir)
         }
     }
 }
@@ -248,14 +263,16 @@ fun Lab3GenLeads(
 
         val sTip = if (drag != null && drag.isSignal) drag.position else tipPos(true, circuit)
         val gTip = if (drag != null && !drag.isSignal) drag.position else tipPos(false, circuit)
-        val sTail = lab3ProbeTail(sTip, unit)
-        val gTail = lab3ProbeTail(gTip, unit)
+        val sDir = if (drag?.isSignal == true) LAB3_UP else lab3ProbeDir(circuit, bench.genSigPin, Lab3Aim.GEN)
+        val gDir = if (drag?.isSignal == false) LAB3_UP else lab3ProbeDir(circuit, bench.genGndPin, Lab3Aim.GEN)
+        val sTail = lab3ProbeTail(sTip, unit, sDir)
+        val gTail = lab3ProbeTail(gTip, unit, gDir)
         val split = Offset((start.x + (sTail.x + gTail.x) * 0.5f) * 0.5f, max(start.y + 40f * unit, (start.y + min(sTail.y, gTail.y)) * 0.5f))
 
         drawLeadCurve(start, split, Coax, cableW)
-        drawLeadCurve(split, sTail, RedLead, cableW * 0.9f)
-        drawLeadCurve(split, gTail, BlackLead, cableW * 0.85f)
-        drawProbeBody(gTip, unit, BlackLead, Color(0xFF8A9199))
-        drawProbeBody(sTip, unit, RedLead, BenchGold)
+        drawLeadCurve(split, sTail, RedLead, cableW * 0.9f, sDir)
+        drawLeadCurve(split, gTail, BlackLead, cableW * 0.85f, gDir)
+        drawProbeBody(gTip, unit, BlackLead, Color(0xFF8A9199), gDir)
+        drawProbeBody(sTip, unit, RedLead, BenchGold, sDir)
     }
 }

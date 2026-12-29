@@ -63,7 +63,8 @@ data class Wire(
     val id: String,
     val from: PinRef,
     val to: PinRef,
-    val colorHex: Long? = null
+    val colorHex: Long? = null,
+    val via: List<Pair<Int, Int>> = emptyList()
 )
 
 enum class IntegrationMethod {

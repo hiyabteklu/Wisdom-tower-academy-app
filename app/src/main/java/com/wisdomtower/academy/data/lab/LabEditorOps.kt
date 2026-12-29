@@ -50,8 +50,11 @@ object LabEditorOps {
     }
 
     fun movePart(circuit: LabCircuit, partId: String, newX: Int, newY: Int): LabCircuit =
-        circuit.copy(
-            parts = circuit.parts.map { if (it.id == partId) it.copy(x = newX, y = newY) else it }
+        if (circuit.parts.any { it.id == partId && it.x == newX && it.y == newY }) circuit else circuit.copy(
+            parts = circuit.parts.map { if (it.id == partId) it.copy(x = newX, y = newY) else it },
+            wires = circuit.wires.map {
+                if (it.from.partId == partId || it.to.partId == partId) it.copy(via = emptyList()) else it
+            }
         )
 
     private fun anchorPartWires(circuit: LabCircuit, partId: String): Pair<List<LabPart>, List<Wire>>? {
@@ -132,9 +135,14 @@ object LabEditorOps {
     fun deletePart(circuit: LabCircuit, partId: String): LabCircuit {
         val target = circuit.parts.firstOrNull { it.id == partId } ?: return circuit
         if (target.type == NodeBuilder.JUNCTION_TYPE) return deleteJunction(circuit, partId)
-        val anchored = anchorPartWires(circuit, partId)
+        // Freeze every wire's current shape before the part (a routing obstacle) disappears.
+        val shapes = com.wisdomtower.academy.data.lab.route.WireRouter.routeAll(circuit).first
+        val kept = circuit.copy(wires = circuit.wires.map { w ->
+            w.copy(via = shapes[w.id].orEmpty().drop(1).dropLast(1).map { it.x to it.y })
+        })
+        val anchored = anchorPartWires(kept, partId)
         if (anchored == null) {
-            return circuit.copy(parts = circuit.parts.filterNot { it.id == partId })
+            return kept.copy(parts = circuit.parts.filterNot { it.id == partId })
         }
         return circuit.copy(
             parts = anchored.first.filterNot { it.id == partId },

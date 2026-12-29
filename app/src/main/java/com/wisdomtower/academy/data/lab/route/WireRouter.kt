@@ -79,6 +79,7 @@ object WireRouter {
         val start = GridPoint(x1, y1)
         val end = GridPoint(x2, y2)
         if (start == end) return listOf(start)
+        if (wire.via.isNotEmpty()) return listOf(start) + wire.via.map { GridPoint(it.first, it.second) } + end
 
         // A* routes around component bodies with a one-cell safety margin. The older L/Z
         // candidates remain as a deterministic fallback for unusually crowded boards.

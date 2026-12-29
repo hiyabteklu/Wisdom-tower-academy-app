@@ -551,15 +551,17 @@ fun Lab3MeterLeads(
             val jack = meterPoint(viewport, bench, jackX, jackY)
             val tip = if (drag != null && drag.red == red) drag.position
             else lab3MeterTip(circuit, viewport, bench, red)
-            val tail = lab3ProbeTail(tip, unit)
+            val ref = if (red) bench.meterRed else bench.meterBlack
+            val dir = if (drag?.red == red) LAB3_UP else lab3ProbeDir(circuit, ref, Lab3Aim.METER)
+            val tail = lab3ProbeTail(tip, unit, dir)
             val side = if (red) 240f * unit else -140f * unit
             val path = Path().apply {
                 moveTo(jack.x, jack.y)
-                cubicTo(jack.x + side, jack.y + 200f * unit, tail.x + side * 0.6f, tail.y - 160f * unit, tail.x, tail.y)
+                cubicTo(jack.x + side, jack.y + 200f * unit, tail.x + dir.x * 160f * unit, tail.y + dir.y * 160f * unit, tail.x, tail.y)
             }
             drawPath(path, color, style = Stroke(max(16f * unit, 2.5.dp.toPx()), cap = StrokeCap.Round))
             drawCircle(color, max(34f * unit, 6f), jack)
-            drawProbeBody(tip, unit, color, if (red) Color(0xFFB71C1C) else Color(0xFF616770))
+            drawProbeBody(tip, unit, color, if (red) Color(0xFFB71C1C) else Color(0xFF616770), dir)
         }
     }
 }
