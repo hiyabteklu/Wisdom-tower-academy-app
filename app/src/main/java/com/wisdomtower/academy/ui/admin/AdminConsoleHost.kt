@@ -86,6 +86,7 @@ fun AdminConsoleScreen(
                 "content" -> CourseContentScreen(modifier = Modifier.weight(1f))
                 "game-sets" -> AdminGameSetsScreen(modifier = Modifier.weight(1f))
                 "competitions" -> CompetitionsScreen(modifier = Modifier.weight(1f))
+                "academic" -> AcademicPerformanceScreen(modifier = Modifier.weight(1f))
                 "free-resources" -> FreeResourcesScreen(
                     origin = origin,
                     onLeaveToApp = onLeaveToApp,

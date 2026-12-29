@@ -9,7 +9,10 @@ data class LeaderboardExportWinner(
     val score: Int,
     val total: Int,
     val timeTakenMs: Long?,
-    val submittedAt: String?
+    val submittedAt: String?,
+    // Set by the academic ranking posters; they replace the exam score and time lines.
+    val scoreLabel: String? = null,
+    val detailLabel: String? = null
 )
 
 data class LeaderboardExportData(

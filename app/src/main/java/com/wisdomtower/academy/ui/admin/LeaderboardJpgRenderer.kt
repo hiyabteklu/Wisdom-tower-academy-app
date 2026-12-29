@@ -120,6 +120,94 @@ object LeaderboardJpgRenderer {
         return output.toByteArray()
     }
 
+    /** Student ranking poster: a podium for up to 3 students, a list for more. */
+    fun renderRanking(
+        heading: String,
+        subheading: String,
+        winners: List<LeaderboardExportWinner>,
+        format: LeaderboardJpgFormat
+    ): ByteArray {
+        val w = format.width
+        val h = format.height
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val portrait = format == LeaderboardJpgFormat.PORTRAIT_9_16
+        val cx = w / 2f
+        val contentWidth = w - 220f
+        val glowY = if (portrait) 330f else 245f
+
+        drawBackground(canvas, w, h, glowY)
+        drawRays(canvas, cx, glowY, max(w, h) * 0.9f)
+        drawFrame(canvas, w, h)
+
+        val brandY = if (portrait) 118f else 86f
+        drawCentered(canvas, "WISDOM TOWER ACADEMY", cx, brandY, contentWidth, paintOf(30f, gold, true, false, 0.3f))
+        val trophyTop = if (portrait) 170f else 120f
+        val trophySize = if (portrait) 250f else 180f
+        drawTrophy(canvas, cx, trophyTop, trophySize)
+
+        val titleBase = trophyTop + trophySize + if (portrait) 135f else 95f
+        val titleSize = if (portrait) 92f else 76f
+        val title = paintOf(titleSize, gold, true, true, 0.04f)
+        title.shader = LinearGradient(0f, titleBase - titleSize, 0f, titleBase, goldLight, goldDeep, Shader.TileMode.CLAMP)
+        drawCentered(canvas, heading, cx, titleBase, contentWidth, title)
+        drawCentered(
+            canvas, subheading, cx, titleBase + if (portrait) 70f else 52f, contentWidth,
+            paintOf(if (portrait) 32f else 28f, cyan, true, false, 0.08f)
+        )
+
+        val ordered = winners.sortedBy { it.rank }
+        // The podium needs one student per place; ties use the list instead.
+        val podium = ordered.size <= 3 && ordered.map { it.rank }.distinct().size == ordered.size &&
+            ordered.all { it.rank <= 3 }
+        if (podium) {
+            if (portrait) drawPodium(canvas, ordered, w, 1700f, 300f, 16f, 560f, 430f, 330f, true)
+            else drawPodium(canvas, ordered, w, 1090f, 440f, 24f, 300f, 230f, 180f, false)
+        } else {
+            val columns = if (portrait) 1 else 2
+            val perColumn = if (portrait) 10 else 5
+            val top = if (portrait) 690f else 500f
+            val rowH = if (portrait) 104f else 114f
+            val gap = 24f
+            val rowW = (w - 160f - gap * (columns - 1)) / columns
+            ordered.take(perColumn * columns).forEachIndexed { i, winner ->
+                val x = 80f + (i / perColumn) * (rowW + gap)
+                drawRankRow(canvas, winner, x, top + (i % perColumn) * rowH, rowW, rowH - 14f)
+            }
+        }
+
+        drawMotto(canvas, cx, if (portrait) 1805f else 1142f, w - 200f, if (portrait) 46f else 38f)
+
+        val output = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 94, output)
+        bitmap.recycle()
+        return output.toByteArray()
+    }
+
+    private fun drawRankRow(canvas: Canvas, winner: LeaderboardExportWinner, x: Float, y: Float, width: Float, height: Float) {
+        val color = if (winner.rank <= 3) palette(winner.rank)[1] else gold
+        val rect = RectF(x, y, x + width, y + height)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.argb(if (winner.rank <= 3) 75 else 35, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        canvas.drawRoundRect(rect, 22f, 22f, fill)
+        val mid = y + height / 2f
+
+        canvas.drawText(winner.rank.toString(), x + 50f, mid + 15f, paintOf(42f, color, true, true, 0f))
+
+        val scorePaint = paintOf(34f, color, true, false, 0f).apply { textAlign = Paint.Align.RIGHT }
+        val score = winner.scoreLabel.orEmpty()
+        canvas.drawText(score, x + width - 24f, mid + 2f, scorePaint)
+        val detailPaint = paintOf(20f, muted, false, false, 0f).apply { textAlign = Paint.Align.RIGHT }
+        canvas.drawText(winner.detailLabel.orEmpty(), x + width - 24f, mid + 30f, detailPaint)
+
+        val namePaint = paintOf(32f, ink, true, false, 0f).apply { textAlign = Paint.Align.LEFT }
+        val room = width - 130f - max(scorePaint.measureText(score), detailPaint.measureText(winner.detailLabel.orEmpty()))
+        var name = winner.name
+        while (name.length > 3 && namePaint.measureText(name) > room) name = name.dropLast(2).trimEnd() + "\u2026"
+        canvas.drawText(name, x + 96f, mid + 11f, namePaint)
+    }
+
     private fun drawBackground(canvas: Canvas, w: Int, h: Int, glowY: Float) {
         val base = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
@@ -393,11 +481,11 @@ object LeaderboardJpgRenderer {
 
         val timeY = top - 22f
         drawCentered(
-            canvas, "TIME  \u00b7  ${formatTime(winner.timeTakenMs)}", cx, timeY, bw,
+            canvas, winner.detailLabel ?: "TIME  \u00b7  ${formatTime(winner.timeTakenMs)}", cx, timeY, bw,
             paintOf(timeSize, muted, true, false, 0.05f)
         )
         val scoreY = timeY - timeSize - 14f
-        val scoreText = if (winner.total > 0) "${winner.score} / ${winner.total}" else "${winner.score} pts"
+        val scoreText = winner.scoreLabel ?: if (winner.total > 0) "${winner.score} / ${winner.total}" else "${winner.score} pts"
         drawCentered(canvas, scoreText, cx, scoreY, bw, paintOf(scoreSize, colors[0], true, true, 0f))
 
         val namePaint = paintOf(nameSize, ink, true, false, 0f)
