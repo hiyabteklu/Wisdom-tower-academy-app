@@ -1,7 +1,9 @@
-# Owner request 2026-12-29 (commit to main only, one slice per chat)
+# Owner request 2026-12-29 (commit to main only)
 
-1. Timetable taller rows: `scripts/patch_timetable_height.py`. Pushed, UNTESTED.
-2. AI Tutor welcome: `scripts/patch_tutor_welcome.py` (loader fades into logo, typed text, no sparkle). Pushed, UNTESTED.
-3. NEXT: Targets (`ui/study/NativeTargetsScreen.kt`, `NativeTargetsState.kt`): easier and more advanced; several goals; mark done; a new empty plan each day; past days and their checks kept as history; a clean GitHub-style contribution grid.
+All three pushed, NOT compiled or tested. Run via GitHub > Actions > Apply patch to main:
 
-Run scripts with GitHub > Actions > Apply patch to main.
+1. `patch_timetable_height.py`
+2. `patch_tutor_welcome.py`
+3. `patch_targets_switch.py` (new screen: `ui/study/NativeTargetsBoard.kt`)
+
+Later: remove the old unused code in `NativeTargetsScreen.kt` after the phone test.
