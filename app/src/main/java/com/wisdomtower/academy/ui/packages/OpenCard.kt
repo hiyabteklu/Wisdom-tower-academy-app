@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.wisdomtower.academy.data.content.HomeBannerRepository
@@ -322,6 +323,9 @@ fun OpenCardLayout(
                             .aspectRatio(photoAspect)
                             .background(WisdomDark)
                     ) {
+                        if (heroMode) {
+                            CodeBanner(modifier = Modifier.matchParentSize().zIndex(1f))
+                        }
                         if (isCodeCover(image)) {
                             CodeCover(
                                 label = codeCoverLabel(image as String),
