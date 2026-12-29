@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +31,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -86,28 +86,23 @@ import java.util.Locale
 
 /**
  * Native port of `website-reference/src/components/learning/StudyPlanner.tsx` (owner problem 1, 2026-10-12, F7 part 3):
- * the "24-Hour Weekly Timetable" with the "Minute-Accurate" tag, Morning / Afternoon / Evening / Now jump buttons,
- * "Add Block", day chips ("Full Week", Mon to Sun with a dot for today and a count), the 24-hour grid (12 AM to 11 PM,
- * 38 dp per hour, "GMT+3" corner, a red line for the current time), blocks that show only their title, and the editor
- * ("Schedule Study Block" / "Edit Study Session": title, day, start and end time, +30m/+45m/+60m/+90m/+120m helpers,
- * 6 colour tags, Delete / Cancel / Create or Save). Same rules: an end time not after the start becomes start + 60 min
+ * the weekly timetable with Morning / Afternoon / Evening / Now jump buttons, "Add Block", day chips ("Full Week", Mon to
+ * Sun with a dot for today and a count), the 24-hour grid (38 dp per hour, "GMT+3" corner, a red line for the current
+ * time), blocks that show only their title, and the editor. An end time not after the start becomes start + 60 min
  * (at most 23:59), a block is drawn at least 15 minutes long, new blocks cycle through the colours.
+ * The planner starts empty (owner rule "no fabricated content").
  *
- * Differences: the time fields open the system time picker (the website uses the browser's time input); the website's
- * 7 invented sample blocks are NOT created (the planner starts empty, owner rule "no fabricated content"); the website's
- * hover texts and the "Today" tag (hidden on phones there) are not drawn; a Close button is added (this is a full screen).
+ * 2026-12-29 (owner: plan names must not be cropped): every day column is at least [COLUMN_WIDTH] wide and the week
+ * scrolls sideways (day headers and grid share one scroll, the hour rail stays). Titles wrap on as many lines as the
+ * block is tall. The header is one short row. Full Week opens scrolled to today.
  *
- * D6g (docs/DAY_MODE_PLAN.md, 2026-10-19): day mode. Night keeps the exact old literals as `dayNight` pairs (the `Pl...`
- * getters at the bottom of the file). By day: the page card, grid, rail and chips are the ivory glass; titles, hour labels
- * and block titles are ink or muted slate; the selected day chip, "Add Block", "Create / Save", the selected day in the
- * editor and the today dot use the deep teal (white text on the solid ones); the +Nm helper in use is the day gold
- * (F1DFB4 with 5C3F0A); the red "now" line and Delete use the day rose; the sun / twilight / moon jump icons use the day
- * amber / orange / violet; the editor is the 95 percent ivory overlay. The six block colours (fill / line) are kept in
- * both modes (they are tints on the grid; block titles are ink by day, white at night). Layout and behaviour unchanged.
+ * Day mode (D6g): night keeps the old literals as `dayNight` pairs (the `Pl...` getters at the bottom of the file).
  *
- * STATUS: written, NOT compiled, NOT tested on a device.
+ * STATUS: the 2026-12-29 change is NOT compiled, NOT tested on a device.
  */
 private val HOUR_HEIGHT = 38.dp
+private val COLUMN_WIDTH = 108.dp
+private val RAIL_WIDTH = 48.dp
 
 private val PLANNER_DAYS = listOf(
     "Mon" to "Monday", "Tue" to "Tuesday", "Wed" to "Wednesday", "Thu" to "Thursday",
@@ -192,17 +187,20 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 
     val scrollState = rememberScrollState()
+    val sideScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val today = plannerTodayIndex()
     val scrollToHour: (Int) -> Unit = { hour ->
         val y = with(density) { (HOUR_HEIGHT * hour - 30.dp).toPx() }.toInt().coerceAtLeast(0)
         scope.launch { scrollState.animateScrollTo(y) }
     }
-    // Like the website: on first open, scroll to the current hour (between 6 AM and 8 PM).
+    // On first open: the current hour (between 6 AM and 8 PM) and today's column.
     LaunchedEffect(Unit) {
         delay(150L)
         val currentH = (nowMinutes / 60 - 1).coerceIn(6, 20)
         scrollToHour(currentH)
+        sideScroll.animateScrollTo(with(density) { (COLUMN_WIDTH * today).toPx() }.toInt())
     }
 
     // Editor state
@@ -213,8 +211,6 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var draftStart by remember { mutableStateOf("09:00") }
     var draftEnd by remember { mutableStateOf("10:30") }
     var draftColor by remember { mutableStateOf(PLANNER_PALETTES[0].classes) }
-
-    val today = plannerTodayIndex()
 
     fun openAdd(day: Int, hour: Int) {
         editingId = null
@@ -275,81 +271,36 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(PlCardFill)
-                .border(BorderStroke(1.dp, PlPageBorder), RoundedCornerShape(24.dp))
-                .padding(12.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. Header with ScreenBackButton (48dp touch target, top-left)
+            // 1. Header: back, title, Add
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 ScreenBackButton(onBack)
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = PlAccent, modifier = Modifier.size(20.dp))
-                        Text("24-Hour Weekly Timetable", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = WisdomInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(PlTagFill)
-                                .border(BorderStroke(1.dp, PlTagBorder), RoundedCornerShape(50))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text("Minute-Accurate", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PlAccentText, maxLines = 1)
-                        }
-                    }
-                    Text(
-                        "Vertical 24 hours (12 AM – 11 PM) · Tap any time slot to set or adjust a block",
-                        fontSize = 11.sp,
-                        color = PlSlate300,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-
-            // Quick time jumpers + Add Block
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(PlQuietFill)
-                        .border(BorderStroke(1.dp, PlChipBorder), RoundedCornerShape(50))
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    PlannerJumpButton(onClick = { scrollToHour(7) }) {
-                        Icon(Icons.Filled.WbSunny, contentDescription = "Jump to Morning (7 AM)", tint = PlSun, modifier = Modifier.size(14.dp))
-                    }
-                    PlannerJumpButton(onClick = { scrollToHour(13) }) {
-                        Icon(Icons.Filled.WbTwilight, contentDescription = "Jump to Afternoon (1 PM)", tint = PlTwilight, modifier = Modifier.size(14.dp))
-                    }
-                    PlannerJumpButton(onClick = { scrollToHour(19) }) {
-                        Icon(Icons.Filled.NightsStay, contentDescription = "Jump to Evening (7 PM)", tint = PlMoon, modifier = Modifier.size(14.dp))
-                    }
-                    PlannerJumpButton(onClick = { scrollToHour(nowMinutes / 60) }) {
-                        Text("Now", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
-                    }
-                }
+                Text(
+                    "Timetable",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = WisdomInk,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
                 Row(
                     modifier = Modifier.wisdomTouchFeel()
                         .clip(RoundedCornerShape(50))
-                        .background(PlPrimaryBg)
+                        .background(PlTagFill)
+                        .border(BorderStroke(1.dp, PlTagBorder), RoundedCornerShape(50))
                         .clickable { openAdd(dayFilter ?: today, 9) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, tint = PlPrimaryInk, modifier = Modifier.size(14.dp))
-                    Text("Add Block", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PlPrimaryInk)
+                    Icon(Icons.Filled.Add, contentDescription = null, tint = PlAccentText, modifier = Modifier.size(16.dp))
+                    Text("Add", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = PlAccentText)
                 }
             }
 
@@ -360,27 +311,14 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 PlannerDayChip(selected = dayFilter == null, onClick = { dayFilter = null }) {
-                    Text("Full Week", fontSize = 12.sp, fontWeight = if (dayFilter == null) FontWeight.SemiBold else FontWeight.Medium, color = if (dayFilter == null) PlPrimaryInk else PlSlate300)
+                    Text("Week", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (dayFilter == null) PlAccentText else PlSlate300)
                 }
                 PLANNER_DAYS.forEachIndexed { i, d ->
                     val selected = dayFilter == i
-                    val count = blocks.count { it.day == i }
                     PlannerDayChip(selected = selected, onClick = { dayFilter = i }) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(d.first, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = if (selected) PlPrimaryInk else PlSlate300)
-                            if (i == today) {
-                                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (selected) PlPrimaryInk else PlAccent))
-                            }
-                            if (count > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(if (selected) PlChipCountOn else PlChipCountOff)
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                                ) {
-                                    Text("$count", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = if (selected) PlPrimaryInk else PlSlate300)
-                                }
-                            }
+                            Text(d.first, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (selected) PlAccentText else PlSlate300)
+                            if (i == today) Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(PlAccent))
                         }
                     }
                 }
@@ -388,7 +326,7 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 
             // 3. The 24-hour grid
             val visibleDays: List<Int> = dayFilter?.let { listOf(it) } ?: (0..6).toList()
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -396,115 +334,153 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     .background(PlCardFill)
                     .border(BorderStroke(1.dp, PlGridBorder), RoundedCornerShape(16.dp))
             ) {
-                // Header row: corner + day headers (stays in place while the hours scroll)
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .width(38.dp)
-                            .height(40.dp)
-                            .background(PlHeadFill)
-                            .border(BorderStroke(0.5.dp, PlGridBorder)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("GMT+3", fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = PlSlate400)
-                    }
-                    visibleDays.forEach { d ->
-                        val isToday = d == today
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .background(if (isToday) PlHeadTodayFill else PlHeadFill)
-                                .border(BorderStroke(0.5.dp, PlGridBorder)),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(PLANNER_DAYS[d].first, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (isToday) PlAccentText else WisdomInk)
-                            Text("${blocks.count { it.day == d }}", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = PlSlate400)
-                        }
-                    }
-                }
-
-                // Scrolling part: hour rail + one column per day
-                Row(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(scrollState)) {
-                    Column(modifier = Modifier.width(38.dp).background(PlRailFill)) {
-                        for (h in 0 until 24) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().height(HOUR_HEIGHT).padding(end = 3.dp),
-                                contentAlignment = Alignment.CenterEnd
-                            ) {
-                                Text(plannerHourLabel(h), fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = PlSlate400, maxLines = 1)
-                                Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(PlLine))
-                            }
-                        }
-                    }
-                    visibleDays.forEach { d ->
-                        val isToday = d == today
-                        val dayBlocks = blocks.filter { it.day == d }
+                // One day fills the screen; a week keeps readable columns and scrolls sideways.
+                val columnWidth = maxOf(COLUMN_WIDTH, (maxWidth - RAIL_WIDTH) / visibleDays.size)
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Day headers (stay in place while the hours scroll)
+                    Row(modifier = Modifier.fillMaxWidth()) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(HOUR_HEIGHT * 24)
-                                .background(if (isToday) PlTodayTint else Color.Transparent)
+                                .width(RAIL_WIDTH)
+                                .height(44.dp)
+                                .background(PlHeadFill),
+                            contentAlignment = Alignment.Center
                         ) {
-                            // Hour cells: tap to add a block at that hour
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                for (h in 0 until 24) {
-                                    Box(
-                                        modifier = Modifier.wisdomTouchFeel()
-                                            .fillMaxWidth()
-                                            .height(HOUR_HEIGHT)
-                                            .clickable { openAdd(d, h) }
-                                    ) {
-                                        Box(modifier = Modifier.align(Alignment.Center).fillMaxWidth().height(1.dp).background(PlLineHalf))
-                                        Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(PlLine))
-                                    }
-                                }
-                            }
-
-                            // Current time line (today's column only)
-                            if (isToday) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .offset(y = HOUR_HEIGHT * (nowMinutes / 60f)),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(PlNow))
-                                    Box(modifier = Modifier.fillMaxWidth().height(1.5.dp).background(PlNow.copy(alpha = 0.80f)))
-                                }
-                            }
-
-                            // Blocks: only the title is shown
-                            dayBlocks.forEach { b ->
-                                val startM = plannerTimeToMinutes(b.startTime)
-                                val endM = plannerTimeToMinutes(b.endTime)
-                                val durationM = maxOf(15, endM - startM)
-                                val pal = paletteFor(b.color)
+                            Text("GMT+3", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = PlSlate400, maxLines = 1)
+                        }
+                        Row(modifier = Modifier.weight(1f).horizontalScroll(sideScroll)) {
+                            visibleDays.forEach { d ->
+                                val isToday = d == today
                                 Box(
-                                    modifier = Modifier.wisdomTouchFeel()
-                                        .padding(horizontal = 2.dp)
-                                        .fillMaxWidth()
-                                        .offset(y = HOUR_HEIGHT * (startM / 60f))
-                                        .height(maxOf(18.dp, HOUR_HEIGHT * (durationM / 60f)))
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(pal.fill.copy(alpha = 0.20f))
-                                        .border(BorderStroke(1.dp, pal.line.copy(alpha = 0.80f)), RoundedCornerShape(6.dp))
-                                        .clickable { openEdit(b) }
-                                        .padding(horizontal = 3.dp, vertical = 2.dp),
-                                    contentAlignment = Alignment.CenterStart
+                                    modifier = Modifier
+                                        .width(columnWidth)
+                                        .height(44.dp)
+                                        .background(if (isToday) PlHeadTodayFill else PlHeadFill)
+                                        .border(BorderStroke(0.5.dp, PlGridBorder)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(b.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = WisdomInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(PLANNER_DAYS[d].second, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isToday) PlAccentText else WisdomInk, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+
+                    // Scrolling part: hour rail + one column per day
+                    Row(modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(scrollState)) {
+                        Column(modifier = Modifier.width(RAIL_WIDTH).background(PlRailFill)) {
+                            for (h in 0 until 24) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().height(HOUR_HEIGHT).padding(end = 6.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    Text(plannerHourLabel(h), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PlSlate400, maxLines = 1)
+                                }
+                            }
+                        }
+                        Row(modifier = Modifier.weight(1f).horizontalScroll(sideScroll)) {
+                            visibleDays.forEach { d ->
+                                val isToday = d == today
+                                val dayBlocks = blocks.filter { it.day == d }
+                                Box(
+                                    modifier = Modifier
+                                        .width(columnWidth)
+                                        .height(HOUR_HEIGHT * 24)
+                                        .background(if (isToday) PlTodayTint else Color.Transparent)
+                                ) {
+                                    // Hour cells: tap to add a block at that hour
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        for (h in 0 until 24) {
+                                            Box(
+                                                modifier = Modifier.wisdomTouchFeel()
+                                                    .fillMaxWidth()
+                                                    .height(HOUR_HEIGHT)
+                                                    .clickable { openAdd(d, h) }
+                                            ) {
+                                                Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(PlLine))
+                                            }
+                                        }
+                                    }
+
+                                    // Blocks: only the title is shown, wrapped as far as the block is tall
+                                    dayBlocks.forEach { b ->
+                                        val startM = plannerTimeToMinutes(b.startTime)
+                                        val endM = plannerTimeToMinutes(b.endTime)
+                                        val durationM = maxOf(15, endM - startM)
+                                        val pal = paletteFor(b.color)
+                                        val blockHeight = maxOf(18.dp, HOUR_HEIGHT * (durationM / 60f))
+                                        val lines = ((blockHeight.value - 6f) / 17f).toInt().coerceAtLeast(1)
+                                        Box(
+                                            modifier = Modifier.wisdomTouchFeel()
+                                                .offset(y = HOUR_HEIGHT * (startM / 60f))
+                                                .padding(horizontal = 3.dp)
+                                                .fillMaxWidth()
+                                                .height(blockHeight)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(pal.fill.copy(alpha = 0.22f))
+                                                .border(BorderStroke(1.dp, pal.line.copy(alpha = 0.80f)), RoundedCornerShape(10.dp))
+                                                .clickable { openEdit(b) }
+                                                .padding(horizontal = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                b.title,
+                                                fontSize = 13.sp,
+                                                lineHeight = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                textAlign = TextAlign.Center,
+                                                color = WisdomInk,
+                                                maxLines = lines,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+
+                                    // Current time line, drawn over the blocks (today only)
+                                    if (isToday) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .offset(y = HOUR_HEIGHT * (nowMinutes / 60f) - 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(PlNow))
+                                            Box(modifier = Modifier.fillMaxWidth().height(1.5.dp).background(PlNow.copy(alpha = 0.80f)))
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+
+            // 4. Quick time jumps
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clip(RoundedCornerShape(50))
+                    .background(PlQuietFill)
+                    .border(BorderStroke(1.dp, PlChipBorder), RoundedCornerShape(50))
+                    .padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PlannerJumpButton(onClick = { scrollToHour(7) }) {
+                    Icon(Icons.Filled.WbSunny, contentDescription = "Jump to Morning (7 AM)", tint = PlSun, modifier = Modifier.size(16.dp))
+                }
+                PlannerJumpButton(onClick = { scrollToHour(13) }) {
+                    Icon(Icons.Filled.WbTwilight, contentDescription = "Jump to Afternoon (1 PM)", tint = PlTwilight, modifier = Modifier.size(16.dp))
+                }
+                PlannerJumpButton(onClick = { scrollToHour(19) }) {
+                    Icon(Icons.Filled.NightsStay, contentDescription = "Jump to Evening (7 PM)", tint = PlMoon, modifier = Modifier.size(16.dp))
+                }
+                PlannerJumpButton(onClick = { scrollToHour(nowMinutes / 60) }) {
+                    Text("Now", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = WisdomInk)
+                }
+            }
         }
     }
 
-    // 4. Editor
+    // Editor
     if (dialogOpen) {
         Dialog(
             onDismissRequest = { dialogOpen = false },
@@ -730,23 +706,19 @@ private val PlRose: Color get() = dayNight(Color(0xFFFDA4AF), WisdomAccentRose)
 private val PlDeleteBorder: Color get() = dayNight(Color(0xFFF43F5E).copy(alpha = 0.40f), WisdomAccentRose.copy(alpha = 0.50f))
 
 private val PlCardFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFill)
-private val PlPageBorder: Color get() = dayNight(Color(0xFF22D3EE).copy(alpha = 0.30f), WisdomCyan.copy(alpha = 0.35f))
-private val PlGridBorder: Color get() = dayNight(Color.White.copy(alpha = 0.15f), WisdomGlassBorder)
+private val PlGridBorder: Color get() = dayNight(Color.White.copy(alpha = 0.12f), WisdomGlassBorder)
 private val PlQuietFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFillQuiet)
 private val PlChipBorder: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
-private val PlTagFill: Color get() = dayNight(Color(0xFF22D3EE).copy(alpha = 0.20f), WisdomCyan.copy(alpha = 0.14f))
-private val PlTagBorder: Color get() = dayNight(Color(0xFF22D3EE).copy(alpha = 0.30f), WisdomCyan.copy(alpha = 0.40f))
-private val PlChipCountOn: Color get() = dayNight(Color(0xFF0F172A).copy(alpha = 0.30f), Color.White.copy(alpha = 0.25f))
-private val PlChipCountOff: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomInk.copy(alpha = 0.08f))
+private val PlTagFill: Color get() = dayNight(Color(0xFF22D3EE).copy(alpha = 0.18f), WisdomCyan.copy(alpha = 0.14f))
+private val PlTagBorder: Color get() = dayNight(Color(0xFF22D3EE).copy(alpha = 0.55f), WisdomCyan.copy(alpha = 0.55f))
 
 private val PlHeadFill: Color get() = dayNight(Color(0xFF0B1528), WisdomGlassFillStrong)
 private val PlHeadTodayFill: Color get() = dayNight(Color(0xFF0E213D), WisdomCyan.copy(alpha = 0.14f))
 private val PlRailFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFillQuiet)
-private val PlTodayTint: Color get() = dayNight(Color(0xFF06B6D4).copy(alpha = 0.02f), WisdomCyan.copy(alpha = 0.05f))
-private val PlLine: Color get() = dayNight(Color.White.copy(alpha = 0.08f), WisdomInk.copy(alpha = 0.10f))
-private val PlLineHalf: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomInk.copy(alpha = 0.05f))
+private val PlTodayTint: Color get() = dayNight(Color(0xFF06B6D4).copy(alpha = 0.04f), WisdomCyan.copy(alpha = 0.05f))
+private val PlLine: Color get() = dayNight(Color.White.copy(alpha = 0.07f), WisdomInk.copy(alpha = 0.10f))
 
-private val PlPrimaryBg: Color get() = dayNight(Color.White, WisdomCyan)
+private val PlPrimaryBg: Color get() = dayNight(Color(0xFF22D3EE), WisdomCyan)
 private val PlPrimaryInk: Color get() = dayNight(Color(0xFF020617), Color.White)
 
 private val PlDialogFill: Color get() = WisdomPopupFill
@@ -766,7 +738,7 @@ private fun PlannerJumpButton(onClick: () -> Unit, content: @Composable () -> Un
         modifier = Modifier.wisdomTouchFeel()
             .clip(RoundedCornerShape(50))
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         content()
@@ -778,10 +750,10 @@ private fun PlannerDayChip(selected: Boolean, onClick: () -> Unit, content: @Com
     Box(
         modifier = Modifier.wisdomTouchFeel()
             .clip(RoundedCornerShape(50))
-            .background(if (selected) PlPrimaryBg else PlQuietFill)
-            .border(BorderStroke(1.dp, if (selected) PlPrimaryBg else PlChipBorder), RoundedCornerShape(50))
+            .background(if (selected) PlTagFill else PlQuietFill)
+            .border(BorderStroke(1.dp, if (selected) PlTagBorder else PlChipBorder), RoundedCornerShape(50))
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         content()
