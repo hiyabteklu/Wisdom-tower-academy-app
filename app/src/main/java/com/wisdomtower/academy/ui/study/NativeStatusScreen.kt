@@ -193,6 +193,7 @@ fun NativeStatusScreen(
                                 "of 30 days", Modifier.weight(1f)
                             )
                         }
+                        StatusDetailsPanel(reloadKey = reloadKey)
                         StatusRangePanel(dailyGoalMinutes = dailyGoalMinutes, reloadKey = reloadKey)
                         StatusSubjectsPanel(
                             rows = rows.orEmpty(),
