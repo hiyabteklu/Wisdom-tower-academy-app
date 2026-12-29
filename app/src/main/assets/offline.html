@@ -5,13 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Offline • Wisdom Tower Academy</title>
   <style>
+    :root {
+      --wt-bg: #070c16;
+      --wt-ink: #ffffff;
+      --wt-muted: #aab6c8;
+      --wt-glass: rgba(255,255,255,0.12);
+      --wt-border: rgba(255,255,255,0.18);
+      --wt-scrim: rgba(8,16,32,0.40);
+      --wt-btn-fill: rgba(34,224,255,0.12);
+      --wt-btn-edge: rgba(34,224,255,0.55);
+      --wt-on-btn: #22e0ff;
+      --wt-cyan: #22e0ff;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #0F172A;
-      color: #F8FAFC;
+      background-color: var(--wt-bg);
+      color: var(--wt-ink);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       user-select: none;
       -webkit-user-select: none;
@@ -29,11 +41,11 @@
       flex-direction: column;
       align-items: center;
       text-align: center;
-      background: rgba(30, 41, 59, 0.7);
-      border: 1px solid rgba(0, 229, 255, 0.22);
+      background: var(--wt-glass);
+      border: 1px solid var(--wt-border);
       border-radius: 24px;
       padding: 32px 24px 28px;
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 16px 36px var(--wt-scrim);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
@@ -42,19 +54,18 @@
       width: 80px;
       height: 80px;
       border-radius: 22px;
-      background: radial-gradient(circle at center, rgba(0, 229, 255, 0.16) 0%, rgba(15, 23, 42, 0.8) 100%);
-      border: 1.5px solid rgba(0, 229, 255, 0.35);
+      background: var(--wt-btn-fill);
+      border: 1.5px solid var(--wt-btn-edge);
       display: flex;
       align-items: center;
       justify-content: center;
       margin-bottom: 20px;
-      box-shadow: 0 0 20px rgba(0, 229, 255, 0.18);
     }
     .icon-container svg {
       width: 42px;
       height: 42px;
       fill: none;
-      stroke: #00E5FF;
+      stroke: var(--wt-cyan);
       stroke-width: 2;
       stroke-linecap: round;
       stroke-linejoin: round;
@@ -62,14 +73,14 @@
     .offline-title {
       font-size: 1.3rem;
       font-weight: 700;
-      color: #FFFFFF;
+      color: var(--wt-ink);
       letter-spacing: -0.01em;
       margin-bottom: 8px;
     }
     .offline-desc {
       font-size: 0.92rem;
       line-height: 1.45;
-      color: #94A3B8;
+      color: var(--wt-muted);
       margin-bottom: 24px;
       max-width: 270px;
     }
@@ -80,19 +91,17 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      background: #00E5FF;
-      color: #0F172A;
+      background: var(--wt-btn-fill);
+      color: var(--wt-on-btn);
       font-weight: 700;
       font-size: 0.95rem;
-      border: none;
+      border: 1px solid var(--wt-btn-edge);
       border-radius: 14px;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0, 229, 255, 0.3);
       transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
     }
     .btn-retry:active {
       transform: scale(0.97);
-      background: #38BDF8;
     }
     .btn-retry:disabled {
       opacity: 0.7;
@@ -101,8 +110,8 @@
       display: none;
       width: 16px;
       height: 16px;
-      border: 2px solid rgba(15, 23, 42, 0.3);
-      border-top-color: #0F172A;
+      border: 2px solid var(--wt-border);
+      border-top-color: var(--wt-on-btn);
       border-radius: 50%;
       animation: spin 0.6s linear infinite;
     }
@@ -122,7 +131,7 @@
 <body>
   <div class="offline-card">
     <div class="icon-container" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#00E5FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 20h.01" />
         <path d="M8.5 16.429a5 5 0 0 1 7 0" />
         <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />

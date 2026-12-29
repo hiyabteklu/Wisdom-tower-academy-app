@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-wt-token="1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,41 +7,41 @@
 <link rel="stylesheet" href="richtext.css">
 <style>
   :root { color-scheme: dark; }
-  html, body { margin: 0; padding: 0; background: #0a101d; }
-  body { color: #cbd5e1; font: 15px/1.55 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body { color: var(--wt-ink); font: 15px/1.55 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
   #root { padding: 2px 2px 16px; max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
   button { font-family: inherit; cursor: pointer; }
-  .msg { text-align: center; color: #94a3b8; padding: 40px 0; font-size: .9rem; }
+  .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; font-size: .9rem; }
 
   /* the hub's own review look (quiz.html): item card, badges, choices with a mark, Official solution, Explain with AI */
-  .prompt { color: #fff; font-weight: 700; margin-bottom: 12px; font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-question, 17px); line-height: var(--wt-content-line-question, 26px); }
+  .prompt { color: var(--wt-ink); font-weight: 700; margin-bottom: 12px; font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-question, 17px); line-height: var(--wt-content-line-question, 26px); }
   .prompt .study-p { margin: 0 0 .5em; }
-  .ritem { border-radius: 16px; border: 1px solid rgba(255,255,255,.12); background: rgba(14,23,42,.72); padding: 14px; }
-  .ritem.ok { border-color: rgba(52,211,153,.3); }
-  .ritem.bad { border-color: rgba(251,113,133,.3); }
+  .ritem { border-radius: 16px; border: 1px solid var(--wt-border); background: var(--wt-glass); padding: 14px; }
+  .ritem.ok { border-color: var(--wt-emerald-edge); }
+  .ritem.bad { border-color: var(--wt-rose-edge); }
   .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   .badge { font-size: .62rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid; }
-  .badge.ok { color: #6ee7b7; background: rgba(16,185,129,.2); border-color: rgba(52,211,153,.3); }
-  .badge.bad { color: #fda4af; background: rgba(244,63,94,.2); border-color: rgba(251,113,133,.3); }
-  .badge.skip { color: #fcd34d; background: rgba(245,158,11,.2); border-color: rgba(251,191,36,.3); }
-  .rchoice { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.02); color: rgba(255,255,255,.7); font-size: .85rem; font-weight: 600; }
-  .rchoice.right { border-color: rgba(52,211,153,.6); background: rgba(16,185,129,.15); color: #fff; font-weight: 800; }
-  .rchoice.user { border-color: rgba(251,113,133,.6); background: rgba(244,63,94,.15); color: #fff; font-weight: 800; }
-  .rchoice .cl { color: #fcd34d; font-weight: 800; margin-right: 8px; }
+  .badge.ok { color: var(--wt-emerald); background: var(--wt-emerald-soft); border-color: var(--wt-emerald-edge); }
+  .badge.bad { color: var(--wt-rose); background: var(--wt-rose-soft); border-color: var(--wt-rose-edge); }
+  .badge.skip { color: var(--wt-amber); background: var(--wt-amber-soft); border-color: var(--wt-amber-edge); }
+  .rchoice { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--wt-border); background: var(--wt-glass-quiet); color: var(--wt-muted); font-size: .85rem; font-weight: 600; }
+  .rchoice.right { border-color: var(--wt-emerald-edge); background: var(--wt-emerald-soft); color: var(--wt-ink); font-weight: 800; }
+  .rchoice.user { border-color: var(--wt-rose-edge); background: var(--wt-rose-soft); color: var(--wt-ink); font-weight: 800; }
+  .rchoice .cl { color: var(--wt-gold); font-weight: 800; margin-right: 8px; }
   .rchoice .mk { flex: none; font-size: .72rem; font-weight: 800; }
-  .rchoice.right .mk { color: #6ee7b7; } .rchoice.user .mk { color: #fda4af; }
+  .rchoice.right .mk { color: var(--wt-emerald); } .rchoice.user .mk { color: var(--wt-rose); }
 
   /* Official solution and Explain with AI: the hub's two buttons, side by side in ONE row */
   .btnrow { display: flex; gap: 8px; margin-top: 6px; }
   .btnrow button { flex: 1 1 0; min-width: 0; display: block; margin: 0; text-align: center; }
-  .sol { border: 1px solid rgba(52,211,153,.45); background: rgba(16,185,129,.15); color: #ecfdf5; font-size: .75rem; font-weight: 800; padding: 6px 10px; border-radius: 8px; }
-  .aibtn { border: 1px solid rgba(167,139,250,.45); background: rgba(139,92,246,.15); color: #f5f3ff; font-size: .75rem; font-weight: 800; padding: 6px 10px; border-radius: 8px; }
+  .sol { border: 1px solid var(--wt-emerald-edge); background: var(--wt-emerald-soft); color: var(--wt-ink); font-size: .75rem; font-weight: 800; padding: 6px 10px; border-radius: 8px; }
+  .aibtn { border: 1px solid var(--wt-purple-edge); background: var(--wt-purple-soft); color: var(--wt-ink); font-size: .75rem; font-weight: 800; padding: 6px 10px; border-radius: 8px; }
   .aibtn:disabled { opacity: .6; }
-  .solbox { margin-top: 10px; border: 1px solid rgba(52,211,153,.3); background: rgba(16,185,129,.1); border-radius: 12px; padding: 10px 12px; color: #ecfdf5; font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-explanation, 17px); line-height: var(--wt-content-line-explanation, 26px); font-weight: 500; }
-  .solbox .lbl { margin: 0 0 4px; font: 900 .68rem/1 -apple-system, Roboto, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #6ee7b7; font-style: normal; }
+  .solbox { margin-top: 10px; border: 1px solid var(--wt-emerald-edge); background: var(--wt-emerald-soft); border-radius: 12px; padding: 10px 12px; color: var(--wt-ink); font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-explanation, 17px); line-height: var(--wt-content-line-explanation, 26px); font-weight: 500; }
+  .solbox .lbl { margin: 0 0 4px; font: 900 .68rem/1 -apple-system, Roboto, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--wt-emerald); font-style: normal; }
   .solbox .study-p { margin: .4em 0; }
-  .aibox { margin-top: 10px; border: 1px solid rgba(167,139,250,.3); background: rgba(139,92,246,.1); border-radius: 12px; padding: 10px 12px; color: rgba(255,255,255,.95); font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-explanation, 17px); line-height: var(--wt-content-line-explanation, 26px); font-weight: 500; }
-  .aibox .lbl { margin: 0 0 4px; font: 900 .68rem/1 -apple-system, Roboto, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #c4b5fd; font-style: normal; }
+  .aibox { margin-top: 10px; border: 1px solid var(--wt-purple-edge); background: var(--wt-purple-soft); border-radius: 12px; padding: 10px 12px; color: var(--wt-ink); font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-explanation, 17px); line-height: var(--wt-content-line-explanation, 26px); font-weight: 500; }
+  .aibox .lbl { margin: 0 0 4px; font: 900 .68rem/1 -apple-system, Roboto, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--wt-purple); font-style: normal; }
   .aibox .study-p { margin: .4em 0; }
 
   /* M11 motion (docs/UI_MOTION_PLAN.md): same feel as the quiz and exam pages. Visual only, transform and opacity

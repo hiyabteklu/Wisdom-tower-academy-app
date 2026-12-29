@@ -19,6 +19,7 @@ import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 
 /** A solver error in plain words, at the top of the board. */
 @Composable
@@ -30,7 +31,7 @@ fun Lab3ErrorCard(error: LabError, modifier: Modifier = Modifier) {
         LabError.NoParts -> "Tap + to add parts or open an example."
     }
     val shape = RoundedCornerShape(14.dp)
-    val bg = if (AppThemeMode.isDark) Color(0xEC0E1726) else Color(0xF0F8F5EE)
+    val bg = WisdomPopupFill
     Column(
         modifier
             .padding(8.dp)

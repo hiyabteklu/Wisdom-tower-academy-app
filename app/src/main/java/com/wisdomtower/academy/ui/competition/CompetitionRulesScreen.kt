@@ -22,9 +22,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomPopupScrim
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 
@@ -34,13 +36,13 @@ import com.wisdomtower.academy.ui.theme.wisdomReveal
 // warning stays readable on ivory, and the cover is the ivory page colour E9E5DC at 95 percent so the hub list below
 // cannot show through.
 private val RulesMuted: Color
-    get() = if (AppThemeMode.isDark) Color(0xFF94A3B8) else WisdomMuted
+    get() = WisdomMuted
 private val RulesRed: Color
-    get() = if (AppThemeMode.isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
+    get() = WisdomAccentRose
 private val RulesNavy: Color
-    get() = if (AppThemeMode.isDark) Color(0x660A101D) else Color(0xF2E9E5DC)
+    get() = WisdomPopupScrim
 private val RulesMeta: Color
-    get() = if (AppThemeMode.isDark) Color(0xFFE2E8F0) else WisdomTextPrimary
+    get() = WisdomInk
 
 // Session U (owner, 2026-10-15): the student must first read a short red warning before a ranked attempt.
 // Two parts live in this file:

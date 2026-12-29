@@ -74,11 +74,13 @@ import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomAccentViolet
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -702,35 +704,35 @@ private val PlSun: Color get() = dayNight(Color(0xFFFCD34D), WisdomAccentAmber)
 private val PlTwilight: Color get() = dayNight(Color(0xFFFDBA74), WisdomAccentOrange)
 private val PlMoon: Color get() = dayNight(Color(0xFFC4B5FD), WisdomAccentViolet)
 private val PlNow: Color get() = dayNight(Color(0xFFFB7185), WisdomAccentRose)
-private val PlRose: Color get() = dayNight(Color(0xFFFDA4AF), WisdomAccentRose)
-private val PlDeleteBorder: Color get() = dayNight(Color(0xFFF43F5E).copy(alpha = 0.40f), WisdomAccentRose.copy(alpha = 0.50f))
+private val PlRose: Color get() = WisdomAccentRose
+private val PlDeleteBorder: Color get() = WisdomAccentRose.copy(alpha = 0.45f)
 
-private val PlCardFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFill)
-private val PlGridBorder: Color get() = dayNight(Color.White.copy(alpha = 0.12f), WisdomGlassBorder)
-private val PlQuietFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFillQuiet)
-private val PlChipBorder: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
-private val PlTagFill: Color get() = dayNight(Color(0xFF22D3EE).copy(alpha = 0.18f), WisdomCyan.copy(alpha = 0.14f))
-private val PlTagBorder: Color get() = dayNight(Color(0xFF22D3EE).copy(alpha = 0.55f), WisdomCyan.copy(alpha = 0.55f))
+private val PlCardFill: Color get() = WisdomGlassFill
+private val PlGridBorder: Color get() = WisdomGlassBorder
+private val PlQuietFill: Color get() = WisdomGlassFillQuiet
+private val PlChipBorder: Color get() = WisdomGlassBorder
+private val PlTagFill: Color get() = WisdomCyan.copy(alpha = 0.14f)
+private val PlTagBorder: Color get() = WisdomCyan.copy(alpha = 0.50f)
 
-private val PlHeadFill: Color get() = dayNight(Color(0xFF0B1528), WisdomGlassFillStrong)
-private val PlHeadTodayFill: Color get() = dayNight(Color(0xFF0E213D), WisdomCyan.copy(alpha = 0.14f))
-private val PlRailFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFillQuiet)
-private val PlTodayTint: Color get() = dayNight(Color(0xFF06B6D4).copy(alpha = 0.04f), WisdomCyan.copy(alpha = 0.05f))
-private val PlLine: Color get() = dayNight(Color.White.copy(alpha = 0.07f), WisdomInk.copy(alpha = 0.10f))
+private val PlHeadFill: Color get() = WisdomGlassFillStrong
+private val PlHeadTodayFill: Color get() = WisdomCyan.copy(alpha = 0.14f)
+private val PlRailFill: Color get() = WisdomGlassFillQuiet
+private val PlTodayTint: Color get() = WisdomCyan.copy(alpha = 0.05f)
+private val PlLine: Color get() = WisdomGlassBorder
 
-private val PlPrimaryBg: Color get() = dayNight(Color(0xFF22D3EE), WisdomCyan)
-private val PlPrimaryInk: Color get() = dayNight(Color(0xFF020617), Color.White)
+private val PlPrimaryBg: Color get() = WisdomButtonFill
+private val PlPrimaryInk: Color get() = WisdomOnButton
 
 private val PlDialogFill: Color get() = WisdomPopupFill
-private val PlDialogBorder: Color get() = dayNight(Color.White.copy(alpha = 0.20f), WisdomGlassBorder)
-private val PlDivider: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
-private val PlFieldFill: Color get() = dayNight(Color(0x4D020617).copy(alpha = 0.80f), WisdomGlassFillStrong)
-private val PlOptFill: Color get() = dayNight(Color(0xFF020617).copy(alpha = 0.60f), WisdomGlassFillQuiet)
-private val PlOptSoft: Color get() = dayNight(Color.White.copy(alpha = 0.05f), WisdomGlassFillQuiet)
-private val PlGoldFill: Color get() = dayNight(Color(0xFFFBBF24), Color(0xFFF1DFB4))
-private val PlGoldInk: Color get() = dayNight(Color(0xFF020617), Color(0xFF5C3F0A))
-private val PlSwatchRing: Color get() = dayNight(Color.White, WisdomInk)
-private val PlCancelBorder: Color get() = dayNight(Color.White.copy(alpha = 0.15f), WisdomGlassBorder)
+private val PlDialogBorder: Color get() = WisdomGlassBorder
+private val PlDivider: Color get() = WisdomGlassBorder
+private val PlFieldFill: Color get() = WisdomGlassFillStrong
+private val PlOptFill: Color get() = WisdomGlassFillQuiet
+private val PlOptSoft: Color get() = WisdomGlassFillQuiet
+private val PlGoldFill: Color get() = dayNight(Color(0xFFF1DFB4), Color(0xFFF1DFB4))
+private val PlGoldInk: Color get() = dayNight(Color(0xFF5C3F0A), Color(0xFF5C3F0A))
+private val PlSwatchRing: Color get() = WisdomInk
+private val PlCancelBorder: Color get() = WisdomGlassBorder
 
 @Composable
 private fun PlannerJumpButton(onClick: () -> Unit, content: @Composable () -> Unit) {

@@ -122,7 +122,7 @@ object AppBackdrop {
 (function(){
  try{document.documentElement.classList.remove('wt-day');}catch(err){}
  if(window.__wtGlass){window.__wtGlass.run();return;}
- var KEY='data-wtg',GLASS='rgba(255,255,255,0.16)',SCRIM='rgba(0,0,0,0.65)',PANEL='rgba(12,20,36,0.88)',timer=null,busy=false;
+ var KEY='data-wtg',GLASS='rgba(255,255,255,0.12)',SCRIM='rgba(8,16,32,0.40)',PANEL='rgba(58,74,102,0.96)',timer=null,busy=false;
  function parse(s){var m=s&&s.match(/rgba?\(([^)]+)\)/);if(!m)return null;
   var p=m[1].split(/[ ,\/]+/).filter(Boolean).map(parseFloat);
   return {r:p[0],g:p[1],b:p[2],a:(p.length>3&&!isNaN(p[3]))?p[3]:1};}
@@ -151,6 +151,7 @@ object AppBackdrop {
    for(i=0;i<els.length;i++){
     e=els[i];var tg=e.tagName;
     if(tg==='SCRIPT'||tg==='STYLE'||tg==='IMG'||tg==='CANVAS'||tg==='VIDEO')continue;
+    if(e.hasAttribute('data-wt-token')||(e.classList&&(e.classList.contains('sheet')||e.classList.contains('navin')||e.classList.contains('ovl'))))continue;
     cs=getComputedStyle(e);
     if(cs.display==='inline'||cs.display==='none')continue;
     bc=parse(cs.backgroundColor);bi=cs.backgroundImage;var hit=0;
@@ -196,8 +197,8 @@ object AppBackdrop {
 (function(){
  try{document.documentElement.classList.add('wt-day');}catch(err){}
  if(window.__wtGlassDay){window.__wtGlassDay.run();return;}
- var KEY='data-wtg',GLASS='rgba(248,245,238,0.84)',SCRIM='rgba(11,27,51,0.5)',PANEL='rgba(248,245,238,0.93)',
-  CHIP='rgba(11,27,51,0.08)',INK='11,27,51',MUTED='rgb(74,90,112)',LINE='rgba(11,27,51,0.16)',
+ var KEY='data-wtg',GLASS='rgba(248,245,238,0.82)',SCRIM='rgba(11,27,51,0.35)',PANEL='rgba(248,245,238,0.97)',
+  CHIP='rgba(243,239,230,0.65)',INK='11,27,51',MUTED='rgb(74,90,112)',LINE='rgba(11,27,51,0.12)',
   PROPS=['background-color','background-image','color','border-color'],timer=null,busy=false;
  function parse(s){var m=s&&s.match(/rgba?\(([^)]+)\)/);if(!m)return null;
   var p=m[1].split(/[ ,\/]+/).filter(Boolean).map(parseFloat);
@@ -240,6 +241,8 @@ object AppBackdrop {
    for(i=0;i<els.length;i++){
     e=els[i];var tg=e.tagName;
     if(tg==='SCRIPT'||tg==='STYLE'||tg==='IMG'||tg==='CANVAS'||tg==='VIDEO')continue;
+    if(e.hasAttribute('data-wt-token')||(e.classList&&(e.classList.contains('sheet')||e.classList.contains('navin')||e.classList.contains('ovl'))))continue;
+    if(e.closest&&e.closest('[data-wt-token]'))continue;
     if(e.parentElement&&e.parentElement.closest&&e.parentElement.closest('.katex'))continue;
     cs=getComputedStyle(e);
     if(cs.display==='none')continue;

@@ -33,6 +33,69 @@
   --wt-content-line-flashcard: 28px;
   --wt-content-size-caption: 13px;
   --wt-content-line-caption: 18px;
+  /* Colour audit tokens (matching ui/theme/Color.kt and ui/theme/WisdomGlass.kt — Night) */
+  --wt-ink: #ffffff;
+  --wt-muted: #aab6c8;
+  --wt-glass: rgba(255,255,255,0.12);
+  --wt-glass-strong: rgba(255,255,255,0.16);
+  --wt-glass-quiet: rgba(255,255,255,0.07);
+  --wt-border: rgba(255,255,255,0.18);
+  --wt-popup: rgba(58,74,102,0.96);
+  --wt-scrim: rgba(8,16,32,0.40);
+  --wt-bar: rgba(58,74,102,0.60);
+  --wt-btn-fill: rgba(34,224,255,0.12);
+  --wt-btn-edge: rgba(34,224,255,0.55);
+  --wt-on-btn: #22e0ff;
+  --wt-cyan: #22e0ff;
+  --wt-cyan-soft: rgba(34,224,255,0.12);
+  --wt-gold: #f1dfb4;
+  --wt-gold-soft: rgba(241,223,180,0.16);
+  --wt-gold-edge: rgba(241,223,180,0.45);
+  --wt-emerald: #10b981;
+  --wt-emerald-soft: rgba(16,185,129,0.14);
+  --wt-emerald-edge: rgba(16,185,129,0.48);
+  --wt-rose: #f43f5e;
+  --wt-rose-soft: rgba(244,63,94,0.14);
+  --wt-rose-edge: rgba(244,63,94,0.48);
+  --wt-amber: #f59e0b;
+  --wt-amber-soft: rgba(245,158,11,0.14);
+  --wt-amber-edge: rgba(245,158,11,0.48);
+  --wt-purple: #a855f7;
+  --wt-purple-soft: rgba(168,85,247,0.14);
+  --wt-purple-edge: rgba(168,85,247,0.48);
+}
+
+html.wt-day {
+  /* Colour audit tokens (matching ui/theme/Color.kt and ui/theme/WisdomGlass.kt — Day) */
+  --wt-ink: #0b1b33;
+  --wt-muted: #4a5a70;
+  --wt-glass: rgba(248,245,238,0.82);
+  --wt-glass-strong: rgba(251,249,244,0.90);
+  --wt-glass-quiet: rgba(243,239,230,0.65);
+  --wt-border: rgba(11,27,51,0.12);
+  --wt-popup: rgba(248,245,238,0.97);
+  --wt-scrim: rgba(11,27,51,0.35);
+  --wt-bar: rgba(248,245,238,0.90);
+  --wt-btn-fill: #0b7285;
+  --wt-btn-edge: #0b7285;
+  --wt-on-btn: #ffffff;
+  --wt-cyan: #0b7285;
+  --wt-cyan-soft: rgba(11,114,133,0.12);
+  --wt-gold: #5c3f0a;
+  --wt-gold-soft: rgba(241,223,180,0.55);
+  --wt-gold-edge: rgba(92,63,10,0.42);
+  --wt-emerald: #065f46;
+  --wt-emerald-soft: rgba(6,95,70,0.12);
+  --wt-emerald-edge: rgba(6,95,70,0.45);
+  --wt-rose: #be123c;
+  --wt-rose-soft: rgba(190,18,60,0.12);
+  --wt-rose-edge: rgba(190,18,60,0.45);
+  --wt-amber: #92400e;
+  --wt-amber-soft: rgba(146,64,14,0.12);
+  --wt-amber-edge: rgba(146,64,14,0.45);
+  --wt-purple: #7e22ce;
+  --wt-purple-soft: rgba(126,34,206,0.12);
+  --wt-purple-edge: rgba(126,34,206,0.45);
 }
 
 /* Default base font for pages */
@@ -83,66 +146,55 @@ body :is(button, .btn, .chip, .lbl, .eyebrow, .pill, .flag, .timer, .seg, .st, .
   font-style: normal !important;
 }
 
-.study-h1 { font-size: 1.6rem; line-height: 1.25; color: #fff; margin: 1.4em 0 .6em; font-weight: 800; }
-.study-h2 { font-size: 1.3rem; line-height: 1.3; color: #67e8f9; margin: 1.6em 0 .6em; font-weight: 800; display: flex; gap: .6em; align-items: flex-start; }
-.study-h2-bar { flex: 0 0 4px; align-self: stretch; border-radius: 2px; background: linear-gradient(#22d3ee, #38bdf8); }
-.study-h3 { font-size: 1.1rem; color: #fcd34d; margin: 1.3em 0 .4em; font-weight: 700; }
+.study-h1 { font-size: 1.6rem; line-height: 1.25; color: var(--wt-ink); margin: 1.4em 0 .6em; font-weight: 800; }
+.study-h2 { font-size: 1.3rem; line-height: 1.3; color: var(--wt-cyan); margin: 1.6em 0 .6em; font-weight: 800; display: flex; gap: .6em; align-items: flex-start; }
+.study-h2-bar { flex: 0 0 4px; align-self: stretch; border-radius: 2px; background: var(--wt-cyan); }
+.study-h3 { font-size: 1.1rem; color: var(--wt-gold); margin: 1.3em 0 .4em; font-weight: 700; }
 .study-p { margin: .8em 0; }
 .study-list { margin: .8em 0; padding-left: 1.3em; }
 .study-list li { margin: .4em 0; }
-.study-callout { margin: 1em 0; padding: 12px 14px; border-left: 4px solid #22d3ee; background: rgba(34,211,238,.08); border-radius: 0 12px 12px 0; color: #e2e8f0; }
-.study-hr { border: 0; border-top: 1px solid rgba(255,255,255,.12); margin: 1.5em 0; }
-strong { color: #fff; font-weight: 600; }
-em { color: #cffafe; }
-mark.key-term { background: rgba(251,191,36,.18); color: #fde68a; padding: 0 .25em; border-radius: 4px; font-weight: 600; }
-mark.hl-term { background: rgba(34,211,238,.2); color: #fff; padding: 0 .25em; border-radius: 4px; }
-code.md-code { background: rgba(255,255,255,.1); color: #fef3c7; padding: .1em .35em; border-radius: 6px; font-size: .85em; }
-pre { background: rgba(0,0,0,.6); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 12px; overflow-x: auto; font-size: .8rem; color: #cffafe; }
+.study-callout { margin: 1em 0; padding: 12px 14px; border-left: 4px solid var(--wt-cyan); background: var(--wt-glass-quiet); border-radius: 0 12px 12px 0; color: var(--wt-ink); }
+.study-hr { border: 0; border-top: 1px solid var(--wt-border); margin: 1.5em 0; }
+strong { color: var(--wt-ink); font-weight: 600; }
+em { color: var(--wt-cyan); }
+mark.key-term { background: var(--wt-gold-soft); color: var(--wt-gold); padding: 0 .25em; border-radius: 4px; font-weight: 600; }
+mark.hl-term { background: var(--wt-cyan-soft); color: var(--wt-ink); padding: 0 .25em; border-radius: 4px; }
+code.md-code { background: var(--wt-glass-quiet); color: var(--wt-gold); padding: .1em .35em; border-radius: 6px; font-size: .85em; }
+pre { background: var(--wt-glass-strong); border: 1px solid var(--wt-border); border-radius: 12px; padding: 12px; overflow-x: auto; font-size: .8rem; color: var(--wt-ink); }
 .scroll-x { overflow-x: auto; margin: .8em 0; }
 table.study-table { border-collapse: collapse; min-width: 100%; font-size: .9rem; }
-table.study-table th, table.study-table td { border: 1px solid rgba(255,255,255,.14); padding: 8px 10px; text-align: left; vertical-align: top; }
-table.study-table th { background: rgba(255,255,255,.07); color: #fff; }
+table.study-table th, table.study-table td { border: 1px solid var(--wt-border); padding: 8px 10px; text-align: left; vertical-align: top; }
+table.study-table th { background: var(--wt-glass-quiet); color: var(--wt-ink); }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
-.katex { color: #fff; font-size: 1.05em; }
-.math-fallback { color: #fde68a; }
+.katex { color: var(--wt-ink); font-size: 1.05em; }
+.math-fallback { color: var(--wt-gold); }
 
-/* D8b (docs/DAY_MODE_PLAN.md, 2026-10-19): DAY backgrounds. Only used by day: the day script in AppBackdrop.kt adds the class
- * "wt-day" to <html>. Night never gets the class, so nothing below applies at night. The day script already recolours the TEXT and
- * the whitish hairlines of these elements; these rules give back the soft fills that were white-on-dark (invisible on ivory). */
-html.wt-day code.md-code { background: rgba(11,27,51,.08); }
-html.wt-day table.study-table th { background: rgba(11,27,51,.07); }
-html.wt-day .study-callout { background: rgba(11,114,133,.10); }
-html.wt-day mark.key-term { background: rgba(245,158,11,.22); }
-html.wt-day mark.hl-term { background: rgba(11,114,133,.16); }
-html.wt-day .gauge circle:first-child { stroke: rgba(11,27,51,.12); }
+/* D8b: DAY backgrounds now driven by html.wt-day CSS tokens above. */
+html.wt-day .gauge circle:first-child { stroke: var(--wt-border); }
 
-/* D9a (2026-10-19, owner: day mode still shows white and yellow text on the light page in notes). SAFETY NET in this ONE shared
- * file, so no page file needs an edit. Only day uses it (class "wt-day"). It gives every reading colour above a dark day value
- * with !important, so the text is readable even if the day script in AppBackdrop.kt misses an element (the script's inline
- * colours still win where it runs, they are the same family of colours). Values: ink 0B1B33, deep teal 0B7285 / 0B5563,
- * dark amber 92400E / 78350F, brown 7C2D12. Night is untouched. Not seen on a phone: hand contrast estimates, all above 4.5:1
- * on the ivory page (hypothesis, D9 measures them). To go back: delete this block. */
-html.wt-day .study-h1 { color: #0b1b33 !important; }
-html.wt-day .study-h2 { color: #0b7285 !important; }
-html.wt-day .study-h2-bar { background: linear-gradient(#0b7285, #0369a1) !important; }
-html.wt-day .study-h3 { color: #92400e !important; }
-html.wt-day .study-callout { color: #0b1b33 !important; border-left-color: #0b7285 !important; }
-html.wt-day .study-hr { border-top-color: rgba(11,27,51,.16) !important; }
-html.wt-day strong { color: #0b1b33 !important; }
-html.wt-day em { color: #0b5563 !important; }
-html.wt-day mark.key-term { color: #78350f !important; }
-html.wt-day mark.hl-term { color: #0b1b33 !important; }
-html.wt-day code.md-code { color: #7c2d12 !important; }
-html.wt-day pre { background: rgba(11,27,51,.06) !important; border-color: rgba(11,27,51,.16) !important; color: #0b1b33 !important; }
-html.wt-day table.study-table th, html.wt-day table.study-table td { border-color: rgba(11,27,51,.16) !important; }
-html.wt-day table.study-table th { color: #0b1b33 !important; }
-html.wt-day .katex { color: #0b1b33 !important; }
-html.wt-day .math-fallback { color: #92400e !important; }
-html.wt-day #sumwrap { border-top-color: rgba(11,27,51,.16) !important; }
-html.wt-day #sumwrap .sumbtn { color: #0b1b33 !important; background: rgba(11,27,51,.06) !important; border-color: rgba(11,27,51,.16) !important; }
-html.wt-day .sumbox { color: #0b1b33 !important; background: rgba(248,245,238,.84) !important; border-color: rgba(11,27,51,.16) !important; }
-html.wt-day .sumbox .lbl { color: #4a5a70 !important; }
-html.wt-day .msg { color: #4a5a70 !important; }
+/* D9a: DAY safety net using the same token variables. */
+html.wt-day .study-h1 { color: var(--wt-ink) !important; }
+html.wt-day .study-h2 { color: var(--wt-cyan) !important; }
+html.wt-day .study-h2-bar { background: var(--wt-cyan) !important; }
+html.wt-day .study-h3 { color: var(--wt-gold) !important; }
+html.wt-day .study-callout { color: var(--wt-ink) !important; border-left-color: var(--wt-cyan) !important; background: var(--wt-glass-quiet) !important; }
+html.wt-day .study-hr { border-top-color: var(--wt-border) !important; }
+html.wt-day strong { color: var(--wt-ink) !important; }
+html.wt-day em { color: var(--wt-cyan) !important; }
+html.wt-day mark.key-term { color: var(--wt-gold) !important; background: var(--wt-gold-soft) !important; }
+html.wt-day mark.hl-term { color: var(--wt-ink) !important; background: var(--wt-cyan-soft) !important; }
+html.wt-day code.md-code { color: var(--wt-gold) !important; background: var(--wt-glass-quiet) !important; }
+html.wt-day pre { background: var(--wt-glass-strong) !important; border-color: var(--wt-border) !important; color: var(--wt-ink) !important; }
+html.wt-day table.study-table th, html.wt-day table.study-table td { border-color: var(--wt-border) !important; }
+html.wt-day table.study-table th { color: var(--wt-ink) !important; background: var(--wt-glass-quiet) !important; }
+html.wt-day .katex { color: var(--wt-ink) !important; }
+html.wt-day .math-fallback { color: var(--wt-gold) !important; }
+html.wt-day #sumwrap { border-top-color: var(--wt-border) !important; }
+html.wt-day #sumwrap .sumbtn { color: var(--wt-ink) !important; background: var(--wt-glass-quiet) !important; border-color: var(--wt-border) !important; }
+html.wt-day .sumbox { color: var(--wt-ink) !important; background: var(--wt-glass) !important; border-color: var(--wt-border) !important; }
+html.wt-day .sumbox .lbl { color: var(--wt-muted) !important; }
+html.wt-day .msg { color: var(--wt-muted) !important; }
+
 
 
 /* V2 / V9: shared, low-cost arrival and press feedback for local learning WebViews.

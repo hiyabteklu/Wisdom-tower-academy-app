@@ -68,6 +68,7 @@ import androidx.compose.ui.window.Dialog
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
@@ -75,6 +76,7 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import com.wisdomtower.academy.ui.theme.wisdomDialogEnter
 import kotlin.math.roundToInt
 
@@ -383,31 +385,31 @@ fun NativeTimerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 // ---- D6e day / night colours. Night value = the exact old literal; day value = Ivory & Navy token. Getters: read while composing / drawing. ----
 private fun dayNight(night: Color, day: Color): Color = if (AppThemeMode.isDark) night else day
 
-private val TmSlate400: Color get() = dayNight(Color(0xFF94A3B8), WisdomMuted)
-private val TmSlate300: Color get() = dayNight(Color(0xFFCBD5E1), WisdomMuted)
-private val TmSlate200: Color get() = dayNight(Color(0xFFE2E8F0), WisdomInk)
-private val TmCardFill: Color get() = dayNight(Color.White.copy(alpha = 0.03f), WisdomGlassFill)
-private val TmCardBorder: Color get() = dayNight(Color.White.copy(alpha = 0.08f), WisdomGlassBorder)
-private val TmInnerFill: Color get() = dayNight(Color.White.copy(alpha = 0.05f), WisdomGlassFillQuiet)
-private val TmInnerBorder: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
-private val TmFieldFill: Color get() = dayNight(Color(0x4D020617).copy(alpha = 0.80f), WisdomGlassFillStrong)
-private val TmFieldBorder: Color get() = dayNight(Color.White.copy(alpha = 0.15f), WisdomGlassBorder)
-private val TmPrimaryBg: Color get() = dayNight(Color.White, WisdomCyan)
-private val TmPrimaryInk: Color get() = dayNight(Color(0xFF020617), Color.White)
-private val TmPauseFill: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassFillStrong)
-private val TmPauseBorder: Color get() = dayNight(Color.White.copy(alpha = 0.15f), WisdomGlassBorder)
-private val TmQuietFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFillQuiet)
-private val TmQuietBorder: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
-private val TmRingTrack: Color get() = dayNight(Color.White.copy(alpha = 0.06f), WisdomInk.copy(alpha = 0.12f))
-private val TmRingArc: Color get() = dayNight(Color.White, WisdomCyan)
-private val TmChipOnFill: Color get() = dayNight(Color.White.copy(alpha = 0.20f), WisdomCyan.copy(alpha = 0.16f))
-private val TmChipOnBorder: Color get() = dayNight(Color.White.copy(alpha = 0.30f), WisdomCyan.copy(alpha = 0.50f))
-private val TmChipOffFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFillQuiet)
-private val TmChipOffBorder: Color get() = dayNight(Color.White.copy(alpha = 0.08f), WisdomGlassBorder)
+private val TmSlate400: Color get() = WisdomMuted
+private val TmSlate300: Color get() = WisdomMuted
+private val TmSlate200: Color get() = WisdomInk
+private val TmCardFill: Color get() = WisdomGlassFill
+private val TmCardBorder: Color get() = WisdomGlassBorder
+private val TmInnerFill: Color get() = WisdomGlassFillQuiet
+private val TmInnerBorder: Color get() = WisdomGlassBorder
+private val TmFieldFill: Color get() = WisdomGlassFillStrong
+private val TmFieldBorder: Color get() = WisdomGlassBorder
+private val TmPrimaryBg: Color get() = WisdomButtonFill
+private val TmPrimaryInk: Color get() = WisdomOnButton
+private val TmPauseFill: Color get() = WisdomGlassFillStrong
+private val TmPauseBorder: Color get() = WisdomGlassBorder
+private val TmQuietFill: Color get() = WisdomGlassFillQuiet
+private val TmQuietBorder: Color get() = WisdomGlassBorder
+private val TmRingTrack: Color get() = WisdomGlassBorder
+private val TmRingArc: Color get() = WisdomCyan
+private val TmChipOnFill: Color get() = WisdomCyan.copy(alpha = 0.14f)
+private val TmChipOnBorder: Color get() = WisdomCyan.copy(alpha = 0.50f)
+private val TmChipOffFill: Color get() = WisdomGlassFillQuiet
+private val TmChipOffBorder: Color get() = WisdomGlassBorder
 private val TmDialogFill: Color get() = WisdomPopupFill
-private val TmDialogBorder: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
-private val TmDialogQuietFill: Color get() = dayNight(Color.White.copy(alpha = 0.05f), WisdomGlassFillQuiet)
-private val TmDialogQuietBorder: Color get() = dayNight(Color.White.copy(alpha = 0.15f), WisdomGlassBorder)
+private val TmDialogBorder: Color get() = WisdomGlassBorder
+private val TmDialogQuietFill: Color get() = WisdomGlassFillQuiet
+private val TmDialogQuietBorder: Color get() = WisdomGlassBorder
 
 private data class FocusPreset(val label: String, val minutes: Int)
 

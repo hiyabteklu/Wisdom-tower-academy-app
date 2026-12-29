@@ -38,9 +38,11 @@ import com.wisdomtower.academy.data.competition.ReviewResult
 import com.wisdomtower.academy.data.content.AiExplainRepository
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,13 +54,13 @@ import org.json.JSONObject
 private val RvCyan: Color
     get() = WisdomCyan
 private val RvMuted: Color
-    get() = if (AppThemeMode.isDark) Color(0xFF94A3B8) else WisdomMuted
+    get() = WisdomMuted
 private val RvRed: Color
-    get() = if (AppThemeMode.isDark) Color(0xFFF87171) else Color(0xFFB91C1C)
+    get() = WisdomAccentRose
 
 // Solid-ish base under each floating button, so the text of the question never shows through the pill.
 private val FloatBase: Color
-    get() = if (AppThemeMode.isDark) Color(0xF2101829) else Color(0xF2FBF9F4)
+    get() = WisdomPopupFill
 
 // C7 slice 3: review of the student's own ranked attempt after the window closed. Loads
 // CompetitionRepository.review (the server refuses it earlier, the plain message is shown), then shows one

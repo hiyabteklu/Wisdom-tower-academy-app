@@ -84,7 +84,7 @@ fun FloorFailSheet(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-            .background(Color(0xFF121A2A))
+            .background(WisdomPopupFill)
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(24.dp),

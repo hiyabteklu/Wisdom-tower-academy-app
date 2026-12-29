@@ -76,9 +76,13 @@ import com.wisdomtower.academy.data.admin.ScheduledItem
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCard
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -98,7 +102,7 @@ private val Gold = Color(0xFFFCD34D)
 private val GoldSoft = Color(0xBFFCD34D)
 private val BodyText = Color(0xFFE2E8F0)
 private val DarkOnGold = Color(0xFF0B1220)
-private val PreviewBg = Color(0xFF0B1220)
+private val PreviewBg: Color get() = WisdomGlassFillStrong
 
 private class UiBlock(val id: String, val t: String)
 
@@ -1100,11 +1104,12 @@ private fun ComposerPrimaryButton(label: String, enabled: Boolean, onClick: () -
             .height(48.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(shape)
-            .background(WisdomAccentAmber)
+            .background(WisdomButtonFill)
+            .border(1.dp, WisdomButtonEdge, shape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text = label, color = DarkOnGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(text = label, color = WisdomOnButton, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 

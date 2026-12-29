@@ -95,12 +95,17 @@ import com.wisdomtower.academy.ui.lab.SavedLabFile
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 
@@ -793,7 +798,7 @@ fun Lab2Screen(
         // 6. COMPACT MORE MENU DIALOG (display toggles, integration method, save & share)
         if (showMoreSheet) {
             val isDark = AppThemeMode.isDark
-            val dialogBg = if (isDark) Color(0xF50E1726) else Color(0xF5F8F5EE)
+            val dialogBg = WisdomPopupFill
             val dialogShape = RoundedCornerShape(24.dp)
             Dialog(
                 onDismissRequest = { showMoreSheet = false },
@@ -849,22 +854,22 @@ fun Lab2Screen(
                                 .weight(1f)
                                 .height(42.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f))
-                                .border(1.dp, WisdomCyan.copy(alpha = 0.65f), RoundedCornerShape(999.dp))
+                                .background(WisdomButtonFill)
+                                .border(1.dp, WisdomButtonEdge, RoundedCornerShape(999.dp))
                                 .clickable {
                                     saveCurrentCircuit()
                                     showMoreSheet = false
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("Save", color = WisdomCyan, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Save", color = WisdomOnButton, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(42.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (isDark) Color(0x1FFFFFFF) else Color(0x140B1B33))
+                                .background(WisdomGlassFill)
                                 .border(1.dp, WisdomGlassBorder, RoundedCornerShape(999.dp))
                                 .clickable {
                                     shareCircuitJson(circuit.name, LabJsonCodec.encode(circuit))
@@ -879,7 +884,7 @@ fun Lab2Screen(
                                 .weight(1f)
                                 .height(42.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (isDark) Color(0x14FFFFFF) else Color(0x100B1B33))
+                                .background(WisdomGlassFillQuiet)
                                 .border(1.dp, WisdomGlassBorder, RoundedCornerShape(999.dp))
                                 .clickable { showMoreSheet = false },
                             contentAlignment = Alignment.Center
@@ -988,7 +993,7 @@ private fun SettingToggleRow(
     onToggle: (Boolean) -> Unit
 ) {
     val isDark = AppThemeMode.isDark
-    val rowBg = if (isDark) Color(0x14FFFFFF) else Color(0x100B1B33)
+    val rowBg = WisdomGlassFill
     Row(
         modifier = Modifier
             .fillMaxWidth()

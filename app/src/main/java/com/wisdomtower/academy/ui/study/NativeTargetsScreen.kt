@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCardBorderSubtle
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
@@ -63,6 +64,7 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import kotlin.math.roundToInt
 
 /**
@@ -344,18 +346,18 @@ fun NativeTargetsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 // Getters, so they are read while composing and follow the switch (never read once at class load).
 private fun dayNight(night: Color, day: Color): Color = if (AppThemeMode.isDark) night else day
 
-private val TgSlate400: Color get() = dayNight(Color(0xFF94A3B8), WisdomMuted)
-private val TgSlate500: Color get() = dayNight(Color(0xFF64748B), WisdomMuted)
-private val TgSlate300: Color get() = dayNight(Color(0xFFCBD5E1), WisdomMuted)
-private val TgSlate200: Color get() = dayNight(Color(0xFFE2E8F0), WisdomInk)
-private val TgCursor: Color get() = dayNight(Color(0xFF22D3EE), WisdomCyan)
-private val TgPanelFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFill)
-private val TgPanelBorder: Color get() = dayNight(Color.White.copy(alpha = 0.08f), WisdomGlassBorder)
-private val TgPillFill: Color get() = dayNight(Color.White.copy(alpha = 0.06f), WisdomGlassFillQuiet)
-private val TgEmptyFill: Color get() = dayNight(Color.White.copy(alpha = 0.02f), WisdomGlassFillQuiet)
-private val TgEmptyBorder: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
-private val TgRowDoneFill: Color get() = dayNight(Color.White.copy(alpha = 0.02f), WisdomGlassFillQuiet)
-private val TgRowDoneBorder: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomCardBorderSubtle)
-private val TgCheckOn: Color get() = dayNight(Color.White, WisdomCyan)
-private val TgActionFill: Color get() = dayNight(Color.White, WisdomCyan)
-private val TgActionInk: Color get() = dayNight(Color(0xFF020617), Color.White)
+private val TgSlate400: Color get() = WisdomMuted
+private val TgSlate500: Color get() = WisdomMuted
+private val TgSlate300: Color get() = WisdomMuted
+private val TgSlate200: Color get() = WisdomInk
+private val TgCursor: Color get() = WisdomCyan
+private val TgPanelFill: Color get() = WisdomGlassFill
+private val TgPanelBorder: Color get() = WisdomGlassBorder
+private val TgPillFill: Color get() = WisdomGlassFillQuiet
+private val TgEmptyFill: Color get() = WisdomGlassFillQuiet
+private val TgEmptyBorder: Color get() = WisdomGlassBorder
+private val TgRowDoneFill: Color get() = WisdomGlassFillQuiet
+private val TgRowDoneBorder: Color get() = WisdomGlassBorder
+private val TgCheckOn: Color get() = WisdomCyan
+private val TgActionFill: Color get() = WisdomButtonFill
+private val TgActionInk: Color get() = WisdomOnButton

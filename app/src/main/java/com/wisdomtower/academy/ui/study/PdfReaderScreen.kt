@@ -78,6 +78,7 @@ import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMessageCard
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import com.wisdomtower.academy.ui.update.UpdatePrompt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -512,12 +513,12 @@ private fun PdfPages(file: File, resourceId: String?, modifier: Modifier) {
             text = "Page $currentPage / $pageCount",
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White,
+            color = WisdomInk,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(12.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x4D111B2E).copy(alpha = 0.85f))
+                .background(WisdomPopupFill)
                 .padding(horizontal = 10.dp, vertical = 5.dp)
         )
     }

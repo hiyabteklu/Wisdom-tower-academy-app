@@ -57,6 +57,7 @@ import com.wisdomtower.academy.data.model.NativeNotificationItem
 import com.wisdomtower.academy.data.model.NotificationCategory
 import com.wisdomtower.academy.data.repository.NotificationRepository
 import com.wisdomtower.academy.ui.auth.SignInPill
+import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
@@ -223,12 +224,13 @@ fun NotificationsScreen(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .size(16.dp)
-                                    .background(Color(0xFFF43F5E), CircleShape),
+                                    .background(WisdomAccentRose.copy(alpha = 0.16f), CircleShape)
+                                    .border(BorderStroke(1.dp, WisdomAccentRose.copy(alpha = 0.50f)), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = if (unreadCount > 9) "9+" else unreadCount.toString(),
-                                    color = Color.White,
+                                    color = WisdomAccentRose,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )

@@ -103,11 +103,15 @@ import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
+import com.wisdomtower.academy.ui.theme.WisdomBarFill
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomPopupScrim
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -129,16 +133,16 @@ private const val PICTURE_ONLY_TEXT = "Please look at my picture and help me wit
 // ---- D6j day / night colours. Night value = the exact old literal; day value = Ivory & Navy token. Getters: read while composing. ----
 private fun dayNight(night: Color, day: Color): Color = if (AppThemeMode.isDark) night else day
 
-/** Glass tints of the floating controls. Night: translucent so the chat shows through. Day: ivory at about 92 percent (overlay rule). */
-private val FloatFill: Color get() = dayNight(Color(0x66050A14), Color(0xEBF8F5EE))
-private val FloatEdge: Color get() = dayNight(Color(0x26FFFFFF), WisdomGlassBorder)
-private val TuCyanText: Color get() = dayNight(Color(0xFFA5F3FC), WisdomCyan)
-private val TuSlate300: Color get() = dayNight(Color(0xFFCBD5E1), WisdomMuted)
-private val TuSlate200: Color get() = dayNight(Color(0xFFE2E8F0), WisdomInk)
-private val TuStopInk: Color get() = dayNight(Color(0xFFFDE68A), WisdomInk)
-private val TuRose: Color get() = dayNight(Color(0xFFFDA4AF), WisdomAccentRose)
-private val TuRoseEdge: Color get() = dayNight(Color(0xFFF43F5E).copy(alpha = 0.25f), WisdomAccentRose.copy(alpha = 0.40f))
-private val TuOnCyanInk: Color get() = dayNight(Color(0xFF020617), Color.White)
+/** Glass tints of the floating controls backed by shared bar, glass, accent, and button tokens. */
+private val FloatFill: Color get() = WisdomBarFill
+private val FloatEdge: Color get() = WisdomGlassBorder
+private val TuCyanText: Color get() = WisdomCyan
+private val TuSlate300: Color get() = WisdomMuted
+private val TuSlate200: Color get() = WisdomInk
+private val TuStopInk: Color get() = WisdomInk
+private val TuRose: Color get() = WisdomAccentRose
+private val TuRoseEdge: Color get() = WisdomAccentRose.copy(alpha = 0.45f)
+private val TuOnCyanInk: Color get() = WisdomOnButton
 private val TuDialogFill: Color get() = WisdomPopupFill
 
 /** Marks a failed stream (thrown inside the collector, caught by the sender). */
@@ -617,7 +621,7 @@ fun NativeTutorScreen(
                         .wisdomPressClickable { showHistory = !showHistory }
                         .height(38.dp)
                         .clip(RoundedCornerShape(19.dp))
-                        .background(if (showHistory) WisdomCyan.copy(alpha = 0.22f) else Color.Transparent)
+                        .background(if (showHistory) WisdomButtonFill else Color.Transparent)
                         .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -625,14 +629,14 @@ fun NativeTutorScreen(
                     Icon(
                         imageVector = Icons.Default.Menu,
                         contentDescription = "Chats",
-                        tint = if (showHistory) TuCyanText else WisdomInk,
+                        tint = if (showHistory) WisdomOnButton else WisdomInk,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "${sessions.size}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (showHistory) TuCyanText else WisdomInk
+                        color = if (showHistory) WisdomOnButton else WisdomInk
                     )
                 }
                 MenuIcon(Icons.Default.Add, "New chat", TuCyanText) { newChat() }
@@ -763,7 +767,7 @@ fun NativeTutorScreen(
                                 .wisdomPressClickable { stop() }
                                 .height(44.dp)
                                 .clip(RoundedCornerShape(22.dp))
-                                .background(WisdomAccentAmber.copy(alpha = 0.3f))
+                                .background(WisdomAccentAmber.copy(alpha = 0.16f))
                                 .border(BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.45f)), RoundedCornerShape(22.dp))
                                 .padding(horizontal = 18.dp),
                             contentAlignment = Alignment.Center
@@ -777,14 +781,14 @@ fun NativeTutorScreen(
                                 .wisdomPressClickable { send(null) }
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(WisdomCyan.copy(alpha = if (canSend) 0.65f else 0.22f))
-                                .border(BorderStroke(1.dp, FloatEdge), CircleShape),
+                                .background(if (canSend) WisdomButtonFill else WisdomGlassFill)
+                                .border(BorderStroke(1.dp, if (canSend) WisdomButtonEdge else FloatEdge), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Send,
                                 contentDescription = "Send question",
-                                tint = if (AppThemeMode.isDark || canSend) Color.White else WisdomCyan,
+                                tint = if (canSend) WisdomOnButton else WisdomMuted,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -798,17 +802,13 @@ fun NativeTutorScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0x66030812))
+                    .background(WisdomPopupScrim)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) { showHistory = false }
             )
-            val panelBrush = if (AppThemeMode.isDark) {
-                Brush.verticalGradient(listOf(Color(0x66152238), Color(0x660D1829)))
-            } else {
-                Brush.verticalGradient(listOf(Color(0xF5F8F5EE), Color(0xF5EFEADF)))
-            }
+            val panelBrush = Brush.verticalGradient(listOf(WisdomPopupFill, WisdomPopupFill))
             HistoryPanel(
                 sessions = sessions,
                 activeId = activeId,
@@ -980,10 +980,10 @@ private fun HistoryPanel(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(WisdomCyan.copy(alpha = 0.2f))
+                        .background(WisdomButtonFill)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text("${sessions.size}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TuCyanText)
+                    Text("${sessions.size}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = WisdomOnButton)
                 }
             }
             Box(
@@ -1029,9 +1029,9 @@ private fun HistoryPanel(
                         .wisdomPressClickable { onSelect(s.id) }
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (isActive) WisdomCyan.copy(alpha = 0.15f) else WisdomGlassFill)
+                        .background(if (isActive) WisdomButtonFill else WisdomGlassFill)
                         .border(
-                            BorderStroke(1.dp, if (isActive) WisdomCyan.copy(alpha = 0.4f) else WisdomGlassBorder),
+                            BorderStroke(1.dp, if (isActive) WisdomButtonEdge else WisdomGlassBorder),
                             RoundedCornerShape(14.dp)
                         )
                         .padding(horizontal = 10.dp, vertical = 9.dp),
@@ -1042,7 +1042,7 @@ private fun HistoryPanel(
                             text = s.title,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isActive) TuCyanText else TuSlate200,
+                            color = if (isActive) WisdomOnButton else TuSlate200,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

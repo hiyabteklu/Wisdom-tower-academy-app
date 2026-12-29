@@ -86,17 +86,24 @@ import com.wisdomtower.academy.ui.theme.LocalUiScale
 import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
+import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCard
 import com.wisdomtower.academy.ui.theme.WisdomCardBorder
 import com.wisdomtower.academy.ui.theme.WisdomCardBorderSubtle
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomCyanDark
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMotion
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomPopupScrim
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
 import com.wisdomtower.academy.ui.theme.appBackdrop
 import com.wisdomtower.academy.ui.theme.atLeastPhysicalSp
@@ -308,15 +315,15 @@ private val ShellOverlayIvory = Color(0xEBF8F5EE) // day overlays (bars, nav, dr
 private val BarBg: Color get() = WisdomNavy // night 060B15, same as before
 private val Accent: Color get() = WisdomCyan // night 22E0FF, day deep teal-cyan
 private val AccentDark: Color get() = WisdomCyanDark // night 00C4E6
-private val CardSurface: Color get() = dayNight(Color(0x660C1424), WisdomCard) // night: the old glass-like card surface
+private val CardSurface: Color get() = WisdomGlassFill // glass card fill
 private val CardBorder: Color get() = WisdomCardBorder // night 3322E0FF, same as before
-private val CardBorderSubtle: Color get() = dayNight(Color(0x1F22E0FF), WisdomCardBorderSubtle) // hairline quiet divider
+private val CardBorderSubtle: Color get() = WisdomGlassBorder // hairline quiet divider
 private val SurfaceColor: Color get() = CardSurface
-private val Muted: Color get() = dayNight(Color(0xFF94A3B8), WisdomMuted)
-private val TextPrimary: Color get() = dayNight(Color(0xFFF8FAFC), WisdomTextPrimary)
+private val Muted: Color get() = WisdomMuted
+private val TextPrimary: Color get() = WisdomInk
 private val DarkOnCyan: Color get() = WisdomDarkOnCyan // night 070D17, day white on the teal pills
-private val BarGlass: Color get() = dayNight(Color.White.copy(alpha = 0.04f), ShellOverlayIvory)
-private val BarDivider: Color get() = dayNight(Color.White.copy(alpha = 0.08f), WisdomBorderWhite)
+private val BarGlass: Color get() = WisdomBarFill
+private val BarDivider: Color get() = WisdomGlassBorder
 
 private const val OFFLINE_ASSET = "file:///android_asset/offline.html"
 // Direct 200 URL (eliminates 308 redirect round-trip delay)
@@ -2389,7 +2396,7 @@ fun MainScreen(
                                                     scaleY = bellDotScale
                                                     alpha = bellDotScale.coerceIn(0f, 1f)
                                                 }
-                                                .background(Color(0xFFEF4444), CircleShape)
+                                                .background(WisdomAccentRose, CircleShape)
                                         )
                                     }
                                 }
@@ -3859,7 +3866,7 @@ fun MainScreen(
             ) {
                 // Dedicated Thin Native Header Bar with Back / Title / Done button
                 Surface(
-                    color = dayNight(Color(0xFF070D18), ShellOverlayIvory),
+                    color = WisdomBarFill,
                     tonalElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -3903,8 +3910,8 @@ fun MainScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(dayNight(Color(0x26EF4444), WisdomAccentRose.copy(alpha = 0.10f)))
-                                .border(BorderStroke(1.dp, dayNight(Color(0x66EF4444), WisdomAccentRose.copy(alpha = 0.40f))), RoundedCornerShape(8.dp))
+                                .background(WisdomAccentRose.copy(alpha = 0.14f))
+                                .border(BorderStroke(1.dp, WisdomAccentRose.copy(alpha = 0.45f)), RoundedCornerShape(8.dp))
                                 .clickable {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                     closeToolOverlay()
@@ -3914,7 +3921,7 @@ fun MainScreen(
                         ) {
                             Text(
                                 text = "Close",
-                                color = dayNight(Color(0xFFF87171), WisdomAccentRose),
+                                color = WisdomAccentRose,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -4271,7 +4278,7 @@ fun MainScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.40f))
+                    .background(WisdomPopupScrim)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -4295,13 +4302,9 @@ fun MainScreen(
                             ) + fadeOut(tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing))
                         )
                         .clip(drawerShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(dayNight(Color(0xF2374762), ShellOverlayIvory), dayNight(Color(0xF22A3850), Color(0xEBF4F0E6)))
-                            )
-                        )
+                        .background(WisdomPopupFill)
                         .border(
-                            BorderStroke(1.dp, dayNight(Color.White.copy(alpha = 0.14f), WisdomBorderWhite)),
+                            BorderStroke(1.dp, WisdomGlassBorder),
                             drawerShape
                         )
                         .windowInsetsPadding(WindowInsets.statusBars)
@@ -5131,20 +5134,21 @@ private fun TimerControlDialog(
                 ) {
                     Button(
                         onClick = onTogglePlayPause,
-                        colors = ButtonDefaults.buttonColors(containerColor = if (isRunning) dayNight(Color(0x3322E0FF), Accent.copy(alpha = 0.20f)) else Accent),
+                        border = BorderStroke(1.dp, WisdomButtonEdge),
+                        colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f).height(40.dp)
                     ) {
                         Icon(
                             imageVector = if (isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                             contentDescription = null,
-                            tint = if (isRunning) Accent else dayNight(Color(0xFF04101A), WisdomDarkOnCyan),
+                            tint = WisdomOnButton,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isRunning) "Pause" else "Resume",
-                            color = if (isRunning) Accent else dayNight(Color(0xFF04101A), WisdomDarkOnCyan),
+                            color = WisdomOnButton,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
@@ -5152,13 +5156,14 @@ private fun TimerControlDialog(
 
                     Button(
                         onClick = onStop,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0x26EF4444)),
+                        border = BorderStroke(1.dp, WisdomAccentRose.copy(alpha = 0.45f)),
+                        colors = ButtonDefaults.buttonColors(containerColor = WisdomAccentRose.copy(alpha = 0.14f)),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f).height(40.dp)
                     ) {
                         Text(
                             text = "Stop",
-                            color = dayNight(Color(0xFFEF4444), WisdomAccentRose),
+                            color = WisdomAccentRose,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )

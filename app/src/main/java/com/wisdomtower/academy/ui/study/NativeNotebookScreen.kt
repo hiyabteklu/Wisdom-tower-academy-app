@@ -73,6 +73,7 @@ import com.wisdomtower.academy.ui.theme.LocalWisdomGridMetrics
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
 import com.wisdomtower.academy.ui.theme.WisdomAccentSky
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomEmptyState
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
@@ -82,6 +83,7 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import kotlinx.coroutines.delay
 
@@ -697,41 +699,41 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 private fun dayNight(night: Color, day: Color): Color = if (AppThemeMode.isDark) night else day
 
 private val NbSlate500: Color get() = dayNight(Color(0xFF64748B), WisdomMuted)
-private val NbSlate400: Color get() = dayNight(Color(0xFF94A3B8), WisdomMuted)
-private val NbSlate300: Color get() = dayNight(Color(0xFFCBD5E1), WisdomMuted)
-private val NbSlate200: Color get() = dayNight(Color(0xFFE2E8F0), WisdomInk)
-private val NbNoteInk: Color get() = dayNight(Color(0xFFF1F5F9), WisdomInk)
-private val NbAccent: Color get() = dayNight(Color(0xFF38BDF8), WisdomCyan)
-private val NbCursor: Color get() = dayNight(Color(0xFF22D3EE), WisdomCyan)
-private val NbGreen: Color get() = dayNight(Color(0xFF34D399), WisdomAccentEmerald)
-private val NbDanger: Color get() = dayNight(Color(0xFFF43F5E), WisdomAccentRose)
+private val NbSlate400: Color get() = WisdomMuted
+private val NbSlate300: Color get() = WisdomMuted
+private val NbSlate200: Color get() = WisdomInk
+private val NbNoteInk: Color get() = WisdomInk
+private val NbAccent: Color get() = WisdomCyan
+private val NbCursor: Color get() = WisdomCyan
+private val NbGreen: Color get() = WisdomAccentEmerald
+private val NbDanger: Color get() = WisdomAccentRose
 
-private val NbCardFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFill)
-private val NbCardBorder: Color get() = dayNight(Color.White.copy(alpha = 0.08f), WisdomGlassBorder)
-private val NbQuietFill: Color get() = dayNight(Color.White.copy(alpha = 0.06f), WisdomGlassFillStrong)
-private val NbEmptyFill: Color get() = dayNight(Color.White.copy(alpha = 0.02f), WisdomGlassFillQuiet)
-private val NbEmptyBorder: Color get() = dayNight(Color.White.copy(alpha = 0.10f), WisdomGlassBorder)
-private val NbDivider: Color get() = dayNight(Color.White.copy(alpha = 0.08f), WisdomGlassBorder)
-private val NbEditorFill: Color get() = dayNight(Color.Black.copy(alpha = 0.40f), WisdomGlassFillStrong)
+private val NbCardFill: Color get() = WisdomGlassFill
+private val NbCardBorder: Color get() = WisdomGlassBorder
+private val NbQuietFill: Color get() = WisdomGlassFillStrong
+private val NbEmptyFill: Color get() = WisdomGlassFillQuiet
+private val NbEmptyBorder: Color get() = WisdomGlassBorder
+private val NbDivider: Color get() = WisdomGlassBorder
+private val NbEditorFill: Color get() = WisdomGlassFillStrong
 
-private val NbRowFill: Color get() = dayNight(Color.White.copy(alpha = 0.02f), WisdomGlassFillQuiet)
-private val NbRowBorder: Color get() = dayNight(Color.White.copy(alpha = 0.06f), WisdomGlassBorder)
-private val NbRowOnFill: Color get() = dayNight(Color.White.copy(alpha = 0.12f), WisdomCyan.copy(alpha = 0.14f))
-private val NbRowOnBorder: Color get() = dayNight(Color.White.copy(alpha = 0.30f), WisdomCyan.copy(alpha = 0.50f))
+private val NbRowFill: Color get() = WisdomGlassFillQuiet
+private val NbRowBorder: Color get() = WisdomGlassBorder
+private val NbRowOnFill: Color get() = WisdomCyan.copy(alpha = 0.14f)
+private val NbRowOnBorder: Color get() = WisdomCyan.copy(alpha = 0.50f)
 
-private val NbTabOnFill: Color get() = dayNight(Color.White, WisdomCyan)
-private val NbTabOnInk: Color get() = dayNight(Color(0xFF020617), Color.White)
-private val NbTabOnBadgeFill: Color get() = dayNight(Color(0xFFE2E8F0), Color.White.copy(alpha = 0.25f))
-private val NbTabOnBadgeInk: Color get() = dayNight(Color(0xFF0F172A), Color.White)
-private val NbTabOffBadgeFill: Color get() = dayNight(Color.Black.copy(alpha = 0.40f), WisdomInk.copy(alpha = 0.08f))
+private val NbTabOnFill: Color get() = WisdomButtonFill
+private val NbTabOnInk: Color get() = WisdomOnButton
+private val NbTabOnBadgeFill: Color get() = WisdomOnButton.copy(alpha = 0.20f)
+private val NbTabOnBadgeInk: Color get() = WisdomOnButton
+private val NbTabOffBadgeFill: Color get() = WisdomGlassFillQuiet
 
-private val NbPrimaryBg: Color get() = dayNight(Color.White, WisdomCyan)
-private val NbPrimaryInk: Color get() = dayNight(Color(0xFF020617), Color.White)
+private val NbPrimaryBg: Color get() = WisdomButtonFill
+private val NbPrimaryInk: Color get() = WisdomOnButton
 
 private val NbDialogFill: Color get() = WisdomPopupFill
-private val NbDialogBorder: Color get() = dayNight(Color.White.copy(alpha = 0.20f), WisdomGlassBorder)
-private val NbDialogFieldFill: Color get() = dayNight(Color(0x4D020617).copy(alpha = 0.80f), WisdomGlassFillStrong)
-private val NbCancelBorder: Color get() = dayNight(Color.White.copy(alpha = 0.15f), WisdomGlassBorder)
+private val NbDialogBorder: Color get() = WisdomGlassBorder
+private val NbDialogFieldFill: Color get() = WisdomGlassFillStrong
+private val NbCancelBorder: Color get() = WisdomGlassBorder
 
 @Composable
 private fun NbButton(

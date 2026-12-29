@@ -34,9 +34,12 @@ import com.wisdomtower.academy.ui.lab2.Lab2Colors
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomInk
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 
 @Composable
 fun Lab3RoundButton(
@@ -47,9 +50,9 @@ fun Lab3RoundButton(
 ) {
     val isDark = AppThemeMode.isDark
     val backing = WisdomBarFill
-    val fill = if (primary) WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f) else backing
-    val stroke = if (primary) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder
-    val iconTint = if (primary) WisdomCyan else WisdomInk
+    val fill = if (primary) WisdomButtonFill else backing
+    val stroke = if (primary) WisdomButtonEdge else WisdomGlassBorder
+    val iconTint = if (primary) WisdomOnButton else WisdomInk
     Box(
         modifier = Modifier
             .size(if (primary) 54.dp else 46.dp)
@@ -81,7 +84,7 @@ fun Lab3TopBar(
     onScope: (() -> Unit)? = null
 ) {
     val isDark = AppThemeMode.isDark
-    val barBg = if (isDark) Color(0xE60E1726) else Color(0xECF8F5EE)
+    val barBg = WisdomBarFill
     Row(
         modifier = Modifier
             .fillMaxWidth()

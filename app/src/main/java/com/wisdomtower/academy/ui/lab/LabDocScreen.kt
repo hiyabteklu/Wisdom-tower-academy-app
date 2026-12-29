@@ -88,7 +88,10 @@ import com.wisdomtower.academy.ui.theme.AppBackground
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.performWisdomHaptic
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
@@ -738,8 +741,8 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(LabColors.boardSurface.copy(alpha = if (isDark) 0.92f else 0.96f))
-                    .border(1.dp, LabColors.boardBorder, RoundedCornerShape(12.dp))
+                    .background(WisdomGlassFill)
+                    .border(1.dp, WisdomGlassBorder, RoundedCornerShape(12.dp))
                     .height(IntrinsicSize.Min)
             ) {
                 Box(
@@ -839,7 +842,7 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
         LabDocBlock.Rule -> {
             HorizontalDivider(
                 thickness = 1.dp,
-                color = LabColors.boardBorder,
+                color = WisdomGlassBorder,
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         }
@@ -848,14 +851,14 @@ private fun LabDocBlockView(block: LabDocBlock, isDark: Boolean) {
 
 @Composable
 private fun NativeEquationCard(latex: String, isDark: Boolean) {
-    val bg = LabColors.boardSurface.copy(alpha = if (isDark) 0.90f else 0.95f)
+    val bg = WisdomGlassFillStrong
     val parsedParts = remember(latex) { splitSimpleEquation(latex) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(bg)
-            .border(1.dp, LabColors.boardBorder, RoundedCornerShape(10.dp))
+            .border(1.dp, WisdomGlassBorder, RoundedCornerShape(10.dp))
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
@@ -934,8 +937,8 @@ private fun NativeArrayTable(table: LabDocBlock.Table, isDark: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, LabColors.boardBorder, RoundedCornerShape(10.dp))
-            .background(LabColors.boardSurface.copy(alpha = if (isDark) 0.86f else 0.96f))
+            .border(1.dp, WisdomGlassBorder, RoundedCornerShape(10.dp))
+            .background(WisdomGlassFill)
             .horizontalScroll(rememberScrollState())
     ) {
         if (table.headers.isNotEmpty()) {
@@ -954,7 +957,7 @@ private fun NativeArrayTable(table: LabDocBlock.Table, isDark: Boolean) {
                     )
                 }
             }
-            HorizontalDivider(thickness = 1.dp, color = LabColors.boardBorder)
+            HorizontalDivider(thickness = 1.dp, color = WisdomGlassBorder)
         }
         table.rows.forEachIndexed { rIdx, row ->
             Row(
@@ -975,7 +978,7 @@ private fun NativeArrayTable(table: LabDocBlock.Table, isDark: Boolean) {
                 }
             }
             if (rIdx < table.rows.lastIndex) {
-                HorizontalDivider(thickness = 0.5.dp, color = LabColors.boardBorder.copy(alpha = 0.5f))
+                HorizontalDivider(thickness = 0.5.dp, color = WisdomGlassBorder.copy(alpha = 0.5f))
             }
         }
     }

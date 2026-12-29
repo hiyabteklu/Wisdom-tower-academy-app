@@ -46,6 +46,8 @@ import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentPurple
 import com.wisdomtower.academy.ui.theme.WisdomAccentRose
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
@@ -53,6 +55,7 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import java.math.BigDecimal
 import kotlin.math.PI
 import kotlin.math.abs
@@ -256,17 +259,17 @@ fun NativeCalculatorScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 // ---- D6d day / night colours. Night value = the exact old literal; day value = Ivory & Navy token. Getters: read while composing. ----
 private fun dayNight(night: Color, day: Color): Color = if (AppThemeMode.isDark) night else day
 
-private val CcAccent: Color get() = dayNight(Color(0xFF67E8F9), WisdomCyan)
-private val CcAccentBg: Color get() = dayNight(Color(0xFF06B6D4), WisdomCyan)
-private val CcAccentEdge: Color get() = dayNight(Color(0xFF22D3EE), WisdomCyan)
-private val CcPurpleText: Color get() = dayNight(Color(0xFFD8B4FE), WisdomAccentPurple)
-private val CcPurpleBg: Color get() = dayNight(Color(0xFFA855F7), WisdomAccentPurple)
-private val CcSlate400: Color get() = dayNight(Color(0xFF94A3B8), WisdomMuted)
-private val CcSlate300: Color get() = dayNight(Color(0xFFCBD5E1), WisdomMuted)
-private val CcAmberText: Color get() = dayNight(Color(0xFFFCD34D), WisdomAccentAmber)
-private val CcRoseText: Color get() = dayNight(Color(0xFFFDA4AF), WisdomAccentRose)
-private val CcCardFill: Color get() = dayNight(Color.White.copy(alpha = 0.04f), WisdomGlassFill)
-private val CcDisplayFill: Color get() = dayNight(Color(0x4D040813), WisdomGlassFillQuiet)
+private val CcAccent: Color get() = WisdomCyan
+private val CcAccentBg: Color get() = WisdomCyan
+private val CcAccentEdge: Color get() = WisdomCyan
+private val CcPurpleText: Color get() = WisdomAccentPurple
+private val CcPurpleBg: Color get() = WisdomAccentPurple
+private val CcSlate400: Color get() = WisdomMuted
+private val CcSlate300: Color get() = WisdomMuted
+private val CcAmberText: Color get() = WisdomAccentAmber
+private val CcRoseText: Color get() = WisdomAccentRose
+private val CcCardFill: Color get() = WisdomGlassFill
+private val CcDisplayFill: Color get() = WisdomGlassFillQuiet
 
 private enum class CalcAction { Append, Ans, Back, Clear, Equals }
 
@@ -331,20 +334,20 @@ private fun CalcKeyButton(key: CalcKey, onClick: () -> Unit, modifier: Modifier 
             weight = FontWeight.Bold
         }
         CalcStyle.Back -> {
-            bg = dayNight(Color(0xFFF59E0B), WisdomAccentAmber).copy(alpha = 0.20f)
-            border = BorderStroke(1.dp, dayNight(Color(0xFFFBBF24), WisdomAccentAmber).copy(alpha = 0.40f))
+            bg = WisdomAccentAmber.copy(alpha = 0.14f)
+            border = BorderStroke(1.dp, WisdomAccentAmber.copy(alpha = 0.45f))
             textColor = CcAmberText
         }
         CalcStyle.Clear -> {
-            bg = dayNight(Color(0xFFF43F5E), WisdomAccentRose).copy(alpha = 0.20f)
-            border = BorderStroke(1.dp, dayNight(Color(0xFFFB7185), WisdomAccentRose).copy(alpha = 0.40f))
+            bg = WisdomAccentRose.copy(alpha = 0.14f)
+            border = BorderStroke(1.dp, WisdomAccentRose.copy(alpha = 0.45f))
             textColor = CcRoseText
             weight = FontWeight.Bold
         }
         CalcStyle.Equals -> {
-            bg = dayNight(Color(0xFF22D3EE), WisdomCyan)
-            border = BorderStroke(1.dp, dayNight(Color(0xFF22D3EE), WisdomCyan))
-            textColor = dayNight(Color(0xFF020617), Color.White)
+            bg = WisdomButtonFill
+            border = BorderStroke(1.dp, WisdomButtonEdge)
+            textColor = WisdomOnButton
             weight = FontWeight.Black
         }
     }

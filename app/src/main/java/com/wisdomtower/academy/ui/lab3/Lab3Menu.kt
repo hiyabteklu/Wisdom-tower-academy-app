@@ -42,11 +42,17 @@ import com.wisdomtower.academy.ui.lab2.Lab2SpeedPresets
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
 import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 
 /** Top bar menu: speed, display toggles, save, share. */
 @Composable
@@ -61,8 +67,8 @@ fun Lab3Menu(
     val currentFileName by vm.currentFileName.collectAsState()
     val settings = circuit.settings
     val isDark = AppThemeMode.isDark
-    val surface = if (isDark) Color(0xF50E1726) else Color(0xF5F8F5EE)
-    val rowSurface = if (isDark) Color(0x14FFFFFF) else Color(0x100B1B33)
+    val surface = WisdomPopupFill
+    val rowSurface = WisdomGlassFill
     val shape = RoundedCornerShape(24.dp)
 
     Dialog(
@@ -160,14 +166,14 @@ private fun StepperCircle(symbol: String, onClick: () -> Unit) {
         modifier = Modifier
             .size(34.dp)
             .clip(CircleShape)
-            .background(WisdomCyan.copy(alpha = if (isDark) 0.16f else 0.12f))
-            .border(1.dp, WisdomCyan.copy(alpha = 0.50f), CircleShape)
+            .background(WisdomButtonFill)
+            .border(1.dp, WisdomButtonEdge, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = symbol,
-            color = WisdomCyan,
+            color = WisdomOnButton,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )
@@ -184,16 +190,16 @@ private fun MenuCapsuleButton(
 ) {
     val isDark = AppThemeMode.isDark
     val fill = when {
-        primary -> WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f)
-        subtle -> if (isDark) Color(0x14FFFFFF) else Color(0x100B1B33)
-        else -> if (isDark) Color(0x1FFFFFFF) else Color(0x140B1B33)
+        primary -> WisdomButtonFill
+        subtle -> WisdomGlassFillQuiet
+        else -> WisdomGlassFill
     }
     val stroke = when {
-        primary -> WisdomCyan.copy(alpha = 0.65f)
+        primary -> WisdomButtonEdge
         else -> WisdomGlassBorder
     }
     val textColor = when {
-        primary -> WisdomCyan
+        primary -> WisdomOnButton
         subtle -> WisdomMuted
         else -> WisdomInk
     }

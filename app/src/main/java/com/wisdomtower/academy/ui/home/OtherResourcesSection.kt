@@ -71,6 +71,7 @@ import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import com.wisdomtower.academy.ui.theme.atLeastPhysicalSp
 import com.wisdomtower.academy.ui.theme.markOrigin
 import com.wisdomtower.academy.ui.theme.rememberWisdomCardSource
@@ -562,7 +563,7 @@ internal fun FeaturedSuccessStoryCard(
                                 .size(20.dp)
                                 .align(Alignment.BottomEnd)
                                 .clip(CircleShape)
-                                .background(if (isDark) Color(0xFF0E1726) else Color(0xFFF8F5EE))
+                                .background(WisdomPopupFill)
                                 .border(
                                     BorderStroke(1.dp, storyAccent.activeStart.copy(alpha = 0.55f)),
                                     CircleShape

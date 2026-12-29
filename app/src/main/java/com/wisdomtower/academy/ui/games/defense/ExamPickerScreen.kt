@@ -48,6 +48,9 @@ import com.wisdomtower.academy.data.games.GameStore
 import com.wisdomtower.academy.ui.games.common.GamePrimaryButton
 import com.wisdomtower.academy.ui.games.common.GameTheme
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
+import com.wisdomtower.academy.ui.theme.WisdomPopupScrim
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
 import com.wisdomtower.academy.ui.theme.wisdomScreenEntrance
@@ -160,7 +163,7 @@ fun ExamPickerScreen(
                         val sealed = gate != null
                         val best = if (!sealed) GameStore.getDefense(context, scopePath, exam.id) else null
                         Row(
-                            Modifier.wisdomTouchFeel().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF121A2A))
+                            Modifier.wisdomTouchFeel().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(WisdomGlassFill)
                                 .clickable {
                                     if (sealed) {
                                         sealMsg = when (gate) {
@@ -190,9 +193,9 @@ fun ExamPickerScreen(
     }
 
     sealMsg?.let { (title, body) ->
-        Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable { sealMsg = null }, contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(WisdomPopupScrim).clickable { sealMsg = null }, contentAlignment = Alignment.Center) {
             Column(
-                Modifier.padding(32.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF121A2A)).padding(20.dp),
+                Modifier.padding(32.dp).clip(RoundedCornerShape(16.dp)).background(WisdomPopupFill).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(title, color = WisdomTextPrimary, fontWeight = FontWeight.Bold)

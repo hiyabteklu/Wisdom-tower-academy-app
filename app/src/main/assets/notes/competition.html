@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-wt-token="1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,20 +8,20 @@
 <style>
   :root { color-scheme: dark; }
   html, body { margin: 0; padding: 0; background: transparent; }
-  body { color: #cbd5e1; font: 15px/1.55 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  body { color: var(--wt-ink); font: 15px/1.55 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
   #root { padding: 2px 2px 16px; max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
   button { font-family: inherit; cursor: pointer; }
-  .msg { text-align: center; color: #94a3b8; padding: 40px 0; font-size: .9rem; }
+  .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; font-size: .9rem; }
 
   /* same look as the hub quiz page (quiz.html): question card, prompt, choices */
-  .qcard { border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 14px; background: linear-gradient(160deg, #131f38, #0e172a 60%, #0a101d); }
-  .prompt { color: #fff; font-weight: 700; margin-bottom: 12px; font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-question, 17px); line-height: var(--wt-content-line-question, 26px); }
+  .qcard { border: 1px solid var(--wt-border); border-radius: 16px; padding: 14px; background: var(--wt-glass); }
+  .prompt { color: var(--wt-ink); font-weight: 700; margin-bottom: 12px; font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-question, 17px); line-height: var(--wt-content-line-question, 26px); }
   .prompt .study-p { margin: 0 0 .5em; }
   .crow { display: flex; align-items: center; margin-bottom: 8px; }
-  .choice { width: 100%; text-align: left; display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); color: rgba(255,255,255,.9); font-size: .85rem; font-weight: 600; }
-  .choice .cl { color: #fcd34d; font-weight: 800; flex: none; font-style: normal; }
+  .choice { width: 100%; text-align: left; display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--wt-border); background: var(--wt-glass-quiet); color: var(--wt-ink); font-size: .85rem; font-weight: 600; }
+  .choice .cl { color: var(--wt-gold); font-weight: 800; flex: none; font-style: normal; }
   .choice .ct { min-width: 0; flex: 1; font-family: var(--wt-content-font-family, "WT Tinos", serif); font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-option, 16px); line-height: var(--wt-content-line-option, 24px); }
-  .choice.sel { border-color: #22d3ee; background: rgba(6,182,212,.2); color: #fff; font-weight: 800; }
+  .choice.sel { border-color: var(--wt-btn-edge); background: var(--wt-btn-fill); color: var(--wt-on-btn); font-weight: 800; }
   .choice:disabled { opacity: .85; }
 </style>
 </head>

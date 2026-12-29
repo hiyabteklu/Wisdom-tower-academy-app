@@ -83,10 +83,15 @@ import com.wisdomtower.academy.ui.lab.LabChrome
 import com.wisdomtower.academy.ui.theme.AppBackground
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -356,10 +361,10 @@ fun LabGamesScreen(onBack: () -> Unit) {
                             onClick = { building = true },
                             shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f),
-                                contentColor = WisdomCyan
+                                containerColor = WisdomButtonFill,
+                                contentColor = WisdomOnButton
                             ),
-                            border = BorderStroke(1.5.dp, WisdomCyan.copy(alpha = 0.72f)),
+                            border = BorderStroke(1.5.dp, WisdomButtonEdge),
                             modifier = Modifier
                                 .padding(top = 8.dp, bottom = 58.dp)
                                 .fillMaxWidth(0.84f)
@@ -428,13 +433,13 @@ private fun NavChevronButton(
             .size(if (big) 50.dp else 42.dp)
             .clip(CircleShape)
             .background(backing)
-            .background(if (strong) WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.14f) else Color.Transparent)
-            .border(BorderStroke(1.dp, if (strong) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder), CircleShape)
+            .background(if (strong) WisdomButtonFill else Color.Transparent)
+            .border(BorderStroke(1.dp, if (strong) WisdomButtonEdge else WisdomGlassBorder), CircleShape)
     ) {
         Icon(
             imageVector = if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
             contentDescription = if (forward) "Next" else "Previous",
-            tint = if (strong) WisdomCyan else WisdomInk,
+            tint = if (strong) WisdomOnButton else WisdomInk,
             modifier = Modifier.size(if (big) 32.dp else 26.dp)
         )
     }
@@ -442,20 +447,19 @@ private fun NavChevronButton(
 
 @Composable
 private fun Chip(label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
-    val isDark = AppThemeMode.isDark
     val shape = RoundedCornerShape(999.dp)
-    val activeFill = WisdomCyan.copy(alpha = if (isDark) 0.20f else 0.14f)
-    val idleFill = if (isDark) Color(0x14FFFFFF) else Color(0x100B1B33)
+    val activeFill = WisdomButtonFill
+    val idleFill = WisdomGlassFillQuiet
     Text(
         text = label,
         maxLines = 1,
-        color = if (active) WisdomCyan else WisdomInk,
+        color = if (active) WisdomOnButton else WisdomInk,
         fontSize = 12.sp,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
         modifier = modifier
             .clip(shape)
             .background(if (active) activeFill else idleFill)
-            .border(BorderStroke(1.dp, if (active) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder), shape)
+            .border(BorderStroke(1.dp, if (active) WisdomButtonEdge else WisdomGlassBorder), shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
     )
@@ -923,8 +927,7 @@ private fun Stage(
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
             )
             if (showHint || wiring) {
-                val isDark = AppThemeMode.isDark
-                val bannerBg = if (isDark) Color(0xEC0E1726) else Color(0xF0F8F5EE)
+                val bannerBg = WisdomPopupFill
                 Text(
                     text = if (wiring) "Tap two holes to add a wire. Tap a wire end to remove it." else hint,
                     color = WisdomInk,
@@ -939,7 +942,6 @@ private fun Stage(
                 )
             }
         }
-        val isDark = AppThemeMode.isDark
         val barBacking = WisdomBarFill
         val canGoNext = pageIndex < totalPages - 1
         Row(
@@ -973,21 +975,21 @@ private fun Stage(
                     .height(42.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(barBacking)
-                    .background(WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f))
-                    .border(BorderStroke(1.dp, WisdomCyan.copy(alpha = 0.65f)), RoundedCornerShape(999.dp))
+                    .background(WisdomButtonFill)
+                    .border(BorderStroke(1.dp, WisdomButtonEdge), RoundedCornerShape(999.dp))
                     .clickable(enabled = canGoNext) { onFlick(1) }
                     .padding(start = 18.dp, end = 12.dp)
             ) {
                 Text(
                     text = "Next",
-                    color = WisdomCyan,
+                    color = WisdomOnButton,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "Next circuit",
-                    tint = WisdomCyan,
+                    tint = WisdomOnButton,
                     modifier = Modifier.size(20.dp)
                 )
             }

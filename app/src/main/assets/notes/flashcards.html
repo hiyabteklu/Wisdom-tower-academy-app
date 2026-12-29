@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-wt-token="1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,18 +10,18 @@
   /* F1g (2026-10-12): NORMAL FLOW like notes/index.html and quiz.html. The F2 version used html/body height:100% +
    * overflow:hidden + a full-height flex column; on the owner's phone the deck stayed completely dark. The card now has
    * its own explicit height (56vh, at least 300px), so it can never collapse to nothing. */
-  html, body { margin: 0; padding: 0; background: #0a101d; }
-  body { color: #cbd5e1; font: 16px/1.6 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; touch-action: pan-y; }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body { color: var(--wt-ink); font: 16px/1.6 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; touch-action: pan-y; }
   /* F1 (2026-11-02): a card sliding off the screen must never create a sideways page scroll, so #root clips sideways
    * (hidden first for old WebViews, then clip, which keeps the vertical overflow visible). */
   #root { box-sizing: border-box; padding: 6px 12px 16px; max-width: 640px; margin: 0 auto; overflow-wrap: anywhere; overflow-x: hidden; overflow-x: clip; }
-  .msg { text-align: center; color: #94a3b8; padding: 40px 0; font-size: .95rem; margin: 0; }
+  .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; font-size: .95rem; margin: 0; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: .75rem; margin-bottom: 6px; }
-  .chip { border: 1px solid rgba(255,255,255,.1); border-radius: 8px; padding: 3px 8px; color: #94a3b8; }
-  .chip.know { border-color: rgba(52,211,153,.25); color: #a7f3d0; }
-  .chip.learning { border-color: rgba(251,191,36,.25); color: #fde68a; }
-  .chip.again { border-color: rgba(251,113,133,.25); color: #fecdd3; }
+  .chip { border: 1px solid var(--wt-border); border-radius: 8px; padding: 3px 8px; color: var(--wt-muted); }
+  .chip.know { border-color: var(--wt-emerald-edge); color: var(--wt-emerald); }
+  .chip.learning { border-color: var(--wt-amber-edge); color: var(--wt-amber); }
+  .chip.again { border-color: var(--wt-rose-edge); color: var(--wt-rose); }
 
   /* F1 (docs/READER_EXAM_FLASHCARD_FIX_PLAN.md, 2026-11-02): TWO different motions, never mixed.
    *  - FLIP (tap) = the card turns around its vertical axis with perspective (.flip.turn, 0.4 s). Still NO preserve-3d and
@@ -86,29 +86,29 @@
   @keyframes fcShadow { 0%, 100% { box-shadow: 0 12px 26px rgba(0,0,0,.4); } 50% { box-shadow: 0 2px 6px rgba(0,0,0,.2); } }
 
   .lbl { flex: 0 0 auto; margin: 0 0 8px; text-align: center; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 800; }
-  .lbl.q { color: #93c5fd; }
-  .lbl.a { color: #6ee7b7; }
+  .lbl.q { color: var(--wt-cyan); }
+  .lbl.a { color: var(--wt-emerald); }
   /* text sits in the middle of the card; auto margins collapse when the text is longer than the card, so it scrolls */
   .mid { margin: auto 0; text-align: center; }
-  .fc-text { color: #fff; font-family: var(--wt-content-font-family, "WT Tinos", serif); font-weight: 700; font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-flashcard, 20px); line-height: var(--wt-content-line-flashcard, 28px); }
+  .fc-text { color: var(--wt-ink); font-family: var(--wt-content-font-family, "WT Tinos", serif); font-weight: 700; font-style: var(--wt-content-font-style, italic); font-size: var(--wt-content-size-flashcard, 20px); line-height: var(--wt-content-line-flashcard, 28px); }
   .fc-text.s1, .fc-text.s2, .fc-text.s3 { font-size: var(--wt-content-size-flashcard, 20px); line-height: var(--wt-content-line-flashcard, 28px); }
   .fc-text .study-p { margin: .5em 0; }
   .fc-text .study-list { display: inline-block; text-align: left; }
-  .hint { text-align: center; font-size: .75rem; color: #94a3b8; margin: 10px 0 0; }
+  .hint { text-align: center; font-size: .75rem; color: var(--wt-muted); margin: 10px 0 0; }
 
   .bar { padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
   .nav, .rate { display: flex; gap: 8px; }
   .nav .btn, .rate .btn { flex: 1 1 0; }
-  .btn { font: 600 .95rem/1 -apple-system, Roboto, sans-serif; padding: 14px 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: #e2e8f0; transition: transform .14s ease-out, opacity .2s; }
+  .btn { font: 600 .95rem/1 -apple-system, Roboto, sans-serif; padding: 14px 10px; border-radius: 14px; border: 1px solid var(--wt-border); background: var(--wt-glass-strong); color: var(--wt-ink); transition: transform .14s ease-out, opacity .2s; }
   .btn:active { transform: scale(.97); }
   .btn:disabled { opacity: .35; }
-  .btn.again { border-color: rgba(251,113,133,.45); color: #fecdd3; }
-  .btn.learning { border-color: rgba(251,191,36,.45); color: #fde68a; }
-  .btn.know { background: rgba(52,211,153,.16); border-color: rgba(52,211,153,.5); color: #a7f3d0; font-weight: 800; }
-  .btn.violet { background: rgba(34,224,255,.14); border-color: rgba(34,224,255,.5); color: #a5f3fc; font-weight: 800; padding: 14px 22px; }
-  .done { margin: 24px 0; border: 1px solid rgba(255,255,255,.12); background: #0e172a; border-radius: 20px; padding: 28px 24px; text-align: center; animation: fcIn .32s cubic-bezier(.22,1,.36,1); }
-  .done .big { margin: 0 0 6px; font-size: 1.4rem; font-weight: 800; color: #fff; }
-  .done .sub { margin: 0 0 18px; font-size: .95rem; color: #94a3b8; }
+  .btn.again { background: var(--wt-rose-soft); border-color: var(--wt-rose-edge); color: var(--wt-ink); }
+  .btn.learning { background: var(--wt-amber-soft); border-color: var(--wt-amber-edge); color: var(--wt-ink); }
+  .btn.know { background: var(--wt-emerald-soft); border-color: var(--wt-emerald-edge); color: var(--wt-ink); font-weight: 800; }
+  .btn.violet { background: var(--wt-btn-fill); border-color: var(--wt-btn-edge); color: var(--wt-on-btn); font-weight: 800; padding: 14px 22px; }
+  .done { margin: 24px 0; border: 1px solid var(--wt-border); background: var(--wt-glass); border-radius: 20px; padding: 28px 24px; text-align: center; animation: fcIn .32s cubic-bezier(.22,1,.36,1); }
+  .done .big { margin: 0 0 6px; font-size: 1.4rem; font-weight: 800; color: var(--wt-ink); }
+  .done .sub { margin: 0 0 18px; font-size: .95rem; color: var(--wt-muted); }
 
   /* Remove animations in the phone settings: no turn, no slide, no drag; a changed card only fades in (.in-fade) */
   @media (prefers-reduced-motion: reduce) {

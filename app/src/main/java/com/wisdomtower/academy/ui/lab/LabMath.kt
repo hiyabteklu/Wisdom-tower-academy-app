@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import ru.noties.jlatexmath.JLatexMathDrawable
 
 private const val MATH_TAG = "latex:"
@@ -119,8 +121,8 @@ internal fun LabEquationCard(latex: String, isDark: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(LabColors.boardSurface.copy(alpha = if (isDark) 0.90f else 0.95f))
-            .border(1.dp, LabColors.boardBorder, RoundedCornerShape(10.dp)),
+            .background(WisdomGlassFillStrong)
+            .border(1.dp, WisdomGlassBorder, RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
         Box(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp)) {

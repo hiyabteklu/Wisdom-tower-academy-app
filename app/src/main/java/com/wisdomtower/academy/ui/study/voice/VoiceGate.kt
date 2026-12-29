@@ -3,6 +3,7 @@ package com.wisdomtower.academy.ui.study.voice
 import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import androidx.compose.foundation.BorderStroke
 import android.Manifest
 import android.content.pm.PackageManager
@@ -101,7 +102,7 @@ fun VoiceGateScreen() {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF0B111D))
+                .background(WisdomPopupFill)
                 .systemBarsPadding()
         ) {
             val gaugeSize = minOf(230.dp, (maxHeight * 0.36f).coerceAtLeast(132.dp))

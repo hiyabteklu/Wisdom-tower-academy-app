@@ -215,7 +215,7 @@ fun WisdomPullToRefresh(
 
         // Branded floating circular glass indicator
         if (showIndicator) {
-            val circleBg = if (AppThemeMode.isDark) Color(0xE6101B29) else Color(0xF5FFFFFF)
+            val circleBg = WisdomPopupFill
             val borderTint = if (showDoneCheck) {
                 WisdomAccentEmerald.copy(alpha = 0.55f)
             } else {
@@ -291,7 +291,7 @@ fun WisdomPullToRefresh(
                 .padding(top = topPadding + 52.dp)
         ) {
             val pillColor = if (statusPillIsOffline) WisdomAccentAmber else WisdomAccentEmerald
-            val pillBg = if (AppThemeMode.isDark) Color(0xEC0F172A) else Color(0xF8FFFFFF)
+            val pillBg = WisdomPopupFill
             Row(
                 modifier = Modifier
                     .shadow(6.dp, RoundedCornerShape(999.dp))

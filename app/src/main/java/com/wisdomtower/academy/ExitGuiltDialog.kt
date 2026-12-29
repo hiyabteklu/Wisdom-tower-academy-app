@@ -36,6 +36,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
+import com.wisdomtower.academy.ui.theme.WisdomGlassFillQuiet
 import com.wisdomtower.academy.ui.theme.WisdomHaptic
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
@@ -51,12 +53,12 @@ private fun exitDayNight(night: Color, day: Color): Color = if (AppThemeMode.isD
 // Unified tokens matching the live website card language
 // BG-POPUP-3 (owner request 2026-11-04, pop-ups more solid): night 96 percent navy 0F1829 (was 70 percent 0C1424, 0xB3),
 // day 97 percent ivory (was 92 percent, 0xEB). To go back: Color(0xB30C1424) and Color(0xEBF8F5EE).
-private val DialogBg: Color get() = WisdomPopupFill // night: near-solid navy
-private val DialogBorder: Color get() = exitDayNight(Color(0x3322E0FF), Color(0x240B1B33)) // night: 1px subtle cyan border; day: navy hairline
-private val Accent: Color get() = WisdomCyan // night 22E0FF (same as before), day deep teal
-private val DarkOnCyan: Color get() = WisdomDarkOnCyan // night 070D17 (same as before), day white on the teal pill
-private val Muted: Color get() = exitDayNight(Color(0xFF94A3B8), WisdomMuted)
-private val OutlineBorder: Color get() = exitDayNight(Color(0x3394A3B8), Color(0x4D4A5A70))
+private val DialogBg: Color get() = WisdomPopupFill
+private val DialogBorder: Color get() = WisdomGlassBorder
+private val Accent: Color get() = WisdomCyan
+private val DarkOnCyan: Color get() = WisdomDarkOnCyan
+private val Muted: Color get() = WisdomMuted
+private val OutlineBorder: Color get() = WisdomGlassBorder
 
 /**
  * Clean exit confirmation styled to match website pill buttons and card surfaces.
@@ -122,8 +124,8 @@ fun ExitGuiltDialog(
                         border = BorderStroke(1.dp, OutlineBorder),
                         shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = exitDayNight(Color(0x140E1726), Color(0x0F0B1B33)),
-                            contentColor = exitDayNight(Color(0xFFE2E8F0), WisdomTextPrimary)
+                            containerColor = WisdomGlassFillQuiet,
+                            contentColor = WisdomInk
                         )
                     ) {
                         Text(

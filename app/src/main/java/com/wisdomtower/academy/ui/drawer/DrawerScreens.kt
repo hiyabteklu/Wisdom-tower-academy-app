@@ -78,11 +78,15 @@ import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomAccentEmerald
 import com.wisdomtower.academy.ui.theme.WisdomBorderWhite
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFillStrong
 import com.wisdomtower.academy.ui.theme.WisdomGlassCard
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import com.wisdomtower.academy.ui.theme.wisdomReveal
 import kotlinx.coroutines.launch
 
@@ -705,7 +709,7 @@ fun ContactScreen(
                                 ExposedDropdownMenu(
                                     expanded = topicDropdownExpanded,
                                     onDismissRequest = { topicDropdownExpanded = false },
-                                    modifier = Modifier.background(if (AppThemeMode.isDark) Color(0x4D0F172A) else Color(0xF2FBF9F4))
+                                    modifier = Modifier.background(WisdomPopupFill)
                                 ) {
                                     topics.forEach { (value, label) ->
                                         DropdownMenuItem(
@@ -740,7 +744,8 @@ fun ContactScreen(
                             modifier = Modifier.wisdomTouchFeel()
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(WisdomCyan.copy(alpha = if (status == "sending") 0.6f else 1f))
+                                .background(WisdomButtonFill)
+                                .border(BorderStroke(1.dp, WisdomButtonEdge), RoundedCornerShape(14.dp))
                                 .clickable {
                                     if (status != "sending") {
                                         if (fullName.isBlank() || email.isBlank() || message.isBlank()) {
@@ -774,11 +779,11 @@ fun ContactScreen(
                                     text = if (status == "sending") "Sending..." else "Send Message",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = WisdomOnInk
+                                    color = WisdomOnButton
                                 )
                                 if (status != "sending") {
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = WisdomOnInk, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = WisdomOnButton, modifier = Modifier.size(15.dp))
                                 }
                             }
                         }
@@ -786,7 +791,7 @@ fun ContactScreen(
                         if (status == "error") {
                             Text(
                                 text = errorMsg.ifEmpty { "Something went wrong. Please try again." },
-                                color = if (AppThemeMode.isDark) Color(0xFFF87171) else WisdomAccentRose,
+                                color = WisdomAccentRose,
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()

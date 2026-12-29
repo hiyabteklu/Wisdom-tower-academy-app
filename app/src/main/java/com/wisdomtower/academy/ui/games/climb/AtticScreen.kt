@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.games.GameStore
 import com.wisdomtower.academy.ui.theme.WisdomCyan
+import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import com.wisdomtower.academy.ui.theme.WisdomTextPrimary
 
@@ -63,7 +64,7 @@ fun AtticScreen(
                         Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
-                            .background(Color(0xFF121A2A))
+                            .background(WisdomGlassFill)
                             .padding(12.dp)
                     ) {
                         Text(entry.questionId, color = WisdomTextPrimary, fontSize = 13.sp)
