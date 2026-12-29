@@ -170,6 +170,14 @@ class LabMasterTests {
         assertNotNull(LabManualCatalog.instrument("inst_sine_reading"))
     }
 
+    /** Simulator stopped at the positive peak of the 1 kHz sine (t = 250 µs). */
+    private fun atPeak(id: String): Simulator {
+        val sim = Simulator(LabExperiments.byId(id)!!.build())
+        sim.setTimeStep(5e-6)
+        sim.step(50)
+        return sim
+    }
+
     @Test
     fun allWorkedExamplesSolveWithoutError() {
         assertEquals(30, LabExperiments.all.size)
@@ -188,21 +196,9 @@ class LabMasterTests {
         }
 
         // Exact numerical checks on key examples from VIRTUAL_LAB_MASTER.md §6
-        run {
-            val sim = Simulator(LabExperiments.byId("voltage_divider")!!.build())
-            sim.step(10)
-            assertEquals(5.0, sim.pinVoltage("P1", 0), 0.02)
-        }
-        run {
-            val sim = Simulator(LabExperiments.byId("parallel_currents")!!.build())
-            sim.step(10)
-            assertEquals(0.018, abs(sim.partCurrent("AM1")), 0.001)
-        }
-        run {
-            val sim = Simulator(LabExperiments.byId("thevenin")!!.build())
-            sim.step(10)
-            assertEquals(6.0, sim.pinVoltage("P1", 0), 0.05)
-        }
+        assertEquals(5.0, atPeak("voltage_divider").pinVoltage("P1", 0), 0.02)
+        assertEquals(0.018, abs(atPeak("parallel_currents").partCurrent("AM1")), 0.001)
+        assertEquals(6.0, atPeak("thevenin").pinVoltage("P1", 0), 0.05)
         run {
             val sim = Simulator(LabExperiments.byId("rc_charging")!!.build())
             sim.setTimeStep(2e-4)
@@ -231,15 +227,7 @@ class LabMasterTests {
             sim.step(20)
             assertTrue("NPN should saturate near 0 V", sim.pinVoltage("P1", 0) < 0.35)
         }
-        run {
-            val sim = Simulator(LabExperiments.byId("opamp_inverting")!!.build())
-            sim.step(10)
-            assertEquals(-5.0, sim.pinVoltage("P1", 0), 0.05)
-        }
-        run {
-            val sim = Simulator(LabExperiments.byId("opamp_noninverting")!!.build())
-            sim.step(10)
-            assertEquals(5.5, sim.pinVoltage("P1", 0), 0.05)
-        }
+        assertEquals(-5.0, atPeak("opamp_inverting").pinVoltage("P1", 0), 0.05)
+        assertEquals(5.5, atPeak("opamp_noninverting").pinVoltage("P1", 0), 0.05)
     }
 }

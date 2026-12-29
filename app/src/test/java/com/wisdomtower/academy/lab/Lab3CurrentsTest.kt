@@ -12,7 +12,7 @@ class Lab3CurrentsTest {
     fun invertingOpAmpWiresThroughRinAndRfCarryCurrent() {
         val circuit = LabExperiments.byId("opamp_inverting")!!.build()
         val core = Lab2SimCore(circuit)
-        core.stepForSimulatedDuration(2e-3)
+        core.stepForSimulatedDuration(2.25e-3) // sine peak
         val currents = Lab3WireCurrents.compute(circuit, core.currentSnapshot.partCurrents)
         val ids = setOf("Rin", "Rf")
         for (wire in circuit.wires.filter { it.from.partId in ids || it.to.partId in ids }) {

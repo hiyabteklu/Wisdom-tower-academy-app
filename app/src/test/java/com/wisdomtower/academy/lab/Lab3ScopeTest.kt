@@ -33,7 +33,7 @@ class Lab3ScopeTest {
         assertEquals(4.0 * 2.0 / 3.0, m.vpp, 0.05)
     }
 
-    /** The example uses a DC source, so gain shows in the average, not in P-P. */
+    /** 0.5 V peak sine at gain -10 gives a 10 Vpp output centred on 0 V. */
     @Test
     fun invertingOpAmpOutputMatchesGain() {
         val exp = LabExperiments.all.first { it.id == "opamp_inverting" }
@@ -41,7 +41,8 @@ class Lab3ScopeTest {
         core.loadCircuit(exp.build(), exp.defaultTimeDivSec, listOf(Lab2ProbePreset(0, "P1", 0, refPartId = "GND1")))
         core.stepForSimulatedDuration(0.01)
         val m = core.scopeEngine.measureChannel(0, core.currentTimeSec - 0.005, 0.005)
-        assertEquals(-5.0, m.vAvg, 0.25)
+        assertEquals(10.0, m.vpp, 0.25)
+        assertEquals(0.0, m.vAvg, 0.25)
     }
 
     /** The trace scrolls: the newest sample stays near the right edge, sweep after sweep. */
