@@ -87,7 +87,7 @@ import java.util.Locale
 /**
  * Native port of `website-reference/src/components/learning/StudyPlanner.tsx` (owner problem 1, 2026-10-12, F7 part 3):
  * the weekly timetable with Morning / Afternoon / Evening / Now jump buttons, "Add Block", day chips ("Full Week", Mon to
- * Sun with a dot for today and a count), the 24-hour grid (38 dp per hour, "GMT+3" corner, a red line for the current
+ * Sun with a dot for today and a count), the 24-hour grid (72 dp per hour, "GMT+3" corner, a red line for the current
  * time), blocks that show only their title, and the editor. An end time not after the start becomes start + 60 min
  * (at most 23:59), a block is drawn at least 15 minutes long, new blocks cycle through the colours.
  * The planner starts empty (owner rule "no fabricated content").
@@ -100,7 +100,7 @@ import java.util.Locale
  *
  * STATUS: the 2026-12-29 change is NOT compiled, NOT tested on a device.
  */
-private val HOUR_HEIGHT = 38.dp
+private val HOUR_HEIGHT = 72.dp
 private val COLUMN_WIDTH = 108.dp
 private val RAIL_WIDTH = 48.dp
 
