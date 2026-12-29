@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.games.common
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.wisdomtower.academy.ui.theme.WisdomPopupScrim
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import androidx.compose.foundation.background
@@ -48,6 +50,7 @@ fun GamePauseOverlay(
                 .widthIn(max = 320.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(WisdomPopupFill)
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)

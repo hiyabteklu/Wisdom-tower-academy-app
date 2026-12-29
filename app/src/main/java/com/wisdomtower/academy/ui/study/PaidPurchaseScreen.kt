@@ -1,5 +1,9 @@
 package com.wisdomtower.academy.ui.study
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.asPaddingValues
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -200,6 +204,11 @@ internal fun PaidPurchaseScreen(
         }
     }
 
+    // read outside the dialog: inside it the insets can be wrong and cut off the bottom button
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    val top = maxOf(bars.calculateTopPadding(), 28.dp)
+    val bottom = maxOf(bars.calculateBottomPadding(), 24.dp)
+
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(
@@ -210,14 +219,18 @@ internal fun PaidPurchaseScreen(
     ) {
         val view = LocalView.current
         SideEffect {
-            (view.parent as? DialogWindowProvider)?.window?.setLayout(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT
-            )
+            (view.parent as? DialogWindowProvider)?.window?.let { w ->
+                w.setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT
+                )
+                w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            }
         }
+        val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
         Box(modifier = Modifier.fillMaxSize()) {
             AtmosphereBackground(modifier = Modifier.fillMaxSize())
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(top = top, bottom = maxOf(bottom, keyboard))) {
                 val compact = maxHeight < 700.dp
                 Column(modifier = Modifier.fillMaxSize()) {
                     Row(

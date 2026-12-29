@@ -6,6 +6,11 @@
 - If something cannot be done on `main`, stop and tell the owner.
 - This rule overrides any other doc in this repo.
 
+## HARD RULE: NO BUTTON MAY EVER BE CUT OFF
+- Every screen must work on a 320x560 dp phone with large text.
+- Pin the main button below a `Modifier.weight(1f).verticalScroll(...)` body, or make the whole screen scroll.
+- Inside a full-screen `Dialog`, never trust its insets: read `WindowInsets.systemBars` OUTSIDE the dialog (see PaidPurchaseScreen.kt).
+
 - Wisdom Tower Academy: native Android app (Kotlin, Compose), built by GitHub Actions. Backend: Supabase.
 - The live website is a separate repo (hiyabteklu/Wisdom-tower-academy).
 - Production app, public repo: never break the build; never commit secrets, keys or student data.
