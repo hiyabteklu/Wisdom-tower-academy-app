@@ -17,6 +17,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.wisdomtower.academy.ui.lab3.Lab3InstrumentPreview
+import com.wisdomtower.academy.ui.lab3.SCOPE_FACE_HEIGHT
+import com.wisdomtower.academy.ui.lab3.SCOPE_FACE_WIDTH
 import com.wisdomtower.academy.ui.packages.CodeCover
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
