@@ -123,3 +123,29 @@ fun CodeBanner(modifier: Modifier = Modifier) {
         onRelease = { it.destroy() }
     )
 }
+
+/** Admin preview: plays an unpublished script with the same engine students see. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+internal fun CodeBannerPreview(script: String, modifier: Modifier = Modifier) {
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            BannerWebView(ctx).apply {
+                setBackgroundColor(Color.TRANSPARENT)
+                settings.javaScriptEnabled = true
+                settings.blockNetworkLoads = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(web: WebView, url: String) {
+                        ready = true
+                        play(script)
+                    }
+                }
+                loadUrl("file:///android_asset/banner/banner.html")
+            }
+        },
+        onRelease = { it.destroy() }
+    )
+}

@@ -105,6 +105,9 @@ internal fun HomeBannerAdminScreen(modifier: Modifier = Modifier) {
     var reloadKey by remember { mutableIntStateOf(0) }
     var confirmPublish by remember { mutableStateOf(false) }
     var confirmDefault by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(BannerMode.PICTURE) }
+    var scriptLive by remember { mutableStateOf(false) }
+    LaunchedEffect(mode, reloadKey) { scriptLive = isScriptBannerOn() }
 
     LaunchedEffect(reloadKey) {
         loading = true
@@ -193,7 +196,8 @@ internal fun HomeBannerAdminScreen(modifier: Modifier = Modifier) {
                 updatedAt = changedAt
                 selected = null
                 HomeBannerRepository.invalidateCheckCooldown(context)
-                toast = if (prepared is PreparedBanner.Video) "Video welcome banner published" else "Home banner published"
+                val off = turnOffScriptBanner()
+                toast = if (!off) "Saved, but the script banner is still on. Open Script and turn it off." else if (prepared is PreparedBanner.Video) "Video welcome banner published" else "Home banner published"
             } else {
                 toast = if (update.ok) "The banner settings were not updated" else update.errorText()
             }
@@ -221,7 +225,7 @@ internal fun HomeBannerAdminScreen(modifier: Modifier = Modifier) {
                 updatedAt = changedAt
                 selected = null
                 HomeBannerRepository.invalidateCheckCooldown(context)
-                toast = "Bundled default banner restored"
+                toast = if (turnOffScriptBanner()) "Bundled default banner restored" else "Saved, but the script banner is still on. Open Script and turn it off."
             } else {
                 toast = if (update.ok) "The banner settings were not updated" else update.errorText()
             }
@@ -248,6 +252,13 @@ internal fun HomeBannerAdminScreen(modifier: Modifier = Modifier) {
             fontSize = 12.sp
         )
 
+        BannerModeTabs(mode, !busy) { mode = it; selected = null; toast = "" }
+        if (mode == BannerMode.SCRIPT) {
+            ScriptBannerPanel()
+        } else {
+        if (scriptLive) {
+            Text("A script banner is live and covers this. Publishing here turns it off.", color = WisdomAccentAmber, fontSize = 12.sp)
+        }
         Text(
             text = if (liveIsVideo) "LIVE BANNER (VIDEO)" else "LIVE BANNER",
             color = WisdomMuted,
@@ -302,7 +313,7 @@ internal fun HomeBannerAdminScreen(modifier: Modifier = Modifier) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AdminActionButton(
+            if (mode == BannerMode.PICTURE) AdminActionButton(
                 label = "Pick picture",
                 tone = WisdomAccentEmerald,
                 filled = true,
@@ -310,7 +321,7 @@ internal fun HomeBannerAdminScreen(modifier: Modifier = Modifier) {
                 onClick = { imagePicker.launch("image/*") },
                 modifier = Modifier.weight(1f)
             )
-            AdminActionButton(
+            if (mode == BannerMode.VIDEO) AdminActionButton(
                 label = "Pick video",
                 tone = WisdomCyan,
                 filled = true,
@@ -324,7 +335,7 @@ internal fun HomeBannerAdminScreen(modifier: Modifier = Modifier) {
             label = "Back to default",
             tone = WisdomAccentAmber,
             filled = false,
-            enabled = !busy && !loading && !currentIsDefault,
+            enabled = !busy && !loading && (!currentIsDefault || scriptLive),
             onClick = { confirmDefault = true },
             modifier = Modifier.fillMaxWidth()
         )
@@ -347,6 +358,7 @@ internal fun HomeBannerAdminScreen(modifier: Modifier = Modifier) {
         }
         if (loading) CircularProgressIndicator()
         if (toast.isNotBlank()) Text(toast, color = WisdomMuted, fontSize = 12.sp)
+        }
     }
 
     if (confirmPublish) {
