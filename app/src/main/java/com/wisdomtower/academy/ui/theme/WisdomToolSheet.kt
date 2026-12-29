@@ -43,7 +43,7 @@ private fun WisdomToolSheetBody(onDismiss: () -> Unit, content: @Composable () -
     val reduceMotion = LocalReduceMotion.current
     var dragY by remember { mutableFloatStateOf(0f) }
     var heightPx by remember { mutableFloatStateOf(1f) }
-    val enter = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val enter = remember { Animatable(if (reduceMotion) 1f else 0.12f) }
     val latestDismiss by rememberUpdatedState(onDismiss)
 
     LaunchedEffect(reduceMotion) {
@@ -52,7 +52,7 @@ private fun WisdomToolSheetBody(onDismiss: () -> Unit, content: @Composable () -
         } else {
             enter.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)
+                animationSpec = tween(durationMillis = 260, easing = WisdomMotion.EnterEasing)
             )
         }
     }
@@ -108,7 +108,7 @@ private fun WisdomToolSheetBody(onDismiss: () -> Unit, content: @Composable () -
                 .fillMaxSize()
                 .graphicsLayer {
                     val dragFactor = (1f - (dragY / heightPx.coerceAtLeast(1f))).coerceIn(0f, 1f)
-                    alpha = enter.value * dragFactor
+                    alpha = enter.value.coerceIn(0f, 1f) * dragFactor
                 }
                 .background(Color.Black.copy(alpha = 0.40f))
         )
@@ -119,12 +119,13 @@ private fun WisdomToolSheetBody(onDismiss: () -> Unit, content: @Composable () -
                 .onSizeChanged { heightPx = it.height.toFloat().coerceAtLeast(1f) }
                 .nestedScroll(connection)
                 .graphicsLayer {
-                    val p = enter.value
+                    val p = enter.value.coerceIn(0f, 1f)
                     alpha = p
-                    val s = if (reduceMotion) 1f else 0.96f + 0.04f * p
+                    val s = if (reduceMotion) 1f else 0.97f + 0.03f * p
                     scaleX = s
                     scaleY = s
-                    translationY = dragY
+                    val enterRise = if (reduceMotion) 0f else (1f - p) * (heightPx * 0.03f)
+                    translationY = dragY + enterRise
                 }
         ) {
             content()

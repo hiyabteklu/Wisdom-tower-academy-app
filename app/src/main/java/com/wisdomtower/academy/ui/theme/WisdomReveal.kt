@@ -22,7 +22,7 @@ private val revealSeen = HashSet<String>()
 fun Modifier.wisdomReveal(key: String, index: Int = 0): Modifier {
     val reduceMotion = LocalReduceMotion.current
     val alreadySeen = remember(key) { key in revealSeen }
-    val progress = remember(key) { Animatable(if (alreadySeen || reduceMotion) 1f else 0f) }
+    val progress = remember(key) { Animatable(if (alreadySeen || reduceMotion) 1f else 0.12f) }
     LaunchedEffect(key, reduceMotion) {
         if (!alreadySeen) {
             revealSeen.add(key)
@@ -32,8 +32,8 @@ fun Modifier.wisdomReveal(key: String, index: Int = 0): Modifier {
                 progress.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(
-                        durationMillis = WisdomMotion.StandardMs,
-                        delayMillis = WisdomMotion.staggerDelayMs(index),
+                        durationMillis = 240,
+                        delayMillis = WisdomMotion.staggerDelayMs(index).coerceAtMost(120),
                         easing = WisdomMotion.EnterEasing
                     )
                 )
@@ -41,20 +41,21 @@ fun Modifier.wisdomReveal(key: String, index: Int = 0): Modifier {
         }
     }
     return this.graphicsLayer {
-        val p = progress.value
+        val p = progress.value.coerceIn(0f, 1f)
         alpha = p
-        translationY = (1f - p) * 12.dp.toPx()
+        translationY = if (reduceMotion) 0f else (1f - p) * 10.dp.toPx()
     }
 }
 
 
 /**
- * Light return-visit entrance for a whole screen. Respects LocalReduceMotion.
+ * Smooth return-visit entrance for a whole screen: subtle scale + 6 dp rise without a blank flash.
+ * Respects LocalReduceMotion.
  */
 @Composable
 fun Modifier.wisdomScreenEntrance(): Modifier {
     val reduceMotion = LocalReduceMotion.current
-    val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val progress = remember { Animatable(if (reduceMotion) 1f else 0.15f) }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) {
             progress.snapTo(1f)
@@ -62,15 +63,24 @@ fun Modifier.wisdomScreenEntrance(): Modifier {
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = WisdomMotion.QuickMs,
+                    durationMillis = 220,
                     easing = WisdomMotion.EnterEasing
                 )
             )
         }
     }
     return this.graphicsLayer {
-        val p = progress.value
+        val p = progress.value.coerceIn(0f, 1f)
         alpha = p
-        translationY = (1f - p) * 8.dp.toPx()
+        if (!reduceMotion) {
+            val s = 0.985f + 0.015f * p
+            scaleX = s
+            scaleY = s
+            translationY = (1f - p) * 6.dp.toPx()
+        } else {
+            scaleX = 1f
+            scaleY = 1f
+            translationY = 0f
+        }
     }
 }

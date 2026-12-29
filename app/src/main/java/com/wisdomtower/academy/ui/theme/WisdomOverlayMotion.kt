@@ -15,9 +15,9 @@ import androidx.compose.ui.unit.dp
  */
 
 @Composable
-fun Modifier.wisdomStaggerIn(index: Int, stepMs: Int = 35, baseDelayMs: Int = 60): Modifier {
+fun Modifier.wisdomStaggerIn(index: Int, stepMs: Int = 30, baseDelayMs: Int = 30): Modifier {
     val reduceMotion = LocalReduceMotion.current
-    val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val progress = remember { Animatable(if (reduceMotion) 1f else 0.12f) }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) {
             progress.snapTo(1f)
@@ -26,7 +26,7 @@ fun Modifier.wisdomStaggerIn(index: Int, stepMs: Int = 35, baseDelayMs: Int = 60
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = WisdomMotion.QuickMs,
+                    durationMillis = 210,
                     delayMillis = baseDelayMs + slot * stepMs,
                     easing = WisdomMotion.EnterEasing
                 )
@@ -34,29 +34,29 @@ fun Modifier.wisdomStaggerIn(index: Int, stepMs: Int = 35, baseDelayMs: Int = 60
         }
     }
     return this.graphicsLayer {
-        val p = progress.value
+        val p = progress.value.coerceIn(0f, 1f)
         alpha = p
-        translationX = if (reduceMotion) 0f else (p - 1f) * 12.dp.toPx()
+        translationX = if (reduceMotion) 0f else (p - 1f) * 10.dp.toPx()
     }
 }
 
-/** Dialog card entrance: scale 0.96 -> 1 + fade 280 ms (EnterEasing). */
+/** Dialog card entrance: smooth scale 0.96 -> 1 + calm fade 220 ms (EnterEasing). */
 @Composable
 fun Modifier.wisdomDialogEnter(): Modifier {
     val reduceMotion = LocalReduceMotion.current
-    val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val progress = remember { Animatable(if (reduceMotion) 1f else 0.15f) }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) {
             progress.snapTo(1f)
         } else {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)
+                animationSpec = tween(durationMillis = 220, easing = WisdomMotion.EnterEasing)
             )
         }
     }
     return this.graphicsLayer {
-        val p = progress.value
+        val p = progress.value.coerceIn(0f, 1f)
         alpha = p
         val s = if (reduceMotion) 1f else 0.96f + 0.04f * p
         scaleX = s
@@ -64,11 +64,11 @@ fun Modifier.wisdomDialogEnter(): Modifier {
     }
 }
 
-/** Bottom sheet arrival: SettleSpring rise + fade. */
+/** Bottom sheet arrival: SettleSpring rise + calm fade without blank-frame flash. */
 @Composable
 fun Modifier.wisdomSheetEnter(): Modifier {
     val reduceMotion = LocalReduceMotion.current
-    val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    val progress = remember { Animatable(if (reduceMotion) 1f else 0.15f) }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) {
             progress.snapTo(1f)
@@ -77,8 +77,8 @@ fun Modifier.wisdomSheetEnter(): Modifier {
         }
     }
     return this.graphicsLayer {
-        val p = progress.value
+        val p = progress.value.coerceIn(0f, 1f)
         alpha = p
-        translationY = if (reduceMotion) 0f else (1f - p) * size.height * 0.10f
+        translationY = if (reduceMotion) 0f else (1f - p) * size.height * 0.08f
     }
 }

@@ -138,62 +138,63 @@ data class ResourceAccent(
 }
 
 object ResourceAccents {
-    // Unified refined silver/slate/low-opacity-sage/low-opacity-lavender palette (no rainbow, no red)
+    // Refined brand palette derived from Wisdom Tower Academy's cyan/sky/indigo/champagne identity
+    // (calm & restrained — no bright neon, no rainbow, no harsh red).
     val StudyTechniques = ResourceAccent(
         id = "study-techniques",
-        start = Color(0xFFE2E8F0),
-        end = Color(0xFF94A3B8),
-        lightStart = Color(0xFF334155),
-        lightEnd = Color(0xFF0F172A)
+        start = Color(0xFF67E8F9),
+        end = Color(0xFF22D3EE),
+        lightStart = Color(0xFF0E7490),
+        lightEnd = Color(0xFF0B7285)
     )
     val CampusLife = ResourceAccent(
         id = "campus-life",
-        start = Color(0xFFA7F3D0),
-        end = Color(0xFF6EE7B7),
-        lightStart = Color(0xFF047857),
-        lightEnd = Color(0xFF065F46)
+        start = Color(0xFF5EEAD4),
+        end = Color(0xFF2DD4BF),
+        lightStart = Color(0xFF0F766E),
+        lightEnd = Color(0xFF115E59)
     )
     val Universities = ResourceAccent(
         id = "universities",
-        start = Color(0xFFCBD5E1),
-        end = Color(0xFF94A3B8),
-        lightStart = Color(0xFF334155),
-        lightEnd = Color(0xFF1E293B)
+        start = Color(0xFF7DD3FC),
+        end = Color(0xFF38BDF8),
+        lightStart = Color(0xFF0369A1),
+        lightEnd = Color(0xFF075985)
     )
     val Departments = ResourceAccent(
         id = "departments",
-        start = Color(0xFFDDD6FE),
-        end = Color(0xFFA78BFA),
-        lightStart = Color(0xFF5B21B6),
-        lightEnd = Color(0xFF4C1D95)
+        start = Color(0xFFA5B4FC),
+        end = Color(0xFF818CF8),
+        lightStart = Color(0xFF4338CA),
+        lightEnd = Color(0xFF3730A3)
     )
     val Scholarships = ResourceAccent(
         id = "scholarships",
-        start = Color(0xFFE2E8F0),
-        end = Color(0xFF6EE7B7),
-        lightStart = Color(0xFF334155),
-        lightEnd = Color(0xFF065F46)
+        start = Color(0xFF99F6E4),
+        end = Color(0xFF38BDF8),
+        lightStart = Color(0xFF0B7285),
+        lightEnd = Color(0xFF0369A1)
     )
     val SuccessStories = ResourceAccent(
         id = "success-stories",
-        start = Color(0xFFD6D3D1),
-        end = Color(0xFF94A3B8),
-        lightStart = Color(0xFF334155),
-        lightEnd = Color(0xFF1E293B)
+        start = Color(0xFFE7D5AE),
+        end = Color(0xFFC4A46A),
+        lightStart = Color(0xFF92400E),
+        lightEnd = Color(0xFF78350F)
     )
     val StudentStory = ResourceAccent(
         id = "student-story",
-        start = Color(0xFFE2E8F0),
-        end = Color(0xFF94A3B8),
-        lightStart = Color(0xFF334155),
-        lightEnd = Color(0xFF0F172A)
+        start = Color(0xFF67E8F9),
+        end = Color(0xFF38BDF8),
+        lightStart = Color(0xFF0B7285),
+        lightEnd = Color(0xFF0369A1)
     )
 
-    // Restrained champagne-silver and muted slate-teal accents (no screaming cyan or yellow)
-    val GoldHighlight = Color(0xFFD6D3D1)
-    val GoldDeep = Color(0xFF94A3B8)
-    val BrandCyan = Color(0xFF94A3B8)
-    val BrandTeal = Color(0xFF64748B)
+    // Restrained brand accent references
+    val GoldHighlight = Color(0xFFE7D5AE)
+    val GoldDeep = Color(0xFFC4A46A)
+    val BrandCyan = Color(0xFF22E0FF)
+    val BrandTeal = Color(0xFF0B7285)
 
     private val customPalette = listOf(
         Universities,
@@ -239,14 +240,14 @@ fun AccentGradientChip(
     val isDark = AppThemeMode.isDark
     val shape = RoundedCornerShape(cornerRadius)
     val fillColor = if (isDark) {
-        accent.activeStart.copy(alpha = 0.10f)
+        accent.activeStart.copy(alpha = 0.16f)
     } else {
-        accent.activeEnd.copy(alpha = 0.08f)
+        accent.activeEnd.copy(alpha = 0.11f)
     }
     val strokeColor = if (isDark) {
-        accent.activeStart.copy(alpha = 0.18f)
+        accent.activeStart.copy(alpha = 0.42f)
     } else {
-        accent.activeEnd.copy(alpha = 0.18f)
+        accent.activeEnd.copy(alpha = 0.32f)
     }
     val tint = if (isDark) accent.activeStart else accent.activeEnd
 
@@ -267,7 +268,7 @@ fun AccentGradientChip(
     }
 }
 
-/** Small subtle glass pill showing a count or quick tag (e.g., "4 guides", "EUEE", "2018"). */
+/** Brand capsule pill showing a count or quick tag (e.g., "7 guides", "EUEE", "2018"). */
 @Composable
 fun CountPill(
     text: String,
@@ -276,38 +277,33 @@ fun CountPill(
     filled: Boolean = false
 ) {
     val isDark = AppThemeMode.isDark
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(999.dp)
+    val accentBase = if (isDark) accent.activeStart else accent.activeEnd
     val bg = when {
-        filled && isDark -> Color.White.copy(alpha = 0.14f)
-        filled -> WisdomInk.copy(alpha = 0.10f)
-        isDark -> Color.White.copy(alpha = 0.06f)
-        else -> WisdomInk.copy(alpha = 0.05f)
+        filled && isDark -> accentBase.copy(alpha = 0.20f)
+        filled -> accentBase.copy(alpha = 0.14f)
+        isDark -> accentBase.copy(alpha = 0.12f)
+        else -> accentBase.copy(alpha = 0.09f)
     }
     val stroke = when {
-        filled && isDark -> Color.White.copy(alpha = 0.22f)
-        filled -> WisdomInk.copy(alpha = 0.20f)
-        isDark -> Color.White.copy(alpha = 0.11f)
-        else -> WisdomInk.copy(alpha = 0.11f)
+        filled -> accentBase.copy(alpha = if (isDark) 0.52f else 0.42f)
+        else -> accentBase.copy(alpha = if (isDark) 0.32f else 0.26f)
     }
-    val fg = when {
-        filled -> WisdomInk
-        isDark -> Color(0xFFCBD5E1)
-        else -> accent.readableInk
-    }
+    val fg = accentBase
 
     Box(
         modifier = modifier
             .clip(shape)
             .background(bg)
             .border(BorderStroke(1.dp, stroke), shape)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 11.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             fontFamily = PlusJakartaSansFontFamily,
             fontSize = 11.sp.atLeastPhysicalSp(10.5f),
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

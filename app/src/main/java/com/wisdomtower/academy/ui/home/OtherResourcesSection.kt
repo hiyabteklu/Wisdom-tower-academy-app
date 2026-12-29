@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -65,6 +64,7 @@ import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.PressableCard
 import com.wisdomtower.academy.ui.theme.ResourceAccent
 import com.wisdomtower.academy.ui.theme.ResourceAccents
+import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
@@ -121,26 +121,25 @@ private fun parseScorePair(text: String): Pair<Float, Float>? {
     return num to den
 }
 
-/* Shared obsidian / silver / high-contrast glass helpers for the entire Other Resources section */
+/* Shared brand-tinted frosted glass helpers for the Other Resources section */
 
 private fun resCardFill(): Color =
-    if (AppThemeMode.isDark) Color.Black.copy(alpha = 0.24f) else WisdomGlassFill
+    if (AppThemeMode.isDark) Color(0xB80E1726) else Color(0xE8F8F5EE)
 
-private fun resCardBorder(pressed: Boolean = false): Color =
-    if (AppThemeMode.isDark) Color.White.copy(alpha = if (pressed) 0.26f else 0.11f)
-    else WisdomInk.copy(alpha = if (pressed) 0.24f else 0.11f)
+private fun resCardBorder(pressed: Boolean = false, accent: Color = WisdomCyan): Color =
+    accent.copy(alpha = if (pressed) 0.52f else if (AppThemeMode.isDark) 0.24f else 0.22f)
 
-private fun resChipFill(): Color =
-    if (AppThemeMode.isDark) Color.White.copy(alpha = 0.08f) else WisdomInk.copy(alpha = 0.06f)
+private fun resChipFill(accent: Color = WisdomCyan): Color =
+    accent.copy(alpha = if (AppThemeMode.isDark) 0.14f else 0.10f)
 
-private fun resChipBorder(): Color =
-    if (AppThemeMode.isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.12f)
+private fun resChipBorder(accent: Color = WisdomCyan): Color =
+    accent.copy(alpha = if (AppThemeMode.isDark) 0.36f else 0.30f)
 
 private fun resIconInk(): Color =
     if (AppThemeMode.isDark) Color(0xFFE2E8F0) else WisdomInk
 
 private fun resSubtleInk(): Color =
-    if (AppThemeMode.isDark) Color(0xFFCBD5E1) else WisdomMuted
+    if (AppThemeMode.isDark) Color(0xFF9FB0C4) else WisdomMuted
 
 /**
  * Bold, unmistakably separated section header creating a clear visual break between
@@ -175,8 +174,8 @@ internal fun OtherResourcesHeader(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .width(4.dp)
                     .height(44.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(if (isDark) Color.White.copy(alpha = 0.55f) else WisdomInk.copy(alpha = 0.45f))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(ResourceAccents.StudyTechniques.gradient())
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -198,7 +197,7 @@ internal fun OtherResourcesHeader(modifier: Modifier = Modifier) {
                     Icon(
                         imageVector = Icons.Filled.Explore,
                         contentDescription = null,
-                        tint = resSubtleInk(),
+                        tint = WisdomCyan,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -274,7 +273,7 @@ internal fun FeaturedExtrasCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SubtleMetaPill(text = "BOOKS & VIDEOS", highlighted = true)
+                    SubtleMetaPill(text = "BOOKS & VIDEOS", highlighted = true, accent = ResourceAccents.SuccessStories.readableInk)
                     Text(
                         text = "PDFs & lessons",
                         fontFamily = PlusJakartaSansFontFamily,
@@ -285,7 +284,7 @@ internal fun FeaturedExtrasCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                SilverCircleArrow(nudge = arrowNudge)
+                SilverCircleArrow(nudge = arrowNudge, accent = ResourceAccents.SuccessStories.readableInk)
             }
         }
     }
@@ -378,7 +377,7 @@ private fun ResourceDirectoryTile(
                 .clip(shape)
                 .background(WisdomGlassFill)
                 .background(resCardFill())
-                .border(BorderStroke(1.dp, resCardBorder(pressed)), shape)
+                .border(BorderStroke(1.dp, resCardBorder(pressed, tile.accent.activeStart)), shape)
         ) {
             CodeCover(
                 label = tile.title.uppercase(Locale.US),
@@ -387,12 +386,12 @@ private fun ResourceDirectoryTile(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                SubtleMetaPill(text = tile.meta)
-                SilverCircleArrow(nudge = arrowNudge)
+                SubtleMetaPill(text = tile.meta, accent = tile.accent.readableInk)
+                SilverCircleArrow(nudge = arrowNudge, accent = tile.accent.readableInk)
             }
         }
     }
@@ -419,35 +418,43 @@ private fun SilverIconChip(icon: ImageVector, size: Dp = 36.dp, iconSize: Dp = 1
 }
 
 @Composable
-private fun SubtleMetaPill(text: String, highlighted: Boolean = false) {
+private fun SubtleMetaPill(
+    text: String,
+    highlighted: Boolean = false,
+    accent: Color = WisdomCyan
+) {
     val isDark = AppThemeMode.isDark
-    val shape = RoundedCornerShape(7.dp)
-    val bg = when {
-        highlighted && isDark -> Color.White.copy(alpha = 0.12f)
-        highlighted -> WisdomInk.copy(alpha = 0.09f)
-        isDark -> Color.White.copy(alpha = 0.05f)
-        else -> WisdomInk.copy(alpha = 0.05f)
-    }
-    val border = when {
-        highlighted && isDark -> Color.White.copy(alpha = 0.22f)
-        highlighted -> WisdomInk.copy(alpha = 0.18f)
-        isDark -> Color.White.copy(alpha = 0.10f)
-        else -> WisdomInk.copy(alpha = 0.10f)
-    }
+    val shape = RoundedCornerShape(999.dp)
+    val bg = accent.copy(
+        alpha = when {
+            highlighted && isDark -> 0.18f
+            highlighted -> 0.13f
+            isDark -> 0.12f
+            else -> 0.09f
+        }
+    )
+    val border = accent.copy(
+        alpha = when {
+            highlighted && isDark -> 0.50f
+            highlighted -> 0.40f
+            isDark -> 0.34f
+            else -> 0.28f
+        }
+    )
     Box(
         modifier = Modifier
             .clip(shape)
             .background(bg)
             .border(BorderStroke(1.dp, border), shape)
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             fontFamily = PlusJakartaSansFontFamily,
             fontSize = 11.sp.atLeastPhysicalSp(10f),
-            fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
-            color = if (highlighted) WisdomInk else resSubtleInk(),
+            fontWeight = if (highlighted) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (highlighted) accent else accent.copy(alpha = 0.92f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -455,20 +462,20 @@ private fun SubtleMetaPill(text: String, highlighted: Boolean = false) {
 }
 
 @Composable
-private fun SilverCircleArrow(nudge: Dp) {
+private fun SilverCircleArrow(nudge: Dp, accent: Color = WisdomCyan) {
     Box(
         modifier = Modifier
             .offset(x = nudge)
             .size(28.dp)
             .clip(CircleShape)
-            .background(resChipFill())
-            .border(BorderStroke(1.dp, resChipBorder()), CircleShape),
+            .background(resChipFill(accent))
+            .border(BorderStroke(1.dp, resChipBorder(accent)), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
-            tint = resSubtleInk(),
+            tint = accent,
             modifier = Modifier.size(14.dp)
         )
     }
@@ -503,21 +510,8 @@ internal fun FeaturedSuccessStoryCard(
         }
     }
 
-    val scoreBrush = if (isDark) {
-        Brush.horizontalGradient(
-            listOf(
-                Color(0xFF34D399).copy(alpha = 0.62f),
-                Color(0xFFE2E8F0).copy(alpha = 0.85f)
-            )
-        )
-    } else {
-        Brush.horizontalGradient(
-            listOf(
-                Color(0xFF059669).copy(alpha = 0.68f),
-                Color(0xFF334155).copy(alpha = 0.85f)
-            )
-        )
-    }
+    val storyAccent = ResourceAccents.StudentStory
+    val scoreBrush = storyAccent.gradient()
 
     PressableCard(
         onClick = {
@@ -532,7 +526,7 @@ internal fun FeaturedSuccessStoryCard(
             .wisdomCardShadow(shape),
         shape = shape,
         pressScaleTarget = 0.975f,
-        rippleColor = if (isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.10f)
+        rippleColor = storyAccent.activeStart.copy(alpha = 0.16f)
     ) { pressed ->
         Box(
             modifier = Modifier
@@ -540,7 +534,7 @@ internal fun FeaturedSuccessStoryCard(
                 .clip(shape)
                 .background(WisdomGlassFill)
                 .background(resCardFill())
-                .border(BorderStroke(1.dp, resCardBorder(pressed)), shape)
+                .border(BorderStroke(1.dp, resCardBorder(pressed, storyAccent.activeStart)), shape)
                 .padding(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -551,9 +545,10 @@ internal fun FeaturedSuccessStoryCard(
                 ) {
                     SubtleMetaPill(
                         text = if (totalCount > 1) "STUDENT STORY · $totalCount" else "STUDENT STORY",
-                        highlighted = true
+                        highlighted = true,
+                        accent = storyAccent.readableInk
                     )
-                    SilverCircleArrow(nudge = if (pressed && !reduceMotion) 3.dp else 0.dp)
+                    SilverCircleArrow(nudge = if (pressed && !reduceMotion) 3.dp else 0.dp, accent = storyAccent.readableInk)
                 }
 
                 Row(
@@ -568,10 +563,7 @@ internal fun FeaturedSuccessStoryCard(
                                 .align(Alignment.Center)
                                 .clip(CircleShape)
                                 .border(
-                                    BorderStroke(
-                                        1.5.dp,
-                                        if (isDark) Color.White.copy(alpha = 0.36f) else WisdomInk.copy(alpha = 0.28f)
-                                    ),
+                                    BorderStroke(1.5.dp, storyAccent.borderBrush()),
                                     CircleShape
                                 )
                                 .padding(3.dp)
@@ -590,7 +582,7 @@ internal fun FeaturedSuccessStoryCard(
                                 Icon(
                                     imageVector = Icons.Filled.EmojiEvents,
                                     contentDescription = null,
-                                    tint = resIconInk(),
+                                    tint = storyAccent.readableInk,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -600,9 +592,9 @@ internal fun FeaturedSuccessStoryCard(
                                 .size(20.dp)
                                 .align(Alignment.BottomEnd)
                                 .clip(CircleShape)
-                                .background(if (isDark) Color(0xFF1F2937) else Color(0xFFE2E8F0))
+                                .background(if (isDark) Color(0xFF0E1726) else Color(0xFFF8F5EE))
                                 .border(
-                                    BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.45f) else WisdomInk.copy(alpha = 0.30f)),
+                                    BorderStroke(1.dp, storyAccent.activeStart.copy(alpha = 0.55f)),
                                     CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -610,7 +602,7 @@ internal fun FeaturedSuccessStoryCard(
                             Icon(
                                 imageVector = Icons.Filled.Star,
                                 contentDescription = null,
-                                tint = if (isDark) Color(0xFF34D399) else Color(0xFF047857),
+                                tint = storyAccent.readableInk,
                                 modifier = Modifier.size(11.dp)
                             )
                         }
@@ -684,7 +676,7 @@ internal fun FeaturedSuccessStoryCard(
                 if (metaPills.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         metaPills.forEach { label ->
-                            SubtleMetaPill(text = label)
+                            SubtleMetaPill(text = label, accent = storyAccent.readableInk)
                         }
                     }
                 }
@@ -794,17 +786,12 @@ internal fun UniversityCrestBar(
                 }
             }
 
+            val uniAccent = ResourceAccents.Universities
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (isDark) Color.White.copy(alpha = 0.09f) else WisdomInk.copy(alpha = 0.08f))
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            if (isDark) Color.White.copy(alpha = 0.20f) else WisdomInk.copy(alpha = 0.18f)
-                        ),
-                        RoundedCornerShape(999.dp)
-                    )
+                    .background(resChipFill(uniAccent.readableInk))
+                    .border(BorderStroke(1.dp, resChipBorder(uniAccent.readableInk)), RoundedCornerShape(999.dp))
                     .padding(horizontal = 13.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -813,14 +800,14 @@ internal fun UniversityCrestBar(
                     text = "Browse all ${universities.size}",
                     fontFamily = PlusJakartaSansFontFamily,
                     fontSize = 12.sp.atLeastPhysicalSp(11f),
-                    fontWeight = FontWeight.SemiBold,
-                    color = WisdomInk,
+                    fontWeight = FontWeight.Bold,
+                    color = uniAccent.readableInk,
                     maxLines = 1
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
-                    tint = resIconInk(),
+                    tint = uniAccent.readableInk,
                     modifier = Modifier.size(14.dp)
                 )
             }

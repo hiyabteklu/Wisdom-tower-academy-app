@@ -111,7 +111,8 @@ private class GrowHolder<T> {
 }
 
 internal fun GraphicsLayerScope.applyGrow(p: Float, box: Rect?, layerX: Float, layerY: Float) {
-    if (p >= 1f || size.width <= 0f) {
+    val clamped = p.coerceIn(0f, 1f)
+    if (clamped >= 0.995f || size.width <= 0f) {
         scaleX = 1f
         scaleY = 1f
         translationX = 0f
@@ -119,21 +120,25 @@ internal fun GraphicsLayerScope.applyGrow(p: Float, box: Rect?, layerX: Float, l
         alpha = 1f
         clip = false
     } else if (box != null) {
-        val s = lerpFloat(box.width / size.width, 1f, p)
+        val s = lerpFloat((box.width / size.width).coerceIn(0.2f, 1f), 1f, clamped)
         scaleX = s
         scaleY = s
-        translationX = lerpFloat(box.center.x - (layerX + size.width / 2f), 0f, p)
-        translationY = lerpFloat(box.center.y - (layerY + size.height / 2f), 0f, p)
-        alpha = (p * 3f).coerceIn(0f, 1f)
-        shape = RoundedCornerShape(lerpFloat(16.dp.toPx(), 0f, p))
-        clip = true
+        translationX = lerpFloat(box.center.x - (layerX + size.width / 2f), 0f, clamped)
+        translationY = lerpFloat(box.center.y - (layerY + size.height / 2f), 0f, clamped)
+        alpha = (clamped * 1.8f).coerceIn(0f, 1f)
+        if (clamped < 0.96f) {
+            shape = RoundedCornerShape(lerpFloat(18.dp.toPx(), 0f, clamped))
+            clip = true
+        } else {
+            clip = false
+        }
     } else {
-        val s = lerpFloat(0.94f, 1f, p)
+        val s = lerpFloat(0.95f, 1f, clamped)
         scaleX = s
         scaleY = s
         translationX = 0f
-        translationY = 0f
-        alpha = p.coerceIn(0f, 1f)
+        translationY = (1f - clamped) * 14.dp.toPx()
+        alpha = clamped
         clip = false
     }
 }
@@ -149,6 +154,7 @@ fun <T : Any> WisdomGrowLayer(
     zIndexValue: Float,
     content: @Composable (T) -> Unit
 ) {
+    val reduceMotion = LocalReduceMotion.current
     val holder = remember { GrowHolder<T>() }
     val wanted = item != null
     if (item != null) {
@@ -160,18 +166,30 @@ fun <T : Any> WisdomGrowLayer(
     } else {
         holder.active = false
     }
-    val progress = remember { Animatable(if (wanted) 1f else 0f) }
+    val progress = remember { Animatable(if (wanted && reduceMotion) 1f else 0f) }
     var shown by remember { mutableStateOf(wanted) }
     val layerPos = remember { FloatArray(2) }
 
-    LaunchedEffect(wanted) {
+    LaunchedEffect(wanted, reduceMotion) {
         if (wanted) {
             shown = true
-            progress.animateTo(1f, spring(dampingRatio = 1f, stiffness = WisdomMotionV2.PushStiffness))
+            if (reduceMotion) {
+                progress.snapTo(1f)
+            } else {
+                progress.animateTo(1f, spring(dampingRatio = 0.92f, stiffness = WisdomMotionV2.PushStiffness))
+            }
         } else {
-            progress.animateTo(0f, spring(dampingRatio = 1f, stiffness = WisdomMotionV2.PopStiffness))
-            shown = false
-            holder.last = null
+            try {
+                if (reduceMotion) {
+                    progress.snapTo(0f)
+                } else {
+                    progress.animateTo(0f, spring(dampingRatio = 0.95f, stiffness = WisdomMotionV2.PopStiffness))
+                }
+            } finally {
+                shown = false
+                holder.last = null
+                holder.origin = null
+            }
         }
     }
 
@@ -187,7 +205,16 @@ fun <T : Any> WisdomGrowLayer(
                     layerPos[1] = p.y
                 }
                 .graphicsLayer {
-                    applyGrow(progress.value, holder.origin, layerPos[0], layerPos[1])
+                    if (reduceMotion) {
+                        alpha = progress.value.coerceIn(0f, 1f)
+                        scaleX = 1f
+                        scaleY = 1f
+                        translationX = 0f
+                        translationY = 0f
+                        clip = false
+                    } else {
+                        applyGrow(progress.value, holder.origin, layerPos[0], layerPos[1])
+                    }
                 }
         ) {
             content(current)

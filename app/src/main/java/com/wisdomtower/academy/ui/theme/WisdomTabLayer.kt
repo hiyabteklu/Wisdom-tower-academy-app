@@ -15,13 +15,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
 
 /**
- * Phase 2 (P2-B): Fade-through transition for the five bottom tabs (SPEC-FOUNDATION 6).
- * - Outgoing fades out in 90 ms (ExitEasing); incoming fades in over 210 ms (EnterEasing) with 8 dp rise.
- * - Preserves opaque backdrop on the outgoing layer so the underlying WebView never flashes through.
- * - Respects LocalReduceMotion (snaps directly).
- * - Preserves tab scroll & form state via SaveableStateProvider.
+ * Flicker-free fade-through transition for the five bottom tabs:
+ * - Outgoing tab stays solid at zIndex 10 while the incoming tab smoothly glides and fades in
+ *   over it at zIndex 11 (200 ms EnterEasing + gentle 6 dp rise), then unmounts cleanly after
+ *   the incoming tab reaches full opacity — eliminating mid-transition flashes.
+ * - Returning to the already-selected tab from a full-screen overlay keeps it visible without
+ *   snapping to alpha 0 first.
+ * - Respects LocalReduceMotion and preserves tab scroll & form state via SaveableStateProvider.
  */
 @Composable
 fun WisdomTabLayer(
@@ -35,33 +38,38 @@ fun WisdomTabLayer(
     val reduceMotion = LocalReduceMotion.current
     val isSelectedTab = selectedIndex == tab
     val wanted = isSelectedTab && active
-    val fade = remember { Animatable(if (wanted) 1f else 0f) }
+    val fade = remember { Animatable(if (isSelectedTab && active) 1f else 0f) }
     var shown by remember { mutableStateOf(wanted) }
+    var wasActive by remember { mutableStateOf(active) }
 
-    LaunchedEffect(wanted, isSelectedTab, reduceMotion) {
+    LaunchedEffect(wanted, isSelectedTab, active, reduceMotion) {
+        val returningFromOverlay = isSelectedTab && active && !wasActive
+        wasActive = active
+
         if (wanted) {
             shown = true
-            if (reduceMotion) {
+            if (reduceMotion || returningFromOverlay) {
                 fade.snapTo(1f)
             } else {
+                fade.snapTo(0f)
                 fade.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 210, easing = WisdomMotion.EnterEasing)
+                    animationSpec = tween(durationMillis = 200, easing = WisdomMotion.EnterEasing)
                 )
             }
         } else if (isSelectedTab) {
-            fade.snapTo(0f)
+            // Covered by a full-screen overlay: stay composed at full opacity so dismiss never flashes.
             shown = false
-        } else {
+        } else if (shown) {
             if (reduceMotion) {
                 fade.snapTo(0f)
+                shown = false
             } else {
-                fade.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 90, delayMillis = 90, easing = WisdomMotion.ExitEasing)
-                )
+                // Hold outgoing layer solid underneath until incoming tab finishes fading in.
+                delay(210L)
+                fade.snapTo(0f)
+                shown = false
             }
-            shown = false
         }
     }
 
@@ -70,17 +78,26 @@ fun WisdomTabLayer(
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(if (wanted) 11f else 10f)
-                .then(if (wanted) Modifier else Modifier.appBackdrop())
+                .appBackdrop()
         ) {
             stateHolder.SaveableStateProvider(tab) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            alpha = fade.value
-                            translationY = if (wanted && !reduceMotion) (1f - fade.value) * 8.dp.toPx() else 0f
+                            val p = fade.value.coerceIn(0f, 1f)
+                            alpha = if (wanted) p else 1f
+                            if (wanted && !reduceMotion) {
+                                translationY = (1f - p) * 6.dp.toPx()
+                                val s = 0.992f + 0.008f * p
+                                scaleX = s
+                                scaleY = s
+                            } else {
+                                translationY = 0f
+                                scaleX = 1f
+                                scaleY = 1f
+                            }
                         }
-                        .then(if (wanted) Modifier.appBackdrop() else Modifier)
                         .wisdomPushRecede(recede)
                 ) {
                     content()
