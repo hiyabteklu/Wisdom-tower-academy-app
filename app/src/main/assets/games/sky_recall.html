@@ -1,16 +1,16 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <style>
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#0b1020;color:#fff;font-family:Roboto,system-ui,sans-serif;user-select:none;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%}
-#top{position:fixed;left:14px;right:14px;top:10px;z-index:2}
+#top{position:fixed;left:calc(14px + env(safe-area-inset-left,0px));right:calc(14px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));z-index:2}
 #bar{display:flex;flex-wrap:wrap;gap:4px 6px;padding-bottom:6px;justify-content:space-between;align-items:center;font-size:16px;text-shadow:0 1px 4px #000}
 #exit{background:none;border:0;color:#9fe3ff;font-size:16px;font-weight:700;padding:8px 4px}
 #q{height:140px;padding:10px 16px;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:18px;background:linear-gradient(165deg,#17233ff2,#090f1ff2);border:1px solid #7dd3fc55;border-top:4px solid #fbbf24;box-shadow:0 12px 30px #0009,inset 0 1px 0 #ffffff1a}
 #qt{font-weight:700;line-height:1.3}
-#j{position:fixed;left:calc(50% - 60px);bottom:72px;width:120px;height:120px;border-radius:50%;z-index:3;touch-action:none;background:radial-gradient(#0f172a99 55%,#38bdf822);border:2px solid #bae6fd66}
+#j{position:fixed;left:calc(50% - 60px);bottom:calc(72px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;z-index:3;touch-action:none;background:radial-gradient(#0f172a99 55%,#38bdf822);border:2px solid #bae6fd66}
 #k{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f1f5f9,#64748b 55%,#1e293b);box-shadow:0 6px 12px #000a;pointer-events:none}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -28,7 +28,7 @@ try{dist=+localStorage.getItem('trip')||0}catch(e){}
 if(!dist)dist=rnd(1,9000);
 const P=(X,Y,Z)=>[W/2+(X-cam)*F/Z,cy-Y*F/Z];
 /* sizes come from innerHeight in px: vh units can resolve to 0 inside a WebView */
-function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=mc.width=W*d;c.height=mc.height=H*d;g.setTransform(d,0,0,d,0,0);F=Math.min(W,H*.6)*.9;DW=W*SZ/(3.6*F);$('q').style.height=clamp(H*.18,125,170)+'px';$('j').style.bottom=clamp(H*.11,56,100)+'px';place()}
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=mc.width=W*d;c.height=mc.height=H*d;g.setTransform(d,0,0,d,0,0);F=Math.min(W,H*.6)*.9;DW=W*SZ/(3.6*F);$('q').style.height=clamp(H*.18,96,170)+'px';$('j').style.bottom='calc('+clamp(H*.09,40,96)+'px + env(safe-area-inset-bottom,0px))';place()}
 function place(){cy=clamp($('top').getBoundingClientRect().bottom+H*.04,H*.46,H*.56)}
 
 /* the journey: places are laid out along the distance flown */
@@ -79,7 +79,7 @@ if(clock-said<3){g.globalAlpha=clamp(3-(clock-said),0,1);g.fillStyle='#fff';g.fo
 
 /* questions */
 function intro(){const it=D.items[qi];opts=it.c.map((w,i)=>({w:String(w),ok:i===it.k}));for(let i=opts.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[opts[i],opts[j]]=[opts[j],opts[i]]}
-const s=$('qt');s.textContent=it.q;let fs=34;do{s.style.fontSize=fs+'px'}while(s.offsetHeight>$('q').clientHeight-20&&--fs>16);
+const s=$('qt');s.textContent=it.q;let fs=34;do{s.style.fontSize=fs+'px'}while(s.offsetHeight>$('q').clientHeight-20&&--fs>12);
 $('n').textContent=(qi+1)+' / '+D.items.length;$('l').textContent='\u2665'.repeat(lives);
 try{localStorage.setItem('trip',dist)}catch(e){}
 const chars=it.q.length+it.c.join('').length;wz=FAR;wv=(FAR-HIT)/(clamp(7+chars/20,9,18)/(D.speed||1));state='fly';t=0;chosen=-1;open=0;bits=[];place()}

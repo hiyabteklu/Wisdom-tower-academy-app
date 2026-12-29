@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -381,28 +383,33 @@ fun GpaCalculatorCard() {
 
 @Composable
 private fun GpaScaleTable() {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .background(WisdomGlassFill)
             .border(BorderStroke(1.dp, WisdomGlassBorder), RoundedCornerShape(10.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .horizontalScroll(rememberScrollState())
+            .padding(10.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text("Interval %", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomMuted, modifier = Modifier.weight(1.2f))
-            Text("Letter", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomMuted, modifier = Modifier.weight(0.6f))
-            Text("Points", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomMuted, modifier = Modifier.weight(0.7f))
-            Text("Status", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomMuted, modifier = Modifier.weight(1.5f))
-        }
-        GPA_GRADE_BANDS.forEach { b ->
-            val interval = "[${b.min.toInt()}, ${b.maxExclusive.toInt()}${if (b.includeMax) "]" else ")"}"
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(interval, fontSize = 11.sp, color = WisdomMuted, modifier = Modifier.weight(1.2f))
-                Text(b.letter, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomAccentPurple, modifier = Modifier.weight(0.6f))
-                Text(gpaTwoDecimals(b.points), fontSize = 11.sp, color = WisdomInk, modifier = Modifier.weight(0.7f))
-                Text(b.status, fontSize = 11.sp, color = WisdomMuted, modifier = Modifier.weight(1.5f))
+        Column(
+            modifier = Modifier.width(300.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Interval %", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomMuted, modifier = Modifier.weight(1.2f))
+                Text("Letter", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomMuted, modifier = Modifier.weight(0.75f))
+                Text("Points", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomMuted, modifier = Modifier.weight(0.8f))
+                Text("Status", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomMuted, modifier = Modifier.weight(1.45f))
+            }
+            GPA_GRADE_BANDS.forEach { b ->
+                val interval = "[${b.min.toInt()}, ${b.maxExclusive.toInt()}${if (b.includeMax) "]" else ")"}"
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(interval, fontSize = 11.sp, color = WisdomMuted, modifier = Modifier.weight(1.2f))
+                    Text(b.letter, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WisdomAccentPurple, modifier = Modifier.weight(0.75f))
+                    Text(gpaTwoDecimals(b.points), fontSize = 11.sp, color = WisdomInk, modifier = Modifier.weight(0.8f))
+                    Text(b.status, fontSize = 11.sp, color = WisdomMuted, modifier = Modifier.weight(1.45f))
+                }
             }
         }
     }

@@ -374,7 +374,7 @@ private fun Pill(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(44.dp)
             .clip(shape)
             .background(WisdomInk.copy(alpha = 0.06f))
             .border(BorderStroke(1.dp, WisdomBorderWhite), shape)

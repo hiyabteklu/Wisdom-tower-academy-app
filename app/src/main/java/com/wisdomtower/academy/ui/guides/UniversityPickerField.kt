@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -195,10 +196,14 @@ fun UniversityPickerField(
                     shape = shape,
                     colors = pickerFieldColors()
                 )
+                val maxDropdownHeight = minOf(
+                    340.dp,
+                    (LocalConfiguration.current.screenHeightDp * 0.42f).dp.coerceAtLeast(160.dp)
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 340.dp)
+                        .heightIn(max = maxDropdownHeight)
                         .clip(shape)
                         .background(WisdomInk.copy(alpha = 0.04f))
                         .border(BorderStroke(1.dp, WisdomBorderWhite), shape)

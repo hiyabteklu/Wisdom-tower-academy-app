@@ -210,7 +210,8 @@ private fun ChoiceCard(
             color = textColor,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false)
         )
         if (selected) {
             Spacer(modifier = Modifier.width(6.dp))

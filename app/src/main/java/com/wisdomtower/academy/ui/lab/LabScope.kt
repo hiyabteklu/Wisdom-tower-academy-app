@@ -7,10 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -108,7 +110,10 @@ fun LabScopeBottomSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 listOf("Scope", "Generator", "Meter").forEachIndexed { idx, label ->
                     val active = activeTab == idx
                     Box(
@@ -163,76 +168,134 @@ fun LabScopeBottomSheet(
 
             1 -> {
                 val srcPart = vm.activeFuncGenPart()
-                Column(
+                BoxWithConstraints(
                     Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF252B31)).border(1.dp, Color(0xFF59636B), RoundedCornerShape(12.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color(0xFF30363D)).padding(10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("FUNCTION GENERATOR", color = Color(0xFFE5E9EC), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                            Text("DDS SIGNAL SOURCE  •  OUTPUT 50 Ω", color = Color(0xFF9BA5AD), fontSize = 8.sp)
-                        }
-                        ScopeChip(if (funcGenEnabled) "OUTPUT ON" else "OUTPUT OFF", funcGenEnabled) { vm.toggleFuncGenEnabled() }
-                    }
-                    if (srcPart == null) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("Add an AC, Square, Triangle, or Sawtooth source to the board to connect the generator.",
-                                color = Color(0xFFB7C0C6), fontSize = 12.sp)
-                        }
-                    } else {
-                        val frequency = srcPart.param("f", 1000.0)
-                        val amplitudeKey = if (srcPart.type == "pulse_source") "vHigh" else "amp"
-                        val amplitude = srcPart.param(amplitudeKey, 5.0)
-                        val wave = FuncGenWave.entries.firstOrNull { it.partType == srcPart.type }?.label ?: "SIN"
-                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(7.dp))
-                                .background(Color(0xFF0A1115)).border(2.dp, Color(0xFF68737A), RoundedCornerShape(7.dp)).padding(12.dp),
-                                verticalArrangement = Arrangement.SpaceBetween) {
-                                Text("OUTPUT DISPLAY", color = Color(0xFF8DA5A0), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(formatEngineering(frequency, "Hz"), color = Color(0xFF8FE0B5), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                                    Text("FREQUENCY", color = Color(0xFF7F9690), fontSize = 8.sp)
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(formatEngineering(amplitude, "Vpk"), color = Color(0xFF8FE0B5), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                    Text("AMPLITUDE", color = Color(0xFF7F9690), fontSize = 8.sp)
-                                }
-                                Text("WAVE  " + wave + "     LOAD  50 Ω", color = Color(0xFF9BA5AD), fontSize = 9.sp)
+                    val narrow = maxWidth < 460.dp
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color(0xFF30363D)).padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text("FUNCTION GENERATOR", color = Color(0xFFE5E9EC), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                Text("DDS SIGNAL SOURCE  •  OUTPUT 50 Ω", color = Color(0xFF9BA5AD), fontSize = 8.sp)
                             }
-                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("WAVEFORM", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    ScopeChip("CHANGE WAVE  •  " + wave, true) { vm.cycleFuncGenWave() }
-                                }
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
-                                Text("FREQUENCY CONTROL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    ScopeChip("× 0.5", false) { vm.stepFuncGenFreq(0.5) }
-                                    ScopeChip("× 2", false) { vm.stepFuncGenFreq(2.0) }
-                                }
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
-                                Text("AMPLITUDE CONTROL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    ScopeChip("− 0.5 V", false) { vm.stepFuncGenAmp(-0.5) }
-                                    ScopeChip("+ 0.5 V", false) { vm.stepFuncGenAmp(0.5) }
-                                }
+                            ScopeChip(if (funcGenEnabled) "OUTPUT ON" else "OUTPUT OFF", funcGenEnabled) { vm.toggleFuncGenEnabled() }
+                        }
+                        if (srcPart == null) {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                                Text("Add an AC, Square, Triangle, or Sawtooth source to the board to connect the generator.",
+                                    color = Color(0xFFB7C0C6), fontSize = 12.sp)
                             }
-                            Column(Modifier.width(92.dp).fillMaxHeight().clip(RoundedCornerShape(7.dp))
-                                .background(Color(0xFF1D2227)).padding(7.dp),
-                                verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("OUTPUT", color = Color(0xFFB9C2C8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                Box(Modifier.size(44.dp).clip(CircleShape)
-                                    .background(if (funcGenEnabled) Color(0xFF1D8B59) else Color(0xFF555D63))
-                                    .border(3.dp, Color(0xFF89939A), CircleShape).clickable { vm.toggleFuncGenEnabled() },
-                                    contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        } else {
+                            val frequency = srcPart.param("f", 1000.0)
+                            val amplitudeKey = if (srcPart.type == "pulse_source") "vHigh" else "amp"
+                            val amplitude = srcPart.param(amplitudeKey, 5.0)
+                            val wave = FuncGenWave.entries.firstOrNull { it.partType == srcPart.type }?.label ?: "SIN"
+                            if (narrow) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
+                                        .background(Color(0xFF0A1115)).border(2.dp, Color(0xFF68737A), RoundedCornerShape(7.dp)).padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("OUTPUT DISPLAY", color = Color(0xFF8DA5A0), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(formatEngineering(frequency, "Hz"), color = Color(0xFF8FE0B5), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                                Text("FREQUENCY", color = Color(0xFF7F9690), fontSize = 8.sp)
+                                            }
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.End) {
+                                                Text(formatEngineering(amplitude, "Vpk"), color = Color(0xFF8FE0B5), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                                Text("AMPLITUDE", color = Color(0xFF7F9690), fontSize = 8.sp)
+                                            }
+                                        }
+                                        Text("WAVE  " + wave + "     LOAD  50 Ω", color = Color(0xFF9BA5AD), fontSize = 9.sp)
+                                    }
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Text("WAVEFORM", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            ScopeChip("CHANGE WAVE  •  " + wave, true) { vm.cycleFuncGenWave() }
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
+                                        Text("FREQUENCY CONTROL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            ScopeChip("× 0.5", false) { vm.stepFuncGenFreq(0.5) }
+                                            ScopeChip("× 2", false) { vm.stepFuncGenFreq(2.0) }
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
+                                        Text("AMPLITUDE CONTROL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            ScopeChip("− 0.5 V", false) { vm.stepFuncGenAmp(-0.5) }
+                                            ScopeChip("+ 0.5 V", false) { vm.stepFuncGenAmp(0.5) }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
+                                        .background(Color(0xFF1D2227)).padding(10.dp),
+                                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("OUTPUT", color = Color(0xFFB9C2C8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.width(12.dp))
+                                        Box(Modifier.size(44.dp).clip(CircleShape)
+                                            .background(if (funcGenEnabled) Color(0xFF1D8B59) else Color(0xFF555D63))
+                                            .border(3.dp, Color(0xFF89939A), CircleShape).clickable { vm.toggleFuncGenEnabled() },
+                                            contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Filled.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(if (funcGenEnabled) "ON" else "OFF", color = if (funcGenEnabled) Color(0xFF83D6A8) else Color(0xFFB4BDC3),
+                                            fontSize = 11.sp, fontWeight = FontWeight.Black)
+                                    }
                                 }
-                                Text(if (funcGenEnabled) "ON" else "OFF", color = if (funcGenEnabled) Color(0xFF83D6A8) else Color(0xFFB4BDC3),
-                                    fontSize = 10.sp, fontWeight = FontWeight.Black)
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1.15f).clip(RoundedCornerShape(7.dp))
+                                        .background(Color(0xFF0A1115)).border(2.dp, Color(0xFF68737A), RoundedCornerShape(7.dp)).padding(12.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween) {
+                                        Text("OUTPUT DISPLAY", color = Color(0xFF8DA5A0), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(formatEngineering(frequency, "Hz"), color = Color(0xFF8FE0B5), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                            Text("FREQUENCY", color = Color(0xFF7F9690), fontSize = 8.sp)
+                                        }
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(formatEngineering(amplitude, "Vpk"), color = Color(0xFF8FE0B5), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                            Text("AMPLITUDE", color = Color(0xFF7F9690), fontSize = 8.sp)
+                                        }
+                                        Text("WAVE  " + wave + "     LOAD  50 Ω", color = Color(0xFF9BA5AD), fontSize = 9.sp)
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Text("WAVEFORM", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            ScopeChip("CHANGE WAVE  •  " + wave, true) { vm.cycleFuncGenWave() }
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
+                                        Text("FREQUENCY CONTROL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            ScopeChip("× 0.5", false) { vm.stepFuncGenFreq(0.5) }
+                                            ScopeChip("× 2", false) { vm.stepFuncGenFreq(2.0) }
+                                        }
+                                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF4B555D)))
+                                        Text("AMPLITUDE CONTROL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            ScopeChip("− 0.5 V", false) { vm.stepFuncGenAmp(-0.5) }
+                                            ScopeChip("+ 0.5 V", false) { vm.stepFuncGenAmp(0.5) }
+                                        }
+                                    }
+                                    Column(Modifier.width(92.dp).clip(RoundedCornerShape(7.dp))
+                                        .background(Color(0xFF1D2227)).padding(7.dp),
+                                        verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("OUTPUT", color = Color(0xFFB9C2C8), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                        Box(Modifier.size(44.dp).clip(CircleShape)
+                                            .background(if (funcGenEnabled) Color(0xFF1D8B59) else Color(0xFF555D63))
+                                            .border(3.dp, Color(0xFF89939A), CircleShape).clickable { vm.toggleFuncGenEnabled() },
+                                            contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Filled.PowerSettingsNew, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        }
+                                        Text(if (funcGenEnabled) "ON" else "OFF", color = if (funcGenEnabled) Color(0xFF83D6A8) else Color(0xFFB4BDC3),
+                                            fontSize = 10.sp, fontWeight = FontWeight.Black)
+                                    }
+                                }
                             }
                         }
                     }
@@ -257,7 +320,7 @@ fun LabScopeBottomSheet(
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -314,22 +377,26 @@ fun LabBenchScopeScreen(vm: LabViewModel, onExit: () -> Unit, modifier: Modifier
     val freq = if (valid && meas!!.freqHz.isFinite()) formatEngineering(meas.freqHz, "Hz") else "--"
     val period = if (valid && meas!!.periodSec.isFinite()) formatEngineering(meas.periodSec, "s") else "--"
     val duty = if (valid && meas!!.dutyPct.isFinite()) String.format(java.util.Locale.US, "%.1f%%", meas.dutyPct) else "--"
-    Column(modifier.fillMaxSize().background(Color(0xFF171B20)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxSize().background(Color(0xFF171B20)).displayCutoutPadding().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)).background(Color(0xFF30363D)).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onExit, modifier = Modifier.size(34.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color(0xFFE5E9EC))
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("DIGITAL STORAGE OSCILLOSCOPE", color = Color(0xFFE5E9EC), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                     Text("4 CHANNEL  •  REAL-TIME", color = Color(0xFF9BA5AD), fontSize = 8.sp, letterSpacing = 1.sp)
                 }
             }
             ScopeChip(if (cfg.running) "RUNNING" else "STOPPED", cfg.running) { vm.toggleScopeRunStop() }
         }
-        Row(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF252B31))
-            .border(1.dp, Color(0xFF59636B), RoundedCornerShape(10.dp)).padding(9.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BoxWithConstraints(
+            Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF252B31))
+                .border(1.dp, Color(0xFF59636B), RoundedCornerShape(10.dp)).padding(9.dp)
+        ) {
+            val sideWidth = minOf(232.dp, (maxWidth * 0.42f).coerceAtLeast(160.dp))
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(Color(0xFF090F12))
                 .border(2.dp, Color(0xFF68737A), RoundedCornerShape(7.dp)).padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -344,7 +411,7 @@ fun LabBenchScopeScreen(vm: LabViewModel, onExit: () -> Unit, modifier: Modifier
                     Text("TRIG " + formatEngineering(cfg.triggerLevelV, "V"), color = Color(0xFF9AA7A2), fontSize = 8.sp)
                 }
             }
-            Column(Modifier.width(232.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.width(sideWidth).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("VERTICAL", color = Color(0xFFB9C2C8), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     for (c in 0..3) {
@@ -381,6 +448,7 @@ fun LabBenchScopeScreen(vm: LabViewModel, onExit: () -> Unit, modifier: Modifier
                     ScopeChip("CURSOR", cfg.showCursors) { vm.toggleScopeCursors() }
                 }
                 ScopeChip("AUTO SCALE", false) { vm.autoScaleScope() }
+            }
             }
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)).background(Color(0xFF30363D)).padding(10.dp),

@@ -232,6 +232,7 @@ internal fun PaidPurchaseScreen(
             AtmosphereBackground(modifier = Modifier.fillMaxSize())
             BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(top = top, bottom = maxOf(bottom, keyboard))) {
                 val compact = maxHeight < 700.dp
+                val narrow = maxWidth < 340.dp
                 Column(modifier = Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -274,7 +275,7 @@ internal fun PaidPurchaseScreen(
                                 PurchaseStep.Offer -> if (itemTitle != null) {
                                     ExclusiveOffer(itemTitle, "ETB $amount")
                                 } else {
-                                    Hero(info, amount, compact)
+                                    Hero(info, amount, compact, narrow)
                                     GoldCard {
                                         for ((icon, text) in benefits(packageId, info.term)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +295,7 @@ internal fun PaidPurchaseScreen(
                                         color = WisdomInk,
                                         textAlign = TextAlign.Center
                                     )
-                                    Price(amount, if (compact) 36 else 44)
+                                    Price(amount, if (narrow) 32 else if (compact) 36 else 44)
                                     GoldCard {
                                         Instruction(1, "Send exactly ETB $amount to one account below.")
                                         Instruction(2, "Attach the screenshot or type the transaction ID.")
@@ -396,7 +397,7 @@ internal fun PaidPurchaseScreen(
 }
 
 @Composable
-private fun Hero(info: PackageInfo, amount: String, compact: Boolean) {
+private fun Hero(info: PackageInfo, amount: String, compact: Boolean, narrow: Boolean) {
     val shape = RoundedCornerShape(28.dp)
     Column(
         modifier = Modifier
@@ -410,7 +411,7 @@ private fun Hero(info: PackageInfo, amount: String, compact: Boolean) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(Icons.Filled.WorkspacePremium, null, tint = Gold, modifier = Modifier.size(if (compact) 36.dp else 52.dp))
-        Text("PREMIUM ACCESS", fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.ExtraBold, color = Gold)
+        Text("PREMIUM ACCESS", fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.ExtraBold, color = Gold, textAlign = TextAlign.Center)
         Text(
             info.name,
             fontSize = if (compact) 24.sp else 30.sp,
@@ -419,7 +420,7 @@ private fun Hero(info: PackageInfo, amount: String, compact: Boolean) {
             textAlign = TextAlign.Center
         )
         Text(info.covers, fontSize = 13.sp, color = WisdomMuted, textAlign = TextAlign.Center)
-        Price(amount, if (compact) 44 else 56)
+        Price(amount, if (narrow) 34 else if (compact) 44 else 56)
     }
 }
 
@@ -495,7 +496,9 @@ private fun AttachButton(attached: Boolean, onClick: () -> Unit) {
             if (attached) "Screenshot attached \u00B7 Change" else "Attach screenshot",
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = WisdomInk
+            color = WisdomInk,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false)
         )
     }
 }

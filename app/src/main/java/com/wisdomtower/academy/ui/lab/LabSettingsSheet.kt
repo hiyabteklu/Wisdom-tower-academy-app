@@ -4,6 +4,7 @@ import com.wisdomtower.academy.ui.theme.wisdomSwitchColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -332,7 +333,10 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 private fun ChoiceRow(label: String, options: List<Pair<String, Boolean>>, onPick: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = LabColors.secondary, fontFamily = PlusJakartaSansFontFamily, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             options.forEachIndexed { idx, (name, active) ->
                 Box(
                     modifier = Modifier
@@ -362,7 +366,7 @@ private fun StepperRow(label: String, valueText: String, onMinus: () -> Unit, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, color = LabColors.body, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp)
+        Text(label, color = LabColors.body, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(end = 6.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onMinus) { Text("Less", color = LabColors.blue, fontSize = 12.sp) }
             Text(valueText, color = LabColors.title, fontFamily = PlusJakartaSansFontFamily, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

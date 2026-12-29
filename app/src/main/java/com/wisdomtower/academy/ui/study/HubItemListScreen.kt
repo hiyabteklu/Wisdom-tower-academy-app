@@ -13,6 +13,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -564,6 +566,7 @@ private suspend fun downloadItem(context: Context, item: LearningResource, onPro
  * The two buttons above the list: "Download all (n)" (n = items not saved yet) or, while it runs,
  * "Downloading 2 of 10..."; and "Remove saved (n)" when something of this hub is saved.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadTools(
     todo: Int,
@@ -573,10 +576,10 @@ private fun DownloadTools(
     onRemoveAll: () -> Unit
 ) {
     if (bulk == null && todo == 0 && saved == 0) return
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         val currentBulk = bulk
         if (currentBulk != null) {

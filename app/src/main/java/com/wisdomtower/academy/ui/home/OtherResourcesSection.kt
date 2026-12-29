@@ -14,6 +14,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -691,6 +693,7 @@ internal fun FeaturedSuccessStoryCard(
  * Overlapping university crest strip tapping directly into the full Universities directory.
  * Cohesive obsidian/silver glass card with a subtle low-opacity `"Browse all N"` pill button.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun UniversityCrestBar(
     universities: List<UniversityDetail>,
@@ -721,7 +724,7 @@ internal fun UniversityCrestBar(
         pressScaleTarget = 0.975f,
         rippleColor = if (isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.10f)
     ) { pressed ->
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
@@ -729,10 +732,14 @@ internal fun UniversityCrestBar(
                 .background(resCardFill())
                 .border(BorderStroke(1.dp, resCardBorder(pressed)), shape)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(modifier = Modifier.height(38.dp)) {
+            Box(
+                modifier = Modifier
+                    .width(((withLogos.size - 1) * 26 + 36).dp)
+                    .height(38.dp)
+            ) {
                 withLogos.forEachIndexed { index, uni ->
                     Box(
                         modifier = Modifier

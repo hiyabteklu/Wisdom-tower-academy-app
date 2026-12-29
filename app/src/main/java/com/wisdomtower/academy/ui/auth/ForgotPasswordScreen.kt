@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -352,9 +354,11 @@ fun ForgotPasswordScreen(
                             onClick = { updatePassword() }
                         )
                         Spacer(modifier = Modifier.height(20.dp))
-                        Row(
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             ResetSecondaryButton(
                                 label = "Back to Sign In",
@@ -547,14 +551,18 @@ private fun ResetPrimaryButton(
                 text = busyLabel,
                 color = WisdomOnButton,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false)
             )
         } else {
             Text(
                 text = label,
                 color = WisdomOnButton,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Icon(

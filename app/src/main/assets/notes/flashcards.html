@@ -14,7 +14,7 @@
   body { color: var(--wt-ink); font: 16px/1.6 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; touch-action: pan-y; }
   /* F1 (2026-11-02): a card sliding off the screen must never create a sideways page scroll, so #root clips sideways
    * (hidden first for old WebViews, then clip, which keeps the vertical overflow visible). */
-  #root { box-sizing: border-box; padding: 6px 12px 16px; max-width: 640px; margin: 0 auto; overflow-wrap: anywhere; overflow-x: hidden; overflow-x: clip; }
+  #root { box-sizing: border-box; padding: 6px calc(12px + env(safe-area-inset-right, 0px)) 16px calc(12px + env(safe-area-inset-left, 0px)); max-width: 640px; margin: 0 auto; overflow-wrap: anywhere; overflow-x: hidden; overflow-x: clip; }
   .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; font-size: .95rem; margin: 0; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: .75rem; margin-bottom: 6px; }
@@ -100,6 +100,7 @@
   .nav, .rate { display: flex; gap: 8px; }
   .nav .btn, .rate .btn { flex: 1 1 0; }
   .btn { font: 600 .95rem/1 -apple-system, Roboto, sans-serif; padding: 14px 10px; border-radius: 14px; border: 1px solid var(--wt-border); background: var(--wt-glass-strong); color: var(--wt-ink); transition: transform .14s ease-out, opacity .2s; }
+  @media (max-width: 340px) { .nav, .rate { gap: 5px; } .btn { padding: 12px 6px; font-size: .84rem; } }
   .btn:active { transform: scale(.97); }
   .btn:disabled { opacity: .35; }
   .btn.again { background: var(--wt-rose-soft); border-color: var(--wt-rose-edge); color: var(--wt-ink); }
@@ -115,7 +116,8 @@
     .done, .flip.turn, .flip.turn .face, .mover.in-fwd, .mover.in-back { animation: none !important; }
   }
   /* tall card 2026-12-29 */
-  .slot { height: calc(100vh - 250px); height: calc(100dvh - 250px); min-height: 320px; max-height: 680px; margin-bottom: 26px; }
+  .slot { height: calc(100vh - 250px); height: calc(100dvh - 250px); min-height: 220px; max-height: 680px; margin-bottom: 26px; }
+  @media (max-height: 580px) { .slot { height: calc(100dvh - 220px); min-height: 190px; margin-bottom: 16px; } #root .fc-text, #root .fc-text.s1 { font-size: 20px; line-height: 30px; } }
   .mid { width: 100%; margin: auto 0; padding: 8px 0; }
   #root .fc-text, #root .fc-text.s1 { font-size: 25px; line-height: 37px; }
   #root .fc-text.s2 { font-size: 22px; line-height: 33px; }

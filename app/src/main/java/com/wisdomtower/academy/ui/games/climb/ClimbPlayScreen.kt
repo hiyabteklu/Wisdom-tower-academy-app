@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -206,7 +207,7 @@ fun ClimbPlayScreen(
                         }
                         val timeLeft = (state as? ClimbSessionState.Question)?.timeLeft
                             ?: ClimbRewards.SECONDS_PER_QUESTION.toFloat()
-                        BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
+                        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                             val sceneHeight = minOf(180.dp, (maxHeight * 0.25f).coerceAtLeast(100.dp))
                             Column(Modifier.fillMaxSize()) {
                                 FloorSceneCanvas(

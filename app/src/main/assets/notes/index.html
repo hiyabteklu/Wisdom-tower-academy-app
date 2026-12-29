@@ -18,7 +18,7 @@
      before the app's transparent override had run. To go back: background: #0a101d on this rule. */
   html, body { margin: 0; padding: 0; background: transparent; }
   body { color: var(--wt-ink); font: 16px/1.7 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
-  #root { padding: 6px 14px 48px; max-width: 760px; margin: 0 auto; overflow-wrap: anywhere; opacity: 0; }
+  #root { padding: 6px max(14px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); max-width: 760px; margin: 0 auto; overflow-wrap: anywhere; opacity: 0; }
   #root.ready { opacity: 1; }
   .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; }
 
@@ -56,12 +56,15 @@
   .clearconfirm { display:none; margin:12px 0; padding:12px; border-radius:14px; background:var(--wt-rose-soft); border:1px solid var(--wt-rose-edge); color:var(--wt-ink); font:13px/1.45 -apple-system,Roboto,sans-serif; }
   .clearconfirm button { margin:8px 8px 0 0; border-radius:10px; padding:9px 12px; border:1px solid var(--wt-border); background:var(--wt-glass-strong); color:var(--wt-ink); }
   @media (max-width:380px) {
-    .tutorbox { padding:17px 14px 16px; min-height:520px; }
+    .tutorbox { padding:17px 14px 16px; min-height:420px; }
     .tutorbrand { font-size:1rem; }
     .clearbtn { padding:9px 10px; }
   }
+  @media (max-width:340px) {
+    #tsend { min-width:64px; padding:13px 12px; }
+  }
   @media (max-height:620px) {
-    .tutorbox { min-height:320px; }
+    .tutorbox { min-height:220px; }
   }
 
   /* Virtual Lab V3 document theme (section 7): gold headings, blue selection/callout bars, no cyan, no gradients. */

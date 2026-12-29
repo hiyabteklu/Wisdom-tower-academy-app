@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -135,16 +137,18 @@ fun Lab3Menu(
                 vm.updateSettings(settings.copy(iecSymbols = it))
             }
             Spacer(Modifier.height(4.dp))
-            Row(
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MenuCapsuleButton("Save", primary = true, modifier = Modifier.weight(1f)) {
+                MenuCapsuleButton("Save", primary = true) {
                     val saved = LabStore.save(context, circuit, currentFileName)
                     vm.markSaved(saved, circuit.name)
                     onClose()
                 }
-                MenuCapsuleButton("Share", primary = false, modifier = Modifier.weight(1f)) {
+                MenuCapsuleButton("Share", primary = false) {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "application/json"
                         putExtra(Intent.EXTRA_SUBJECT, circuit.name)
@@ -153,7 +157,7 @@ fun Lab3Menu(
                     context.startActivity(Intent.createChooser(send, "Share circuit"))
                     onClose()
                 }
-                MenuCapsuleButton("Close", primary = false, subtle = true, modifier = Modifier.weight(1f), onClick = onClose)
+                MenuCapsuleButton("Close", primary = false, subtle = true, onClick = onClose)
             }
         }
     }
@@ -209,7 +213,8 @@ private fun MenuCapsuleButton(
             .clip(RoundedCornerShape(999.dp))
             .background(fill)
             .border(1.dp, stroke, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

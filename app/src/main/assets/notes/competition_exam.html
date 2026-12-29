@@ -9,11 +9,11 @@
   :root { color-scheme: dark; }
   html, body { margin: 0; padding: 0; background: transparent; }
   body { color: var(--wt-ink); font: 15px/1.55 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-  #root { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: 6px 10px 0; max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
+  #root { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 0 calc(10px + env(safe-area-inset-left, 0px)); max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
   button { font-family: inherit; cursor: pointer; }
   .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; font-size: .9rem; }
 
-  .top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid var(--wt-border); background: var(--wt-glass); border-radius: 10px; padding: 4px 8px; font-size: .75rem; margin-bottom: 8px; }
+  .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid var(--wt-border); background: var(--wt-glass); border-radius: 10px; padding: 4px 8px; font-size: .75rem; margin-bottom: 8px; }
   .tl, .tr { display: flex; align-items: center; gap: 8px; }
   .st { font-weight: 800; }
   .st.wh { color: var(--wt-ink); font-weight: 600; }
@@ -52,6 +52,7 @@
   .navin { pointer-events: auto; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 660px; box-sizing: border-box; padding: 6px; border-radius: 999px; background: var(--wt-bar); border: 1px solid var(--wt-border); box-shadow: 0 6px 20px var(--wt-scrim); }
   .btn { font: 700 .85rem/1 -apple-system, Roboto, sans-serif; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--wt-border); background: var(--wt-glass-strong); color: var(--wt-ink); }
   .navin .btn { border-radius: 999px; padding: 11px 16px; }
+  @media (max-width: 340px) { .navin { gap: 5px; } .navin .btn { padding: 10px 10px; font-size: .78rem; } }
   .btn:disabled { opacity: .4; }
   .btn.amber { background: var(--wt-btn-fill); border-color: var(--wt-btn-edge); color: var(--wt-on-btn); }
   .btn.fin { margin-left: auto; border-color: var(--wt-btn-edge); background: var(--wt-btn-fill); color: var(--wt-on-btn); }

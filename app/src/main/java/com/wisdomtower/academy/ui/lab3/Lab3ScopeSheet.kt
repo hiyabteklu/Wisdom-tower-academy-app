@@ -5,7 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,11 +56,12 @@ fun Lab3ScopeSheet(
     val sheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
     Box(Modifier.fillMaxSize().background(WisdomPopupScrim).clickable(onClick = onClose))
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        val sheetMaxH = minOf(440.dp, (maxHeight * 0.65f).coerceAtLeast(220.dp))
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 440.dp)
+                .heightIn(max = sheetMaxH)
                 .clip(sheetShape)
                 .background(sheetBg)
                 .border(1.dp, WisdomGlassBorder, sheetShape)
@@ -75,15 +79,17 @@ fun Lab3ScopeSheet(
                 color = WisdomInk
             )
             for (ch in state.channels.filter { it.isConnected }) {
-                Row(
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(rowBg)
                         .border(1.dp, WisdomGlassBorder, RoundedCornerShape(14.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "CH${ch.index + 1}",
@@ -91,7 +97,7 @@ fun Lab3ScopeSheet(
                         fontWeight = FontWeight.Bold,
                         color = Lab3TraceColors[ch.index],
                         fontSize = 13.sp,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.padding(end = 4.dp)
                     )
                     Lab3SheetButton("−") {
                         onUserScaled()
@@ -138,23 +144,24 @@ fun Lab3ScopeSheet(
                 Lab3SheetButton(state.triggerEdge.name) { controller.mutateScope { toggleTriggerEdge() } }
             }
             Spacer(Modifier.height(2.dp))
-            Row(
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 Lab3SheetButton(
                     if (state.showCrosshair) "Crosshair on" else "Crosshair off",
-                    active = state.showCrosshair,
-                    modifier = Modifier.weight(1f)
+                    active = state.showCrosshair
                 ) {
                     controller.mutateScope { toggleCrosshair() }
                 }
-                Lab3SheetButton("Auto scale", active = true, modifier = Modifier.weight(1f)) {
+                Lab3SheetButton("Auto scale", active = true) {
                     onUserScaled()
                     lab3AutoScale(controller, force = true)
                 }
-                Lab3SheetButton("Close", subtle = true, modifier = Modifier.weight(0.8f), onClick = onClose)
+                Lab3SheetButton("Close", subtle = true, onClick = onClose)
             }
         }
     }

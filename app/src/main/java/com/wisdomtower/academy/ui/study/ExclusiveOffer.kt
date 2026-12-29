@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,7 +75,8 @@ internal fun ExclusiveOffer(title: String, priceText: String) {
             fontSize = 12.sp,
             letterSpacing = 3.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = WisdomAccentAmber
+            color = WisdomAccentAmber,
+            textAlign = TextAlign.Center
         )
         Text(
             text = title,
@@ -90,13 +92,16 @@ internal fun ExclusiveOffer(title: String, priceText: String) {
                 .height(2.dp)
                 .background(WisdomAccentAmber.copy(alpha = 0.6f))
         )
-        Text(
-            text = priceText,
-            fontSize = 42.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = WisdomInk,
-            style = TextStyle(fontFeatureSettings = "tnum")
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                text = priceText,
+                fontSize = if (maxWidth < 260.dp) 32.sp else 42.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = WisdomInk,
+                textAlign = TextAlign.Center,
+                style = TextStyle(fontFeatureSettings = "tnum")
+            )
+        }
         Text(
             text = "Unlocks this item only",
             fontSize = 13.sp,

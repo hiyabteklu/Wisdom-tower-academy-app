@@ -3,7 +3,10 @@ package com.wisdomtower.academy.ui.competition
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +41,7 @@ import kotlinx.coroutines.withContext
 // hiding the buttons is only a courtesy, never the lock. No minimum number of participants: 0 to 3 winners all export.
 // Two sizes: 4:3 (1600x1200) and 9:16 (1080x1920). The app asks where to save the file.
 // Note: do not write a slash followed by a star inside any comment, Kotlin nests comments.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LeaderboardAdminExport(competitionId: String) {
     val context = LocalContext.current
@@ -116,21 +120,44 @@ fun LeaderboardAdminExport(competitionId: String) {
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CompetitionPillButton(
-                    label = if (busy) "Preparing..." else "4:3 landscape",
-                    onClick = { export(LeaderboardJpgFormat.LANDSCAPE_4_3) },
-                    modifier = Modifier.weight(1f),
-                    emphasized = true,
-                    enabled = !busy
-                )
-                CompetitionPillButton(
-                    label = if (busy) "Preparing..." else "9:16 portrait",
-                    onClick = { export(LeaderboardJpgFormat.PORTRAIT_9_16) },
-                    modifier = Modifier.weight(1f),
-                    emphasized = true,
-                    enabled = !busy
-                )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                if (maxWidth < 280.dp) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompetitionPillButton(
+                            label = if (busy) "Preparing..." else "4:3 landscape",
+                            onClick = { export(LeaderboardJpgFormat.LANDSCAPE_4_3) },
+                            emphasized = true,
+                            enabled = !busy
+                        )
+                        CompetitionPillButton(
+                            label = if (busy) "Preparing..." else "9:16 portrait",
+                            onClick = { export(LeaderboardJpgFormat.PORTRAIT_9_16) },
+                            emphasized = true,
+                            enabled = !busy
+                        )
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CompetitionPillButton(
+                            label = if (busy) "Preparing..." else "4:3 landscape",
+                            onClick = { export(LeaderboardJpgFormat.LANDSCAPE_4_3) },
+                            modifier = Modifier.weight(1f),
+                            emphasized = true,
+                            enabled = !busy
+                        )
+                        CompetitionPillButton(
+                            label = if (busy) "Preparing..." else "9:16 portrait",
+                            onClick = { export(LeaderboardJpgFormat.PORTRAIT_9_16) },
+                            modifier = Modifier.weight(1f),
+                            emphasized = true,
+                            enabled = !busy
+                        )
+                    }
+                }
             }
             if (message.isNotEmpty()) {
                 Text(text = message, color = WisdomMuted, fontSize = 12.sp)

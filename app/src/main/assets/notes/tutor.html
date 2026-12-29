@@ -9,7 +9,7 @@
   :root { color-scheme: dark; --cy: var(--wt-cyan); --edge: var(--wt-border); --glass: var(--wt-glass); }
   html, body { margin: 0; padding: 0; background: transparent; }
   body { color: var(--wt-ink); font: 15px/1.65 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-  #root { padding: 14px 14px 20px; max-width: 760px; margin: 0 auto; overflow-wrap: break-word; }
+  #root { padding: 14px max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); max-width: 760px; margin: 0 auto; overflow-wrap: break-word; }
   button { font-family: inherit; }
 
   .item { margin-bottom: 18px; animation: in .22s ease-out; }
@@ -75,12 +75,13 @@
   #think .dots i:nth-child(2) { animation-delay: -.15s; }
   @keyframes bn { 0%, 80%, 100% { transform: translateY(0); opacity: .45; } 40% { transform: translateY(-5px); opacity: 1; } }
 
-  #jump { position: fixed; right: 14px; bottom: 14px; width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1px solid var(--wt-btn-edge); background: var(--wt-popup); color: var(--wt-cyan); font-size: 20px; font-weight: 700; display: none; align-items: center; justify-content: center; }
+  #jump { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1px solid var(--wt-btn-edge); background: var(--wt-popup); color: var(--wt-cyan); font-size: 20px; font-weight: 700; display: none; align-items: center; justify-content: center; }
 
   /* the app adds "bgimg" to <html> when it draws its own background behind the page */
   html.bgimg, html.bgimg body { background: transparent; }
 
   @media (prefers-reduced-motion: reduce) { .item, #welcome { animation: none; } }
+  @media (max-width: 340px) { .prompt { gap: 10px; padding: 11px 10px; } .prompt .ic { width: 36px; height: 36px; } }
 </style>
 </head>
 <body>

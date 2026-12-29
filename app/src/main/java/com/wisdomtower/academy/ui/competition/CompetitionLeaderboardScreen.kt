@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -409,36 +410,39 @@ private fun RankChip(rank: Int) {
 private fun HeroTrophyCard(row: LeaderboardRow, highlight: Boolean, modifier: Modifier = Modifier) {
     val accent = rankColor(row.rank)
     val shape = RoundedCornerShape(22.dp)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.16f), WisdomGlassFill)))
-            .border(
-                if (highlight) 2.dp else 1.dp,
-                if (highlight) LbCyan else accent.copy(alpha = 0.5f),
-                shape
-            )
-            .padding(horizontal = 14.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        TrophyBadge(color = accent, size = 92.dp)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            RankChip(rank = row.rank)
-            Text(
-                text = row.name,
-                color = WisdomInk,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(text = "Time " + formatTaken(row.timeTakenMs), color = LbMuted, fontSize = 12.sp)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = row.score.toString(), color = rankTextColor(row.rank), fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text(text = "of " + row.total.toString(), color = LbMuted, fontSize = 12.sp)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 310.dp
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.16f), WisdomGlassFill)))
+                .border(
+                    if (highlight) 2.dp else 1.dp,
+                    if (highlight) LbCyan else accent.copy(alpha = 0.5f),
+                    shape
+                )
+                .padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp)
+        ) {
+            TrophyBadge(color = accent, size = if (narrow) 64.dp else 92.dp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                RankChip(rank = row.rank)
+                Text(
+                    text = row.name,
+                    color = WisdomInk,
+                    fontSize = if (narrow) 15.sp else 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(text = "Time " + formatTaken(row.timeTakenMs), color = LbMuted, fontSize = 12.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = row.score.toString(), color = rankTextColor(row.rank), fontSize = if (narrow) 24.sp else 30.sp, fontWeight = FontWeight.Bold)
+                Text(text = "of " + row.total.toString(), color = LbMuted, fontSize = 12.sp)
+            }
         }
     }
 }
@@ -447,37 +451,42 @@ private fun HeroTrophyCard(row: LeaderboardRow, highlight: Boolean, modifier: Mo
 private fun PodiumTrophyCard(row: LeaderboardRow, highlight: Boolean, modifier: Modifier = Modifier) {
     val accent = rankColor(row.rank)
     val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), WisdomGlassFill)))
-            .border(
-                if (highlight) 2.dp else 1.dp,
-                if (highlight) LbCyan else accent.copy(alpha = 0.5f),
-                shape
+    BoxWithConstraints(modifier = modifier) {
+        val narrow = maxWidth < 150.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), WisdomGlassFill)))
+                .border(
+                    if (highlight) 2.dp else 1.dp,
+                    if (highlight) LbCyan else accent.copy(alpha = 0.5f),
+                    shape
+                )
+                .padding(horizontal = if (narrow) 8.dp else 10.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            TrophyBadge(color = accent, size = if (narrow) 54.dp else 70.dp)
+            RankChip(rank = row.rank)
+            Text(
+                text = row.name,
+                color = WisdomInk,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-            .padding(horizontal = 10.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        TrophyBadge(color = accent, size = 70.dp)
-        RankChip(rank = row.rank)
-        Text(
-            text = row.name,
-            color = WisdomInk,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = row.score.toString() + " of " + row.total.toString(),
-            color = rankTextColor(row.rank),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(text = "Time " + formatTaken(row.timeTakenMs), color = LbMuted, fontSize = 12.sp)
+            Text(
+                text = row.score.toString() + " of " + row.total.toString(),
+                color = rankTextColor(row.rank),
+                fontSize = if (narrow) 14.sp else 16.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Text(text = "Time " + formatTaken(row.timeTakenMs), color = LbMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -502,7 +511,7 @@ private fun LbRow(row: LeaderboardRow, highlight: Boolean) {
                 color = LbCyan,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.size(width = 34.dp, height = 22.dp)
+                modifier = Modifier.widthIn(min = 30.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

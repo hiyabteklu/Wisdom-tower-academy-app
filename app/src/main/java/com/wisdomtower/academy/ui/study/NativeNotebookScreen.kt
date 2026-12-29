@@ -640,6 +640,7 @@ fun NativeNotebookScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     .padding(16.dp)
                     .widthIn(max = 400.dp)
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .clip(RoundedCornerShape(24.dp))
                     .background(NbDialogFill)
                     .border(BorderStroke(1.dp, NbDialogBorder), RoundedCornerShape(24.dp))

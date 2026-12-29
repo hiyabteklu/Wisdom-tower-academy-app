@@ -9,7 +9,7 @@
   :root { color-scheme: dark; }
   html, body { margin: 0; padding: 0; background: transparent; }
   body { color: var(--wt-ink); font: 15px/1.55 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-  #root { padding: 2px 2px 16px; max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
+  #root { padding: 2px calc(2px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(2px + env(safe-area-inset-left, 0px)); max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
   button { font-family: inherit; cursor: pointer; }
   .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; font-size: .9rem; }
 
@@ -24,7 +24,7 @@
   .badge.ok { color: var(--wt-emerald); background: var(--wt-emerald-soft); border-color: var(--wt-emerald-edge); }
   .badge.bad { color: var(--wt-rose); background: var(--wt-rose-soft); border-color: var(--wt-rose-edge); }
   .badge.skip { color: var(--wt-amber); background: var(--wt-amber-soft); border-color: var(--wt-amber-edge); }
-  .rchoice { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--wt-border); background: var(--wt-glass-quiet); color: var(--wt-muted); font-size: .85rem; font-weight: 600; }
+  .rchoice { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--wt-border); background: var(--wt-glass-quiet); color: var(--wt-muted); font-size: .85rem; font-weight: 600; }
   .rchoice.right { border-color: var(--wt-emerald-edge); background: var(--wt-emerald-soft); color: var(--wt-ink); font-weight: 800; }
   .rchoice.user { border-color: var(--wt-rose-edge); background: var(--wt-rose-soft); color: var(--wt-ink); font-weight: 800; }
   .rchoice .cl { color: var(--wt-gold); font-weight: 800; margin-right: 8px; }
@@ -32,8 +32,8 @@
   .rchoice.right .mk { color: var(--wt-emerald); } .rchoice.user .mk { color: var(--wt-rose); }
 
   /* Official solution and Explain with AI: the hub's two buttons, side by side in ONE row */
-  .btnrow { display: flex; gap: 8px; margin-top: 6px; }
-  .btnrow button { flex: 1 1 0; min-width: 0; display: block; margin: 0; text-align: center; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .btnrow button { flex: 1 1 120px; min-width: 0; display: block; margin: 0; text-align: center; }
   .sol { border: 1px solid var(--wt-emerald-edge); background: var(--wt-emerald-soft); color: var(--wt-ink); font-size: .75rem; font-weight: 800; padding: 6px 10px; border-radius: 8px; }
   .aibtn { border: 1px solid var(--wt-purple-edge); background: var(--wt-purple-soft); color: var(--wt-ink); font-size: .75rem; font-weight: 800; padding: 6px 10px; border-radius: 8px; }
   .aibtn:disabled { opacity: .6; }

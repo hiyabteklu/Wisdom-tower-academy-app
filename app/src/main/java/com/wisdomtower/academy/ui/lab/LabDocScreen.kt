@@ -576,8 +576,8 @@ private fun LabDocCurveView(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(text = curve.yLabel, fontSize = 12.sp, color = LabColors.secondary)
-                Text(text = curve.xLabel, fontSize = 12.sp, color = LabColors.secondary)
+                Text(text = curve.yLabel, fontSize = 12.sp, color = LabColors.secondary, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                Text(text = curve.xLabel, fontSize = 12.sp, color = LabColors.secondary, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
             }
         }
     }

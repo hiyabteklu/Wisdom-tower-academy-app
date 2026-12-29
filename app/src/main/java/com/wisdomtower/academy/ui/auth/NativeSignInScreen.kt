@@ -971,14 +971,18 @@ private fun GlassPrimaryButton(
                 text = busyLabel,
                 color = WisdomOnButton,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false)
             )
         } else {
             Text(
                 text = label,
                 color = WisdomOnButton,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Icon(
@@ -1019,7 +1023,10 @@ internal fun AuthField(
                 color = Slate200,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp
+                letterSpacing = 0.8.sp,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = if (labelTrailing != null) 8.dp else 0.dp)
             )
             labelTrailing?.invoke()
         }

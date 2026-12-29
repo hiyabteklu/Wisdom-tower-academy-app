@@ -9,7 +9,7 @@
   :root { color-scheme: dark; }
   html, body { margin: 0; padding: 0; background: transparent; }
   body { color: var(--wt-ink); font: 15px/1.55 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-  #root { padding: 2px 2px 16px; max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
+  #root { padding: 2px max(2px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(2px, env(safe-area-inset-left)); max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
   button { font-family: inherit; cursor: pointer; }
   .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; font-size: .9rem; }
 

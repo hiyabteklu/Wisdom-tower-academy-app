@@ -6,12 +6,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -406,6 +409,7 @@ private fun blockedText(reason: CompetitionError?): String = when (reason) {
     else -> "You cannot take part in this competition."
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompetitionCard(
     summary: CompetitionSummary,
@@ -523,18 +527,19 @@ private fun CompetitionCard(
             // C7 slice 3: the review, only for a student who has a ranked attempt in an ended contest
             val showReview = display.action == CompetitionAction.VIEW_RESULT
 
-            // Session AH: pill buttons that share the row evenly, so none of the labels wraps
+            // Session AH: pill buttons wrap cleanly onto a second row on narrow phones or large fonts
             if (primaryLabel != null || showSecondaryPractice || showLeaderboard || showReview) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (primaryLabel != null) {
                         CompetitionPillButton(
                             label = if (starting && display.action != CompetitionAction.JOIN) "Starting..." else primaryLabel,
                             emphasized = true,
                             enabled = !busy,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.widthIn(min = 96.dp),
                             onClick = {
                                 when (display.action) {
                                     CompetitionAction.JOIN -> onAskJoin()
@@ -549,7 +554,7 @@ private fun CompetitionCard(
                             label = if (starting) "Starting..." else "Practice",
                             emphasized = false,
                             enabled = !busy,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.widthIn(min = 96.dp),
                             onClick = { onStart(false) }
                         )
                     }
@@ -558,7 +563,7 @@ private fun CompetitionCard(
                             label = "Leaderboard",
                             emphasized = display.action == CompetitionAction.VIEW_RESULT,
                             enabled = !busy,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.widthIn(min = 104.dp),
                             onClick = onOpenLeaderboard
                         )
                     }
@@ -567,7 +572,7 @@ private fun CompetitionCard(
                             label = "Review",
                             emphasized = false,
                             enabled = !busy,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.widthIn(min = 88.dp),
                             onClick = onOpenReview
                         )
                     }

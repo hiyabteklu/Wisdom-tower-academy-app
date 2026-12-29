@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -97,18 +99,20 @@ fun StatusDetailCard(
     }
 
     Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(WisdomPopupScrim)
-                .clickable(interactionSource = noRipple, indication = null, onClick = onDismiss),
+                .clickable(interactionSource = noRipple, indication = null, onClick = onDismiss)
+                .statusBarsPadding(),
             contentAlignment = Alignment.BottomCenter
         ) {
+            val maxSheetHeight = minOf(640.dp, (maxHeight * 0.88f).coerceAtLeast(240.dp))
             Column(
                 modifier = Modifier
                     .wisdomSheetEnter()
                     .fillMaxWidth()
-                    .heightIn(max = 640.dp)
+                    .heightIn(max = maxSheetHeight)
                     .clip(shape)
                     .background(WisdomPopupFill)
                     .border(BorderStroke(1.dp, WisdomGlassBorder), shape)

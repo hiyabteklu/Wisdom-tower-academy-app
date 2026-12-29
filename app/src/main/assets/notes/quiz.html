@@ -9,12 +9,12 @@
   :root { color-scheme: dark; }
   html, body { margin: 0; padding: 0; background: transparent; }
   body { color: var(--wt-ink); font: 15px/1.55 -apple-system, Roboto, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-  #root { padding: 6px 10px 0; max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
+  #root { padding: 6px max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); max-width: 680px; margin: 0 auto; overflow-wrap: anywhere; }
   button { font-family: inherit; cursor: pointer; }
   .msg { text-align: center; color: var(--wt-muted); padding: 40px 0; font-size: .9rem; }
 
   /* slim top bar */
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid var(--wt-border); background: var(--wt-glass); border-radius: 10px; padding: 4px 8px; font-size: .75rem; margin-bottom: 8px; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; border: 1px solid var(--wt-border); background: var(--wt-glass); border-radius: 10px; padding: 4px 8px; font-size: .75rem; margin-bottom: 8px; }
   .tl, .tr { display: flex; align-items: center; gap: 8px; }
   .st { font-weight: 800; }
   .st.cy { color: var(--wt-cyan); } .st.em { color: var(--wt-emerald); } .st.am { color: var(--wt-amber); } .st.wh { color: var(--wt-ink); font-weight: 600; }
@@ -74,7 +74,7 @@
   /* E3: floating Prev / Next / Submit. Fixed to the bottom of the screen, so the buttons are in the SAME place for
      short and long questions. .navpad keeps the last lines of a long question from hiding behind the buttons. */
   .navpad { height: calc(84px + env(safe-area-inset-bottom)); }
-  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; }
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center; padding: 0 max(10px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); pointer-events: none; }
   .navin { pointer-events: auto; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 660px; box-sizing: border-box; padding: 6px; border-radius: 999px; background: var(--wt-bar); border: 1px solid var(--wt-border); box-shadow: 0 6px 20px var(--wt-scrim); }
   .btn { font: 700 .85rem/1 -apple-system, Roboto, sans-serif; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--wt-border); background: var(--wt-glass-strong); color: var(--wt-ink); }
   .navin .btn { border-radius: 999px; padding: 11px 16px; }
@@ -136,7 +136,7 @@
   .badge.bad { color: var(--wt-rose); background: var(--wt-rose-soft); border-color: var(--wt-rose-edge); }
   .badge.skip { color: var(--wt-amber); background: var(--wt-amber-soft); border-color: var(--wt-amber-edge); }
   .badge.fl { color: var(--wt-amber); background: var(--wt-amber-soft); border-color: var(--wt-amber-edge); }
-  .rchoice { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--wt-border); background: var(--wt-glass-quiet); color: var(--wt-muted); font-size: .85rem; font-weight: 600; }
+  .rchoice { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--wt-border); background: var(--wt-glass-quiet); color: var(--wt-muted); font-size: .85rem; font-weight: 600; }
   .rchoice.right { border-color: var(--wt-emerald-edge); background: var(--wt-emerald-soft); color: var(--wt-ink); font-weight: 800; }
   .rchoice.user { border-color: var(--wt-rose-edge); background: var(--wt-rose-soft); color: var(--wt-ink); font-weight: 800; }
   .rchoice .cl { color: var(--wt-gold); font-weight: 800; margin-right: 8px; }
@@ -172,6 +172,10 @@
     .timer.warn, .ovl.in, .ovl.in .sheet {
       animation: none !important;
     }
+  }
+  @media (max-width: 340px) {
+    .navin { gap: 4px; padding: 5px; }
+    .navin .btn { padding: 10px 11px; font-size: .78rem; }
   }
 </style>
 </head>

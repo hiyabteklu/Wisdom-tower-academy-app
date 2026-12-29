@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -137,7 +140,7 @@ fun CompetitionReviewScreen(
                         label = "Try again",
                         onClick = { reloadKey += 1 },
                         emphasized = true,
-                        modifier = Modifier.size(width = 120.dp, height = 40.dp)
+                        modifier = Modifier.widthIn(min = 120.dp).heightIn(min = 40.dp)
                     )
                 } else {
                     Text(text = "There are no questions to review.", color = RvMuted, fontSize = 14.sp)
@@ -189,6 +192,7 @@ fun CompetitionReviewScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .displayCutoutPadding()
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -241,7 +245,7 @@ private fun FloatingNavPill(
             onClick = onClick,
             emphasized = emphasized,
             enabled = enabled,
-            modifier = Modifier.size(width = 108.dp, height = 40.dp)
+            modifier = Modifier.widthIn(min = 90.dp).heightIn(min = 40.dp)
         )
     }
 }

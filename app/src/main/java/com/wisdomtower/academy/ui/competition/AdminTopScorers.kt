@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -74,6 +76,7 @@ private fun strings(array: JSONArray?): List<String> =
 
 private val WINDOWS = listOf("today" to "Today", "week" to "Week", "month" to "Month", "all" to "All time")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AdminTopScorers() {
     var window by remember { mutableStateOf("week") }
@@ -131,15 +134,23 @@ fun AdminTopScorers() {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Admin: Top scorers", color = WisdomInk, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 WINDOWS.forEach { (key, label) ->
-                    Chip(label, window == key, Modifier.weight(1f)) { window = key }
+                    Chip(label, window == key, Modifier) { window = key }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Filter("Grade", grade, strings(filters.optJSONArray("grades")), Modifier.weight(1f)) { grade = it }
-                Filter("Package", packageId, strings(filters.optJSONArray("packages")), Modifier.weight(1f)) { packageId = it }
-                Filter("Subject", subject, strings(filters.optJSONArray("subjects")), Modifier.weight(1f)) { subject = it }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Filter("Grade", grade, strings(filters.optJSONArray("grades")), Modifier) { grade = it }
+                Filter("Package", packageId, strings(filters.optJSONArray("packages")), Modifier) { packageId = it }
+                Filter("Subject", subject, strings(filters.optJSONArray("subjects")), Modifier) { subject = it }
             }
             val list = rows
             when {
