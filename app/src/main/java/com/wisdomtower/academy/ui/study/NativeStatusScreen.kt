@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -161,13 +162,32 @@ fun NativeStatusScreen(
                             Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
                                 Text("STUDY TIME", color = WisdomMuted, fontSize = 11.sp, letterSpacing = 2.sp)
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(
+                                    CountText(
                                         capped?.let { String.format(Locale.US, "%.1f", it.hours) } ?: "—",
-                                        color = WisdomCyan,
-                                        fontSize = 52.sp,
-                                        fontWeight = FontWeight.ExtraBold
+                                        TextStyle(brush = StatusGoldBrush, fontSize = 58.sp, fontWeight = FontWeight.ExtraBold)
                                     )
-                                    Text(" h", color = WisdomMuted, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
+                                    Text(" h", color = StatusGold, fontSize = 18.sp, modifier = Modifier.padding(bottom = 12.dp))
+                                }
+                                summary?.let { s ->
+                                    Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                        listOf(
+                                            "Correct" to s.questionsCorrect,
+                                            "Answered" to s.questionsAttempted,
+                                            "Items studied" to s.itemCount
+                                        ).forEachIndexed { i, (label, n) ->
+                                            Column(Modifier.weight(1f)) {
+                                                CountText(
+                                                    n.toString(),
+                                                    TextStyle(
+                                                        color = if (i == 0) StatusGold else WisdomInk,
+                                                        fontSize = 20.sp,
+                                                        fontWeight = FontWeight.ExtraBold
+                                                    )
+                                                )
+                                                Text(label, color = WisdomMuted, fontSize = 10.sp)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -188,7 +208,7 @@ fun NativeStatusScreen(
                             )
                             Gauge(
                                 "STREAK", streak?.toString() ?: "—", (streak ?: 0) / 30f,
-                                "of 30 days", Modifier.weight(1f)
+                                "of 30 days", Modifier.weight(1f), gold = true
                             )
                         }
                         StatusDetailsPanel(reloadKey = reloadKey)
@@ -207,14 +227,12 @@ fun NativeStatusScreen(
 }
 
 @Composable
-private fun Gauge(label: String, value: String, fraction: Float, note: String, modifier: Modifier) {
-    val sweep by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f) * 270f,
-        animationSpec = tween(900),
-        label = "gauge"
-    )
+private fun Gauge(
+    label: String, value: String, fraction: Float, note: String, modifier: Modifier, gold: Boolean = false
+) {
+    val (sweep, see) = rememberCountUp(fraction.coerceIn(0f, 1f) * 270f)
     val track = WisdomInk.copy(alpha = 0.10f)
-    val brush = Brush.linearGradient(listOf(WisdomAccentSky, WisdomCyan))
+    val brush = if (gold) StatusGoldBrush else Brush.linearGradient(listOf(WisdomAccentSky, WisdomCyan))
     WisdomGlassCard(modifier = modifier, cornerRadius = 20.dp) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -224,7 +242,7 @@ private fun Gauge(label: String, value: String, fraction: Float, note: String, m
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+                Canvas(modifier = Modifier.fillMaxSize().padding(6.dp).then(see)) {
                     val width = 7.dp.toPx()
                     val style = Stroke(width, cap = StrokeCap.Round)
                     val corner = Offset(width / 2, width / 2)
@@ -232,7 +250,7 @@ private fun Gauge(label: String, value: String, fraction: Float, note: String, m
                     drawArc(track, 135f, 270f, false, corner, arc, style = style)
                     if (sweep > 0f) drawArc(brush, 135f, sweep, false, corner, arc, style = style)
                 }
-                Text(value, color = WisdomInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                CountText(value, TextStyle(color = if (gold) StatusGold else WisdomInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold))
             }
             Text(label, color = WisdomMuted, fontSize = 10.sp, letterSpacing = 1.sp)
             Text(note, color = WisdomMuted, fontSize = 10.sp, maxLines = 1)

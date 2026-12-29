@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -109,6 +110,17 @@ fun StatusDetailsPanel(reloadKey: Int) {
 
     val hubs = s.getJSONObject("hubs")
     val longest = HUBS.maxOf { hubs.optJSONObject(it.first)?.optLong("sec") ?: 0L }.coerceAtLeast(1L)
+    val opened = HUBS.sumOf { hubs.optJSONObject(it.first)?.optInt("items") ?: 0 }
+    val done = HUBS.sumOf { hubs.optJSONObject(it.first)?.optInt("done") ?: 0 }
+    Section("PROGRESS") {
+        Tiles(
+            "Opened" to opened.toString(),
+            "Done" to done.toString(),
+            "Finished" to if (opened > 0) "${(done * 100 / opened).coerceAtMost(100)}%" else "\u2014"
+        )
+        CountBar(if (opened > 0) (done.toFloat() / opened).coerceAtMost(1f) else 0f, StatusGold)
+    }
+
     Section("ACTIVITY") {
         HUBS.forEach { (key, label) ->
             val hub = hubs.optJSONObject(key)
@@ -116,14 +128,9 @@ fun StatusDetailsPanel(reloadKey: Int) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Text(label, color = WisdomInk, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text(duration(sec), color = WisdomCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(duration(sec), color = if (sec == longest) StatusGold else WisdomCyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
-                LinearProgressIndicator(
-                    progress = { sec.toFloat() / longest },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = WisdomCyan,
-                    trackColor = WisdomInk.copy(alpha = 0.10f)
-                )
+                CountBar(sec.toFloat() / longest, if (sec == longest) StatusGold else WisdomCyan)
                 Text(
                     "${hub?.optInt("items") ?: 0} opened \u00b7 ${hub?.optInt("done") ?: 0} done",
                     color = WisdomMuted,
@@ -171,7 +178,11 @@ private fun Tiles(vararg items: Pair<String, String>) {
     Row(modifier = Modifier.fillMaxWidth()) {
         items.forEach { (label, value) ->
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(value, color = WisdomInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                val gold = label in listOf("This week", "All time", "Score", "Best day", "Best", "Stars", "Finished")
+                CountText(
+                    value,
+                    TextStyle(color = if (gold) StatusGold else WisdomInk, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                )
                 Text(label, color = WisdomMuted, fontSize = 10.sp)
             }
         }
