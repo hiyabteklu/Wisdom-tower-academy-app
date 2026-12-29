@@ -19,9 +19,9 @@ import kotlin.math.sqrt
 
 // CLEAN_WAVES: the Transparent look. A clean silver-blue surface with a few soft waves, every screen pixel computed
 // from smooth formulas (no upscaling, no noise), once per window size on a background thread.
-private val TOP = floatArrayOf(102f, 120f, 145f)
-private val MID = floatArrayOf(80f, 96f, 120f)
-private val BOTTOM = floatArrayOf(55f, 68f, 89f)
+private val TOP = floatArrayOf(78f, 85f, 96f)
+private val MID = floatArrayOf(53f, 59f, 69f)
+private val BOTTOM = floatArrayOf(30f, 34f, 42f)
 
 internal fun DrawScope.drawReliefLayer(w: Float, h: Float, relief: ImageBitmap?) {
     if (relief != null) {
@@ -30,7 +30,7 @@ internal fun DrawScope.drawReliefLayer(w: Float, h: Float, relief: ImageBitmap?)
         // Shown for the moment the picture is being built: the same colours without the waves.
         drawRect(
             brush = Brush.verticalGradient(
-                listOf(Color(0xFF667891), Color(0xFF506078), Color(0xFF374459)), startY = 0f, endY = h
+                listOf(Color(0xFF4E5560), Color(0xFF353B45), Color(0xFF1E222A)), startY = 0f, endY = h
             ),
             size = Size(w, h)
         )

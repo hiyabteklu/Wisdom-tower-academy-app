@@ -132,7 +132,11 @@ fun Modifier.wisdomButtonFill(shape: Shape, enabled: Boolean = true): Modifier =
 
 /** THEME-AUDIT: the one floating-bar fill (replaces the near-black navy bars). */
 val WisdomBarFill: Color
-    get() = if (AppThemeMode.isDark) Color(0x993A4A66) else Color(0xE6F8F5EE)
+    get() = when {
+        AppBackground.selected == AppBackgroundOption.Black -> Color(0xF2000000)
+        AppThemeMode.isDark -> Color(0x993A4A66)
+        else -> Color(0xE6F8F5EE)
+    }
 
 @Composable
 fun wisdomSwitchColors() = SwitchDefaults.colors(

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
 import com.wisdomtower.academy.ui.theme.wisdomDialogEnter
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -781,7 +782,7 @@ private fun ItemRow(
                 if (hasFailed && progress == null) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (isOutdated) "Update failed. Previous copy kept; tap Update to retry." else "Download failed. Check your connection and try again.",
+                        text = if (isOutdated) "Update failed. Previous copy kept; tap the yellow arrow to retry." else "Download failed. Check your connection and try again.",
                         fontSize = 11.sp,
                         color = RemoveRed
                     )
@@ -803,66 +804,7 @@ private fun ItemRow(
                     onClick = {}
                 )
             } else if (isDownloaded) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (isOutdated) {
-                        Box(
-                            modifier = Modifier
-                                .clip(pillShape)
-                                .background(WisdomAccentAmber.copy(alpha = 0.14f))
-                                .border(1.dp, WisdomAccentAmber.copy(alpha = 0.48f), pillShape)
-                                .clickable(onClick = onDownload)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Update",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = WisdomAccentAmber,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .clip(pillShape)
-                                .background(WisdomButtonFill)
-                                .border(1.dp, WisdomButtonEdge, pillShape)
-                                .clickable(onClick = onClick)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Open",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = WisdomOnButton,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(WisdomAccentRose.copy(alpha = 0.14f))
-                            .border(1.dp, WisdomAccentRose.copy(alpha = 0.48f), CircleShape)
-                            .clickable(onClick = onRemove),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Delete,
-                            contentDescription = "Remove download",
-                            tint = WisdomAccentRose,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
+                SavedMark(outdated = isOutdated, onUpdate = onDownload, onRemove = onRemove)
             } else {
                 DownloadButton(
                     isDownloaded = false,
@@ -872,6 +814,36 @@ private fun ItemRow(
                 )
             }
         }
+    }
+}
+
+/** A saved item: green check, or a yellow circular arrow when the server copy is newer. */
+@Composable
+internal fun SavedMark(outdated: Boolean, onUpdate: () -> Unit, onRemove: () -> Unit) {
+    val tint = if (outdated) WisdomAccentAmber else dayNight(Color(0xFF34D399), WisdomAccentEmerald)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = 0.14f))
+                .border(1.dp, tint.copy(alpha = 0.55f), CircleShape)
+                .clickable(onClick = if (outdated) onUpdate else onRemove),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (outdated) Icons.Filled.Refresh else Icons.Filled.CheckCircle,
+                contentDescription = if (outdated) "Update this download" else "Downloaded. Tap to remove",
+                tint = tint,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = WisdomMuted,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 

@@ -509,66 +509,7 @@ private fun VideoLessonRow(
                     )
                 }
             } else if (savedMeta != null) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (outdated) {
-                        Box(
-                            modifier = Modifier
-                                .clip(pillShape)
-                                .background(WisdomAccentAmber.copy(alpha = 0.14f))
-                                .border(1.dp, WisdomAccentAmber.copy(alpha = 0.48f), pillShape)
-                                .clickable(onClick = onDownloadClick)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Update",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = WisdomAccentAmber,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .clip(pillShape)
-                                .background(WisdomButtonFill)
-                                .border(1.dp, WisdomButtonEdge, pillShape)
-                                .clickable(onClick = onPlayClick)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Open",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = WisdomOnButton,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(WisdomAccentRose.copy(alpha = 0.14f))
-                            .border(1.dp, WisdomAccentRose.copy(alpha = 0.48f), CircleShape)
-                            .clickable(onClick = onRemoveClick),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Remove download",
-                            tint = WisdomAccentRose,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
+                SavedMark(outdated = outdated, onUpdate = onDownloadClick, onRemove = onRemoveClick)
             } else {
                 Box(
                     modifier = Modifier

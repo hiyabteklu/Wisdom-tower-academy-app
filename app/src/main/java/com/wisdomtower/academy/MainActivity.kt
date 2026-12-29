@@ -2205,7 +2205,7 @@ fun MainScreen(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
-                if (!(selectedIndex == 2 && com.wisdomtower.academy.ui.lab.LabChrome.fullScreen)) {
+                if (!com.wisdomtower.academy.ui.games.common.GameFullScreen.active && !(selectedIndex == 2 && com.wisdomtower.academy.ui.lab.LabChrome.fullScreen)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

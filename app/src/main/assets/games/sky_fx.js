@@ -3,7 +3,7 @@
 const tune=new Audio('../backgrounds/lecture_bg_music.mp3');tune.loop=true;tune.volume=.3;
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
 const mk=(tag,css)=>{const e=document.createElement(tag);e.style.cssText=css;return e};
-const pill='background:#0f172acc;border:1px solid #7dd3fc77;border-radius:20px;color:#fff;font-size:15px;padding:5px 11px';
+const pill='background:#0f172acc;border:1px solid #7dd3fc77;border-radius:20px;color:#fff;font-size:13px;padding:5px 9px';
 let muted=store('wdMute')==='1';const btn=mk('button',pill);
 function sound(){btn.textContent=muted?'\uD83D\uDD07':'\uD83D\uDD0A';btn.setAttribute('aria-label',muted?'Unmute music':'Mute music');if(muted||document.hidden)tune.pause();else tune.play().catch(()=>{})}
 btn.onclick=()=>{muted=!muted;store('wdMute',muted?'1':'0');sound()};
@@ -77,7 +77,7 @@ gas.onpointerdown=e=>{gas.setPointerCapture(e.pointerId);chase=true};gas.onpoint
 fire.onpointerdown=()=>{if(state!=='read'||t<.4)return;if(lock<0){nag=1.6;return}aim=lock;state='shot';t=0};
 
 /* planes enter once and then stay; only a destroyed one is replaced, flying back in from the distance */
-function layout(){qb=$('q').getBoundingClientRect().bottom;J.style.bottom='44px';const top=qb+52,gap=clamp(H-qb-300,100,150);
+function layout(){qb=$('q').getBoundingClientRect().bottom;J.style.bottom='44px';const top=qb+50,gap=clamp(H-qb-420,50,100);
 foe=[0,1,2,3].map(i=>{let e=Math.min(1,(clock-born)*1.3);if(i===gone.i)e=clamp((clock-gone.at-.35)/.6,0,1);const s=1-Math.pow(1-e,3),wx=[-1.1,-.36,.38,1.12][i]*W+Math.sin(clock*.7+i*2)*9,ty=top+(i%2?gap:gap*.15)+Math.sin(clock*.9+i)*6;return{e,wx,x:W/2+wx-view,y:cy+(ty-cy)*s,s:(.2+.8*s)*(1+near*.14)}});return[top,gap]}
 /* the new question is typed out while the card glows, so the change is obvious */
 function type(){const s=$('qt'),full=s.textContent,a=document.createTextNode(''),b=mk('span','visibility:hidden');b.textContent=full;s.textContent='';s.append(a,b);let n=0;const step=Math.max(1,Math.ceil(full.length/36));clearInterval(typing);
@@ -90,7 +90,7 @@ function hit(){chosen=aim;const ok=opts[aim].ok,f=foe[aim];state=ok?'pass':'cras
 if(ok){killed++;best=Math.max(best,++combo);A&&A.sfx('hit')}else{lives--;combo=0;shake=1;A&&A.sfx('wrong');$('l').textContent='\u2665'.repeat(Math.max(0,lives))}}
 
 /* the flag folds shut with the old answer and opens with the new one */
-function flag(i){const f=foe[i],o=opts[i],w=W*.4*f.s,h=46*f.s,x=f.x-w/2,y=f.y+30*f.s,end=state==='pass'||state==='crash';
+function flag(i){const f=foe[i],o=opts[i],w=W*.31*f.s,h=36*f.s,x=f.x-w/2,y=f.y+30*f.s,end=state==='pass'||state==='crash';
 const fold=clamp(end?((state==='pass'?.8:1.7)-t)/.18:(clock-flip)/.3,.03,1);
 if(end&&!o.ok)g.globalAlpha=.35;
 const col=end?(o.ok?'#22c55e':'#64748b'):i===lock?'#22d3ee':'#f59e0b';
@@ -98,7 +98,7 @@ g.strokeStyle='#e2e8f0';g.lineWidth=1.2;g.beginPath();g.moveTo(f.x,f.y+6);g.line
 g.save();g.translate(0,y);g.scale(1,fold);g.translate(0,-y);
 const wave=k=>Math.sin(clock*7+i+k)*3;g.fillStyle=col;g.beginPath();g.moveTo(x+w-1,y);g.lineTo(x+w+18*f.s,y+wave(0));g.lineTo(x+w+9*f.s,y+h/2+wave(1));g.lineTo(x+w+18*f.s,y+h+wave(2));g.lineTo(x+w-1,y+h);g.fill();
 const q=g.createLinearGradient(0,y,0,y+h);q.addColorStop(0,'#ffffff');q.addColorStop(1,'#cbd5e1');g.shadowColor='#000a';g.shadowBlur=10;g.fillStyle=q;g.fillRect(x,y,w,h);g.shadowBlur=0;g.strokeStyle=col;g.lineWidth=i===lock||end&&o.ok?4:2.5;g.strokeRect(x,y,w,h);
-let z=17*f.s,l;do{g.font='700 '+z+'px Roboto,sans-serif';l=words(o.w,w-10)}while((l.length*z*1.1>h-6||l.some(s=>g.measureText(s).width>w-10))&&--z>8);
+let z=14*f.s,l;do{g.font='700 '+z+'px Roboto,sans-serif';l=words(o.w,w-10)}while((l.length*z*1.1>h-6||l.some(s=>g.measureText(s).width>w-10))&&--z>8);
 g.fillStyle='#0f172a';g.textAlign='center';g.textBaseline='middle';l.forEach((s,j)=>g.fillText(s,f.x,y+h/2+(j-(l.length-1)/2)*z*1.1,w-8));g.restore();g.globalAlpha=1}
 function circle(x,y,r){g.beginPath();g.arc(x,y,r,0,7)}
 function glow(x,y,r,col){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col);q.addColorStop(1,col.slice(0,7)+'00');g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2)}
@@ -139,7 +139,7 @@ battle(dt);
 foe.forEach((f,i)=>{if(f.x<-W*.3||f.x>W*1.3||f.e<=0)return;glow(f.x,f.y+2,18*f.s+Math.sin(clock*20+i)*2,'#ffa04099');plane(i%2?'imperial':'spitfire',f.x,f.y,11,Math.sin(clock*.8+i)*.12,.9*f.s);flag(i)});
 approach(dt);weather(dt);
 if(state==='read')foe.forEach(f=>{const d=f.x<-10?-1:f.x>W+10?1:0;if(!d)return;const x=d<0?14:W-14;g.fillStyle='#f59e0bdd';g.beginPath();g.moveTo(x+d*9,f.y);g.lineTo(x-d*6,f.y-10);g.lineTo(x-d*6,f.y+10);g.fill()});
-const sx=W/2+vx0/W*30,sy=clamp(H*.76+(ry-top-gap/2)*.22+ay*26,top+gap+110,H-170);
+const sx=W/2+vx0/W*30,sy=clamp(H*.8+(ry-top-gap/2)*.1+ay*26,top+gap+190,H-150);
 /* a small sight while searching; on lock, a thin laser from your nose to the target */
 if(state==='read'){if(lock>=0){const f=foe[lock];g.lineCap='round';g.strokeStyle='#22d3ee33';g.lineWidth=5;g.beginPath();g.moveTo(sx,sy-24);g.lineTo(f.x,f.y);g.stroke();g.strokeStyle='#a5f3fc';g.lineWidth=1.2;g.stroke();glow(f.x,f.y,13,'#22d3eeee');g.fillStyle='#fff';circle(f.x,f.y,2.5);g.fill()}else{g.strokeStyle='#ffffffcc';g.lineWidth=1.5;circle(W/2,ry+ay*10,7);g.stroke();g.fillStyle='#fff';circle(W/2,ry+ay*10,1.5);g.fill()}}
 if(state==='shot'){const f=foe[aim],p=Math.min(1,t/.3);glow(sx,sy-22,26,'#fde047ee');[-22,22].forEach(o=>{const x=sx+o+(f.x-sx-o)*p,y=sy+(f.y-sy)*p;g.strokeStyle='#fde047';g.lineWidth=4;g.beginPath();g.moveTo(x-(f.x-sx-o)*.14,y-(f.y-sy)*.14);g.lineTo(x,y);g.stroke();glow(x,y,11,'#ffffffee')});if(p>=1)hit()}
