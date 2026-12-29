@@ -61,11 +61,18 @@ if "itemTitle" not in buy.read_text(encoding="utf-8"):
          "internal fun PaidPurchaseScreen(\n    packageId: String,\n    price: Double,\n    onClose: () -> Unit,\n    itemTitle: String? = null\n) {"),
         ("val packageName = PaymentMethods.packageName(packageId)",
          "val packageName = itemTitle ?: PaymentMethods.packageName(packageId)"),
-        ('text = "PACKAGE REQUIRED",', 'text = if (itemTitle == null) "PACKAGE REQUIRED" else "UNLOCK THIS ITEM",'),
-        ('text = "The whole package, every chapter and item",',
-         'text = if (itemTitle == null) "The whole package, every chapter and item" else "This item only",'),
-        ("// What you get: staggered", "if (itemTitle == null) {\n                                // What you get: staggered"),
-        ("// How it works (the three real steps", "}\n                                // How it works (the three real steps"),
+        # Items get the premium card instead of the package header, price card and benefits.
+        ("Spacer(modifier = Modifier.height(6.dp))\n",
+         "if (itemTitle != null) {\n"
+         "                                    ExclusiveOffer(packageName, priceText)\n"
+         "                                } else {\n"
+         "                                Spacer(modifier = Modifier.height(6.dp))\n"),
+        ("// How it works (the three real steps",
+         "}\n                                // How it works (the three real steps"),
+        ('Text(text = "PAY", fontSize = 11.sp,',
+         'Text(text = if (itemTitle == null) "PAY" else "EXCLUSIVE CONTENT", fontSize = 11.sp,'),
+        ('PurchaseButton(text = "Pay", enabled = true)',
+         'PurchaseButton(text = if (itemTitle == null) "Pay" else "Unlock for $priceText", enabled = true)'),
     ])
 
 admin = UI / "admin/CourseContentScreen.kt"
