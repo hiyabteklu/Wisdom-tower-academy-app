@@ -106,7 +106,7 @@ class MatchEngine(
             val meaning = MatchCard(nextCardId++, index, pair.b, isTerm = false)
             listOf(term, meaning)
         }
-        val take = minOf(tuning.pairsOnBoard.coerceAtLeast(1), cardsByPair.size)
+        val take = minOf(4, cardsByPair.size) // 8 cards on every level
         slots = cardsByPair.take(take).flatten().shuffled(random)
         deck.addAll(cardsByPair.drop(take).flatten().shuffled(random))
         if (slots.isEmpty()) {

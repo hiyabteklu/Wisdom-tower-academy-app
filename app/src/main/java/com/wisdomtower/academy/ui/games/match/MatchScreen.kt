@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -279,19 +281,20 @@ fun MatchScreen(
                 }
                 Spacer(Modifier.height(12.dp))
 
-                val compact = tuning.pairsOnBoard * 2 >= 10
-                val gap = if (compact) 9.dp else 12.dp
+                val gap = 10.dp
                 val slots = if (engine.deckCount == 0 && leaving.isEmpty()) shown.filterNotNull() else shown
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val cellH = ((maxHeight - gap * 3 - 8.dp) / 4).coerceAtLeast(72.dp)
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (compact) 3 else 2),
+                    columns = GridCells.Fixed(2),
                     contentPadding = PaddingValues(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(gap),
                     verticalArrangement = Arrangement.spacedBy(gap),
-                    modifier = Modifier.weight(1f).fillMaxWidth()
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     itemsIndexed(slots, key = { index, c -> c?.id ?: (-1 - index) }) { _, card ->
                         if (card == null) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(1.15f))
+                            Box(Modifier.fillMaxWidth().height(cellH))
                         } else {
                             MatchCardView(
                                 text = card.text,
@@ -299,12 +302,13 @@ fun MatchScreen(
                                 wrong = card.id in wrongIds,
                                 hint = hintId == card.id,
                                 leaving = card.id in leaving,
-                                compact = compact,
+                                height = cellH,
                                 reduceMotion = reduceMotion,
                                 onClick = { tap(card) }
                             )
                         }
                     }
+                }
                 }
                 Spacer(Modifier.height(8.dp))
                 GameSecondaryButton("Exit", onClick = onExit, modifier = Modifier.fillMaxWidth())
@@ -320,7 +324,7 @@ private fun MatchCardView(
     wrong: Boolean,
     hint: Boolean,
     leaving: Boolean,
-    compact: Boolean,
+    height: Dp,
     reduceMotion: Boolean,
     onClick: () -> Unit
 ) {
@@ -392,11 +396,13 @@ private fun MatchCardView(
         else -> Color.White.copy(alpha = 0.16f)
     }
 
+    var textSize by remember(text, height) { mutableFloatStateOf(16f) }
+
     Box(
         Modifier
             .zIndex(if (leaving || picked) 1f else 0f)
             .fillMaxWidth()
-            .aspectRatio(1.15f)
+            .height(height)
             .drawWithContent {
                 drawContent()
                 val p = burst.value
@@ -431,17 +437,20 @@ private fun MatchCardView(
                 .background(Brush.verticalGradient(listOf(top, bottom)))
                 .border(if (picked || leaving || hint || wrong) 3.dp else 1.dp, edge, shape)
                 .clickable(enabled = !leaving, onClick = onClick)
-                .padding(if (compact) 7.dp else 12.dp),
+                .padding(if (height < 120.dp) 7.dp else 12.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = text,
                 color = WisdomInk,
-                fontSize = if (compact) 13.sp else 16.sp,
+                fontSize = textSize.sp,
+                lineHeight = (textSize * 1.25f).sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = if (compact) 5 else 6,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = {
+                    if (textSize > 9f && (it.hasVisualOverflow || it.isLineEllipsized(it.lineCount - 1))) textSize -= 1f
+                }
             )
         }
     }

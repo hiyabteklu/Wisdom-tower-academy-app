@@ -139,14 +139,14 @@ battle(dt);
 foe.forEach((f,i)=>{if(f.x<-W*.3||f.x>W*1.3||f.e<=0)return;glow(f.x,f.y+2,18*f.s+Math.sin(clock*20+i)*2,'#ffa04099');plane(i%2?'imperial':'spitfire',f.x,f.y,11,Math.sin(clock*.8+i)*.12,.9*f.s);flag(i)});
 approach(dt);weather(dt);
 if(state==='read')foe.forEach(f=>{const d=f.x<-10?-1:f.x>W+10?1:0;if(!d)return;const x=d<0?14:W-14;g.fillStyle='#f59e0bdd';g.beginPath();g.moveTo(x+d*9,f.y);g.lineTo(x-d*6,f.y-10);g.lineTo(x-d*6,f.y+10);g.fill()});
-const sx=W/2+vx0/W*30,sy=clamp(H*.8+(ry-top-gap/2)*.1+ay*26,top+gap+190,H-150);
+const sx=W/2+vx0/W*30,sy=Math.min(clamp(H*.8+(ry-top-gap/2)*.1+ay*26,top+gap+190,H-150),H-130);
 /* a small sight while searching; on lock, a thin laser from your nose to the target */
 if(state==='read'){if(lock>=0){}else{g.strokeStyle='#ffffffcc';g.lineWidth=1.5;circle(W/2,ry+ay*10,7);g.stroke();g.fillStyle='#fff';circle(W/2,ry+ay*10,1.5);g.fill()}}
 if(state==='shot'){const f=foe[aim],p=Math.min(1,t/.3);glow(sx,sy-22,26,'#fde047ee');[-22,22].forEach(o=>{const x=sx+o+(f.x-sx-o)*p,y=sy+(f.y-sy)*p;g.strokeStyle='#fde047';g.lineWidth=4;g.beginPath();g.moveTo(x-(f.x-sx-o)*.14,y-(f.y-sy)*.14);g.lineTo(x,y);g.stroke();glow(x,y,11,'#ffffffee')});if(p>=1)hit()}
 glow(sx,sy+12,chase?34:21,'#bff3ffee');
 plane('challenger',sx,sy,7,-vx0/W*.55,.55);
-/* lock beam */
-if(state==='read'&&lock>=0){const f=foe[lock],ey=f.y+66*f.s;g.save();g.lineCap='round';[['#ef444455',12],['#ef4444',5],['#ffe4e6',1.8]].forEach(([c,w])=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(sx,sy-24);g.lineTo(f.x,ey);g.stroke()});glow(f.x,ey,14,'#ef4444ee');g.restore()}
+/* small light on the locked answer */
+if(state==='read'&&lock>=0){const f=foe[lock],ey=f.y+66*f.s+5;glow(f.x,ey,11,'#ef4444ee');g.fillStyle='#fff';circle(f.x,ey,2.5);g.fill()}
 bit=bit.filter(p=>(p.l-=dt)>0);for(const p of bit){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=240*dt;g.globalAlpha=Math.min(1,p.l*1.5);g.fillStyle=p.c;circle(p.x,p.y,p.r*Math.min(1,p.l));g.fill()}g.globalAlpha=1;g.restore();
 const low=qb+14;
 if(nag>0)text('Steer onto a ship first',low,15,'#fde047');else if(state==='read'&&qi===0)text('Steer left or right to lock, then FIRE',low,15,'#fff');

@@ -48,11 +48,11 @@ object GameAudio {
             handler?.post {
                 try {
                     tracks[Sfx.Tap] = buildTrack(tone(880.0, 0.04, 0.25))
-                    tracks[Sfx.Correct] = buildTrack(chirp(523.25, 784.0, 0.12, 0.3))
-                    tracks[Sfx.Wrong] = buildTrack(tone(110.0, 0.18, 0.35))
-                    tracks[Sfx.Combo] = buildTrack(chirp(440.0, 880.0, 0.1, 0.28))
+                    tracks[Sfx.Correct] = buildTrack(bell(doubleArrayOf(659.25, 987.77), 0.07, 0.3, 0.18))
+                    tracks[Sfx.Wrong] = buildTrack(bell(doubleArrayOf(329.63, 261.63), 0.09, 0.22, 0.16))
+                    tracks[Sfx.Combo] = buildTrack(bell(doubleArrayOf(659.25, 830.61, 987.77), 0.06, 0.3, 0.14))
                     tracks[Sfx.HeartLost] = buildTrack(tone(180.0, 0.22, 0.4))
-                    tracks[Sfx.Victory] = buildTrack(fanfare())
+                    tracks[Sfx.Victory] = buildTrack(bell(doubleArrayOf(523.25, 659.25, 783.99, 1046.5), 0.11, 0.45, 0.15))
                     tracks[Sfx.Defeat] = buildTrack(tone(90.0, 0.35, 0.4))
                     tracks[Sfx.Tick] = buildTrack(tone(1200.0, 0.025, 0.15))
                     tracks[Sfx.Freeze] = buildTrack(tone(600.0, 0.15, 0.2))
@@ -172,6 +172,23 @@ object GameAudio {
             val env = 1.0 - frac * 0.5
             val sample = sin(twoPi * freq * t) * volume * env
             out[i] = (sample * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /** Soft mallet notes: gentle attack, quick natural fade. */
+    private fun bell(notes: DoubleArray, gap: Double, length: Double, volume: Double): ShortArray {
+        val step = (SAMPLE_RATE * gap).toInt()
+        val len = (SAMPLE_RATE * length).toInt()
+        val out = ShortArray(step * (notes.size - 1) + len)
+        notes.forEachIndexed { k, f ->
+            for (i in 0 until len) {
+                val t = i.toDouble() / SAMPLE_RATE
+                val env = minOf(1.0, t / 0.012) * Math.exp(-t * 11.0) * (1.0 - i.toDouble() / len)
+                val j = k * step + i
+                out[j] = (out[j] + sin(2.0 * Math.PI * f * t) * env * volume * Short.MAX_VALUE)
+                    .toInt().coerceIn(-32768, 32767).toShort()
+            }
         }
         return out
     }
