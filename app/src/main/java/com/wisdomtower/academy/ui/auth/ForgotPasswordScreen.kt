@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.auth
 
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import androidx.compose.foundation.BorderStroke
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import androidx.compose.foundation.background
@@ -528,7 +530,7 @@ private fun ResetPrimaryButton(
         modifier = Modifier.wisdomTouchFeel()
             .fillMaxWidth()
             .clip(shape)
-            .background(if (active) WisdomCyan else WisdomCyan.copy(alpha = 0.5f))
+            .wisdomButtonFill(shape, active)
             .clickable(enabled = active, role = Role.Button, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.Center,
@@ -538,19 +540,19 @@ private fun ResetPrimaryButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
                 strokeWidth = 2.dp,
-                color = WisdomDarkOnCyan
+                color = WisdomOnButton
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = busyLabel,
-                color = WisdomDarkOnCyan,
+                color = WisdomOnButton,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
         } else {
             Text(
                 text = label,
-                color = WisdomDarkOnCyan,
+                color = WisdomOnButton,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -558,7 +560,7 @@ private fun ResetPrimaryButton(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = WisdomDarkOnCyan,
+                tint = WisdomOnButton,
                 modifier = Modifier.size(16.dp)
             )
         }

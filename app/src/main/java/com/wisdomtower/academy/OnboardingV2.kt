@@ -1,5 +1,9 @@
 package com.wisdomtower.academy
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import androidx.compose.foundation.BorderStroke
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -620,10 +624,8 @@ fun OnboardingV2(
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = WisdomCyan,
-                        contentColor = WisdomDarkOnCyan
-                    ),
+                    border = BorderStroke(1.dp, WisdomButtonEdge),
+colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()

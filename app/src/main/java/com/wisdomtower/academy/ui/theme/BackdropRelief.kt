@@ -19,9 +19,9 @@ import kotlin.math.sqrt
 
 // CLEAN_WAVES: the Transparent look. A clean silver-blue surface with a few soft waves, every screen pixel computed
 // from smooth formulas (no upscaling, no noise), once per window size on a background thread.
-private val TOP = floatArrayOf(118f, 138f, 164f)
-private val MID = floatArrayOf(92f, 110f, 136f)
-private val BOTTOM = floatArrayOf(62f, 76f, 99f)
+private val TOP = floatArrayOf(102f, 120f, 145f)
+private val MID = floatArrayOf(80f, 96f, 120f)
+private val BOTTOM = floatArrayOf(55f, 68f, 89f)
 
 internal fun DrawScope.drawReliefLayer(w: Float, h: Float, relief: ImageBitmap?) {
     if (relief != null) {
@@ -30,7 +30,7 @@ internal fun DrawScope.drawReliefLayer(w: Float, h: Float, relief: ImageBitmap?)
         // Shown for the moment the picture is being built: the same colours without the waves.
         drawRect(
             brush = Brush.verticalGradient(
-                listOf(Color(0xFF768AA4), Color(0xFF5C6E88), Color(0xFF3E4C63)), startY = 0f, endY = h
+                listOf(Color(0xFF667891), Color(0xFF506078), Color(0xFF374459)), startY = 0f, endY = h
             ),
             size = Size(w, h)
         )
@@ -49,7 +49,7 @@ internal object BackdropRelief {
         val rim = (d - 10f) / 20f
         val fall = maxOf(d - 10f, 0f) / 230f
         val shade = d / 60f
-        (15f * exp(-rim * rim) + 9f * exp(-fall * fall)) * edge - 11f * exp(-shade * shade) * (1f - edge)
+        (10f * exp(-rim * rim) + 6f * exp(-fall * fall)) * edge - 11f * exp(-shade * shade) * (1f - edge)
     }
 
     fun build(widthPx: Int, heightPx: Int): ImageBitmap {

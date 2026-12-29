@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.auth
 
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import androidx.compose.animation.AnimatedVisibility
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import androidx.compose.animation.animateColorAsState
@@ -941,19 +943,8 @@ private fun GlassPrimaryButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(
-                elevation = if (enabled) 10.dp else 0.dp,
-                shape = shape,
-                ambientColor = WisdomCyan,
-                spotColor = WisdomCyan
-            )
             .clip(shape)
-            .background(if (enabled) WisdomCyan else WisdomCyan.copy(alpha = 0.45f))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.30f), Color.Transparent)
-                )
-            )
+            .wisdomButtonFill(shape, enabled)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -973,19 +964,19 @@ private fun GlassPrimaryButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
                 strokeWidth = 2.dp,
-                color = WisdomDarkOnCyan
+                color = WisdomOnButton
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = busyLabel,
-                color = WisdomDarkOnCyan,
+                color = WisdomOnButton,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
         } else {
             Text(
                 text = label,
-                color = WisdomDarkOnCyan,
+                color = WisdomOnButton,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -993,7 +984,7 @@ private fun GlassPrimaryButton(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = WisdomDarkOnCyan,
+                tint = WisdomOnButton,
                 modifier = Modifier.size(16.dp)
             )
         }

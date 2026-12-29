@@ -1,5 +1,8 @@
 package com.wisdomtower.academy.ui.study
 
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import android.app.DatePickerDialog
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import android.content.Context
@@ -741,13 +744,13 @@ private fun CoverPill(
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(50)
-    val contentColor = if (filled) CvPillOnInk else WisdomInk
+    val contentColor = if (filled) WisdomOnButton else WisdomInk
     Row(
         modifier = modifier.wisdomTouchFeel()
             .height(height)
             .clip(shape)
-            .background(if (filled) WisdomCyan else WisdomGlassFill)
-            .border(BorderStroke(1.dp, if (filled) WisdomCyan else WisdomGlassBorder), shape)
+            .background(if (filled) WisdomButtonFill else WisdomGlassFill)
+            .border(BorderStroke(1.dp, if (filled) WisdomButtonEdge else WisdomGlassBorder), shape)
             .clickable(enabled = !loading, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)

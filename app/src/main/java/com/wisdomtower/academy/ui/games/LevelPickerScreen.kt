@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.games
 
+import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -89,7 +90,7 @@ fun LevelPickerScreen(
     val hapticsView = LocalView.current
     val isDark = AppThemeMode.isDark
     val pillShape = RoundedCornerShape(999.dp)
-    val trackBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val trackBacking = WisdomBarFill
     val activeAccent = levelColor(selected)
 
     Box(modifier = modifier.wisdomScreenEntrance().fillMaxSize()) { // V6 lists entrance

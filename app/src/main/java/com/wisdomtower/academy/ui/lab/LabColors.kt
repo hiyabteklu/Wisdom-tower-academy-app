@@ -51,7 +51,7 @@ object LabColors {
     val boardSurface: Color
         get() = when {
             !AppThemeMode.isDark -> Color(0xFFF4F1EA)
-            AppBackground.selected == AppBackgroundOption.Photo2 -> Color(0xA60B1422)
+            AppBackground.selected == AppBackgroundOption.Photo2 -> Color(0x690E1420)
             else -> Color(0xFF0B1320)
         }
 

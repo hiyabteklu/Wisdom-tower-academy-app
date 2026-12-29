@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.games.climb
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomPopupScrim
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import androidx.activity.compose.BackHandler
@@ -231,7 +233,7 @@ fun TowerClimbScreen(
                                 .align(Alignment.BottomEnd)
                                 .padding(16.dp)
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(WisdomCyan)
+                                .wisdomButtonFill(RoundedCornerShape(20.dp))
                                 .clickable {
                                     scope.launch {
                                         val floors = model!!.floors
@@ -244,7 +246,7 @@ fun TowerClimbScreen(
                                 }
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
-                            Text("Jump to me", color = Color(0xFF070D17), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Jump to me", color = WisdomOnButton, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }

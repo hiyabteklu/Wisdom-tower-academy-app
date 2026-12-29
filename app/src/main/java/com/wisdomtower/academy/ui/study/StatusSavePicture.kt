@@ -1,5 +1,9 @@
 package com.wisdomtower.academy.ui.study
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import androidx.compose.foundation.BorderStroke
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -120,11 +124,12 @@ fun StatusSavePictureButton(
         },
         enabled = !making && preview == null,
         modifier = modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = WisdomCyan, contentColor = SspInk)
+        border = BorderStroke(1.dp, WisdomButtonEdge),
+colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton)
     ) {
         if (making) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = SspInk)
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = WisdomOnButton)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text("Making your picture...", fontWeight = FontWeight.Bold)
             }
@@ -154,7 +159,8 @@ fun StatusSavePictureButton(
             confirmButton = {
                 Button(
                     enabled = !saving,
-                    colors = ButtonDefaults.buttonColors(containerColor = WisdomCyan, contentColor = SspInk),
+                    border = BorderStroke(1.dp, WisdomButtonEdge),
+colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton),
                     onClick = {
                         saving = true
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

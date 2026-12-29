@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab
 
+import com.wisdomtower.academy.ui.theme.WisdomCyan
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,7 +48,7 @@ fun currentLabPalette(): LabBoardPalette {
         symbolStroke = LabColors.symbolStroke,
         symbolFill = LabColors.symbolFill,
         pinFill = LabColors.pinFill,
-        selectionAccent = LabColors.blue,
+        selectionAccent = WisdomCyan,
         primaryGold = LabColors.gold,
         labelText = LabColors.title,
         mutedText = LabColors.secondary,

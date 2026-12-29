@@ -48,13 +48,13 @@ import androidx.compose.ui.unit.dp
 val WisdomPopupFill: Color
     get() = when (AppBackground.selected) {
         AppBackgroundOption.Day -> Color(0xEEF8F5EE)       // 93% frosted ivory
-        AppBackgroundOption.Photo2 -> Color(0xD90F1829)    // 85% navy glass over the photo background
+        AppBackgroundOption.Photo2 -> Color(0xEB2A3850)    // slate glass over the Transparent look
         else -> Color(0xE60F1829)                          // 90% navy glass at night
     }
 val WisdomPopupFillLow: Color
     get() = when (AppBackground.selected) {
         AppBackgroundOption.Day -> Color(0xE6F3EFE6)       // 90% secondary ivory
-        AppBackgroundOption.Photo2 -> Color(0xCC0F1829)    // 80% secondary navy glass
+        AppBackgroundOption.Photo2 -> Color(0xE02A3850)    // secondary slate glass
         else -> Color(0xD90F1829)                          // 85% secondary navy glass
     }
 val WisdomPopupSurfaceElevated: Color
@@ -127,3 +127,20 @@ fun WisdomGlassCard(
         content = content
     )
 }
+
+/** THEME-AUDIT: the one soft-cyan button look (same family as the selected bottom-bar tab). */
+val WisdomButtonFill: Color
+    get() = if (AppThemeMode.isDark) Color(0xB3123A52) else WisdomLightPalette.cyan
+val WisdomButtonEdge: Color
+    get() = if (AppThemeMode.isDark) WisdomCyan.copy(alpha = 0.55f) else WisdomLightPalette.cyan
+val WisdomOnButton: Color
+    get() = if (AppThemeMode.isDark) WisdomCyan else WisdomLightPalette.onCyan
+
+fun Modifier.wisdomButtonFill(shape: Shape, enabled: Boolean = true): Modifier =
+    this
+        .background(if (enabled) WisdomButtonFill else WisdomButtonFill.copy(alpha = 0.40f), shape)
+        .border(1.dp, if (enabled) WisdomButtonEdge else WisdomButtonEdge.copy(alpha = 0.25f), shape)
+
+/** THEME-AUDIT: the one floating-bar fill (replaces the near-black navy bars). */
+val WisdomBarFill: Color
+    get() = if (AppThemeMode.isDark) Color(0x993A4A66) else Color(0xE6F8F5EE)

@@ -1,5 +1,8 @@
 package com.wisdomtower.academy.ui.games.common
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import androidx.compose.foundation.background
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import androidx.compose.foundation.border
@@ -35,18 +38,19 @@ fun GamePrimaryButton(
             .clip(shape)
             .background(
                 if (enabled) {
-                    Brush.horizontalGradient(listOf(WisdomCyan, Color(0xFF00C4E6)))
+                    Brush.horizontalGradient(listOf(WisdomButtonFill, WisdomButtonFill))
                 } else {
                     Brush.horizontalGradient(listOf(Color(0xFF334155), Color(0xFF334155)))
                 }
             )
+            .border(1.dp, if (enabled) WisdomButtonEdge else Color.Transparent, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            color = if (enabled) WisdomDarkOnCyan else WisdomMuted,
+            color = if (enabled) WisdomOnButton else WisdomMuted,
             fontWeight = FontWeight.Bold,
             fontSize = 16.sp
         )

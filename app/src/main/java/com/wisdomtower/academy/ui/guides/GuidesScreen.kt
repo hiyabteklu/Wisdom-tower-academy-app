@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.guides
 
+import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -166,7 +167,7 @@ private fun Lines(block: Block) {
 
 @Composable
 private fun CapsuleButton(label: String, selected: Boolean = false, onClick: () -> Unit) {
-    val glass = if (AppThemeMode.isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val glass = WisdomBarFill
     Box(
         modifier = Modifier
             .wisdomTouchFeel()

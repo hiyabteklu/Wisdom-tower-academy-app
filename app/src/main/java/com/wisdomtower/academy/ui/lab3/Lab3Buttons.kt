@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab3
 
+import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +46,7 @@ fun Lab3RoundButton(
     onClick: () -> Unit
 ) {
     val isDark = AppThemeMode.isDark
-    val backing = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val backing = WisdomBarFill
     val fill = if (primary) WisdomCyan.copy(alpha = if (isDark) 0.22f else 0.15f) else backing
     val stroke = if (primary) WisdomCyan.copy(alpha = 0.65f) else WisdomGlassBorder
     val iconTint = if (primary) WisdomCyan else WisdomInk

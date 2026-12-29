@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.auth
 
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,17 +51,17 @@ fun SignInPill(
         modifier = modifier
             .minimumInteractiveComponentSize() // S3: 48dp touch target, the pill looks the same
             .clip(RoundedCornerShape(50))
-            .background(WisdomCyan)
+            .wisdomButtonFill(RoundedCornerShape(50))
             .clickable(role = Role.Button) { (onClick ?: SignInNavigator.open)?.invoke() }
             .padding(horizontal = 20.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = label, color = WisdomDarkOnCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(text = label, color = WisdomOnButton, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
-            tint = WisdomDarkOnCyan,
+            tint = WisdomOnButton,
             modifier = Modifier.size(14.dp)
         )
     }

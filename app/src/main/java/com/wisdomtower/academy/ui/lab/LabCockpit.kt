@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab
 
+import com.wisdomtower.academy.ui.theme.WisdomCyan
 import android.content.Intent
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -575,7 +576,7 @@ fun LabCockpit(
                         }
                     }
                 },
-                selectionAccent = LabColors.blue,
+                selectionAccent = WisdomCyan,
                 primaryFill = LabColors.gold,
                 primaryContentColor = LabColors.onGold
             )

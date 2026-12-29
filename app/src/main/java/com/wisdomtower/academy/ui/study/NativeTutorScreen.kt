@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.study
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 
 import android.annotation.SuppressLint
@@ -1005,11 +1007,11 @@ private fun HistoryPanel(
                 .wisdomPressClickable { onNew() }
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .background(WisdomCyan)
+                .wisdomButtonFill(RoundedCornerShape(14.dp))
                 .padding(vertical = 11.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("+ Start New Chat", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TuOnCyanInk)
+            Text("+ Start New Chat", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = WisdomOnButton)
         }
 
         Spacer(modifier = Modifier.height(8.dp))

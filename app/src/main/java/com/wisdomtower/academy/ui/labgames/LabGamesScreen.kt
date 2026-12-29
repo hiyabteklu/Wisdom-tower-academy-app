@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.labgames
 
+import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.SurfaceTexture
@@ -249,7 +250,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val isDark = AppThemeMode.isDark
-                            val pillBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+                            val pillBacking = WisdomBarFill
                             IconButton(
                                 onClick = onBack,
                                 modifier = Modifier
@@ -350,7 +351,7 @@ fun LabGamesScreen(onBack: () -> Unit) {
 
                         // Big, prominent brand capsule button positioned higher up
                         val isDark = AppThemeMode.isDark
-                        val ctaBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+                        val ctaBacking = WisdomBarFill
                         Button(
                             onClick = { building = true },
                             shape = RoundedCornerShape(999.dp),
@@ -413,7 +414,7 @@ private fun NavChevronButton(
     enabled: Boolean = true
 ) {
     val isDark = AppThemeMode.isDark
-    val backing = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val backing = WisdomBarFill
     val move = rememberInfiniteTransition(label = "arrow").animateFloat(
         0f, 1f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "nudge"
     )
@@ -939,7 +940,7 @@ private fun Stage(
             }
         }
         val isDark = AppThemeMode.isDark
-        val barBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+        val barBacking = WisdomBarFill
         val canGoNext = pageIndex < totalPages - 1
         Row(
             modifier = Modifier

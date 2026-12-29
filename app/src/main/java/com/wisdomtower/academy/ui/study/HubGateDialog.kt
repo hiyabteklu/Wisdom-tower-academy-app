@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.study
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 
 import androidx.compose.foundation.BorderStroke
@@ -147,7 +149,7 @@ internal fun HubGateDialog(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(WisdomCyan)
+                    .wisdomButtonFill(RoundedCornerShape(12.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(color = Color.White.copy(alpha = 0.3f)),
@@ -163,7 +165,7 @@ internal fun HubGateDialog(
                     text = buttonText,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = dayNight(Color(0xFF020617), Color.White)
+                    color = WisdomOnButton
                 )
             }
         }

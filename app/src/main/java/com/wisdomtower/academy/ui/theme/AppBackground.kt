@@ -86,7 +86,7 @@ enum class AppBackgroundOption(
     Photo1("BG 1", Color(0xFF070C16), photoAsset = "backgrounds/bg_1.jpg"),
     // TRANSPARENT-CODE (2026-12-20): pre-baked smooth matte relief, subtle top-right silver sheen, no grain.
     Photo2(
-        "Transparent", Color(0xFF5C6E88),
+        "Transparent", Color(0xFF506078),
         emptyList(),
         codeRelief = true
     ),

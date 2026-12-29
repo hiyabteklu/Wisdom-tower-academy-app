@@ -71,7 +71,7 @@ fun WisdomPillBar(
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    selectionAccent: Color = WisdomAccentSky,
+    selectionAccent: Color = WisdomCyan,
     primaryFill: Color = WisdomAccentAmber,
     primaryContentColor: Color = Color(0xFF0B1B33),
     reselectable: Boolean = true,
@@ -93,7 +93,7 @@ fun WisdomPillBar(
     }
 
     val trackShape = RoundedCornerShape(999.dp)
-    val trackFill = if (AppThemeMode.isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val trackFill = WisdomBarFill
     val trackBorder = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.14f) else WisdomBorderWhite
     val barHeight = metrics.bottomBarHeight
     val sideInset = metrics.bottomBarSideInset

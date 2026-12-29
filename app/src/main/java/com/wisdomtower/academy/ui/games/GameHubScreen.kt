@@ -1,5 +1,8 @@
 package com.wisdomtower.academy.ui.games
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -479,10 +482,10 @@ private fun ChapterPathRow(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isCurrent) WisdomCyan else WisdomGlassFillStrong),
+                    .background(if (isCurrent) WisdomButtonFill else WisdomGlassFillStrong),
                 contentAlignment = Alignment.Center
             ) {
-                val tint = if (isCurrent) WisdomDarkOnCyan else WisdomInk
+                val tint = if (isCurrent) WisdomOnButton else WisdomInk
                 if (!isAvailable) {
                     Icon(Icons.Filled.Schedule, contentDescription = "Coming soon", tint = tint, modifier = Modifier.size(20.dp))
                 } else if (!isOpen) {
@@ -523,7 +526,7 @@ private fun ChapterPathRow(
                         Icon(
                             Icons.Filled.Star,
                             contentDescription = null,
-                            tint = if (s < best.stars) WisdomCyan else WisdomMuted.copy(alpha = 0.30f),
+                            tint = if (s < best.stars) Color(0xFFF1DFB4) else WisdomMuted.copy(alpha = 0.30f),
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -547,7 +550,6 @@ private fun ChapterPathRow(
                             size = 18.dp,
                             strokeWidth = 2.dp,
                             color = WisdomCyan,
-                            downloadedColor = WisdomCyan,
                             failedColor = WisdomAccentRose,
                             trackColor = WisdomGlassBorder
                         )
@@ -588,11 +590,12 @@ private fun BrandActionPill(
     onDownloadClick: (() -> Unit)? = null
 ) {
     val view = LocalView.current
-    val tint = if (isOpen) WisdomDarkOnCyan else WisdomMuted
+    val tint = if (isOpen) WisdomOnButton else WisdomMuted
     Row(
         modifier = Modifier
             .clip(PILL_SHAPE)
-            .background(if (isOpen) WisdomCyan else WisdomGlassFillStrong)
+            .background(if (isOpen) WisdomButtonFill else WisdomGlassFillStrong)
+            .border(1.dp, if (isOpen) WisdomButtonEdge else WisdomGlassBorder, PILL_SHAPE)
             .clickable(enabled = enabled, role = Role.Button) {
                 performWisdomHaptic(view, WisdomHaptic.Tick)
                 onClick()
@@ -621,7 +624,6 @@ private fun BrandActionPill(
                     size = 14.dp,
                     strokeWidth = 1.8.dp,
                     color = tint,
-                    downloadedColor = tint,
                     failedColor = WisdomAccentRose,
                     trackColor = WisdomGlassBorder
                 )

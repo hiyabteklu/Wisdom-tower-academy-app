@@ -125,7 +125,7 @@ fun WisdomPrimaryButton(
         modifier = modifier
             .wisdomPressScale(interaction, 0.97f)
             .clip(shape)
-            .background(WisdomPrimaryBtnGradient)
+            .wisdomButtonFill(shape)
             .clickable(
                 interactionSource = interaction,
                 role = Role.Button,
@@ -137,7 +137,7 @@ fun WisdomPrimaryButton(
     ) {
         Text(
             text = text,
-            color = WisdomDarkOnCyan,
+            color = WisdomOnButton,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp
         )

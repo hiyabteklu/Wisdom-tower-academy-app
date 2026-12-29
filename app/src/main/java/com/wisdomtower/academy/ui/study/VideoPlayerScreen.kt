@@ -1,5 +1,8 @@
 package com.wisdomtower.academy.ui.study
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
 import android.annotation.SuppressLint
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -277,7 +280,8 @@ private fun PlayerStatusCard(
             Button(
                 onClick = onAction,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = WisdomCyan, contentColor = WisdomDarkOnCyan)
+                border = BorderStroke(1.dp, WisdomButtonEdge),
+colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton)
             ) {
                 if (buttonLabel == "Retry") {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))

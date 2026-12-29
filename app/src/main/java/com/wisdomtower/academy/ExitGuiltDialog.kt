@@ -1,5 +1,8 @@
 package com.wisdomtower.academy
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
 import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 
 import androidx.compose.foundation.BorderStroke
@@ -136,10 +139,8 @@ fun ExitGuiltDialog(
                             performWisdomHaptic(view, WisdomHaptic.Tick)
                             onExit()
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Accent,
-                            contentColor = DarkOnCyan
-                        ),
+                        border = BorderStroke(1.dp, WisdomButtonEdge),
+colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton),
                         shape = RoundedCornerShape(999.dp)
                     ) {
                         Text(

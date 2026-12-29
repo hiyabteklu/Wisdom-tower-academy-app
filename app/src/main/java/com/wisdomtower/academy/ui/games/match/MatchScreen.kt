@@ -371,24 +371,24 @@ private fun MatchCardView(
 
     val top by animateColorAsState(
         when {
-            leaving || hint -> Color(0xFF15803D)
-            wrong -> Color(0xFF9F1239)
-            picked -> Color(0xFF0E7490)
-            else -> Color(0xE61E3350)
+            leaving || hint -> Color(0xF21F6650)
+            wrong -> Color(0xF27A2E45)
+            picked -> Color(0xF22E5A76)
+            else -> Color(0xCC34445F)
         }, tween(160), label = "top"
     )
     val bottom by animateColorAsState(
         when {
-            leaving || hint -> Color(0xFF064E3B)
-            wrong -> Color(0xFF4C0519)
-            picked -> Color(0xFF082F49)
-            else -> Color(0xF2091322)
+            leaving || hint -> Color(0xF2184D3E)
+            wrong -> Color(0xF25A2033)
+            picked -> Color(0xF2244760)
+            else -> Color(0xD9273550)
         }, tween(160), label = "bottom"
     )
     val edge = when {
         leaving || hint -> green
         wrong -> red
-        picked -> WisdomCyan.copy(alpha = if (reduceMotion) 1f else glow)
+        picked -> WisdomCyan.copy(alpha = if (reduceMotion) 0.65f else glow * 0.65f)
         else -> Color.White.copy(alpha = 0.16f)
     }
 

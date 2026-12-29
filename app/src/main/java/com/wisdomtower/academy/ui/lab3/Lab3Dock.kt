@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab3
 
+import com.wisdomtower.academy.ui.theme.WisdomBarFill
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -71,7 +72,7 @@ private val Tabs = listOf(
 @Composable
 fun Lab3Dock(selected: Int?, onSelect: (Int?) -> Unit) {
     val isDark = AppThemeMode.isDark
-    val trackBacking = if (isDark) Color(0xD90E1726) else Color(0xE6F8F5EE)
+    val trackBacking = WisdomBarFill
     val activeFill = WisdomCyan.copy(alpha = if (isDark) 0.20f else 0.14f)
     val activeBorder = WisdomCyan.copy(alpha = 0.65f)
     val current = selected?.plus(1) ?: 0

@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.settings
 
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import android.content.Context
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import androidx.compose.animation.animateColorAsState
@@ -447,7 +449,7 @@ fun SettingsScreen(
                             modifier = Modifier.wisdomTouchFeel()
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(WisdomCyan)
+                                .wisdomButtonFill(RoundedCornerShape(12.dp))
                                 .clickable(role = Role.Button) {
                                     val base = currentProfile
                                     if (isSyncing) return@clickable
@@ -482,18 +484,18 @@ fun SettingsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (isSyncing) {
                                     CircularProgressIndicator(
-                                        color = WisdomDarkOnCyan,
+                                        color = WisdomOnButton,
                                         strokeWidth = 2.dp,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 } else {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = WisdomDarkOnCyan, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.Refresh, contentDescription = null, tint = WisdomOnButton, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = "Sync to Cloud",
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = WisdomDarkOnCyan
+                                        color = WisdomOnButton
                                     )
                                 }
                             }
@@ -599,7 +601,7 @@ fun SettingsScreen(
                             modifier = Modifier.wisdomTouchFeel()
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(WisdomCyan)
+                                .wisdomButtonFill(RoundedCornerShape(12.dp))
                                 .clickable(role = Role.Button) {
                                     if (passwordBusy) return@clickable
                                     passwordSuccess = false
@@ -656,7 +658,7 @@ fun SettingsScreen(
                         ) {
                             if (passwordBusy) {
                                 CircularProgressIndicator(
-                                    color = WisdomDarkOnCyan,
+                                    color = WisdomOnButton,
                                     strokeWidth = 2.dp,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -665,7 +667,7 @@ fun SettingsScreen(
                                     text = "Update Password",
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = WisdomDarkOnCyan
+                                    color = WisdomOnButton
                                 )
                             }
                         }

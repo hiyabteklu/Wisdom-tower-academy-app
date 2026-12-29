@@ -1,5 +1,7 @@
 package com.wisdomtower.academy.ui.account
 
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
 import android.content.Context
 import com.wisdomtower.academy.ui.theme.wisdomTouchFeel
 import android.widget.Toast
@@ -1120,7 +1122,7 @@ private fun SaveProfileButton(saving: Boolean, onClick: () -> Unit) {
                 scaleY = scale
             }
             .clip(shape)
-            .background(if (AppThemeMode.isDark) Brush.horizontalGradient(listOf(WisdomCyan, Color(0xFF38BDF8))) else WisdomPrimaryBtnGradient)
+            .wisdomButtonFill(shape)
             .clickable(
                 enabled = !saving,
                 interactionSource = interaction,
@@ -1143,7 +1145,7 @@ private fun SaveProfileButton(saving: Boolean, onClick: () -> Unit) {
         ) { isBusy ->
             if (isBusy) {
                 CircularProgressIndicator(
-                    color = WisdomDarkOnCyan,
+                    color = WisdomOnButton,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1152,13 +1154,13 @@ private fun SaveProfileButton(saving: Boolean, onClick: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(imageVector = Icons.Default.Save, contentDescription = null, tint = WisdomDarkOnCyan, modifier = Modifier.size(16.dp))
+                    Icon(imageVector = Icons.Default.Save, contentDescription = null, tint = WisdomOnButton, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Save Profile Changes",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = WisdomDarkOnCyan
+                        color = WisdomOnButton
                     )
                 }
             }

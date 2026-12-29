@@ -1,5 +1,6 @@
 package com.wisdomtower.academy.ui.lab
 
+import com.wisdomtower.academy.ui.theme.WisdomCyan
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -337,7 +338,7 @@ fun LabHome(
             items = pillItems,
             selectedIndex = tab,
             onItemSelected = { tab = it },
-            selectionAccent = LabColors.blue,
+            selectionAccent = WisdomCyan,
             primaryFill = LabColors.gold,
             primaryContentColor = LabColors.onGold
         )

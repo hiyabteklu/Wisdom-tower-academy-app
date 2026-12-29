@@ -1,5 +1,11 @@
 package com.wisdomtower.academy.ui.labgames
 
+import com.wisdomtower.academy.ui.theme.wisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomGlassCard
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,12 +69,17 @@ fun LabLanding(onOpenWorkspace: () -> Unit, onOpenGames: () -> Unit) {
 
 @Composable
 private fun LabCard(label: String, onClick: () -> Unit, cover: @Composable () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(24.dp)).background(SCREEN)
-            .border(1.dp, WisdomGlassBorder, RoundedCornerShape(24.dp))
-    ) {
-        cover()
-        // Sits above the cover so a tap anywhere opens the card.
+    WisdomGlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
+        Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(SCREEN)) { cover() }
+            Box(
+                Modifier.fillMaxWidth().padding(12.dp).height(44.dp).wisdomButtonFill(RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Open", color = WisdomOnButton, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        // Sits above everything so a tap anywhere opens the card.
         Box(Modifier.matchParentSize().clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label })
     }
 }

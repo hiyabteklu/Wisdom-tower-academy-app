@@ -1,5 +1,9 @@
 package com.wisdomtower.academy.ui.study.voice
 
+import com.wisdomtower.academy.ui.theme.WisdomOnButton
+import com.wisdomtower.academy.ui.theme.WisdomButtonFill
+import com.wisdomtower.academy.ui.theme.WisdomButtonEdge
+import androidx.compose.foundation.BorderStroke
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -165,7 +169,8 @@ private fun Big(label: String, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF04121C))
+        border = BorderStroke(1.dp, WisdomButtonEdge),
+colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton)
     ) {
         Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }

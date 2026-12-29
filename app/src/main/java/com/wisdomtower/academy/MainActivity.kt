@@ -4297,7 +4297,7 @@ fun MainScreen(
                         .clip(drawerShape)
                         .background(
                             Brush.verticalGradient(
-                                listOf(dayNight(Color(0xD9152238), ShellOverlayIvory), dayNight(Color(0xD90D1829), Color(0xEBF4F0E6)))
+                                listOf(dayNight(Color(0xF2374762), ShellOverlayIvory), dayNight(Color(0xF22A3850), Color(0xEBF4F0E6)))
                             )
                         )
                         .border(
@@ -4380,7 +4380,7 @@ fun MainScreen(
                             // Section: TOOLS (Navigates WebView to website Learning tools)
                             Text(
                                 text = "TOOLS",
-                                color = Accent.copy(alpha = 0.8f),
+                                color = dayNight(Color(0xFFF1DFB4), Color(0xFF5C3F0A)),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp,
@@ -4449,7 +4449,7 @@ fun MainScreen(
 
                             Text(
                                 text = "SUPPORT & ABOUT",
-                                color = Accent.copy(alpha = 0.8f),
+                                color = dayNight(Color(0xFFF1DFB4), Color(0xFF5C3F0A)),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp,
@@ -5013,7 +5013,7 @@ private fun DrawerCompactRow(
             .fillMaxWidth()
             .heightIn(min = metrics.compactRowMinHeight)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (isPressed) dayNight(Color(0x2222E0FF), Accent.copy(alpha = 0.14f)) else Color.Transparent)
+            .background(if (isPressed) WisdomInk.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(color = Accent.copy(alpha = 0.2f)),
@@ -5034,13 +5034,13 @@ private fun DrawerCompactRow(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(dayNight(Color(0x1F22E0FF), Accent.copy(alpha = 0.12f))),
+                    .background(WisdomInk.copy(alpha = 0.10f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Accent,
+                    tint = WisdomInk,
                     modifier = Modifier.size(16.dp)
                 )
             }
