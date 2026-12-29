@@ -1,8 +1,6 @@
 package com.wisdomtower.academy.ui.theme
 
 import android.graphics.Bitmap
-import android.graphics.Paint
-import android.graphics.Path
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -11,166 +9,93 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.ceil
-import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 
-// TRANSPARENT-CODE (owner order 2026-12-20, smoothed 2026-12-20): the Transparent look no longer loads
-// backgrounds/transparent.jpg and no longer composites full-screen grain or OVERLAY blend modes per frame.
-// Instead, the graphite vertical gradient (#24272B to #2C3034) and the silky low-contrast embossed wave
-// relief are pre-baked with triangular dithering into ONE opaque ImageBitmap and blitted with SrcOver.
-// Result: ultra-smooth satin matte texture with zero grain, zero fog, and zero scroll lag.
-// Status: written, not compiled, not seen on a device.
+// CLEAN_WAVES: the Transparent look. A clean silver-blue surface with a few soft waves, every screen pixel computed
+// from smooth formulas (no upscaling, no noise), once per window size on a background thread.
+private val TOP = floatArrayOf(118f, 138f, 164f)
+private val MID = floatArrayOf(92f, 110f, 136f)
+private val BOTTOM = floatArrayOf(62f, 76f, 99f)
 
-private val RELIEF_TOP = Color(0xFF24272B)
-private val RELIEF_BOTTOM = Color(0xFF2C3034)
-
-/**
- * Draws the pre-baked opaque satin relief bitmap using a normal SrcOver blit (zero BlendMode.Overlay).
- * While the single background build runs on cold start, draws the plain graphite vertical gradient.
- */
 internal fun DrawScope.drawReliefLayer(w: Float, h: Float, relief: ImageBitmap?) {
     if (relief != null) {
-        drawImage(
-            image = relief,
-            dstSize = IntSize(w.roundToInt(), h.roundToInt()),
-            filterQuality = FilterQuality.High
-        )
+        drawImage(image = relief, dstSize = IntSize(w.roundToInt(), h.roundToInt()), filterQuality = FilterQuality.High)
     } else {
+        // Shown for the moment the picture is being built: the same colours without the waves.
         drawRect(
-            brush = Brush.verticalGradient(listOf(RELIEF_TOP, RELIEF_BOTTOM), startY = 0f, endY = h),
+            brush = Brush.verticalGradient(
+                listOf(Color(0xFF768AA4), Color(0xFF5C6E88), Color(0xFF3E4C63)), startY = 0f, endY = h
+            ),
             size = Size(w, h)
         )
     }
 }
 
-/**
- * Builds the smooth pre-composited graphite + satin wave relief once per window size on a background thread.
- * Low-frequency shading computed at 0.40x screen resolution and drawn with bilinear High filtering looks
- * silky smooth with ~1.7 MB RAM at 1080x2400 and zero per-frame compositing overhead while scrolling.
- */
 internal object BackdropRelief {
-    private const val SCALE = 0.40f     // silky low-frequency surface, fast build & tiny memory footprint
-    private const val SPACING = 66f     // stripe spacing in design units (design grid is 250 units wide)
-    private const val STROKE = 50f
-    private const val SIGMA = 7.5f      // wider blur removes hard ridges and foggy edges
-    private const val GAIN = 2.0f       // gentle architectural slope
-    private const val SHADE_STRENGTH = 0.42f
-    private const val MAX_DELTA = 0.085f // subtle matte highlight/shadow (+/- ~21 levels max)
-    private const val LX = -0.287f      // soft distant light from top-left, elevation 60 degrees
-    private const val LY = -0.41f
-    private const val LZ = 0.866f
+    private const val DESIGN_WIDTH = 1080f
+    private const val SPACING = 680f // distance between waves, in design units
+    private const val FIRST = 330f
 
-    // #24272B (36, 39, 43) -> #2C3034 (44, 48, 52)
-    private const val TOP_R = 36f
-    private const val TOP_G = 39f
-    private const val TOP_B = 43f
-    private const val BOT_R = 44f
-    private const val BOT_G = 48f
-    private const val BOT_B = 52f
+    /** Brightness change across a wave edge, by distance from the edge (-1500 to 1500 design units). */
+    private val profile = FloatArray(6001) { i ->
+        val d = i * 0.5f - 1500f
+        val edge = 1f / (1f + exp(-d / 1.8f))
+        val rim = (d - 10f) / 20f
+        val fall = maxOf(d - 10f, 0f) / 230f
+        val shade = d / 60f
+        (15f * exp(-rim * rim) + 9f * exp(-fall * fall)) * edge - 11f * exp(-shade * shade) * (1f - edge)
+    }
 
     fun build(widthPx: Int, heightPx: Int): ImageBitmap {
-        val w = (widthPx * SCALE).roundToInt().coerceAtLeast(64)
-        val h = (heightPx * SCALE).roundToInt().coerceAtLeast(64)
-        val u = w / 250f // pixels per design unit
-
-        // 1) smooth curved stripes rendered as a height map (alpha channel)
-        val src = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(src)
-        canvas.scale(u, u)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = STROKE
-            strokeCap = Paint.Cap.ROUND
-            color = 0xFFFFFFFF.toInt()
-        }
-        val waves = ceil(h / u / SPACING).toInt() + 2
-        for (j in 0 until waves) {
-            val y = 10f + SPACING * j
-            val v = ((j % 3) * 7 - 7).toFloat()
-            val path = Path().apply {
-                moveTo(-40f, y)
-                cubicTo(70f, y - 40f + v, 170f, y + 40f - v, 290f, y - 6f)
-            }
-            canvas.drawPath(path, paint)
-        }
-        val px = IntArray(w * h)
-        src.getPixels(px, 0, w, 0, 0, w, h)
-        src.recycle()
-
-        // 2) wide gaussian-like blur: three fast box passes (horizontal then vertical)
-        val a = FloatArray(w * h) { (px[it] ushr 24) / 255f }
-        val b = FloatArray(w * h)
-        val r = (SIGMA * u * 0.95f).roundToInt().coerceAtLeast(2)
-        repeat(3) {
-            blurH(a, b, w, h, r)
-            blurV(b, a, w, h, r)
-        }
-
-        // 3) pre-composite graphite gradient + satin wave shading + tiny +/-0.45 LSB dither (no banding, no grain)
-        val k = GAIN * u
-        val out = IntArray(w * h)
-        val invH = if (h > 1) 1f / (h - 1) else 0f
-        var rng = 0x9E3779B9.toInt()
-
-        for (y in 0 until h) {
-            val vy = y * invH
-            val baseR = TOP_R + (BOT_R - TOP_R) * vy
-            val baseG = TOP_G + (BOT_G - TOP_G) * vy
-            val baseB = TOP_B + (BOT_B - TOP_B) * vy
-            val row = y * w
-            val ym = max(y - 1, 0) * w
-            val yp = min(y + 1, h - 1) * w
-
-            for (x in 0 until w) {
-                val gx = (a[row + min(x + 1, w - 1)] - a[row + max(x - 1, 0)]) * 0.5f
-                val gy = (a[yp + x] - a[ym + x]) * 0.5f
-                val nx = -gx * k
-                val ny = -gy * k
-                val len = sqrt(nx * nx + ny * ny + 1f)
-                val lit = (nx * LX + ny * LY + LZ) / len
-                val delta = ((lit - 0.866f) * SHADE_STRENGTH).coerceIn(-MAX_DELTA, MAX_DELTA)
-                val shift = delta * 255f
-
-                // Fast xorshift32 for sub-LSB dither to prevent 8-bit gradient banding without visible noise
-                rng = rng xor (rng shl 13)
-                rng = rng xor (rng ushr 17)
-                rng = rng xor (rng shl 5)
-                val dither = ((rng and 0xFF) / 255f - 0.5f) * 0.85f
-
-                val rr = (baseR + shift + dither).roundToInt().coerceIn(0, 255)
-                val gg = (baseG + shift + dither).roundToInt().coerceIn(0, 255)
-                val bb = (baseB + shift + dither).roundToInt().coerceIn(0, 255)
-                out[row + x] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
-            }
-        }
-        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
-    }
-
-    private fun blurH(s: FloatArray, t: FloatArray, w: Int, h: Int, r: Int) {
-        val inv = 1f / (2 * r + 1)
-        for (y in 0 until h) {
-            val base = y * w
-            var sum = 0f
-            for (k in -r..r) sum += s[base + k.coerceIn(0, w - 1)]
-            for (x in 0 until w) {
-                t[base + x] = sum * inv
-                sum += s[base + min(x + r + 1, w - 1)] - s[base + max(x - r, 0)]
-            }
-        }
-    }
-
-    private fun blurV(s: FloatArray, t: FloatArray, w: Int, h: Int, r: Int) {
-        val inv = 1f / (2 * r + 1)
+        val w = widthPx.coerceAtLeast(2)
+        val h = heightPx.coerceAtLeast(2)
+        val u = w / DESIGN_WIDTH
+        val curve = FloatArray(w)
+        val flat = FloatArray(w) // turns a vertical distance into a distance square to the wave
+        val light = FloatArray(w) // one broad light from the upper left
+        val f1 = (2.0 * PI * 1.1 / DESIGN_WIDTH).toFloat()
+        val f2 = (2.0 * PI * 2.2 / DESIGN_WIDTH).toFloat()
         for (x in 0 until w) {
-            var sum = 0f
-            for (k in -r..r) sum += s[k.coerceIn(0, h - 1) * w + x]
-            for (y in 0 until h) {
-                t[y * w + x] = sum * inv
-                sum += s[min(y + r + 1, h - 1) * w + x] - s[max(y - r, 0) * w + x]
-            }
+            val dx = (x + 0.5f) / u
+            curve[x] = 75f * sin(dx * f1 + 0.6f) + 18f * sin(dx * f2)
+            val slope = 75f * f1 * cos(dx * f1 + 0.6f) + 18f * f2 * cos(dx * f2)
+            flat[x] = 1f / sqrt(1f + slope * slope)
+            light[x] = 1f + 0.04f * cos((dx / DESIGN_WIDTH - 0.35f) * PI.toFloat())
         }
+
+        // Ordered sub-level dither: stops colour steps without any visible grain.
+        val bayer = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val line = IntArray(w)
+        val base = FloatArray(3)
+        for (y in 0 until h) {
+            val py = (y + 0.5f) / u
+            val v = (y + 0.5f) / h
+            val from = if (v < 0.5f) TOP else MID
+            val to = if (v < 0.5f) MID else BOTTOM
+            val t = if (v < 0.5f) v * 2f else (v - 0.5f) * 2f
+            for (c in 0..2) base[c] = from[c] + (to[c] - from[c]) * t
+            val nearest = floor((py - FIRST) / SPACING).toInt()
+            for (x in 0 until w) {
+                var delta = 0f
+                for (k in nearest - 1..nearest + 2) {
+                    val d = (py - (curve[x] + FIRST + SPACING * k)) * flat[x]
+                    if (d > -1500f && d < 1500f) delta += profile[((d + 1500f) * 2f).toInt()]
+                }
+                val dither = (bayer[(y and 3) * 4 + (x and 3)] + 0.5f) / 16f
+                val r = (base[0] * light[x] + delta + dither).toInt().coerceIn(0, 255)
+                val g = (base[1] * light[x] + delta + dither).toInt().coerceIn(0, 255)
+                val b = (base[2] * light[x] + delta + dither).toInt().coerceIn(0, 255)
+                line[x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            }
+            bitmap.setPixels(line, 0, w, 0, y, w, 1)
+        }
+        return bitmap.asImageBitmap()
     }
 }

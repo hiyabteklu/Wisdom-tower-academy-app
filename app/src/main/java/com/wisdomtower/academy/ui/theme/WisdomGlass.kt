@@ -67,11 +67,11 @@ val WisdomPopupScrim: Color
     }
 
 val WisdomGlassFill: Color
-    get() = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.12f) else Color(0xD1F8F5EE)
+    get() = if (AppBackground.selected.codeRelief) Color(0x690E1420) else if (AppThemeMode.isDark) Color.White.copy(alpha = 0.12f) else Color(0xD1F8F5EE)
 val WisdomGlassFillStrong: Color
-    get() = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.16f) else Color(0xE6FBF9F4)
+    get() = if (AppBackground.selected.codeRelief) Color(0x800E1420) else if (AppThemeMode.isDark) Color.White.copy(alpha = 0.16f) else Color(0xE6FBF9F4)
 val WisdomGlassFillQuiet: Color
-    get() = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.07f) else Color(0xA6F3EFE6)
+    get() = if (AppBackground.selected.codeRelief) Color(0x500E1420) else if (AppThemeMode.isDark) Color.White.copy(alpha = 0.07f) else Color(0xA6F3EFE6)
 val WisdomGlassBorder: Color
     get() = if (AppThemeMode.isDark) Color.White.copy(alpha = 0.18f) else WisdomLightPalette.ink.copy(alpha = 0.12f)
 

@@ -86,8 +86,8 @@ enum class AppBackgroundOption(
     Photo1("BG 1", Color(0xFF070C16), photoAsset = "backgrounds/bg_1.jpg"),
     // TRANSPARENT-CODE (2026-12-20): pre-baked smooth matte relief, subtle top-right silver sheen, no grain.
     Photo2(
-        "Transparent", Color(0xFF282C30),
-        listOf(BackdropGlow(0.85f, 0f, 0.45f, Color(0xFFB8C4CE), 0.045f)),
+        "Transparent", Color(0xFF5C6E88),
+        emptyList(),
         codeRelief = true
     ),
     Photo3("BG 3", Color(0xFF070C16), photoAsset = "backgrounds/bg_3.jpg"),
@@ -205,7 +205,7 @@ private object BackdropPhotos {
                 if (bitmap != null) {
                     // keep at most a few sizes (the window, a rotation, the small Settings previews)
                     val stale = cache.keys.filter { it.startsWith("relief:") && it != key }
-                    if (stale.size >= 4) stale.forEach { cache.remove(it) }
+                    if (stale.size >= 2) stale.forEach { cache.remove(it) }
                     cache[key] = bitmap
                 }
                 loading.remove(key)
