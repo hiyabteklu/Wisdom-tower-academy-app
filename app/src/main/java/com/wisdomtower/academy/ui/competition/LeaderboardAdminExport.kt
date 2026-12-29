@@ -137,4 +137,6 @@ fun LeaderboardAdminExport(competitionId: String) {
             }
         }
     }
+
+    AdminTopScorers()
 }
