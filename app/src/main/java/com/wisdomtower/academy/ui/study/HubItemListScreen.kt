@@ -551,7 +551,7 @@ private suspend fun downloadItem(context: Context, item: LearningResource, onPro
     if (item.contentType == "pdf") {
         val url = LearningContentRepository.appwriteViewUrl(item.storagePath)
             ?: throw IllegalStateException("No file address")
-        BookFileStore.ensureFile(context, item.id, url, onProgress)
+        BookFileStore.ensureFile(context, item.id, url, onProgress = onProgress)
     } else {
         val result = LearningContentRepository.getResource(context, item.id, refresh = true)
         val found = result as? ContentItemResult.Found ?: throw IllegalStateException("Not available")

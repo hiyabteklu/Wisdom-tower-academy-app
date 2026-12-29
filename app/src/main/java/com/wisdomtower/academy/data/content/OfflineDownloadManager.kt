@@ -88,7 +88,7 @@ object OfflineDownloadManager {
         val appContext = context.applicationContext
         // A saved book must open at once unless an update was explicitly requested.
         if (!forceRefresh && BookFileStore.getSavedFile(appContext, key) != null) {
-            val saved = BookFileStore.ensureFile(appContext, key, url, onProgress)
+            val saved = BookFileStore.ensureFile(appContext, key, url, onProgress = onProgress)
             markDownloaded(appContext, key, updatedAt)
             return saved
         }
