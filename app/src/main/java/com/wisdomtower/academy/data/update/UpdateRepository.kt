@@ -5,6 +5,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import com.wisdomtower.academy.BuildConfig
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -40,6 +43,10 @@ sealed class UpdateCheckResult {
 object UpdateRepository {
     private const val PREFS = "wta_app_updates"
     private const val CACHED_RELEASE = "cached_release"
+
+    /** Live download numbers (bytes) read by the update screen. */
+    var downloadedBytes by mutableLongStateOf(0L)
+    var totalBytes by mutableLongStateOf(0L)
     // Used for the APK download: long limits, a big file on a slow connection is normal.
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -173,7 +180,11 @@ object UpdateRepository {
                             val value = if (total > 0L) {
                                 (copied.toFloat() / total).coerceIn(0f, 1f)
                             } else null
-                            withContext(Dispatchers.Main) { onProgress(value) }
+                            withContext(Dispatchers.Main) {
+                                downloadedBytes = copied
+                                totalBytes = if (total > 0L) total else 0L
+                                onProgress(value)
+                            }
                         }
                     }
                 }

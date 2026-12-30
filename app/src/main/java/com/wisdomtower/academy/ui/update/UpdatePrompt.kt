@@ -78,6 +78,24 @@ fun UpdatePrompt(
 
     val busy = phase == UpdatePhase.Downloading || phase == UpdatePhase.Installing
 
+    var speedKbps by remember(release.versionCode) { mutableStateOf(0L) }
+    var stalledSeconds by remember(release.versionCode) { mutableStateOf(0) }
+    LaunchedEffect(phase) {
+        if (phase == UpdatePhase.Downloading) {
+            var last = UpdateRepository.downloadedBytes
+            speedKbps = 0L
+            stalledSeconds = 0
+            while (true) {
+                delay(1000L)
+                val now = UpdateRepository.downloadedBytes
+                val kb = (now - last).coerceAtLeast(0L) / 1024L
+                speedKbps = if (speedKbps == 0L) kb else (speedKbps + kb) / 2
+                stalledSeconds = if (now == last) stalledSeconds + 1 else 0
+                last = now
+            }
+        }
+    }
+
     fun hasInstallPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
@@ -104,6 +122,8 @@ fun UpdatePrompt(
         }
         phase = UpdatePhase.Downloading
         progress = null
+        UpdateRepository.downloadedBytes = 0L
+        UpdateRepository.totalBytes = 0L
         status = "Downloading update…"
         scope.launch {
             try {
@@ -258,6 +278,21 @@ fun UpdatePrompt(
                     progress?.let { "${(it * 100).toInt()}%" } ?: "Downloading…",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurface
+                )
+                val doneKb = UpdateRepository.downloadedBytes / 1024L
+                val totalKb = UpdateRepository.totalBytes / 1024L
+                val doneText = "%,d".format(doneKb)
+                val totalText = "%,d".format(totalKb)
+                val speedText = "%,d".format(speedKbps)
+                Text(
+                    when {
+                        stalledSeconds >= 4 -> "Waiting for the connection. $doneText KB saved so far"
+                        totalKb > 0L -> "$speedText KB/s  ·  $doneText of $totalText KB"
+                        else -> "$speedText KB/s  ·  $doneText KB"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurface.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center
                 )
             } else if (phase == UpdatePhase.Installing) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
