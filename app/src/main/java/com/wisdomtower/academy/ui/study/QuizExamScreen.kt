@@ -2,6 +2,7 @@ package com.wisdomtower.academy.ui.study
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.SystemClock
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -69,7 +70,8 @@ private const val QUIZ_PREF_MODE = "feedback_mode"
  *  - `onProgress`: saved to `learning_progress` like the website (`progress_pct`, `meta.quiz`); question banks
  *    on every answer, exams only once submitted;
  *  - `onSubmit` (exams only): saved to `exam_attempts` and, with [trackerScopeId], to `academic_results`
- *    ([ExamAttemptRepository]), the same rows as the website;
+ *    ([ExamAttemptRepository]), the same rows as the website. The time since the screen opened is sent too
+ *    (2026-12-30) so the server can fill the per-question seconds;
  *  - `onMode`: the "Right Away" / "After Finish" choice, remembered on this phone like the website's
  *    `wta_qb_feedback_mode`;
  *  - `onExplain` (plan step N10): "Explain with AI". The page sends `{ id, payload }`; this screen adds
@@ -102,6 +104,7 @@ fun QuizExamScreen(
     var attempt by remember { mutableStateOf(0) }
     var result by remember(resourceId) { mutableStateOf<ContentItemResult?>(null) }
     val webRef = remember { arrayOfNulls<WebView>(1) }
+    val openedAt = remember(resourceId) { SystemClock.elapsedRealtime() }
 
     LaunchedEffect(resourceId, attempt) {
         result = null
@@ -140,6 +143,7 @@ fun QuizExamScreen(
                 Unit
             },
             onSubmit = { json ->
+                val elapsed = ((SystemClock.elapsedRealtime() - openedAt) / 1000L).toInt().coerceIn(0, 28800)
                 quizSaveScope.launch {
                     try {
                         val data = JSONObject(json)
@@ -149,7 +153,8 @@ fun QuizExamScreen(
                             total = data.optInt("total", 0),
                             answers = data.optJSONObject("answers") ?: JSONObject(),
                             title = title,
-                            scopeId = trackerScopeId
+                            scopeId = trackerScopeId,
+                            elapsedSeconds = elapsed
                         )
                     } catch (e: CancellationException) {
                         throw e
