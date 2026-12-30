@@ -1,13 +1,8 @@
-# Video watch time and question timing (updated 2026-12-30)
+# Watch time, question timing, game counts (2026-12-30): ALL DONE, simple version, not compiled or tested
 
-## Video watch time: DONE (not compiled or tested)
-`ui/study/VideoPlayerScreen.kt` now uses `rememberActiveStudyTimer`, nudges it every 30 s (a lesson is watched, not touched, so all watched time counts as focus), and saves through `LearningProgressRepository.saveProgress` about every 2 minutes and once when the student leaves. That writes `learning_progress` and the daily `study_day_log`, so the status screen hub totals and the admin study board include videos with no server change. Progress percent is sent as 0 (the stored higher value is kept). Optional later: send the real lesson progress percent.
+- Video lessons: `ui/study/VideoPlayerScreen.kt` counts watched time with `ActiveStudyTimer` and saves through `LearningProgressRepository.saveProgress` about every 2 minutes and on leaving. It feeds `learning_progress` and `study_day_log`, so the status screen and the admin study board include it.
+- Exam and question timing: `QuizExamScreen.kt` sends the time from opening to submit; `ExamAttemptRepository.kt` stores it as `exam_attempts.meta.seconds`; the trigger `private.capture_exam` copies it to `activity_attempts.duration_sec` and spreads it evenly into `question_attempts.seconds` (average seconds per question, capped at 600). Old attempts have no timing. The student action plan "slow answers" card uses it. Question banks (not exams) do not send timing.
+- Game right and wrong: already recorded as `game_bests.plays` and `wins` (losses = plays minus wins). No change needed.
+- Not planned: exact per-question timing would need changes inside `assets/notes/quiz.html`. Only do that if the average proves too coarse.
 
-## Per-question timing (exams and quizzes): TODO
-`question_attempts.seconds` exists but is empty. In the exam and quiz views keep seconds per question locally and send them inside the existing `exam_attempts.answers` or `meta` JSON on submit, no extra request. Then extend `private.capture_exam` to copy them into `question_attempts.seconds`. The student action plan already uses `seconds` for its "slow answers" card once it is filled.
-
-## Game right/wrong counts: TODO
-Add `correct` and `wrong` to the game save, then extend `private.capture_game`. One write per finished game.
-
-## Privacy
-Learning activity only. No device IDs, no location. Mention study time, scores and game results in the privacy policy and the Play Data safety form.
+Privacy: learning activity only. Mention study time, scores and game results in the privacy policy and the Play Data safety form.
