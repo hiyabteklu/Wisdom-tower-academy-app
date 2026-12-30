@@ -87,6 +87,8 @@ import kotlinx.coroutines.launch
 // package shortcut block and the "all active overrides" list; the old Hard locked action (an old row with mode locked is
 // shown as Coming soon). Saving and the keys are unchanged (LocksRepository): package:<id>, chapter:<scope>:<hub>:<n>,
 // item:<resource id>. The student app reads them live, no release.
+// 2026-12-30 (owner order): at the top level (no package opened) the screen shows PackageUnlockPanel first: one switch per
+// package, free for everyone or owned only, giveaway use. It writes only the package row, never chapter or item rows.
 // STATUS: [~] written, NOT compiled, NOT tested on a device.
 // Note: do not write a slash followed by a star inside any comment, Kotlin nests comments.
 
@@ -369,6 +371,16 @@ internal fun LocksScreen(modifier: Modifier = Modifier) {
             }
 
             if (current is LocksResult.Success) {
+                if (crumbs.isEmpty()) {
+                    item(key = "packageUnlock") {
+                        PackageUnlockPanel(
+                            locks = locks,
+                            onChanged = { reloadKey += 1 },
+                            onMessage = { toast = it }
+                        )
+                    }
+                }
+
                 item(key = "crumbs") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (crumbs.isNotEmpty()) {
