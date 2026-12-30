@@ -21,12 +21,16 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Saves a submitted exam like `saveExamAttempt` in `website-reference/src/lib/content.ts`:
- *  1. one row in `public.exam_attempts` (`user_id, resource_id, submitted_at, score, answers, meta { total }`);
+ *  1. one row in `public.exam_attempts` (`user_id, resource_id, submitted_at, score, answers, meta { total, seconds }`);
  *  2. when the course page has a tracker scope id, one row in `public.academic_results`
  *     (`user_id, scope_id, title, total, correct, missed, percent`) so the result shows in the student's
  *     tracker exactly as a website exam does.
  * Both tables accept inserts for the student's own rows only (policies `auth.uid() = user_id`).
  * The two inserts are independent (as on the website): a failed attempt row does not stop the tracker row.
+ *
+ * `meta.seconds` (2026-12-30) is the time from opening the exam to submitting it. The database trigger
+ * `private.capture_exam` copies it to `activity_attempts.duration_sec` and spreads it as an average seconds per
+ * question into `question_attempts.seconds` (the student action plan uses it for "slow answers").
  *
  * Uses the student's own access token (refreshed when needed, one retry after a 401). Never logs tokens or
  * bodies, only HTTP status codes. NOT queued offline (the website's offline queue is not ported yet): when
@@ -55,6 +59,7 @@ object ExamAttemptRepository {
     /**
      * [answers] is the object the quiz page sends: question index (as text) to chosen choice index.
      * [scopeId] is the website's `trackerScopeId` for this course page, or null when it is unknown.
+     * [elapsedSeconds] is the time the student took, or 0 when unknown.
      * Returns true when the attempt row was accepted by the server.
      */
     suspend fun saveAttempt(
@@ -63,19 +68,22 @@ object ExamAttemptRepository {
         total: Int,
         answers: JSONObject,
         title: String,
-        scopeId: String?
+        scopeId: String?,
+        elapsedSeconds: Int = 0
     ): Boolean = mutex.withLock {
         withContext(Dispatchers.IO) {
             if (!UUID_REGEX.matches(resourceId) || total <= 0) return@withContext false
             try {
                 val attemptStatus = insertWithRetry("exam_attempts") { userId ->
+                    val meta = JSONObject().put("total", total)
+                    if (elapsedSeconds > 0) meta.put("seconds", elapsedSeconds)
                     JSONObject()
                         .put("user_id", userId)
                         .put("resource_id", resourceId)
                         .put("submitted_at", nowIso())
                         .put("score", score)
                         .put("answers", answers)
-                        .put("meta", JSONObject().put("total", total))
+                        .put("meta", meta)
                 }
 
                 if (!scopeId.isNullOrBlank()) {
