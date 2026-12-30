@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.wisdomtower.academy.BrandSplashLoader
+import com.wisdomtower.academy.data.content.LearningProgressRepository
 import com.wisdomtower.academy.data.content.LectureLesson
 import com.wisdomtower.academy.data.content.LectureOfflineStore
 import com.wisdomtower.academy.data.content.LectureOpenResult
@@ -62,7 +63,10 @@ import com.wisdomtower.academy.ui.theme.WisdomCyan
 import com.wisdomtower.academy.ui.theme.WisdomDarkOnCyan
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -71,6 +75,12 @@ import org.json.JSONObject
  * The lesson runs on the SAME local page as the notes reader (`notes/index.html`), because the player needs that page's
  * maths renderer (KaTeX), text renderer (WTRich), styles and fonts. The app background shows through it.
  * There are no native buttons over it: the phone's Back leaves, and the player's own gear opens the settings.
+ *
+ * Watch time (owner 2026-12-30): the same ActiveStudyTimer as the readers counts only while this screen is in front
+ * (not with the screen off or the app in the background). A lesson is watched, not touched, so the timer is nudged every
+ * 30 seconds and the whole watched time counts as focus. Saved in small batches: one request about every 2 minutes and
+ * one last save on leaving, through LearningProgressRepository (learning_progress plus the daily study log).
+ * Progress percent is not known here, so 0 is sent and the stored higher value is kept.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -85,6 +95,34 @@ fun VideoPlayerScreen(
     var retryToken by remember { mutableStateOf(0) }
     val webRef = remember { arrayOfNulls<WebView>(1) }
     var jsBundle by remember { mutableStateOf<String?>(null) }
+    val timer = rememberActiveStudyTimer(lesson.resourceId)
+
+    fun flushWatchTime() {
+        val slice = timer.takeSlice(600)
+        if (slice.seconds > 0) {
+            val id = lesson.resourceId
+            CoroutineScope(Dispatchers.IO).launch {
+                LearningProgressRepository.saveProgress(
+                    resourceId = id,
+                    progressPct = 0,
+                    addSeconds = slice.seconds,
+                    addFocusSeconds = slice.seconds
+                )
+            }
+        }
+    }
+
+    // Count only once the lesson is really playing; nudge the focus clock and save a small batch every 2 minutes.
+    LaunchedEffect(lesson.resourceId, loadResult, jsBundle) {
+        if (loadResult !is LectureOpenResult.Ok || jsBundle == null) return@LaunchedEffect
+        var ticks = 0
+        while (true) {
+            delay(30_000)
+            timer.touch()
+            ticks += 1
+            if (ticks % 4 == 0) flushWatchTime()
+        }
+    }
 
     BackHandler {
         if (VoiceSheet.open) {
@@ -93,6 +131,7 @@ fun VideoPlayerScreen(
             VoiceGate.open = false
         } else {
             webRef[0]?.evaluateJavascript("window.wtLectureClose&&window.wtLectureClose()", null)
+            flushWatchTime()
             onBack()
         }
     }
@@ -102,6 +141,7 @@ fun VideoPlayerScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            flushWatchTime()
             VoiceSheet.close()
             VoiceGate.open = false
             LectureMusic.release()
@@ -281,7 +321,7 @@ private fun PlayerStatusCard(
                 onClick = onAction,
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, WisdomButtonEdge),
-colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton)
+                colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton)
             ) {
                 if (buttonLabel == "Retry") {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
