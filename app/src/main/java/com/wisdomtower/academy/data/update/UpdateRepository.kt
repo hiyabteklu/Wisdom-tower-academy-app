@@ -43,7 +43,7 @@ object UpdateRepository {
     // Used for the APK download: long limits, a big file on a slow connection is normal.
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .build()
     // Used only for the small version check: short limits so a weak connection never holds the app.
     private val checkHttp = http.newBuilder()
@@ -105,6 +105,27 @@ object UpdateRepository {
      * the app was closed during install), it is reused and nothing is downloaded again.
      */
     suspend fun downloadApk(
+        context: Context,
+        release: AppRelease,
+        onProgress: (Float?) -> Unit
+    ): File {
+        var last: Exception? = null
+        repeat(4) { attempt ->
+            try {
+                return downloadApkOnce(context, release, onProgress)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: IllegalArgumentException) {
+                throw e
+            } catch (e: Exception) {
+                last = e
+                kotlinx.coroutines.delay(1500L * (attempt + 1))
+            }
+        }
+        throw last ?: IllegalStateException("Download failed.")
+    }
+
+    private suspend fun downloadApkOnce(
         context: Context,
         release: AppRelease,
         onProgress: (Float?) -> Unit
@@ -223,6 +244,10 @@ object UpdateRepository {
             }
         }
     }
+
+    /** Last saved release, read without any network call. */
+    fun cachedRelease(context: Context): AppRelease? =
+        cached(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 
     private fun cached(prefs: android.content.SharedPreferences): AppRelease? =
         try { prefs.getString(CACHED_RELEASE, null)?.let { JSONObject(it).toRelease() } }

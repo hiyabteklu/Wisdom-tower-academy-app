@@ -907,8 +907,16 @@ class MainActivity : ComponentActivity() {
                 // The app remains behind this gate until release metadata is checked.
                 val updateContext = LocalContext.current
                 val updateLifecycleOwner = LocalLifecycleOwner.current
-                var updateRelease by remember { mutableStateOf<AppRelease?>(null) }
-                var updateGateState by remember { mutableStateOf(UpdateGateState.Checking) }
+                var updateRelease by remember {
+                    mutableStateOf<AppRelease?>(
+                        UpdateRepository.cachedRelease(updateContext)?.takeIf { it.isForced }
+                    )
+                }
+                var updateGateState by remember {
+                    mutableStateOf(
+                        if (updateRelease != null) UpdateGateState.Mandatory else UpdateGateState.Checking
+                    )
+                }
                 var gateOpenEarly by remember { mutableStateOf(false) }
                 var lastUpdateCheckAt by remember { mutableStateOf(0L) }
                 var updateCheckRunning by remember { mutableStateOf(false) }
