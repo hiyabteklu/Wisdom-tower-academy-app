@@ -9,7 +9,8 @@
   var NS = "http://www.w3.org/2000/svg", defs = {}, made = 0, watched = null;
   var COL = { gold: "#fde047", cyan: "#67e8f9", pink: "#f9a8d4", green: "#86efac", violet: "#c4b5fd", white: "#e2e8f0", grey: "#94a3b8",
     red: "#f87171", orange: "#fdba74", blue: "#60a5fa", brown: "#a16207", skin: "#e0ac82", dark: "#1e293b", teal: "#155e75" };
-  var PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9 .,\-]+$/, KEYS = ["x", "y", "s", "r", "a", "o", "t", "run"];
+  var PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9 .,\-]+$/, KEYS = ["x", "y", "s", "r", "a", "o", "t", "run", "k", "ang", "radius", "vx", "vy", "amp", "cycles", "ph"];
+  var BASE = { s: 1, a: 1, k: 1, radius: 40, amp: 40, cycles: 2 }, UNIT = 50, PACE = 0.6; /* 50 canvas px = 1 unit */
 
   function args(s) {
     var o = { _: [] }, re = /(\w+)=("[^"]*"|\S+)|(\S+)/g, m;
@@ -59,7 +60,20 @@
   }
   function make(p, parent, shine) {
     var g = el("g", {}, parent), inner = el("g", {}, g), c = COL[p.color] || COL.white, v = { p: p, g: g, inner: inner };
-    if (/^(path|circle|ellipse|box|tri)$/.test(p.kind)) {
+    if (p.kind === "plot" || p.kind === "vector") {
+      v.line = stroke("M0 0", c, inner, num(p.width, 3));
+    } else if (p.kind === "field") {
+      v.q = sources(p.q); v.arrows = stroke("M0 0", c, inner, num(p.width, 1.5)); v.arrows.setAttribute("opacity", 0.55);
+      v.dots = null; v.flow = [];
+      for (var j = 0; j < Math.min(120, num(p.dots, 50)); j++) v.flow.push({ dot: el("circle", { r: num(p.size, 2), fill: c }, inner), age: -1 });
+    } else if (p.kind === "probe") {
+      v.ring = el("circle", { fill: "none", stroke: c, "stroke-width": num(p.width, 2), "stroke-dasharray": "4 3" }, inner);
+      v.out = stroke("M0 0", COL.green, inner, 2); v.into = stroke("M0 0", COL.orange, inner, 2);
+      v.read = words("", 0, 0, c, inner, num(p.font, 11));
+    } else if (p.kind === "paddle") {
+      v.spin = el("g", {}, inner); v.turn = 0;
+      stroke("M-1 0H1M-16 0H16M0 -16V16M-16 -5V5M16 -5V5M-5 -16H5M-5 16H5", c, v.spin, 3);
+    } else if (/^(path|circle|ellipse|box|tri)$/.test(p.kind)) {
       v.line = shape(p, { stroke: c, "stroke-width": num(p.width, 3), fill: COL[p.fill] || "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, inner);
       if (p.soft === "1") v.gloss = shape(p, { fill: "url(#" + shine + ")" }, inner);
     } else if (p.kind === "cap") {
@@ -84,11 +98,64 @@
     return list;
   }
 
+  /* fields are computed, never drawn by hand. Physics axes: x right, y up */
+  function sources(q) { return String(q || "").split(";").map(function (s) { return s.split(",").map(Number); }).filter(function (c) { return c.length === 3 && c.every(isFinite); }); }
+  function force(f, X, Y) {
+    var p = f.p, c = f.cur, x = (X - c.x) / UNIT, y = (c.y - Y) / UNIT, k = c.k, r2 = Math.max(0.04, x * x + y * y), a = c.ang * Math.PI / 180;
+    if (p.type === "spread") return [k * x, k * y];
+    if (p.type === "source") return [k * x / r2, k * y / r2];
+    if (p.type === "rotation") return [-k * y, k * x];
+    if (p.type === "vortex") return [-k * y / r2, k * x / r2];
+    if (p.type === "shear") return [k * y, 0];
+    if (p.type === "saddle") return [k * x, -k * y];
+    if (p.type === "charges" || p.type === "wires") {
+      var fx = 0, fy = 0;
+      f.q.forEach(function (s) {
+        var dx = (X - s[0]) / UNIT, dy = (s[1] - Y) / UNIT, d = Math.max(0.04, dx * dx + dy * dy), m = k * s[2] / d;
+        if (p.type === "wires") { fx -= m * dy; fy += m * dx; } else { fx += m * dx; fy += m * dy; }
+      });
+      return [fx, fy];
+    }
+    return [k * Math.cos(a), k * Math.sin(a)];
+  }
+  /* outward flux and anticlockwise circulation of a field round a circle */
+  function around(f, x, y, R) {
+    var flux = 0, circ = 0, n = 96, ds = 6.283185 * (R / UNIT) / n;
+    for (var i = 0; i < n; i++) {
+      var a = 6.283185 * i / n, nx = Math.cos(a), ny = Math.sin(a), F = force(f, x + R * nx, y - R * ny);
+      flux += (F[0] * nx + F[1] * ny) * ds; circ += (F[1] * nx - F[0] * ny) * ds;
+    }
+    return { flux: flux, circ: circ, area: 3.14159265 * (R / UNIT) * (R / UNIT) };
+  }
+  function arrow(x, y, dx, dy, head) {
+    var n = Math.sqrt(dx * dx + dy * dy);
+    if (n < 0.8) return "";
+    var ux = dx / n, uy = dy / n, h = Math.min(head, n * 0.6), ex = x + dx, ey = y + dy;
+    function f(v) { return v.toFixed(1); }
+    return "M" + f(x) + " " + f(y) + "L" + f(ex) + " " + f(ey) + "M" + f(ex - h * (ux + 0.6 * uy)) + " " + f(ey - h * (uy - 0.6 * ux)) +
+      "L" + f(ex) + " " + f(ey) + "L" + f(ex - h * (ux - 0.6 * uy)) + " " + f(ey - h * (uy + 0.6 * ux));
+  }
+  var FN = { sine: function (u) { return Math.sin(u); }, cosine: function (u) { return Math.cos(u); }, square: function (u) { return Math.sin(u) >= 0 ? 1 : -1; },
+    triangle: function (u) { return Math.asin(Math.sin(u)) * 0.6366; } };
+  function curve(p, c) {
+    var w = num(p.w, 240), d = "", fn = p.fn;
+    for (var i = 0; i <= 160; i++) {
+      var u = i / 160, th = 6.283185 * c.cycles * u + c.ph * Math.PI / 180, v;
+      v = fn === "decay" ? Math.exp(-3 * u) : fn === "rise" ? 1 - Math.exp(-3 * u) : fn === "line" ? u : fn === "parabola" ? u * u : (FN[fn] || FN.sine)(th);
+      d += (i ? "L" : "M") + (w * u).toFixed(1) + " " + (-c.amp * v).toFixed(1);
+    }
+    return d;
+  }
+
   /* what every part should look like now: the start, then each action on screen, in order */
   function target(st, lesson, clock) {
     var T = {}, focus = "", cam = [0, 0, 300, 220];
     st.def.parts.forEach(function (p) {
-      T[p.name] = { x: num(p.x, 0), y: num(p.y, 0), s: num(p.s, 1), r: num(p.r, 0), a: num(p.a, 1), t: num(p.t, 0), o: p.hidden === "1" ? 0 : 1, run: 0, d: p.d, loop: null, say: p.label };
+      var t = T[p.name] = { o: p.hidden === "1" ? 0 : 1, run: 0, d: p.d, loop: null, say: p.label, draw: null };
+      KEYS.forEach(function (k) { if (k !== "run" && k !== "o") t[k] = num(p[k], BASE[k] || 0); });
+      /* a traveller takes its place from its road: x,y that repeat the start would double it */
+      var m = p.on && p.kind !== "swarm" && String(p.on).match(/^M\s*(-?[\d.]+)[ ,]+(-?[\d.]+)/);
+      if (m && +m[1] === t.x && +m[2] === t.y) t.x = t.y = 0;
     });
     var head = "stage:" + st.def.id + " ";
     Array.prototype.forEach.call(lesson.querySelectorAll(".beat:not(.ahead) .emoji"), function (node) {
@@ -101,6 +168,7 @@
         else if (verb === "cam") cam = o._.length > 4 ? o._.slice(1, 5).map(Number) : [0, 0, 300, 220];
         else if (!t) return;
         else if (verb === "show") t.o = 1;
+        else if (verb === "draw") { t.o = 1; t.draw = { at: node.wtAt + num(o.after, 0), dur: Math.max(0.1, num(o.dur, 1.5)) }; }
         else if (verb === "hide") t.o = 0;
         else if (verb === "run" || verb === "stop") t.run = verb === "run" ? 1 : 0;
         else if (verb === "loop") t.loop = o._.length > 2 || Object.keys(o).length > 1 ? o : null;
@@ -108,7 +176,9 @@
         else if (verb === "to") { KEYS.forEach(function (k) { t[k] = num(o[k], t[k]); }); if (o.d) t.d = o.d; if (COL[o.color]) t.color = COL[o.color]; }
       });
     });
-    st.def.parts.forEach(function (p) { if (focus && p.group && focus.split(",").indexOf(p.group) < 0) T[p.name].o *= 0.2; });
+    var lit = focus ? focus.split(",") : [];
+    function isLit(p) { return lit.indexOf(p.name) >= 0 || (p.group && lit.indexOf(p.group) >= 0); }
+    if (st.def.parts.some(isLit)) st.def.parts.forEach(function (p) { if (!isLit(p)) T[p.name].o *= 0.2; });
     T["*cam"] = cam;
     return T;
   }
@@ -116,6 +186,7 @@
   /* one step of one stage; answers true while something is still moving */
   function step(st, lesson, clock, ease) {
     st.waiting = false;
+    var dt = st.was === undefined ? 0 : Math.max(0, Math.min(0.1, clock - st.was)); st.was = clock;
     var T = target(st, lesson, clock), busy = false, swing = {}, phase = clock * 2.4;
     st.cam = st.cam || T["*cam"].slice();
     st.cam = st.cam.map(function (n, i) { var goal = T["*cam"][i]; if (Math.abs(goal - n) > 0.2) busy = true; return isFinite(goal) ? n + (goal - n) * ease : n; });
@@ -149,11 +220,82 @@
       }
       if (L) {
         var w = Math.sin(clock * 6.283 / Math.max(0.3, num(L.per, 2)));
+        if (v.road && num(L.t, 0)) {
+          var go = v.road.getPointAtLength((clock / Math.max(0.3, num(L.per, 2))) % 1 * v.road.getTotalLength());
+          x = c.x + go.x; y = c.y + go.y;
+        }
         x += num(L.x, 0) * w; y += num(L.y, 0) * w; s += num(L.s, 0) * w; r += num(L.r, 0) * w;
         if (num(L.spin, 0)) r += 360 * clock / num(L.spin, 0);
       }
       v.g.setAttribute("transform", "translate(" + x + " " + y + ") rotate(" + r + ") scale(" + s + ")");
       v.g.setAttribute("opacity", c.o);
+      /* draw: the stroke traces itself */
+      if (v.line) {
+        var k = t.draw ? Math.max(0, Math.min(1, (clock - t.draw.at) / t.draw.dur)) : 1;
+        if (k < 1) { busy = true; v.line.setAttribute("pathLength", 1); v.line.setAttribute("stroke-dasharray", "1 1"); v.line.setAttribute("stroke-dashoffset", 1 - k); }
+        else if (v.line.hasAttribute("stroke-dashoffset")) ["pathLength", "stroke-dasharray", "stroke-dashoffset"].forEach(function (a) { v.line.removeAttribute(a); });
+        if (v.text) v.text.setAttribute("opacity", k < 1 ? k : 1);
+      }
+    });
+    var byName = {};
+    st.parts.forEach(function (v) { byName[v.p.name] = v; });
+    st.parts.forEach(function (v) {
+      var p = v.p, c = v.cur, t = T[p.name], field = byName[p.of];
+      if (p.kind === "plot") {
+        if (num(p.speed, 0) && c.run > 0) v.drift = (v.drift || 0) - dt * num(p.speed, 0) * 360 * c.run;
+        v.line.setAttribute("d", curve(p, { amp: c.amp, cycles: c.cycles, ph: c.ph + (v.drift || 0) }));
+      } else if (p.kind === "vector") {
+        v.line.setAttribute("d", arrow(0, 0, c.vx, c.vy, 9) || "M0 0");
+        if (v.text) { v.text.setAttribute("x", c.vx + num(p.lx, 0)); v.text.setAttribute("y", c.vy + num(p.ly, -6)); }
+      } else if (p.kind === "field") {
+        /* the field is in canvas coordinates: undo the part's own translate */
+        v.inner.setAttribute("transform", "translate(" + -c.x + " " + -c.y + ")");
+        var box = String(p.area || "10 10 280 200").split(" ").map(Number), gap = Math.max(16, num(p.gap, 32)), d = "";
+        for (var gx = box[0] + gap / 2; gx < box[0] + box[2]; gx += gap) for (var gy = box[1] + gap / 2; gy < box[1] + box[3]; gy += gap) {
+          var F = force(v, gx, gy), m = Math.sqrt(F[0] * F[0] + F[1] * F[1]);
+          if (m < 0.02) continue;
+          var len = Math.min(gap * 0.75, 14 * m), ux = F[0] / m * len, uy = -F[1] / m * len;
+          d += arrow(gx - ux / 2, gy - uy / 2, ux, uy, 4);
+        }
+        v.arrows.setAttribute("d", d || "M0 0");
+        v.flow.forEach(function (q, i) {
+          function born(age) {
+            v.seed = (v.seed || 0) + 1;
+            q.x = box[0] + box[2] * ((v.seed * 0.618034) % 1); q.y = box[1] + box[3] * ((v.seed * 0.754878) % 1); q.age = age;
+            /* a point source emits from itself */
+            if (p.type === "source" && c.k > 0) { var a = v.seed * 2.39996; q.x = c.x + 9 * Math.cos(a); q.y = c.y + 9 * Math.sin(a); }
+          }
+          if (q.age < 0) born((i % 10) * 0.6);
+          if (c.run > 0) {
+            var a = force(v, q.x, q.y), mid = force(v, q.x + a[0] * 15 * dt * PACE, q.y - a[1] * 15 * dt * PACE);
+            q.x += mid[0] * UNIT * PACE * dt * c.run; q.y -= mid[1] * UNIT * PACE * dt * c.run; q.age += dt;
+            if (q.age > 6 || q.x < box[0] || q.x > box[0] + box[2] || q.y < box[1] || q.y > box[1] + box[3]) born(0);
+          }
+          q.dot.setAttribute("cx", q.x.toFixed(1)); q.dot.setAttribute("cy", q.y.toFixed(1));
+        });
+        if (c.run > 0) busy = true;
+      } else if (p.kind === "probe" && field) {
+        var R = Math.max(3, c.radius), flux = p.mode !== "circ", out = "", into = "";
+        v.ring.setAttribute("r", R);
+        for (var i = 0; i < 16; i++) {
+          var an = 6.283185 * i / 16, nx = Math.cos(an), ny = -Math.sin(an), G = force(field, c.x + R * nx, c.y + R * ny);
+          var tx = ny, ty = -nx, part = flux ? G[0] * nx - G[1] * ny : G[0] * tx - G[1] * ty;
+          var size = Math.max(-22, Math.min(22, 13 * part)), one = flux ? arrow(R * nx, R * ny, size * nx, size * ny, 4) : arrow(R * nx, R * ny, size * tx, size * ty, 4);
+          if (part >= 0) out += one; else into += one;
+        }
+        v.out.setAttribute("d", out || "M0 0"); v.into.setAttribute("d", into || "M0 0");
+        var sum = around(field, c.x, c.y, R), val = flux ? sum.flux : sum.circ;
+        function show(n) { return (Math.abs(n) < 0.005 ? 0 : n).toFixed(2); }
+        v.read.textContent = (flux ? "net out " : "circulation ") + show(val) + (p.ratio === "1" ? "   per area " + show(val / sum.area) : "");
+        /* keep the number on the canvas */
+        var yy = c.y + R + 34 > 216 ? -R - 26 : R + 30;
+        v.read.setAttribute("y", yy); v.read.setAttribute("x", Math.max(90, Math.min(210, c.x)) - c.x);
+      } else if (p.kind === "paddle" && field) {
+        var s2 = around(field, c.x, c.y, 16);
+        v.turn -= dt * PACE * (s2.circ / (2 * s2.area)) * c.run * 57.29578;
+        v.spin.setAttribute("transform", "rotate(" + v.turn + ")");
+        if (c.run > 0) busy = true;
+      }
     });
     st.parts.forEach(function (v) {
       var c = v.cur, a = swing[v.p.of] || 0, q = Math.cos(phase);
