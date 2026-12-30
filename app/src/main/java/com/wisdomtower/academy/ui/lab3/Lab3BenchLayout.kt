@@ -3,15 +3,12 @@ package com.wisdomtower.academy.ui.lab3
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,13 +25,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.lab.model.LabCircuit
@@ -173,7 +170,14 @@ class Lab3BenchLayout {
     }
 }
 
-/** One instrument on the board: follows pan and zoom, moved by its top grip, resized by pinching it. */
+/**
+ * One instrument on the board: follows pan and zoom, moved by its top grip, resized by pinching it.
+ *
+ * The touch area must be as big as the instrument looks on screen. The old wrapper clamped its
+ * size to the board box and scaled the content inside it, so any part of a zoomed-in instrument
+ * beyond that box (the right-hand wave keys, knobs and scope controls) received no touches.
+ * Here the scale is applied in the layout step, so the node reports the scaled size.
+ */
 @Composable
 fun Lab3Instrument(
     viewport: BoardViewport,
@@ -204,13 +208,22 @@ fun Lab3Instrument(
     val front by rememberUpdatedState(onFront)
     Column(
         modifier
-            .offset { IntOffset(x, y) }
-            .wrapContentSize(Alignment.TopStart, unbounded = true)
-            .graphicsLayer {
-                scaleX = scale * if (held) 1.025f else 1f
-                scaleY = scale * if (held) 1.025f else 1f
-                translationY = if (held) -6.dp.toPx() * scale else 0f
-                transformOrigin = TransformOrigin(0f, 0f)
+            .layout { measurable, _ ->
+                val placeable = measurable.measure(Constraints())
+                val s = scale * if (held) 1.025f else 1f
+                val scaledW = (placeable.width * s).roundToInt()
+                val scaledH = (placeable.height * s).roundToInt()
+                // Cover everything from the board origin to the far edge of the scaled instrument.
+                val w = max(0, x + scaledW + 1)
+                val h = max(0, y + scaledH + 1)
+                layout(w, h) {
+                    placeable.placeWithLayer(x, y) {
+                        scaleX = s
+                        scaleY = s
+                        translationY = if (held) -6.dp.toPx() * scale else 0f
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    }
+                }
             }
             .requiredWidth(widthDp.dp)
             .pointerInput(Unit) {
