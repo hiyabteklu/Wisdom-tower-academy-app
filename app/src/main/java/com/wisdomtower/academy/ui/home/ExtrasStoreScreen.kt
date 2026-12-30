@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -34,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -62,7 +67,8 @@ internal data class ExtraItem(
     val title: String,
     val sizeBytes: Long,
     val price: Double?,
-    val owned: Boolean
+    val owned: Boolean,
+    val description: String = ""
 )
 
 private val extrasHttp = OkHttpClient()
@@ -89,11 +95,18 @@ private suspend fun fetchExtras(hub: String): List<ExtraItem>? = withContext(Dis
                         title = it.optString("title"),
                         sizeBytes = it.optLong("size_bytes"),
                         price = if (it.isNull("price_etb")) null else it.optDouble("price_etb"),
-                        owned = it.optBoolean("owned")
+                        owned = it.optBoolean("owned"),
+                        description = if (it.isNull("description")) "" else it.optString("description").trim()
                     )
                 }
         }
     }.getOrNull()
+}
+
+private fun extraSizeLabel(bytes: Long): String? {
+    if (bytes <= 0L) return null
+    val mb = bytes / (1024.0 * 1024.0)
+    return if (mb >= 1.0) String.format("%.1f MB", mb) else String.format("%d KB", (bytes / 1024L).coerceAtLeast(1L))
 }
 
 /** One list of Extras items. Each item is free or sold on its own. */
@@ -129,7 +142,7 @@ internal fun ExtrasStoreScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -155,35 +168,110 @@ internal fun ExtrasStoreScreen(
                 }
             }
             items(list.orEmpty(), key = { it.id }) { row ->
-                val shape = RoundedCornerShape(16.dp)
-                Row(
+                val shape = RoundedCornerShape(18.dp)
+                val accent = if (row.owned) WisdomCyan else WisdomAccentAmber
+                val isVideo = hub == "videos"
+                val actionLabel = when {
+                    !row.owned -> "Unlock"
+                    isVideo -> "Watch"
+                    else -> "Read"
+                }
+                val leadIcon = when {
+                    !row.owned -> Icons.Filled.Lock
+                    isVideo -> Icons.Filled.PlayArrow
+                    else -> Icons.AutoMirrored.Filled.MenuBook
+                }
+                val price = row.price
+                val priceText = when {
+                    price == null -> "Free"
+                    row.owned -> "Owned"
+                    else -> PackagePrices.format(price)
+                }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 112.dp)
                         .clip(shape)
                         .background(WisdomGlassFill)
                         .border(1.dp, WisdomGlassBorder, shape)
                         .clickable { if (row.owned) onOpen(row) else buying = row }
                         .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        if (row.owned) Icons.Filled.PlayArrow else Icons.Filled.Lock,
-                        contentDescription = if (row.owned) "Open" else "Locked",
-                        tint = if (row.owned) WisdomCyan else WisdomAccentAmber
-                    )
-                    Text(row.title, color = WisdomInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    val price = row.price
-                    Text(
-                        when {
-                            price == null -> "Free"
-                            row.owned -> "Owned"
-                            else -> PackagePrices.format(price)
-                        },
-                        color = if (row.owned) WisdomCyan else WisdomAccentAmber,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(accent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                leadIcon,
+                                contentDescription = if (row.owned) "Open" else "Locked",
+                                tint = accent,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                row.title,
+                                color = WisdomInk,
+                                fontSize = 16.sp,
+                                lineHeight = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (row.description.isNotBlank()) {
+                                Text(
+                                    row.description,
+                                    color = WisdomMuted,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    maxLines = 5,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val sizeText = extraSizeLabel(row.sizeBytes)
+                        Text(
+                            text = if (sizeText != null) "$priceText  \u00B7  $sizeText" else priceText,
+                            color = accent,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(accent.copy(alpha = 0.16f))
+                                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(actionLabel, color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
