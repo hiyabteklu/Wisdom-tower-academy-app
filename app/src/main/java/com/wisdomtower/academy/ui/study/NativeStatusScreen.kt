@@ -59,6 +59,7 @@ import java.util.Locale
 private var statusRowsCache: Pair<Any?, List<ProgressRow>>? = null
 
 // Clean HUD (owner 2026-12-29): numbers, gauges and charts only. No advice, alerts or standing labels.
+// Exception (owner 2026-12-30): the last panel, StatusActionPlanPanel, gives plain English next steps from live data.
 // Data rules are unchanged: real data only, a dash when unknown, My Subjects filter, saved copy first.
 @Composable
 fun NativeStatusScreen(
@@ -234,6 +235,7 @@ fun NativeStatusScreen(
                                 progressKnown = rows != null
                             )
                             StatusCompetitionPanel()
+                            StatusActionPlanPanel(reloadKey = reloadKey)
                         }
                     }
                 }
