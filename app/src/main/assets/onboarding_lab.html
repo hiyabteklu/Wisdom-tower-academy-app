@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:sans-serif}
+model-viewer{position:absolute;inset:0 0 34px 0;width:100%;height:calc(100% - 34px);background:transparent;--poster-color:transparent;opacity:0;transition:opacity .45s;pointer-events:none}
+model-viewer.on{opacity:1}
+#n{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#22d3ee;transition:opacity .45s;opacity:0}
+#n.on{opacity:.95}
+</style>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+</head><body>
+<model-viewer id="m" auto-rotate rotation-per-second="45deg" camera-orbit="35deg 70deg auto" shadow-intensity="0.9" exposure="1.15" environment-image="neutral" interaction-prompt="none"></model-viewer>
+<div id="n"></div>
+<script>
+var parts=[['led','LED'],['resistor_axial_blue','Resistor'],['capacitor_electrolytic','Capacitor'],['to220','Transistor'],['inductor_radial','Inductor'],['push_button','Switch'],['breadboard','Breadboard']];
+var i=0,m=document.getElementById('m'),n=document.getElementById('n');
+function show(){m.src='/assets/lab_games/parts/'+parts[i][0]+'.glb';n.textContent=parts[i][1];}
+m.addEventListener('load',function(){m.classList.add('on');n.classList.add('on');});
+function next(){m.classList.remove('on');n.classList.remove('on');setTimeout(function(){i=(i+1)%parts.length;show();},480);}
+show();setInterval(next,4200);
+</script></body></html>
