@@ -4477,6 +4477,15 @@ fun MainScreen(
                                     }
                                 )
                             }
+                            // DRAWER-VERSION: app version under the last drawer link (BuildConfig follows build.gradle.kts)
+                            Text(
+                                text = "Version " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")",
+                                color = Muted,
+                                fontSize = 11.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                            )
                             // TELEGRAM-JOIN (owner order 2026-12-03): "Join us on Telegram" button at the end of the drawer
                             Spacer(modifier = Modifier.height(12.dp))
                             Row(
