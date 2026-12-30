@@ -258,7 +258,10 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
             val fromSource = if (shortestSourcePeriodSec != null && shortestSourcePeriodSec > 0.0) {
                 shortestSourcePeriodSec / 200.0
             } else fromScope
-            return minOf(fromScope, fromSource).coerceIn(1e-9, 0.01)
+            // Keep one whole screen inside the ring buffer so a fast source never shrinks the
+            // history to a sliver. Per-column min/max still draws every cycle.
+            val keepWindow = timeDivSec / 700.0
+            return maxOf(minOf(fromScope, fromSource), keepWindow).coerceIn(1e-9, 0.01)
         }
 
         fun stepValue(steps: DoubleArray, current: Double, delta: Int): Double {
