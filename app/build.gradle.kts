@@ -165,6 +165,29 @@ tasks.register("fetchKatex") {
 }
 tasks.named("preBuild").configure { dependsOn("fetchKatex") }
 
+// Packs the 3D viewer (Google model-viewer, one self-contained file) for the onboarding lab page
+// (src/main/assets/onboarding_lab.html) so it works fully offline. Same pattern as fetchKatex: downloaded once at
+// build time into src/main/assets/onboarding/, kept if already there. A failed download only warns; the lab page
+// then shows no 3D model and the rest of the app is unaffected.
+tasks.register("fetchModelViewer") {
+  val outFile = layout.projectDirectory.dir("src/main/assets/onboarding").file("model-viewer.min.js").asFile
+  doLast {
+    if (!(outFile.exists() && outFile.length() > 0L)) {
+      try {
+        outFile.parentFile.mkdirs()
+        val connection = URI("https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js").toURL().openConnection()
+        connection.connectTimeout = 15000
+        connection.readTimeout = 60000
+        connection.getInputStream().use { input -> outFile.outputStream().use { out -> input.copyTo(out) } }
+      } catch (e: Exception) {
+        outFile.delete()
+        logger.warn("fetchModelViewer: could not download model-viewer (${e.javaClass.simpleName}), onboarding 3D page will be empty")
+      }
+    }
+  }
+}
+tasks.named("preBuild").configure { dependsOn("fetchModelViewer") }
+
 tasks.register<Copy>("copyApkOutputs") {
   from(layout.buildDirectory.dir("outputs/apk/debug"))
   into(rootDir.resolve("build/outputs/apk/debug"))
