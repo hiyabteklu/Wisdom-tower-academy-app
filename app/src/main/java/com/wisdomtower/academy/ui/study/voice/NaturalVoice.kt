@@ -25,7 +25,7 @@ object NaturalVoice {
     private class Chunk(val pcm: ShortArray, val rate: Int)
 
     private const val THREADS = 2
-    private const val AHEAD = 2
+    private const val AHEAD = 2 // lines made without a rest, so playback never waits
     private const val SENTENCE_GAP_MS = 300
 
     private val end = Chunk(ShortArray(0), 0)
@@ -179,15 +179,25 @@ object NaturalVoice {
         if (!saved) player.execute { play(mine, queue, speed, onDone) }
     }
 
-    /** While this line plays, make the next ones, unless the phone is getting hot. */
+    /**
+     * While lines play, makes and saves the rest of the lesson on the same voice thread, unless the phone is getting hot.
+     * Saved lines are skipped, so after a pause or a closed app it carries on from the first missing one.
+     */
     private fun prepareAhead(c: Context, text: String, mine: Int) {
         runCatching {
-            for (line in upcoming(c, text)) {
+            for ((i, line) in upcoming(c, text).withIndex()) {
                 if (token.get() != mine || hot(c)) break
                 val id = VoiceStore.selected ?: break
                 val file = LectureAudio.file(c, id, line)
                 // a started line is finished, because it is usually the next one to be heard
-                if (!file.isFile) produce(c, load(c), line, file, { true }, {})
+                if (file.isFile) continue
+                val start = System.currentTimeMillis()
+                if (!produce(c, load(c), line, file, { true }, {})) break // for example, the phone is full
+                // far-off lines are made gently: rest, but give way at once to a new line
+                if (i >= AHEAD) {
+                    val until = System.currentTimeMillis() + (System.currentTimeMillis() - start) / 2
+                    while (token.get() == mine && System.currentTimeMillis() < until) Thread.sleep(100)
+                }
             }
         }
     }
@@ -234,7 +244,7 @@ object NaturalVoice {
         for (file in saved) {
             val lines = LectureAudio.lines(file.readText())
             val i = lines.indexOf(text)
-            if (i >= 0) return lines.subList(i + 1, minOf(lines.size, i + 1 + AHEAD))
+            if (i >= 0) return lines.subList(i + 1, lines.size)
         }
         return emptyList()
     }

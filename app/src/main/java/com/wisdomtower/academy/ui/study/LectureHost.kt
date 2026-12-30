@@ -103,6 +103,17 @@ class LectureVoice(private val web: WebView) {
         }
     }
 
+    private fun positions() = web.context.applicationContext.getSharedPreferences("lecture_position", Context.MODE_PRIVATE)
+
+    /** The line of the open lesson where the student stopped, 0 for the start. */
+    @JavascriptInterface
+    fun position(): Int = lectureId?.let { positions().getInt(it, 0) } ?: 0
+
+    @JavascriptInterface
+    fun savePosition(line: Int) {
+        lectureId?.let { positions().edit().putInt(it, line).apply() }
+    }
+
     @JavascriptInterface
     fun stop() {
         main.post {
