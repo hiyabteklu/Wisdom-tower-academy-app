@@ -1,7 +1,7 @@
 package com.wisdomtower.academy
 
-// SPLASH_S1_V4: minimal centered launch screen. Low-opacity silver & muted green palette,
-// progress HUD centered directly beneath the spinner and tagline (no bold cyan on black).
+// SPLASH_S1_V5: minimal centered launch screen. Bold silver & green palette,
+// thick progress bar with a bold percentage centered beneath the spinner and tagline.
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -82,24 +82,26 @@ fun AcademyLaunchScreen(
     val reduceMotion = com.wisdomtower.academy.ui.theme.LocalReduceMotion.current
     val isDark = AppThemeMode.isDark
 
-    val trackColor = if (isDark) Color.White.copy(alpha = 0.08f) else WisdomInk.copy(alpha = 0.09f)
+    val trackColor = if (isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.14f)
     val fillBrush = if (isDark) {
         Brush.horizontalGradient(
             listOf(
-                Color(0xFF34D399).copy(alpha = 0.36f),
-                Color(0xFFCBD5E1).copy(alpha = 0.68f)
+                Color(0xFF10B981),
+                Color(0xFF34D399),
+                Color(0xFFE2E8F0)
             )
         )
     } else {
         Brush.horizontalGradient(
             listOf(
-                Color(0xFF059669).copy(alpha = 0.42f),
-                Color(0xFF475569).copy(alpha = 0.62f)
+                Color(0xFF047857),
+                Color(0xFF059669),
+                Color(0xFF334155)
             )
         )
     }
-    val pctColor = if (isDark) Color(0xFFCBD5E1).copy(alpha = 0.78f) else Color(0xFF334155).copy(alpha = 0.85f)
-    val stageColor = if (isDark) Color(0xFF94A3B8).copy(alpha = 0.78f) else WisdomMuted.copy(alpha = 0.86f)
+    val pctColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val stageColor = if (isDark) Color(0xFFCBD5E1).copy(alpha = 0.92f) else WisdomMuted
     val titleColor = if (isDark) Color(0xFFE2E8F0) else WisdomInk
 
     val transition = rememberInfiniteTransition(label = "launchScreen")
@@ -218,27 +220,26 @@ fun AcademyLaunchScreen(
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Minimal centered progress block right below the spinner & tagline
             Column(
                 modifier = Modifier
-                    .widthIn(max = 248.dp)
+                    .widthIn(max = 280.dp)
                     .fillMaxWidth()
                     .graphicsLayer { alpha = appear.value },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
                         .background(trackColor)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(animatedFraction)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(4.dp))
                             .background(fillBrush)
                     )
                 }
@@ -254,8 +255,8 @@ fun AcademyLaunchScreen(
                             .weight(1f)
                             .padding(end = 10.dp),
                         fontFamily = PlusJakartaSansFontFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = stageColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -263,8 +264,8 @@ fun AcademyLaunchScreen(
                     Text(
                         text = "$percentInt%",
                         fontFamily = OutfitFontFamily,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         color = pctColor,
                         maxLines = 1,
                         softWrap = false,

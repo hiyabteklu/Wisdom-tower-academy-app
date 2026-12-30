@@ -25,47 +25,47 @@ import androidx.compose.ui.unit.dp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 
 /**
- * Refined brand splash loader with subtle low-opacity silver and muted green hairline rings
- * surrounding the animated brand logo. Adapts cleanly to Night, Transparent, and Day modes.
+ * Brand splash loader: bold silver and green gear ticks and rings around the animated brand logo.
+ * Adapts cleanly to Night, Transparent, and Day modes.
  */
 @Composable
 fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
     val brandSize = size * (64f / 110f)
     val isDark = AppThemeMode.isDark
 
-    val ringHairline = if (isDark) Color(0xFFE2E8F0).copy(alpha = 0.14f) else Color(0xFF334155).copy(alpha = 0.16f)
-    val tickEven = if (isDark) Color(0xFFCBD5E1).copy(alpha = 0.42f) else Color(0xFF475569).copy(alpha = 0.45f)
-    val tickOdd = if (isDark) Color(0xFF34D399).copy(alpha = 0.30f) else Color(0xFF059669).copy(alpha = 0.32f)
+    val ringHairline = if (isDark) Color(0xFFE2E8F0).copy(alpha = 0.30f) else Color(0xFF334155).copy(alpha = 0.32f)
+    val tickEven = if (isDark) Color(0xFFE2E8F0).copy(alpha = 0.88f) else Color(0xFF334155).copy(alpha = 0.85f)
+    val tickOdd = if (isDark) Color(0xFF34D399).copy(alpha = 0.92f) else Color(0xFF059669).copy(alpha = 0.90f)
 
     val outerArcColors = if (isDark) {
         listOf(
             Color.Transparent,
-            Color(0xFFCBD5E1).copy(alpha = 0.22f),
-            Color(0xFFE2E8F0).copy(alpha = 0.58f),
-            Color(0xFF34D399).copy(alpha = 0.42f)
+            Color(0xFFCBD5E1).copy(alpha = 0.45f),
+            Color(0xFFF1F5F9).copy(alpha = 0.95f),
+            Color(0xFF34D399).copy(alpha = 0.90f)
         )
     } else {
         listOf(
             Color.Transparent,
-            Color(0xFF64748B).copy(alpha = 0.24f),
-            Color(0xFF334155).copy(alpha = 0.55f),
-            Color(0xFF059669).copy(alpha = 0.45f)
+            Color(0xFF64748B).copy(alpha = 0.45f),
+            Color(0xFF1E293B).copy(alpha = 0.92f),
+            Color(0xFF059669).copy(alpha = 0.92f)
         )
     }
 
     val innerArcColors = if (isDark) {
         listOf(
             Color.Transparent,
-            Color(0xFF94A3B8).copy(alpha = 0.18f),
-            Color(0xFF34D399).copy(alpha = 0.32f),
-            Color(0xFFCBD5E1).copy(alpha = 0.45f)
+            Color(0xFF94A3B8).copy(alpha = 0.40f),
+            Color(0xFF34D399).copy(alpha = 0.80f),
+            Color(0xFFE2E8F0).copy(alpha = 0.90f)
         )
     } else {
         listOf(
             Color.Transparent,
-            Color(0xFF94A3B8).copy(alpha = 0.20f),
-            Color(0xFF059669).copy(alpha = 0.35f),
-            Color(0xFF475569).copy(alpha = 0.48f)
+            Color(0xFF94A3B8).copy(alpha = 0.40f),
+            Color(0xFF059669).copy(alpha = 0.80f),
+            Color(0xFF334155).copy(alpha = 0.90f)
         )
     }
 
@@ -103,14 +103,14 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
         )
 
         val numTicks = 16
-        val tickInnerRatio = 0.70f
-        val tickOuterRatio = 0.85f
-        val tickWidth = 2.dp
+        val tickInnerRatio = 0.68f
+        val tickOuterRatio = 0.86f
+        val tickWidth = 3.5.dp
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val centerOffset = Offset(this.size.width / 2f, this.size.height / 2f)
-            val outerRadius = this.size.width / 2f - 3.dp.toPx()
-            val innerRadius = outerRadius * 0.63f
+            val outerRadius = this.size.width / 2f - 4.dp.toPx()
+            val innerRadius = outerRadius * 0.60f
             val rGearInner = outerRadius * tickInnerRatio
             val rGearOuter = outerRadius * tickOuterRatio
             val tickPx = tickWidth.toPx()
@@ -119,7 +119,7 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
                 color = ringHairline,
                 radius = rGearInner,
                 center = centerOffset,
-                style = Stroke(width = 1.dp.toPx())
+                style = Stroke(width = 1.5.dp.toPx())
             )
 
             for (i in 0 until numTicks) {
@@ -146,7 +146,7 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
                 useCenter = false,
                 topLeft = Offset(centerOffset.x - outerRadius, centerOffset.y - outerRadius),
                 size = Size(outerRadius * 2, outerRadius * 2),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
             )
 
             drawArc(
@@ -156,7 +156,7 @@ fun BrandSplashLoader(modifier: Modifier = Modifier, size: Dp = 110.dp) {
                 useCenter = false,
                 topLeft = Offset(centerOffset.x - innerRadius, centerOffset.y - innerRadius),
                 size = Size(innerRadius * 2, innerRadius * 2),
-                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
             )
         }
 
