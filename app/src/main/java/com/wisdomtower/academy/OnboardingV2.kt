@@ -98,14 +98,16 @@ import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
 // Splash + onboarding redesign (docs/SPLASH_ONBOARDING_PLAN.md, slices O1-O3, O4 first polish).
 // Rules: one flat background, one accent (WisdomCyan, amber only as a single highlight), no body text,
 // real finger-following pager, animation starts only when a page is the settled current page.
+// Update: pages 2 (video lessons) and 3 (3D lab) live in OnboardingNewPages.kt.
 
-private const val V2_PAGES = 5
+private const val V2_PAGES = 7
 private val V2_NIGHT = Color(0xFF070C16)
 private val V2_DAY = Color(0xFFE9E5DC)
 
@@ -239,7 +241,7 @@ private fun StudySmarterPage(animate: Boolean, active: Boolean) {
     }
 }
 
-// 2. Grade 9 to graduation: a line draws across and 5 icons light up in order.
+// 4. Grade 9 to graduation: a line draws across and 5 icons light up in order.
 @Composable
 private fun GraduationPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 1500)
@@ -302,7 +304,7 @@ private fun GraduationPage(animate: Boolean, active: Boolean) {
     }
 }
 
-// 3. Everything in one tap: 6 hub icons assemble into a ring and pulse once.
+// 5. Everything in one tap: 6 hub icons assemble into a ring and pulse once.
 @Composable
 private fun OneTapPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 1100)
@@ -416,7 +418,7 @@ private fun LogoMarquee(
     }
 }
 
-// 4. Your university: real logos scroll past, a big "45+" counts up. Not tappable.
+// 6. Your university: real logos scroll past, a big "45+" counts up. Not tappable.
 @Composable
 private fun UniversityPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 1400)
@@ -441,7 +443,7 @@ private fun UniversityPage(animate: Boolean, active: Boolean) {
     }
 }
 
-// 5. Let's go: logo with a single calm pulse ring; the buttons live in the shell.
+// 7. Let's go: logo with a single calm pulse ring; the buttons live in the shell.
 @Composable
 private fun LetsGoPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 600)
@@ -571,12 +573,26 @@ fun OnboardingV2(
                     .fillMaxWidth()
             ) { index ->
                 val active = pagerState.settledPage == index
-                when (index) {
-                    0 -> StudySmarterPage(animate = animate, active = active)
-                    1 -> GraduationPage(animate = animate, active = active)
-                    2 -> OneTapPage(animate = animate, active = active)
-                    3 -> UniversityPage(animate = animate, active = active)
-                    else -> LetsGoPage(animate = animate, active = active)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val off = abs((pagerState.currentPage - index) + pagerState.currentPageOffsetFraction)
+                            alpha = (1f - off * 0.7f).coerceIn(0f, 1f)
+                            val s = 1f - off.coerceAtMost(1f) * 0.07f
+                            scaleX = s
+                            scaleY = s
+                        }
+                ) {
+                    when (index) {
+                        0 -> StudySmarterPage(animate = animate, active = active)
+                        1 -> VideoLessonsPage(animate = animate, active = active)
+                        2 -> LabPage(animate = animate, active = active)
+                        3 -> GraduationPage(animate = animate, active = active)
+                        4 -> OneTapPage(animate = animate, active = active)
+                        5 -> UniversityPage(animate = animate, active = active)
+                        else -> LetsGoPage(animate = animate, active = active)
+                    }
                 }
             }
 
@@ -625,7 +641,7 @@ fun OnboardingV2(
                         }
                     },
                     border = BorderStroke(1.dp, WisdomButtonEdge),
-colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton),
+                    colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
