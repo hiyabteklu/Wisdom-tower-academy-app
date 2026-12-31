@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -38,6 +39,22 @@ object OfflineDownloadManager {
     fun isManagingUrl(url: String): Boolean = url.trim() in managedUrls
     fun clearFailures(ids: Set<String>) { mutableFailed.update { it - ids } }
 
+    /** Tries a transfer up to [times] times with a growing pause, so one network hiccup never marks an item failed. */
+    private suspend fun <T> withRetry(times: Int = 4, block: suspend () -> T): T {
+        var last: Exception? = null
+        for (attempt in 0 until times) {
+            try {
+                return block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                last = e
+                if (attempt < times - 1) delay(700L * (attempt + 1))
+            }
+        }
+        throw last ?: IllegalStateException("Download failed")
+    }
+
     fun start(context: Context, item: LearningResource): Boolean {
         val appContext = context.applicationContext
         synchronized(jobs) {
@@ -49,14 +66,27 @@ object OfflineDownloadManager {
                     if (item.contentType == "pdf") {
                         val url = LearningContentRepository.appwriteViewUrl(item.storagePath)
                             ?: throw IllegalStateException("No file address")
-                        ensureBookFile(appContext, item.id, url, knownSizeBytes = item.sizeBytes, updatedAt = item.updatedAt, forceRefresh = isOutdated(getSavedUpdatedAt(appContext, item.id), item.updatedAt))
+                        withRetry {
+                            ensureBookFile(appContext, item.id, url, knownSizeBytes = item.sizeBytes, updatedAt = item.updatedAt, forceRefresh = isOutdated(getSavedUpdatedAt(appContext, item.id), item.updatedAt))
+                        }
                     } else {
                         queue.withPermit {
-                            val result = LearningContentRepository.getResource(appContext, item.id, refresh = true)
-                            val found = result as? ContentItemResult.Found
-                                ?: throw IllegalStateException("Material is not available")
-                            if (found.fromCache) throw java.io.IOException("Offline")
-                            markDownloaded(appContext, item.id, found.item.updatedAt ?: item.updatedAt)
+                            try {
+                                withRetry {
+                                    val result = LearningContentRepository.getResource(appContext, item.id, refresh = true)
+                                    val found = result as? ContentItemResult.Found
+                                        ?: throw IllegalStateException("Material is not available")
+                                    if (found.fromCache) throw java.io.IOException("Offline")
+                                    markDownloaded(appContext, item.id, found.item.updatedAt ?: item.updatedAt)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                // Last resort: if the item is already readable from the saved copy, keep it as downloaded.
+                                val cached = LearningContentRepository.getResource(appContext, item.id, refresh = false)
+                                val found = cached as? ContentItemResult.Found ?: throw e
+                                markDownloaded(appContext, item.id, found.item.updatedAt ?: item.updatedAt)
+                            }
                         }
                     }
                 } catch (e: CancellationException) {
@@ -137,13 +167,16 @@ object OfflineDownloadManager {
         prefs.edit().remove("updated_at_$id").apply()
     }
 
-    /** True only when both saved and remote timestamps are known and differ (offline or unknown allows Open). */
+    /** Timestamps compared to the whole second, so "2026-12-31 10:42:55.123+00" equals "2026-12-31T10:42:55Z". */
+    private fun stamp(raw: String): String = raw.trim().replace(' ', 'T').take(19)
+
+    /** True only when the server copy is really newer (offline or unknown allows Open). */
     fun isOutdated(savedUpdatedAt: String?, remoteUpdatedAt: String?): Boolean {
         val remote = remoteUpdatedAt?.trim().orEmpty()
         if (remote.isEmpty()) return false
         val saved = savedUpdatedAt?.trim().orEmpty()
         if (saved.isEmpty()) return false
-        return saved != remote
+        return stamp(remote) > stamp(saved)
     }
 
     private fun markDownloaded(context: Context, id: String, updatedAt: String? = null) {
