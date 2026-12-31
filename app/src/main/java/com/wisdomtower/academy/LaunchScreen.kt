@@ -1,23 +1,17 @@
 package com.wisdomtower.academy
 
-// SPLASH_S1_V5: minimal centered launch screen. Bold silver & green palette,
-// thick progress bar with a bold percentage centered beneath the spinner and tagline.
+// SPLASH_S2: calm premium launch screen. Breathing logo in one thin ring, one quiet tagline.
+// A hairline progress line shows only when the caller passes real progress.
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,7 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,13 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
-import com.wisdomtower.academy.ui.theme.PlusJakartaSansFontFamily
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlinx.coroutines.delay
@@ -82,72 +73,29 @@ fun AcademyLaunchScreen(
     val reduceMotion = com.wisdomtower.academy.ui.theme.LocalReduceMotion.current
     val isDark = AppThemeMode.isDark
 
-    val trackColor = if (isDark) Color.White.copy(alpha = 0.14f) else WisdomInk.copy(alpha = 0.14f)
-    val fillBrush = if (isDark) {
-        Brush.horizontalGradient(
-            listOf(
-                Color(0xFF10B981),
-                Color(0xFF34D399),
-                Color(0xFFE2E8F0)
-            )
-        )
-    } else {
-        Brush.horizontalGradient(
-            listOf(
-                Color(0xFF047857),
-                Color(0xFF059669),
-                Color(0xFF334155)
-            )
-        )
-    }
-    val pctColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-    val stageColor = if (isDark) Color(0xFFCBD5E1).copy(alpha = 0.92f) else WisdomMuted
-    val titleColor = if (isDark) Color(0xFFE2E8F0) else WisdomInk
+    val trackColor = if (isDark) Color.White.copy(alpha = 0.10f) else WisdomInk.copy(alpha = 0.10f)
+    val fillColor = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    val titleColor = if (isDark) Color(0xFFCBD5E1) else WisdomMuted
 
-    val transition = rememberInfiniteTransition(label = "launchScreen")
-    val fallbackRamp by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.92f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "launchFallbackRamp"
-    )
-
-    val rawFraction = (progress ?: fallbackRamp).coerceIn(0.05f, 1f)
     val animatedFraction by animateFloatAsState(
-        targetValue = rawFraction,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 280, easing = FastOutSlowInEasing),
+        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 320, easing = FastOutSlowInEasing),
         label = "launchProgressFraction"
     )
-    val percentInt = (animatedFraction * 100f).toInt().coerceIn(1, 100)
-    val resolvedStage = stageText ?: when {
-        percentInt < 28 -> "Getting your videos ready"
-        percentInt < 56 -> "Getting your notes ready"
-        percentInt < 86 -> "Getting your exams ready"
-        else -> "Almost ready"
-    }
 
     val appear = remember { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) {
             appear.snapTo(1f)
         } else {
-            appear.animateTo(
-                1f,
-                tween(
-                    com.wisdomtower.academy.ui.theme.WisdomMotion.StandardMs,
-                    easing = com.wisdomtower.academy.ui.theme.WisdomMotion.EnterEasing
-                )
-            )
+            appear.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
         }
     }
 
     var lineIndex by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(2200)
+            delay(2600)
             lineIndex = (lineIndex + 1) % launchLines.size
         }
     }
@@ -157,7 +105,7 @@ fun AcademyLaunchScreen(
             .fillMaxSize()
             .background(background)
             .systemBarsPadding()
-            .semantics { contentDescription = "Wisdom Tower Academy, loading $percentInt percent" }
+            .semantics { contentDescription = "Wisdom Tower Academy, loading" }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -169,8 +117,7 @@ fun AcademyLaunchScreen(
         contentAlignment = Alignment.Center
     ) {
         val compact = maxHeight < 520.dp
-        val haloSize = if (compact) (maxHeight * 0.34f).coerceIn(112.dp, 200.dp) else 200.dp
-        val loaderSize = (haloSize * 0.66f).coerceIn(76.dp, 132.dp)
+        val loaderSize = if (compact) 104.dp else 132.dp
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -179,37 +126,36 @@ fun AcademyLaunchScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier
-                    .size(haloSize)
-                    .graphicsLayer {
-                        alpha = appear.value
-                        scaleX = 0.90f + 0.10f * appear.value
-                        scaleY = 0.90f + 0.10f * appear.value
-                    },
+                modifier = Modifier.graphicsLayer {
+                    alpha = appear.value
+                    scaleX = 0.94f + 0.06f * appear.value
+                    scaleY = 0.94f + 0.06f * appear.value
+                },
                 contentAlignment = Alignment.Center
             ) {
                 BrandSplashLoader(size = loaderSize)
             }
 
-            Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
+            Spacer(modifier = Modifier.height(if (compact) 18.dp else 28.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 32.dp),
+                    .heightIn(min = 28.dp)
+                    .graphicsLayer { alpha = appear.value },
                 contentAlignment = Alignment.Center
             ) {
                 Crossfade(
                     targetState = lineIndex,
-                    animationSpec = tween(600),
+                    animationSpec = tween(800),
                     label = "launchLine"
                 ) { index ->
                     Text(
                         text = launchLines[index],
                         fontFamily = OutfitFontFamily,
-                        fontSize = 19.sp,
-                        lineHeight = 25.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        fontWeight = FontWeight.Medium,
                         color = titleColor,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -218,58 +164,21 @@ fun AcademyLaunchScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
-
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 280.dp)
-                    .fillMaxWidth()
-                    .graphicsLayer { alpha = appear.value },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            if (progress != null) {
+                Spacer(modifier = Modifier.height(18.dp))
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .width(120.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(1.dp))
                         .background(trackColor)
+                        .graphicsLayer { alpha = appear.value }
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(animatedFraction)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(fillBrush)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = resolvedStage.ifBlank { statusLabel },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 10.dp),
-                        fontFamily = PlusJakartaSansFontFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = stageColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "$percentInt%",
-                        fontFamily = OutfitFontFamily,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = pctColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        style = TextStyle(fontFeatureSettings = "tnum")
+                            .background(fillColor)
                     )
                 }
             }
