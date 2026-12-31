@@ -42,13 +42,14 @@ private fun example(
     timeDiv: Double = 5e-4,
     dt: Double? = 5e-6,
     probes: List<ProbePreset> = listOf(ProbePreset(0, "P1", 0, 5.0), ProbePreset(1, "V1", 0, 2.0)),
+    steps: List<String>? = null,
     wiring: ManualBench.() -> Unit
 ) = LabExperiment(
     id = id,
     title = title,
     summary = summary,
     goal = goal,
-    steps = listOf("Tap Run and open the on-board scope.", "Compare the reading with: $expected."),
+    steps = steps ?: listOf("Tap Run and open the on-board scope.", "Compare the reading with: $expected."),
     theory = theory,
     instrumentReadings = expected,
     expected = expected,
@@ -78,6 +79,19 @@ private fun ManualBench.dc(id: String, x: Int, y: Int, v: Double) {
 private fun ManualBench.probe(node: String, pin: Int, x: Int = 8, y: Int = -2) {
     part("probe", "P1", x, y, 0, "Vout")
     wire(node, pin, "P1", 0)
+}
+
+/**
+ * Kick-start for oscillators: a 1 V DC source KICK, then a SPST switch SW1 (open at start).
+ * KICK + -> SW1 pin 1, SW1 pin 2 -> [node]. Close SW1 for a moment, then open it.
+ * The step it injects is the disturbance the loop needs to start growing.
+ */
+private fun ManualBench.kickStart(nodeId: String, nodePin: Int, x: Int, y: Int) {
+    part("dc_source", "KICK", x, y, 0, "KICK", "v" to 1.0)
+    wire("KICK", 1, "GND1", 0)
+    part("spst_switch", "SW1", x + 4, y, 0, "SW1", "closed" to 0.0)
+    wire("KICK", 0, "SW1", 0)
+    wire("SW1", 1, nodeId, nodePin)
 }
 
 private fun ManualBench.activeFilter(lowPass: Boolean) {
@@ -222,11 +236,18 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         probe("U1", 2)
     },
     example(
-        "wien_bridge_3mhz", "27b. Wien Bridge Oscillator (3 MHz)", "R = 530 Ω, C = 100 pF, diode limiter",
+        "wien_bridge_3mhz", "27b. Wien Bridge Oscillator (3 MHz)", "R = 530 Ω, C = 100 pF, diode limiter, kick-start switch",
         "Generate a sine wave of about 3 MHz.",
         "\$\$f_0 = \\frac{1}{2\\pi RC} = \\frac{1}{2\\pi \\times 530 \\times 100\\times10^{-12}} = 3.00\\,\\text{MHz}, \\quad A_v = 1+\\frac{R_f}{R_1} \\ge 3\$\$",
         "Oscillation near 3 MHz, period 333 ns", "Why must the gain be at least 3?", "The Wien network passes only 1/3 of the signal at f0.",
-        timeDiv = 5e-7, dt = 3e-9, probes = outOnly
+        timeDiv = 5e-7, dt = 3e-9, probes = outOnly,
+        steps = listOf(
+            "Tap Run and open the on-board scope on the output.",
+            "KICK-START: tap switch SW1 to close it. SW1 pin 1 is wired to the + pin of the 1 V source KICK, and SW1 pin 2 is wired to the op-amp + input (U1 pin 0), the Wien network node.",
+            "Wait about 1 microsecond, then tap SW1 again to open it. The step you injected is the disturbance the loop needs.",
+            "The sine grows from that disturbance and the diodes settle it near 1.2 V peak. If the scope is flat, repeat the kick.",
+            "Compare the reading with: Oscillation near 3 MHz, period 333 ns."
+        )
     ) {
         railedOpAmp()
         r("Rs", -6, -4, 530.0); cap("Cs", -3, -4, 100e-12)
@@ -239,14 +260,22 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         wire("R1", 0, "GND1", 0); wire("R1", 1, "U1", 1)
         wire("U1", 1, "Ra", 0); wire("Ra", 1, "Rb", 0); wire("Rb", 1, "U1", 2)
         wire("D1", 0, "Rb", 0); wire("D1", 1, "Rb", 1); wire("D2", 0, "Rb", 1); wire("D2", 1, "Rb", 0)
+        kickStart("U1", 0, -9, 10)
         probe("U1", 2)
     },
     example(
-        "phase_shift_300khz", "26b. Phase Shift Oscillator (300 kHz)", "R = 2.2 kΩ, C = 100 pF, diode limiter, ±5 V",
+        "phase_shift_300khz", "26b. Phase Shift Oscillator (300 kHz)", "R = 2.2 kΩ, C = 100 pF, diode limiter, ±5 V, kick-start switch",
         "Generate a sine wave of about 300 kHz.",
         "\$\$f_0 = \\frac{1}{2\\pi RC\\sqrt{6}} = \\frac{1}{2\\pi\\sqrt{6}\\times 2200 \\times 100\\times10^{-12}} \\approx 295\\,\\text{kHz}, \\quad R_F \\ge 29R\$\$",
         "Oscillation near 300 kHz, period about 3.4 µs, about 1.9 V peak", "Why is a gain of 29 needed?", "The three-section RC ladder passes only 1/29 of the signal at f0.",
-        timeDiv = 2e-6, dt = 5e-9, probes = outOnly
+        timeDiv = 2e-6, dt = 5e-9, probes = outOnly,
+        steps = listOf(
+            "Tap Run and open the on-board scope on the output.",
+            "KICK-START: tap switch SW1 to close it. SW1 pin 1 is wired to the + pin of the 1 V source KICK, and SW1 pin 2 is wired to capacitor C1 pin 1, the first ladder node, where C1, C2 and R1 meet.",
+            "Wait about 2 microseconds, then tap SW1 again to open it. The step you injected is the disturbance the loop needs.",
+            "The sine grows from that disturbance over about 0.6 ms of simulated time, and the diodes settle it near 1.9 V peak. If the scope is flat, repeat the kick.",
+            "Compare the reading with: Oscillation near 300 kHz, period about 3.4 µs."
+        )
     ) {
         part("opamp_railed", "U1", 2, 0)
         part("rail", "VP", 2, -5, 0, "+5V", "v" to 5.0)
@@ -266,6 +295,7 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         wire("D1", 0, "RB", 0); wire("D1", 1, "RB", 1); wire("D2", 0, "RB", 1); wire("D2", 1, "RB", 0)
         wire("U1", 2, "R6", 0); wire("R6", 1, "GND1", 0)
         wire("U1", 0, "VNS", 0)
+        kickStart("C1", 1, -9, 10)
         probe("U1", 2)
     },
     example(
