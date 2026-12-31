@@ -82,6 +82,29 @@ The diodes prevent this:
 
 Without a limiter, a circuit tuned to exactly $3.000$ would either die out or clip, because no real part value holds that precisely.
 
+## How to kick-start it
+
+A simulator has no real noise. Every node starts at exactly zero volts, and a balanced circuit at zero stays at zero. The scope then shows a flat line. The circuit needs one small push to start. The example has a push built in: a $1\,\text{V}$ DC source named KICK and a switch named SW1, which starts open.
+
+**Where the switch goes**
+
+$$\begin{array}{l|l} \text{Connection} & \text{Goes to} \\ \hline \text{KICK pin 0 (+)} & \text{SW1 pin 0 (labelled 1)} \\ \text{KICK pin 1 (−)} & \text{GND1} \\ \text{SW1 pin 1 (labelled 2)} & \text{U1 pin 0, the op-amp + input} \end{array}$$
+
+The op-amp + input is the point where $R_s$ ends and $R_p$ and $C_p$ begin. If you build the circuit by hand, wire it exactly there.
+
+**What to do**
+
+1. Press Run. The scope shows a flat line at first. This is normal.
+2. Tap SW1 to **close** it. A $1\,\text{V}$ step now enters the Wien network.
+3. Wait about $1\,\mu\text{s}$ of simulated time.
+4. Tap SW1 again to **open** it. Leave it open.
+5. The ripple from the step grows every trip around the loop, and the diodes settle it near $1.2\,\text{V}$ peak.
+6. If the line is still flat after the kick, close and open SW1 once more.
+
+**Why it works.** The step is a sudden change, and a sudden change contains energy at every frequency, including $f_o$. The loop amplifies the part at $f_o$ and the other frequencies fade. The step is only a seed. Once SW1 is open the circuit keeps going by itself.
+
+**Do not leave SW1 closed.** A steady $1\,\text{V}$ pushes the output to one side and no sine appears.
+
 ## Why 3 MHz is harder than 159 Hz
 
 The same equations work at any frequency, but the op-amp now matters. Three things change.
@@ -117,11 +140,12 @@ The gain of the network barely changes near $f_o$. It is the phase that changes 
 
 1. Open the example. CH1 is on the output.
 2. Set CH1 to $1\,\text{V/div}$ and time to $500\,\text{ns/div}$, then press Run. The screen is $5\,\mu\text{s}$ wide.
-3. The period is $T = 1/3\,\text{MHz} = 333\,\text{ns}$, so about $1.5$ periods fit in one division pair, and about $15$ periods across the screen.
-4. Let it run for a few hundred microseconds of simulated time. The first sweeps show the amplitude still growing from noise.
-5. Once settled, the peak is near $1.2\,\text{V}$ and the period reads $333\,\text{ns}$ on the cursor.
-6. Try changing $R_f$ to $18\,\text{k}\Omega$. The gain falls below $3$ and the oscillation dies away to nothing.
-7. Try changing $R_f$ to $47\,\text{k}\Omega$. The limiter has to work harder, and the sine shows visible flattening.
+3. Kick-start it: close SW1, wait about $1\,\mu\text{s}$, open SW1 (see the section above).
+4. The period is $T = 1/3\,\text{MHz} = 333\,\text{ns}$, so about $15$ periods fit across the screen.
+5. The first sweeps show the amplitude still growing from the kick.
+6. Once settled, the peak is near $1.2\,\text{V}$ and the period reads $333\,\text{ns}$ on the cursor.
+7. Try changing $R_f$ to $18\,\text{k}\Omega$. The gain falls below $3$ and the oscillation dies away to nothing.
+8. Try changing $R_f$ to $47\,\text{k}\Omega$. The limiter has to work harder, and the sine shows visible flattening.
 
 ## Worked examples
 
@@ -151,6 +175,8 @@ The nearest preferred value is $953\,\Omega$, which gives $f_o = 2.98\,\text{MHz
 
 ## Mistakes to watch for
 
+- Forgetting to kick-start it. The scope shows a flat line and the circuit looks dead.
+- Leaving SW1 closed. The output sits at a DC level and no sine appears.
 - Setting the gain to exactly $3$. A real circuit then dies out, and the screen shows a sine shrinking to a flat line. It needs a little extra.
 - Using an op-amp that is too slow. The sine looks like a triangle and the frequency reads lower than designed.
 - Leaving out the amplitude limiter. The output clips at the rails and the screen shows a flat-topped wave.
@@ -173,3 +199,6 @@ For $3\,\text{MHz}$ with $100\,\text{nF}$, $R$ would be $0.53\,\Omega$. No op-am
 
 **5. How would you halve the frequency?**
 Double both $R$ values, or both $C$ values.
+
+**6. Why does the scope show a flat line before the kick?**
+The simulator starts every node at zero, and a balanced loop at zero has nothing to amplify. The step from SW1 supplies the first disturbance.
