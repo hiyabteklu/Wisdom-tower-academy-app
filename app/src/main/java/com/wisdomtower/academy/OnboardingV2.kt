@@ -127,7 +127,7 @@ private val v2Unis = listOf(
 )
 
 @Composable
-private fun v2Bg(): Color = com.wisdomtower.academy.ui.theme.AppBackground.selected.base
+private fun v2Bg(): Color = ObBrand.canvas // OB_BRAND_APPLIED
 
 /**
  * 0..1 entrance progress. Plays when the page becomes the settled page; snaps to 1 with reduce-motion.
@@ -167,10 +167,10 @@ private fun PageFrame(title: String, progress: Float, visual: @Composable () -> 
         Text(
             text = title,
             fontFamily = OutfitFontFamily,
-            fontSize = 34.sp,
-            lineHeight = 40.sp,
-            fontWeight = FontWeight.Black,
-            color = WisdomInk,
+            fontSize = 30.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Bold,
+            color = ObBrand.ink,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
@@ -206,7 +206,7 @@ private fun StudySmarterPage(animate: Boolean, active: Boolean) {
             Icons.Filled.EditNote
         )
     }
-    val radiusPx = with(LocalDensity.current) { 112.dp.toPx() }
+    val radiusPx = with(LocalDensity.current) { 128.dp.toPx() }
     PageFrame(title = "Study smarter.", progress = p) {
         Box(modifier = Modifier.size(300.dp), contentAlignment = Alignment.Center) {
             Box(
@@ -217,7 +217,7 @@ private fun StudySmarterPage(animate: Boolean, active: Boolean) {
                     alpha = p
                 }
             ) {
-                BrandLoader(size = 104.dp, showCard = false)
+                ObBrandMark(size = ObLogoSize, animate = animate)
             }
             tools.forEachIndexed { i, icon ->
                 val local = (p * 1.5f - i * 0.08f).coerceIn(0f, 1f)
@@ -225,9 +225,9 @@ private fun StudySmarterPage(animate: Boolean, active: Boolean) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = WisdomCyan,
+                    tint = ObBrand.silver,
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(ObIconSize)
                         .graphicsLayer {
                             translationX = (cos(ang) * radiusPx * local).toFloat()
                             translationY = (sin(ang) * radiusPx * local).toFloat()
@@ -246,8 +246,8 @@ private fun StudySmarterPage(animate: Boolean, active: Boolean) {
 private fun GraduationPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 1500)
     val bg = v2Bg()
-    val ink = WisdomInk
-    val onAccent = WisdomDarkOnCyan
+    val ink = ObBrand.ink
+    val onAccent = ObBrand.onAccent
     val icons = remember {
         listOf(
             Icons.Filled.School,
@@ -268,8 +268,8 @@ private fun GraduationPage(animate: Boolean, active: Boolean) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val y = size.height / 2f
                 val w = 4.dp.toPx()
-                drawLine(ink.copy(alpha = 0.12f), Offset(0f, y), Offset(size.width, y), w, StrokeCap.Round)
-                drawLine(WisdomCyan, Offset(0f, y), Offset(size.width * p, y), w, StrokeCap.Round)
+                drawLine(ObBrand.hairline, Offset(0f, y), Offset(size.width, y), w, StrokeCap.Round)
+                drawLine(ObBrand.accent, Offset(0f, y), Offset(size.width * p, y), w, StrokeCap.Round)
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -278,10 +278,10 @@ private fun GraduationPage(animate: Boolean, active: Boolean) {
             ) {
                 icons.forEachIndexed { i, icon ->
                     val lit = ((p - i / 4f) * 8f).coerceIn(0f, 1f)
-                    val litColor = if (i == icons.lastIndex) WisdomAccentAmber else WisdomCyan
+                    val litColor = if (i == icons.lastIndex) ObBrand.highlight else ObBrand.accent
                     Box(
                         modifier = Modifier
-                            .size(54.dp)
+                            .size(ObBadgeSize)
                             .graphicsLayer {
                                 val s = 0.85f + 0.15f * lit
                                 scaleX = s
@@ -294,8 +294,8 @@ private fun GraduationPage(animate: Boolean, active: Boolean) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = lerp(WisdomMuted, onAccent, lit),
-                            modifier = Modifier.size(26.dp)
+                            tint = lerp(ObBrand.muted, onAccent, lit),
+                            modifier = Modifier.size(ObIconSize - 4.dp)
                         )
                     }
                 }
@@ -308,7 +308,7 @@ private fun GraduationPage(animate: Boolean, active: Boolean) {
 @Composable
 private fun OneTapPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 1100)
-    val onAccent = WisdomDarkOnCyan
+    val onAccent = ObBrand.onAccent
     val hubs = remember {
         listOf(
             Icons.AutoMirrored.Filled.MenuBook,
@@ -326,7 +326,7 @@ private fun OneTapPage(animate: Boolean, active: Boolean) {
         Box(modifier = Modifier.size(300.dp), contentAlignment = Alignment.Center) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
-                    color = WisdomCyan.copy(alpha = 0.18f * e),
+                    color = ObBrand.hairline.copy(alpha = 0.16f * e / 0.16f),
                     radius = radiusPx,
                     center = center,
                     style = Stroke(width = 2.dp.toPx())
@@ -334,21 +334,21 @@ private fun OneTapPage(animate: Boolean, active: Boolean) {
             }
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(ObBadgeSize + 8.dp)
                     .graphicsLayer {
                         scaleX = e + pulse
                         scaleY = e + pulse
                         alpha = e
                     }
                     .clip(CircleShape)
-                    .background(WisdomCyan),
+                    .background(ObBrand.accent),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.School,
                     contentDescription = null,
                     tint = onAccent,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(ObIconSize)
                 )
             }
             hubs.forEachIndexed { i, icon ->
@@ -357,9 +357,9 @@ private fun OneTapPage(animate: Boolean, active: Boolean) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = WisdomCyan,
+                    tint = ObBrand.silver,
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(ObIconSize)
                         .graphicsLayer {
                             translationX = (cos(ang) * r).toFloat()
                             translationY = (sin(ang) * r).toFloat()
@@ -411,7 +411,7 @@ private fun LogoMarquee(
         ) {
             repeat(2) {
                 items.forEach { (id, abbr) ->
-                    UniversityLogoTile(id = id, abbr = abbr, size = tile, ring = WisdomCyan)
+                    UniversityLogoTile(id = id, abbr = abbr, size = tile, ring = ObBrand.hairline)
                 }
             }
         }
@@ -433,8 +433,8 @@ private fun UniversityPage(animate: Boolean, active: Boolean) {
                 fontFamily = OutfitFontFamily,
                 fontSize = 80.sp,
                 lineHeight = 84.sp,
-                fontWeight = FontWeight.Black,
-                color = WisdomCyan,
+                fontWeight = FontWeight.Bold,
+                color = ObBrand.accent,
                 modifier = Modifier.graphicsLayer { alpha = (p * 3f).coerceAtMost(1f) }
             )
             LogoMarquee(items = v2Unis, reverse = false, animate = animate, appear = p)
@@ -460,7 +460,7 @@ private fun LetsGoPage(animate: Boolean, active: Boolean) {
                 val ph = if (animate) wave else 0.5f
                 val maxR = size.minDimension / 2f
                 drawCircle(
-                    color = WisdomCyan.copy(alpha = (1f - ph) * 0.5f * p),
+                    color = ObBrand.accent.copy(alpha = (1f - ph) * 0.5f * p),
                     radius = maxR * (0.5f + 0.5f * ph),
                     center = center,
                     style = Stroke(width = 2.dp.toPx())
@@ -474,7 +474,7 @@ private fun LetsGoPage(animate: Boolean, active: Boolean) {
                     alpha = p
                 }
             ) {
-                BrandLoader(size = 120.dp, showCard = false)
+                ObBrandMark(size = ObLogoSize, animate = animate)
             }
         }
     }
@@ -558,7 +558,7 @@ fun OnboardingV2(
                         Text(
                             text = "Skip",
                             fontFamily = PlusJakartaSansFontFamily,
-                            color = WisdomMuted,
+                            color = ObBrand.muted,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp
                         )
@@ -610,7 +610,7 @@ fun OnboardingV2(
                         label = "v2dotW"
                     )
                     val dotColor by animateColorAsState(
-                        targetValue = if (selected) WisdomCyan else WisdomInk.copy(alpha = 0.22f),
+                        targetValue = if (selected) ObBrand.accent else ObBrand.muted.copy(alpha = 0.35f),
                         animationSpec = tween(160),
                         label = "v2dotC"
                     )
@@ -640,8 +640,7 @@ fun OnboardingV2(
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
                         }
                     },
-                    border = BorderStroke(1.dp, WisdomButtonEdge),
-                    colors = ButtonDefaults.buttonColors(containerColor = WisdomButtonFill, contentColor = WisdomOnButton),
+                    colors = ButtonDefaults.buttonColors(containerColor = ObBrand.accent, contentColor = ObBrand.onAccent),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -650,7 +649,7 @@ fun OnboardingV2(
                     Text(
                         text = if (isLast) "Start Learning" else "Next",
                         fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 17.sp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -669,8 +668,8 @@ fun OnboardingV2(
                             Text(
                                 text = "Sign in",
                                 fontFamily = PlusJakartaSansFontFamily,
-                                color = WisdomMuted,
-                                fontWeight = FontWeight.Bold,
+                                color = ObBrand.muted,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
                         }

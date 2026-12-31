@@ -77,26 +77,15 @@ private fun obEntrance(active: Boolean, animate: Boolean, ms: Int): Float {
 private fun ObFrame(title: String, progress: Float, visual: @Composable () -> Unit) {
     Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(WisdomCyan.copy(alpha = 0.14f * progress), androidx.compose.ui.graphics.Color.Transparent),
-                        center = center,
-                        radius = size.minDimension * 0.6f
-                    ),
-                    radius = size.minDimension * 0.6f,
-                    center = center
-                )
-            }
             visual()
         }
         Text(
             text = title,
             fontFamily = OutfitFontFamily,
-            fontSize = 34.sp,
-            lineHeight = 40.sp,
-            fontWeight = FontWeight.Black,
-            color = WisdomInk,
+            fontSize = 30.sp,
+            lineHeight = 36.sp,
+            fontWeight = FontWeight.Bold,
+            color = ObBrand.ink, // OB_BRAND_APPLIED
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
@@ -122,7 +111,7 @@ fun VideoLessonsPage(animate: Boolean, active: Boolean) {
         animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing)),
         label = "obPulse"
     )
-    val ink = WisdomInk
+    val ink = ObBrand.ink
     val shape = RoundedCornerShape(22.dp)
     ObFrame(title = "Video lessons.", progress = p) {
         Column(
@@ -141,23 +130,23 @@ fun VideoLessonsPage(animate: Boolean, active: Boolean) {
                         alpha = p
                     }
                     .clip(shape)
-                    .background(ink.copy(alpha = 0.07f))
-                    .border(1.dp, WisdomCyan.copy(alpha = 0.4f), shape),
+                    .background(ObBrand.soft)
+                    .border(1.dp, ObBrand.hairline, shape),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawCircle(
-                        color = WisdomCyan.copy(alpha = (1f - pulse) * 0.4f),
+                        color = ObBrand.accent.copy(alpha = (1f - pulse) * 0.4f),
                         radius = 36.dp.toPx() + 34.dp.toPx() * pulse,
                         center = center,
                         style = Stroke(width = 2.dp.toPx())
                     )
                 }
                 Box(
-                    modifier = Modifier.size(70.dp).clip(CircleShape).background(WisdomCyan),
+                    modifier = Modifier.size(ObBadgeSize + 14.dp).clip(CircleShape).background(ObBrand.accent),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.PlayArrow, null, tint = WisdomDarkOnCyan, modifier = Modifier.size(40.dp))
+                    Icon(Icons.Filled.PlayArrow, null, tint = ObBrand.onAccent, modifier = Modifier.size(ObIconSize + 8.dp))
                 }
                 Box(
                     modifier = Modifier
@@ -166,14 +155,14 @@ fun VideoLessonsPage(animate: Boolean, active: Boolean) {
                         .padding(14.dp)
                         .height(5.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(ink.copy(alpha = 0.14f))
+                        .background(ObBrand.hairline)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.1f + 0.65f * p)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(3.dp))
-                            .background(WisdomCyan)
+                            .background(ObBrand.accent)
                     )
                 }
             }
@@ -188,15 +177,15 @@ fun VideoLessonsPage(animate: Boolean, active: Boolean) {
                             translationX = (1f - local) * 60.dp.toPx()
                         }
                         .clip(RoundedCornerShape(14.dp))
-                        .background(ink.copy(alpha = 0.06f))
+                        .background(ObBrand.soft)
                         .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        modifier = Modifier.size(26.dp).clip(CircleShape).background(WisdomCyan.copy(alpha = 0.22f)),
+                        modifier = Modifier.size(26.dp).clip(CircleShape).background(ObBrand.accent.copy(alpha = 0.22f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.PlayArrow, null, tint = WisdomCyan, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.PlayArrow, null, tint = ObBrand.accent, modifier = Modifier.size(16.dp))
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Box(modifier = Modifier.weight(1f)) {
@@ -205,7 +194,7 @@ fun VideoLessonsPage(animate: Boolean, active: Boolean) {
                                 .fillMaxWidth(w)
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .background(ink.copy(alpha = 0.16f))
+                                .background(ObBrand.hairline)
                         )
                     }
                 }
