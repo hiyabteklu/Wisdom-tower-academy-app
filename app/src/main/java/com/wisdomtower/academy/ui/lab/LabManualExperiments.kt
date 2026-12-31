@@ -222,6 +222,26 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         probe("U1", 2)
     },
     example(
+        "wien_bridge_3mhz", "27b. Wien Bridge Oscillator (3 MHz)", "R = 530 Ω, C = 100 pF, diode limiter",
+        "Generate a sine wave of about 3 MHz.",
+        "\$\$f_0 = \\frac{1}{2\\pi RC} = \\frac{1}{2\\pi \\times 530 \\times 100\\times10^{-12}} = 3.00\\,\\text{MHz}, \\quad A_v = 1+\\frac{R_f}{R_1} \\ge 3\$\$",
+        "Oscillation near 3 MHz, period 333 ns", "Why must the gain be at least 3?", "The Wien network passes only 1/3 of the signal at f0.",
+        timeDiv = 5e-7, dt = 3e-9, probes = outOnly
+    ) {
+        railedOpAmp()
+        r("Rs", -6, -4, 530.0); cap("Cs", -3, -4, 100e-12)
+        r("Rp", -6, 3, 530.0, 90); cap("Cp", -3, 3, 100e-12, 90)
+        r("R1", -1, 6, 10_000.0); r("Ra", 2, -8, 15_000.0); r("Rb", 5, -8, 7_000.0)
+        part("diode", "D1", 4, -10, 0); part("diode", "D2", 4, -6, 180)
+        part("noise_source", "VN", -6, 8, 0, "start-up", "amp" to 0.001); wire("VN", 1, "GND1", 0)
+        wire("U1", 2, "Rs", 0); wire("Rs", 1, "Cs", 0); wire("Cs", 1, "U1", 0)
+        wire("U1", 0, "Rp", 0); wire("U1", 0, "Cp", 0); wire("Rp", 1, "VN", 0); wire("Cp", 1, "VN", 0)
+        wire("R1", 0, "GND1", 0); wire("R1", 1, "U1", 1)
+        wire("U1", 1, "Ra", 0); wire("Ra", 1, "Rb", 0); wire("Rb", 1, "U1", 2)
+        wire("D1", 0, "Rb", 0); wire("D1", 1, "Rb", 1); wire("D2", 0, "Rb", 1); wire("D2", 1, "Rb", 0)
+        probe("U1", 2)
+    },
+    example(
         "astable_555_manual", "28. 555 Astable (Lab Manual)", "RA = RB = 10 kΩ, C = 0.1 µF",
         "Measure on time, off time and duty cycle.",
         "\$\$T_{on}=0.69(R_A+R_B)C=1.38\\,\\text{ms}, \\quad T_{off}=0.69R_BC=0.69\\,\\text{ms}\$\$",
