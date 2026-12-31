@@ -9,7 +9,7 @@ single tap toggle switches. Run from the repo root:
 import subprocess
 import sys
 
-GOOD = "f1903379e38545f5a7c617289a6f0946b4f74eef"
+GOOD = "47c5d280fbd510ef06c3406105a9145cff87d67d"
 PATH = "app/src/main/java/com/wisdomtower/academy/ui/lab/LabCanvas.kt"
 
 src = subprocess.run(
