@@ -130,14 +130,14 @@ private fun kittenIfPresent(config: OfflineTtsConfig): OfflineTtsConfig {
 class OfflineTts(config: OfflineTtsConfig) {
     private var ptr: Long = newFromFile(kittenIfPresent(config))
 
-    // fixed when the voice is loaded; changing the speaker reloads it
-    private val speaker = if (config.model.vits.model.contains("libri", ignoreCase = true)) VoiceSpeaker.current else 0
+    // the speaker is read for every line, so changing it needs no reload
+    private val libri = config.model.vits.model.contains("libri", ignoreCase = true)
 
     init {
         require(ptr != 0L) { "Voice could not be loaded" }
     }
 
-    fun generate(text: String, speed: Float): GeneratedAudio = generateImpl(ptr, text, speaker, speed)
+    fun generate(text: String, speed: Float): GeneratedAudio = generateImpl(ptr, text, if (libri) VoiceSpeaker.current else 0, speed)
 
     fun release() {
         if (ptr != 0L) {

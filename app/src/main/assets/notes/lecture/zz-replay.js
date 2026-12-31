@@ -31,7 +31,6 @@
         else if (t.wtAt > last) t.style.textDecoration = "";
       });
     }
-    if (root.MutationObserver) new MutationObserver(sweep).observe(lesson, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
 
     /* jump to the very start through the progress bar, then make sure it plays */
     function restart() {

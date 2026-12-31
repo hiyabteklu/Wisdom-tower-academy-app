@@ -76,7 +76,7 @@ class LectureVoice(private val web: WebView) {
             if (NaturalVoice.usable(context)) {
                 pending = null
                 tts?.stop()
-                NaturalVoice.speak(context, text, rate) { ok ->
+                NaturalVoice.speak(context, text, rate, onStart = { main.post { if (current == id) started(id) } }) { ok ->
                     main.post {
                         if (current == id) {
                             if (ok) {
@@ -124,6 +124,29 @@ class LectureVoice(private val web: WebView) {
         }
     }
 
+    /** The student jumped: lines still being made in the background stop at the next sentence. */
+    @JavascriptInterface
+    fun jump() {
+        NaturalVoice.jump()
+    }
+
+    /** Seconds of each spoken line of the open lesson as saved on this phone, -1 where a line is not saved yet. */
+    @JavascriptInterface
+    fun durations(): String = runCatching {
+        val c = web.context.applicationContext
+        val id = lectureId ?: return@runCatching "[]"
+        val voice = VoiceStore.selected
+        if (voice == null || !NaturalVoice.usable(c)) return@runCatching "[]"
+        val file = File(File(c.filesDir, "lectures"), "$id.wtl")
+        if (!file.isFile) return@runCatching "[]"
+        val out = StringBuilder("[")
+        LectureAudio.lines(file.readText()).forEachIndexed { i, line ->
+            if (i > 0) out.append(',')
+            out.append(NaturalVoice.seconds(LectureAudio.file(c, voice, line)))
+        }
+        out.append(']').toString()
+    }.getOrDefault("[]")
+
     @JavascriptInterface
     fun keepAwake(on: Boolean) {
         main.post {
@@ -152,7 +175,7 @@ class LectureVoice(private val web: WebView) {
 
     @JavascriptInterface
     fun lectureOpen(on: Boolean) {
-        main.post { lectureShowing = on }
+        main.post { lectureShowing = on; if (on) NaturalVoice.warm(web.context.applicationContext) }
     }
 
     /** The player's settings button. The name is kept so lecture.js does not change. */
@@ -184,7 +207,7 @@ class LectureVoice(private val web: WebView) {
                 state = if (ok) 1 else -1
                 if (ok) {
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(utteranceId: String) {}
+                        override fun onStart(utteranceId: String) { main.post { started(utteranceId) } }
                         override fun onDone(utteranceId: String) { main.post { done(utteranceId, true) } }
 
                         @Deprecated("Deprecated in Java")
@@ -201,6 +224,11 @@ class LectureVoice(private val web: WebView) {
         val engine = tts ?: return
         engine.setSpeechRate(rate)
         if (engine.speak(Speakable.clean(text).take(3900), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) done(id, false)
+    }
+
+    /** Tells the player the first sound has begun, so the drawing starts with it. */
+    private fun started(id: String) {
+        web.evaluateJavascript("window.wtVoiceStart&&window.wtVoiceStart(${JSONObject.quote(id)});", null)
     }
 
     private fun done(id: String, ok: Boolean) {

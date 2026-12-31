@@ -28,7 +28,8 @@
   function pause() {
     var host = document.getElementById("wtlecture");
     if (!host || !host.shadowRoot) return LINE_MS;
-    var now = host.shadowRoot.querySelectorAll(".lesson > .beat:not(.ahead)").length - 1;
+    var kids = host.shadowRoot.querySelectorAll(".lesson > .beat"), last = kids[kids.length - 1];
+    var now = last && last.dataset.i !== undefined ? Number(last.dataset.i) : kids.length - 1;
     return headings[now + 1] ? TITLE_MS : LINE_MS;
   }
 

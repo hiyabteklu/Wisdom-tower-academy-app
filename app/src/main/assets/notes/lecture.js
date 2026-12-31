@@ -8,6 +8,7 @@
 (function () {
 if (window.wtLectureInit) return;
 var beats = [], at = 0, built = -1, playing = false, waiting = false, ended = false, following = true;
+var lo = 0, hi = -1, held = null, sums = null, loader = null, loadTimer = 0, capTimer = 0;
 var peak = 0, token = 0, rate = 1, silent = false, sfx = true, began = 0, timer = 0, clock = 0, hideTimer = 0, frame = 0;
 var quizEl = null, quizTick = 0, mid;
 var host, ui, stage, scroller, lesson, hud, top1, fill, knob, nowT, allT, playBtn, liveBtn, note1, startBtn, watcher;
@@ -628,15 +629,16 @@ function cancelPending(apply) {
   pending = [];
   left.forEach(function (p) { clearTimeout(p.timer); });
   if (apply) left.forEach(function (p) { visual(p.cue); });
+  if (held) { var h = held; held = null; if (apply) h.forEach(function (p) { visual(p.cue); }); }
 }
 /* what is still waiting is put up at once */
 function flush() {
   if (box) box.classList.add("still");
   cancelPending(true);
 }
-function build(i, live) {
+function build(i, live, hold) {
   var b = beats[i];
-  if (!b.node) { b.node = lesson.appendChild(el("div", "beat")); }
+  if (!b.node) { b.node = lesson.appendChild(el("div", "beat")); b.node.dataset.i = i; }
   b.node.innerHTML = "";
   box = b.node;
   box.style.animation = "";
@@ -646,30 +648,109 @@ function build(i, live) {
   if (!live) list.forEach(visual);
   else {
     var step = Math.min(1800, b.dur * 700 / rate / Math.max(1, list.length));
-    list.forEach(function (c, j) {
-      var item = { cue: c };
-      item.timer = setTimeout(function () {
-        pending.splice(pending.indexOf(item), 1);
-        visual(c);
-      }, 60 + j * step);
-      pending.push(item);
-    });
+    var items = list.map(function (c, j) { return { cue: c, wait: 60 + j * step }; });
+    if (hold) held = items; else schedule(items);
   }
   built = Math.max(built, i);
+  if (i > hi) hi = i;
 }
-/* everything before beat i is on the screen; what comes after stays, faded */
+function schedule(items) {
+  items.forEach(function (item) {
+    item.timer = setTimeout(function () {
+      pending.splice(pending.indexOf(item), 1);
+      visual(item.cue);
+    }, item.wait);
+    pending.push(item);
+  });
+}
+/* the drawing starts together with the first sound */
+function startCues() {
+  if (!held) return;
+  var items = held;
+  held = null;
+  schedule(items);
+}
+/* the brand loader fills the empty screen while the voice gets ready (at most about 4.5 seconds) */
+function busy(on) {
+  clearTimeout(loadTimer);
+  if (!loader) return;
+  if (!on) return loader.classList.remove("on");
+  loadTimer = setTimeout(function () { loader.classList.add("on"); }, 250);
+}
+function loaderHtml() {
+  var t = "";
+  for (var k = 0; k < 16; k++) {
+    var a = k * Math.PI / 8, c = Math.cos(a), s = Math.sin(a);
+    t += '<line class="' + (k % 2 ? "tb" : "ta") + '" x1="' + (55 + 34.7 * c).toFixed(1) + '" y1="' + (55 + 34.7 * s).toFixed(1) + '" x2="' + (55 + 43.9 * c).toFixed(1) + '" y2="' + (55 + 43.9 * s).toFixed(1) + '" stroke-width="3.5" stroke-linecap="round"/>';
+  }
+  return '<div class="box"><svg viewBox="0 0 110 110"><circle class="ta" cx="55" cy="55" r="34.7" fill="none" stroke-opacity=".3" stroke-width="1.5"/>' + t + '</svg>' +
+    '<svg class="s2" viewBox="0 0 110 110"><circle class="tb" cx="55" cy="55" r="51" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="222.5 98"/></svg>' +
+    '<svg class="s3" viewBox="0 0 110 110"><circle class="ta" cx="55" cy="55" r="30.6" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="106.8 85.5"/></svg></div>';
+}
+/* exact line lengths from the saved voice audio, so the time bar stays honest */
+function measured() {
+  try {
+    if (!window.WTVoice || !window.WTVoice.durations) return;
+    var d = JSON.parse(window.WTVoice.durations()), spoken = beats.filter(function (b) { return b.text; }), j = 0;
+    if (!d.length || d.length !== spoken.length) return;
+    beats.forEach(function (b, i) {
+      if (!b.text) return;
+      var s = d[j++];
+      if (s > 0) b.dur = s + (beats[i + 1] && beats[i + 1].mark ? 0.9 : 0.6);
+    });
+    sums = null;
+  } catch (e) {}
+}
+/* One screen at a time, like a video: only the current section is on the page (from its title, or the last KEEP beats).
+ * A jump draws just that section, so minute 5 and minute 95 cost the same. Beats on the page are lo..hi, in order. */
+var KEEP = 8;
+function pageStart(i) {
+  var s = i, j, acts = false, drawn = false;
+  while (s > 0 && !beats[s].mark && i - s < KEEP) s--;
+  for (j = s; j <= i; j++) beats[j].pre.forEach(function (c) {
+    if (c.kind === "emoji" && c.text.indexOf("stage:") === 0) acts = true;
+    else if (c.kind === "art" && /^stage-\d+$/.test(c.text)) drawn = true;
+  });
+  if (acts && !drawn && !beats[s].mark) {
+    for (j = s - 1; j >= 0 && s - j <= 40; j--) {
+      if (beats[j].mark || beats[j].pre.some(function (c) { return c.kind === "art" && /^stage-\d+$/.test(c.text); })) { s = j; break; }
+    }
+  }
+  return s;
+}
+function drop(from, to) {
+  for (var j = from; j <= to; j++) {
+    var n = beats[j].node;
+    if (n) { n.remove(); beats[j].node = null; }
+  }
+}
 function ensure(i) {
-  for (var j = built + 1; j < i; j++) build(j, false);
-  beats.forEach(function (b, j) { if (b.node) b.node.classList.toggle("ahead", j > i); });
+  var s = pageStart(i), j;
+  if (hi >= lo) {
+    if (hi > i) { drop(lo, hi); hi = lo - 1; }
+    else if (hi === i) { drop(i, i); hi = i - 1; }
+  }
+  if (hi >= lo && lo > s) { drop(lo, hi); hi = lo - 1; }
+  else if (hi >= lo && lo < s) {
+    var last = Math.min(hi, s - 1), keep = beats[s] && beats[s].node, y0 = keep ? keep.getBoundingClientRect().top : 0;
+    drop(lo, last);
+    if (keep) scroller.scrollTop += keep.getBoundingClientRect().top - y0;
+    lo = last + 1;
+    if (hi < lo) hi = lo - 1;
+  }
+  if (hi < lo) { lo = s; hi = s - 1; scroller.scrollTop = 0; }
+  for (j = hi + 1; j < i; j++) build(j, false);
 }
 function scrollToBeat(b) {
-  scroller.scrollTo({ top: Math.max(0, b.node.offsetTop - scroller.clientHeight * 0.25), behavior: "smooth" });
+  if (b.node) scroller.scrollTo({ top: Math.max(0, b.node.offsetTop - scroller.clientHeight * 0.25), behavior: "auto" });
 }
 
 /* ---- playing ---- */
 function halt() {
   token++;
   clearTimeout(timer);
+  clearTimeout(capTimer);
+  busy(false);
   if (window.WTVoice) window.WTVoice.stop();
 }
 function say(t) { note1.textContent = t || ""; note1.style.display = t ? "block" : "none"; }
@@ -705,7 +786,8 @@ function playAt(i, scroll) {
   ended = false; waiting = false;
   var b = beats[at], fresh = !b.node, mine = "w" + (++token);
   ensure(at);
-  build(at, true);
+  var voiced = !!b.text && !silent && !!window.WTVoice;
+  build(at, true, voiced);
   remember(at);
     if (scroll || fresh) {
     following = true;
@@ -723,11 +805,22 @@ function playAt(i, scroll) {
   };
   if (!b.text) timer = setTimeout(function () { done(b); }, 1200);
   else if (silent || !window.WTVoice) timer = setTimeout(function () { done(b); }, b.dur * 1000 / rate);
-  else window.WTVoice.speak(mine, b.text, rate);
+  else {
+    window.wtVoiceStart = function (id) {
+      if (id !== mine || mine !== "w" + token) return;
+      clearTimeout(capTimer);
+      busy(false);
+      began = Date.now();
+      startCues();
+    };
+    busy(true);
+    capTimer = setTimeout(function () { if (mine === "w" + token) { busy(false); startCues(); } }, 4500);
+    window.WTVoice.speak(mine, b.text, rate);
+  }
 }
 function done(b) {
   var took = (Date.now() - began) / 1000 * rate;
-  if (b.text && took > 0.4) b.dur = took;
+  if (b.text && took > 0.4) { b.dur = took; sums = null; }
   if (b.kind === "ask") {
     flush();
     waiting = true;
@@ -767,8 +860,12 @@ function toggle() {
 }
 
 /* ---- time: estimated from the text, corrected with each line that is heard ---- */
-function total() { return beats.reduce(function (s, b) { return s + b.dur; }, 0); }
-function startOf(i) { var s = 0; for (var j = 0; j < i; j++) s += beats[j].dur; return s; }
+function starts() {
+  if (!sums) { sums = [0]; for (var j = 0; j < beats.length; j++) sums.push(sums[j] + beats[j].dur); }
+  return sums;
+}
+function total() { return starts()[beats.length]; }
+function startOf(i) { return starts()[i]; }
 function nowAt() {
   if (ended) return total();
   if (!playing) return startOf(at);
@@ -778,9 +875,9 @@ function nowAt() {
   return startOf(at) + t;
 }
 function beatAt(t) {
-  var s = 0;
-  for (var i = 0; i < beats.length; i++) { s += beats[i].dur; if (t < s) return i; }
-  return beats.length - 1;
+  var a = starts(), l = 0, h = beats.length - 1;
+  while (l < h) { var m = (l + h) >> 1; if (t < a[m + 1]) h = m; else l = m + 1; }
+  return l;
 }
 function stamp(t) {
   var s = Math.max(0, Math.round(t / rate));
@@ -803,6 +900,7 @@ function seek(i) {
   var was = playing || ended;
   i = Math.max(0, Math.min(beats.length - 1, i));
   initAudio();
+  if (window.WTVoice && window.WTVoice.jump) window.WTVoice.jump();
   sound("whoosh");
   peak = 0;
   if (was) return playAt(i, true);
@@ -863,7 +961,7 @@ function icon() {
 var CSS = ":host{all:initial}*{box-sizing:border-box}" +
   ".stage{--ink:#eef1f6;--soft:#aab5c2;--gold:#fde047;--cyan:#67e8f9;--dock:rgba(9,11,15,.93);--line:rgba(148,163,184,.28);position:absolute;inset:0;color:var(--ink);font:15px/1.5 Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}" +
   ".stage.day{--ink:#0b1b33;--soft:#4a5a70;--gold:#92400e;--cyan:#0369a1;--dock:rgba(250,248,242,.96);--line:rgba(11,27,51,.2)}" +
-  ".scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 14px}" +
+  ".scroll{position:absolute;inset:0;overflow:hidden;padding:0 14px}" +
   ".lesson{position:relative;max-width:720px;margin:0 auto;padding:30vh 0 55vh}" +
   ".beat{transition:opacity .35s}.beat.ahead{opacity:.32}.still,.still *{animation:none!important;transition:none!important}.still .live{animation:wtflow .7s linear infinite!important}" +
   ".off.pic *{animation-play-state:paused!important}.ink{color:var(--ink)}.soft{color:var(--soft)}.live{animation:wtflow .7s linear infinite}" +
@@ -912,7 +1010,7 @@ var CSS = ":host{all:initial}*{box-sizing:border-box}" +
   ".mid button{pointer-events:auto}.mid.off{opacity:0}.mid.off button{pointer-events:none}.mid .round:not(.main){background:var(--dock);border-radius:50%}" +
   ".round{border:0;background:transparent;color:var(--ink);width:52px;height:52px;padding:10px;filter:drop-shadow(0 0 5px var(--dock))}.round svg{width:32px;height:32px;display:block}" +
   ".main{width:76px;height:76px;padding:0;border-radius:50%;background:#6d28d9;color:#fff;display:flex;align-items:center;justify-content:center}.main svg{width:36px;height:36px}.main:active,.round:active{transform:scale(.9)}" +
-  ".golive{display:none;position:absolute;left:50%;bottom:96px;transform:translateX(-50%);white-space:nowrap;border:0;border-radius:20px;padding:9px 16px;background:#0e7490;color:#fff;font:700 13px Roboto,sans-serif}" +
+  ".golive{display:none!important;position:absolute;left:50%;bottom:96px;transform:translateX(-50%);white-space:nowrap;border:0;border-radius:20px;padding:9px 16px;background:#0e7490;color:#fff;font:700 13px Roboto,sans-serif}" +
   "@keyframes wtin{from{opacity:0;transform:translateY(12px) scale(.9)}to{opacity:1;transform:none}}" +
   "@keyframes wtword{from{opacity:0;transform:translateY(.8em) scale(1.4);color:#fde047}60%{color:#fde047}to{opacity:1;transform:none}}" +
   "@keyframes wtleft{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:none}}" +
@@ -926,7 +1024,11 @@ var CSS = ":host{all:initial}*{box-sizing:border-box}" +
   "@keyframes wtshake{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-3px,1px)}80%{transform:translate(2px,0)}}" +
   "@keyframes wtfocus{30%,70%{transform:scale(1.12)}}@keyframes wtflow{to{stroke-dashoffset:-14}}" +
   "@keyframes wtdraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}" +
-  "@keyframes wtgrow{from{transform:scaleX(0)}}@keyframes wtneedle{from{transform:rotate(-90deg)}}";
+  "@keyframes wtgrow{from{transform:scaleX(0)}}@keyframes wtneedle{from{transform:rotate(-90deg)}}" +
+  "@keyframes wtspin{to{transform:rotate(360deg)}}.wtload{--a:#e2e8f0;--b:#34d399;position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .25s,visibility .25s}" +
+  ".day .wtload{--a:#334155;--b:#059669}.wtload.on{visibility:visible;opacity:1}.wtload .box{position:relative;width:110px;height:110px}" +
+  ".wtload svg{position:absolute;left:0;top:0;width:110px;height:110px;animation:wtspin 2.2s linear infinite}.wtload:not(.on) svg{animation-play-state:paused}" +
+  ".wtload .s2{animation-duration:1.5s}.wtload .s3{animation-duration:1.8s;animation-direction:reverse}.wtload .ta{stroke:var(--a)}.wtload .tb{stroke:var(--b)}";
 
 /* the drawings use light colours; by day they are swapped for dark ones */
 var DAY = { "#e2e8f0": "#0b1b33", "#fff": "#0b1b33", "#f8fafc": "#0b1b33", "#cbd5e1": "#334155", "#94a3b8": "#475569", "#67e8f9": "#0369a1", "#22d3ee": "#0369a1", "#a5f3fc": "#0369a1",
@@ -960,7 +1062,8 @@ function open() {
   silent = false;
   if (window.WTVoice && window.WTVoice.lectureOpen) window.WTVoice.lectureOpen(true);
   initAudio();
-    playAt(ended ? 0 : at, true);
+  measured();
+  playAt(ended ? 0 : at, true);
   wake();
 }
 
@@ -991,11 +1094,13 @@ function build_ui() {
   stage = ui.appendChild(el("div", "stage"));
   scroller = stage.appendChild(el("div", "scroll"));
   lesson = scroller.appendChild(el("div", "lesson"));
+  loader = stage.appendChild(el("div", "wtload"));
+  loader.innerHTML = loaderHtml();
 
   top1 = stage.appendChild(el("div", "top"));
 top1.appendChild(button("chip", "Change voice", function () { pause(); silent = false; if (window.WTVoice) window.WTVoice.openVoiceSettings(); }));
 
-liveBtn = stage.appendChild(button("golive", "Back to where it is playing", function () {
+liveBtn = stage.appendChild(button("golive", "", function () {
     following = true;
     liveBtn.style.display = "none";
     if (beats[at].node) scrollToBeat(beats[at]);
@@ -1034,15 +1139,47 @@ liveBtn = stage.appendChild(button("golive", "Back to where it is playing", func
   /* a real scroll by the student stops the auto-scroll; a shaky tap does not */
   var downY = 0;
   function looking() {
+    return; /* one screen, like a video: no looking around */
     if (!following) return;
     following = false;
     cancelAnimationFrame(frame);
     if (!ended) liveBtn.style.display = "block";
   }
   scroller.addEventListener("touchstart", function (e) { downY = e.touches[0].clientY; }, { passive: true });
-  scroller.addEventListener("touchmove", function (e) { if (Math.abs(e.touches[0].clientY - downY) > 14) looking(); }, { passive: true });
-  scroller.addEventListener("wheel", looking, { passive: true });
   scroller.addEventListener("click", function () { if (hud.classList.contains("off")) wake(); else if (playing) hide(); });
+  var sw = null;
+  function swipeTime(dy, dt) {
+    var fast = Math.min(3, 1 + Math.abs(dy) / Math.max(40, dt) * 1.2);
+    return -dy * 0.4 * fast * rate;
+  }
+  scroller.addEventListener("touchstart", function (e) {
+    if (e.touches.length !== 1 || quizEl) { sw = null; return; }
+    sw = { y: e.touches[0].clientY, t: Date.now(), base: nowAt(), moved: false, to: 0 };
+  }, { passive: true });
+  scroller.addEventListener("touchmove", function (e) {
+    if (!sw || e.touches.length !== 1) return;
+    var dy = e.touches[0].clientY - sw.y;
+    if (!sw.moved && Math.abs(dy) < 14) return;
+    sw.moved = true;
+    dragging = true;
+    var all = total();
+    sw.to = Math.max(0, Math.min(all - 0.01, sw.base + swipeTime(dy, Date.now() - sw.t)));
+    wake();
+    progress(sw.to);
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  function endSwipe(cancel) {
+    if (!sw) return;
+    var s = sw;
+    sw = null;
+    if (!s.moved) return;
+    dragging = false;
+    if (cancel) { progress(); return; }
+    seek(beatAt(s.to));
+    wake();
+  }
+  scroller.addEventListener("touchend", function () { endSwipe(false); }, { passive: true });
+  scroller.addEventListener("touchcancel", function () { endSwipe(true); }, { passive: true });
 
   if (window.IntersectionObserver) watcher = new IntersectionObserver(function (seen) {
     seen.forEach(function (s) {
@@ -1059,6 +1196,7 @@ liveBtn = stage.appendChild(button("golive", "Back to where it is playing", func
 
 window.wtLectureInit = function (src) {
   beats = parse(src);
+  sums = null;
   if (beats.length && !startBtn) {
     build_ui();
     var saved = window.WTVoice && window.WTVoice.position ? window.WTVoice.position() : 0;

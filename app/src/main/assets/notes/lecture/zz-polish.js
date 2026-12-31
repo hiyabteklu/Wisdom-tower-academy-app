@@ -101,7 +101,7 @@
           if (n.nodeType !== 1) return;
           var beat = n.closest(".beat");
           if (!beat) return;
-          var live = !beat.classList.contains("still"), i = Array.prototype.indexOf.call(lesson.children, beat);
+          var live = !beat.classList.contains("still"), i = beat.dataset.i !== undefined ? Number(beat.dataset.i) : Array.prototype.indexOf.call(lesson.children, beat);
           var dur = durs[i] || 4;
           if (n.classList.contains("fxov")) { refine(n); if (live) lookBack(n.closest(".pic")); }
           else if (n.classList.contains("pic")) {

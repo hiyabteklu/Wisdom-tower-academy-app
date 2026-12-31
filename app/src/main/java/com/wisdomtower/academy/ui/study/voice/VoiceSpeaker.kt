@@ -30,6 +30,6 @@ object VoiceSpeaker {
         prefs(c).edit().putInt("speaker", speaker).apply()
         // audio being prepared belongs to the other speaker
         if (LectureAudio.runningId != null) LectureAudio.cancel(c)
-        NaturalVoice.unload()
+        NaturalVoice.jump()
     }
 }

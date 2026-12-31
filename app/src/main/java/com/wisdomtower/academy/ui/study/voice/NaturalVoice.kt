@@ -26,6 +26,7 @@ object NaturalVoice {
 
     private const val THREADS = 2
     private const val AHEAD = 2 // lines made without a rest, so playback never waits
+    private const val LOOKAHEAD = 3 // lines checked and made behind the one playing
     private const val SENTENCE_GAP_MS = 300
 
     private val end = Chunk(ShortArray(0), 0)
@@ -33,6 +34,9 @@ object NaturalVoice {
     private val synth = Executors.newSingleThreadExecutor()
     private val player = Executors.newSingleThreadExecutor()
     private val token = AtomicInteger()
+
+    /** Raised when the student jumps or changes speaker: lines made in the background stop at the next sentence. */
+    private val abandon = AtomicInteger()
 
     // used only on the synth thread
     private var tts: OfflineTts? = null
@@ -49,8 +53,39 @@ object NaturalVoice {
         token.incrementAndGet()
     }
 
+    fun jump() {
+        abandon.incrementAndGet()
+    }
+
+    private fun unlessJumped(): () -> Boolean {
+        val gen = abandon.get()
+        return { abandon.get() == gen }
+    }
+
+    /** Loads the voice before the first line, so the first sound does not wait for the model. */
+    fun warm(context: Context) {
+        val c = context.applicationContext
+        if (!usable(c)) return
+        synth.execute {
+            runCatching {
+                if (!proven) VoiceStore.setRisky(c, true)
+                try { load(c) } finally { if (!proven) VoiceStore.setRisky(c, false) }
+            }
+        }
+    }
+
+    /** Length in seconds of a saved line, -1 when it is not saved. Reads only the 4-byte header. */
+    fun seconds(file: File): Double = runCatching {
+        if (!file.isFile) return@runCatching -1.0
+        val head = ByteArray(4)
+        file.inputStream().use { it.read(head) }
+        val rate = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).int
+        if (rate <= 0) -1.0 else ((file.length() - 4) / 2).toDouble() / rate
+    }.getOrDefault(-1.0)
+
     fun unload() {
         stop()
+        abandon.incrementAndGet()
         broken = false
         synth.execute {
             runCatching { tts?.release() }
@@ -79,7 +114,7 @@ object NaturalVoice {
                 val start = System.currentTimeMillis()
                 if (!proven) VoiceStore.setRisky(c, true)
                 try {
-                    produce(c, load(c), text, out, { true }, {})
+                    produce(c, load(c), text, out, unlessJumped(), {})
                 } finally {
                     VoiceStore.setRisky(c, false)
                     took = System.currentTimeMillis() - start
@@ -141,7 +176,7 @@ object NaturalVoice {
     private fun readOrFail(file: File): Chunk = runCatching { read(file) }.getOrElse { file.delete(); failed }
 
     /** onDone is called from a background thread, and never for a line that was stopped. */
-    fun speak(context: Context, text: String, speed: Float, onDone: (Boolean) -> Unit) {
+    fun speak(context: Context, text: String, speed: Float, onStart: () -> Unit = {}, onDone: (Boolean) -> Unit) {
         val mine = token.incrementAndGet()
         val c = context.applicationContext
         val queue = LinkedBlockingQueue<Chunk>()
@@ -151,7 +186,7 @@ object NaturalVoice {
             player.execute {
                 queue.put(readOrFail(out!!))
                 queue.put(end)
-                play(mine, queue, speed, onDone)
+                play(mine, queue, speed, onStart, onDone)
             }
         }
         synth.execute {
@@ -176,24 +211,25 @@ object NaturalVoice {
             }
             prepareAhead(c, text, mine)
         }
-        if (!saved) player.execute { play(mine, queue, speed, onDone) }
+        if (!saved) player.execute { play(mine, queue, speed, onStart, onDone) }
     }
 
     /**
-     * While lines play, makes and saves the rest of the lesson on the same voice thread, unless the phone is getting hot.
-     * Saved lines are skipped, so after a pause or a closed app it carries on from the first missing one.
+     * While a line plays, makes and saves the next few lines on the same voice thread, unless the phone is getting hot.
+     * Only LOOKAHEAD lines ahead, so each spoken line costs a few file checks and not a scan of the whole lesson.
+     * The very next line is finished; later ones, and everything when the student jumps, stop at the next sentence.
      */
     private fun prepareAhead(c: Context, text: String, mine: Int) {
         runCatching {
+            val gen = abandon.get()
             for ((i, line) in upcoming(c, text).withIndex()) {
-                if (token.get() != mine || hot(c)) break
+                if (token.get() != mine || abandon.get() != gen || hot(c)) break
                 val id = VoiceStore.selected ?: break
                 val file = LectureAudio.file(c, id, line)
-                // a started line is finished, because it is usually the next one to be heard
                 if (file.isFile) continue
                 val start = System.currentTimeMillis()
-                if (!produce(c, load(c), line, file, { true }, {})) break // for example, the phone is full
-                // far-off lines are made gently: rest, but give way at once to a new line
+                val alive = { abandon.get() == gen && (i == 0 || token.get() == mine) }
+                if (!produce(c, load(c), line, file, alive, {})) break
                 if (i >= AHEAD) {
                     val until = System.currentTimeMillis() + (System.currentTimeMillis() - start) / 2
                     while (token.get() == mine && System.currentTimeMillis() < until) Thread.sleep(100)
@@ -238,15 +274,30 @@ object NaturalVoice {
         return out
     }
 
-    /** The next spoken lines of the saved lesson that contains this one. */
+    private var cachedFile: File? = null
+    private var cachedStamp = 0L
+    private var cachedLines: List<String> = emptyList()
+    private val cachedIndex = HashMap<String, Int>()
+
+    /** The next few spoken lines of the saved lesson that contains this one. The lesson is read once, not for every line. */
     private fun upcoming(c: Context, text: String): List<String> {
-        val saved = File(c.filesDir, "lectures").listFiles().orEmpty().sortedByDescending { it.lastModified() }
-        for (file in saved) {
-            val lines = LectureAudio.lines(file.readText())
-            val i = lines.indexOf(text)
-            if (i >= 0) return lines.subList(i + 1, lines.size)
+        val known = cachedFile
+        if (known == null || !known.isFile || known.lastModified() != cachedStamp || !cachedIndex.containsKey(text)) {
+            cachedFile = null
+            cachedIndex.clear()
+            val saved = File(c.filesDir, "lectures").listFiles().orEmpty().sortedByDescending { it.lastModified() }
+            for (file in saved) {
+                val lines = LectureAudio.lines(file.readText())
+                if (!lines.contains(text)) continue
+                lines.forEachIndexed { i, l -> if (!cachedIndex.containsKey(l)) cachedIndex[l] = i }
+                cachedLines = lines
+                cachedFile = file
+                cachedStamp = file.lastModified()
+                break
+            }
         }
-        return emptyList()
+        val i = cachedIndex[text] ?: return emptyList()
+        return cachedLines.subList(i + 1, minOf(cachedLines.size, i + 1 + LOOKAHEAD))
     }
 
     private fun load(c: Context): OfflineTts {
@@ -316,7 +367,7 @@ object NaturalVoice {
             .build()
     }
 
-    private fun play(mine: Int, queue: LinkedBlockingQueue<Chunk>, speed: Float, onDone: (Boolean) -> Unit) {
+    private fun play(mine: Int, queue: LinkedBlockingQueue<Chunk>, speed: Float, onStart: () -> Unit, onDone: (Boolean) -> Unit) {
         var track: AudioTrack? = null
         var frames = 0
         var waited = 0
@@ -338,6 +389,7 @@ object NaturalVoice {
                     track = it
                     if (speed != 1f) runCatching { it.playbackParams = it.playbackParams.setSpeed(speed) }
                     it.play()
+                    onStart()
                 }
                 var offset = 0
                 while (offset < chunk.pcm.size && token.get() == mine) {
