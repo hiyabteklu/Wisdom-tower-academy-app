@@ -1,6 +1,7 @@
 package com.wisdomtower.academy
 
-// SPLASH_S2: calm premium launch screen. Breathing logo in one thin ring, one quiet tagline.
+// SPLASH_S3: branded launch screen on a SOLID canvas (never see-through, even in transparent theme).
+// Soft glow, large breathing logo in one thin ring, wordmark, one quiet tagline.
 // A hairline progress line shows only when the caller passes real progress.
 
 import androidx.compose.animation.Crossfade
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,8 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
 import com.wisdomtower.academy.ui.theme.OutfitFontFamily
-import com.wisdomtower.academy.ui.theme.WisdomInk
-import com.wisdomtower.academy.ui.theme.WisdomMuted
 import kotlinx.coroutines.delay
 
 private val launchLines = listOf(
@@ -69,13 +68,16 @@ fun AcademyLaunchScreen(
     progress: Float? = null,
     stageText: String? = null
 ) {
-    val background = com.wisdomtower.academy.ui.theme.AppBackground.selected.base
     val reduceMotion = com.wisdomtower.academy.ui.theme.LocalReduceMotion.current
     val isDark = AppThemeMode.isDark
 
-    val trackColor = if (isDark) Color.White.copy(alpha = 0.10f) else WisdomInk.copy(alpha = 0.10f)
+    val canvas = if (isDark) Color(0xFF0B1220) else Color(0xFFF8F5EE)
+    val glow = if (isDark) Color(0xFF34D399).copy(alpha = 0.13f) else Color(0xFF059669).copy(alpha = 0.10f)
+    val nameColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val subColor = if (isDark) Color(0xFF34D399) else Color(0xFF047857)
+    val lineColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val trackColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF0F172A).copy(alpha = 0.10f)
     val fillColor = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-    val titleColor = if (isDark) Color(0xFFCBD5E1) else WisdomMuted
 
     val animatedFraction by animateFloatAsState(
         targetValue = (progress ?: 0f).coerceIn(0f, 1f),
@@ -103,7 +105,13 @@ fun AcademyLaunchScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(background)
+            .background(canvas)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(glow, Color.Transparent),
+                    radius = 900f
+                )
+            )
             .systemBarsPadding()
             .semantics { contentDescription = "Wisdom Tower Academy, loading" }
             .pointerInput(Unit) {
@@ -117,7 +125,7 @@ fun AcademyLaunchScreen(
         contentAlignment = Alignment.Center
     ) {
         val compact = maxHeight < 520.dp
-        val loaderSize = if (compact) 104.dp else 132.dp
+        val loaderSize = if (compact) 150.dp else 200.dp
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -136,12 +144,42 @@ fun AcademyLaunchScreen(
                 BrandSplashLoader(size = loaderSize)
             }
 
+            Spacer(modifier = Modifier.height(if (compact) 20.dp else 30.dp))
+
+            Column(
+                modifier = Modifier.graphicsLayer { alpha = appear.value },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Wisdom Tower",
+                    fontFamily = OutfitFontFamily,
+                    fontSize = 30.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = nameColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "ACADEMY",
+                    fontFamily = OutfitFontFamily,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 6.sp,
+                    color = subColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
+                )
+            }
+
             Spacer(modifier = Modifier.height(if (compact) 18.dp else 28.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 28.dp)
+                    .heightIn(min = 26.dp)
                     .graphicsLayer { alpha = appear.value },
                 contentAlignment = Alignment.Center
             ) {
@@ -153,10 +191,10 @@ fun AcademyLaunchScreen(
                     Text(
                         text = launchLines[index],
                         fontFamily = OutfitFontFamily,
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
                         fontWeight = FontWeight.Medium,
-                        color = titleColor,
+                        color = lineColor,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
