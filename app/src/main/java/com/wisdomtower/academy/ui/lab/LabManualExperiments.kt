@@ -242,6 +242,33 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         probe("U1", 2)
     },
     example(
+        "phase_shift_300khz", "26b. Phase Shift Oscillator (300 kHz)", "R = 2.2 kΩ, C = 100 pF, diode limiter, ±5 V",
+        "Generate a sine wave of about 300 kHz.",
+        "\$\$f_0 = \\frac{1}{2\\pi RC\\sqrt{6}} = \\frac{1}{2\\pi\\sqrt{6}\\times 2200 \\times 100\\times10^{-12}} \\approx 295\\,\\text{kHz}, \\quad R_F \\ge 29R\$\$",
+        "Oscillation near 300 kHz, period about 3.4 µs, about 1.9 V peak", "Why is a gain of 29 needed?", "The three-section RC ladder passes only 1/29 of the signal at f0.",
+        timeDiv = 2e-6, dt = 5e-9, probes = outOnly
+    ) {
+        part("opamp_railed", "U1", 2, 0)
+        part("rail", "VP", 2, -5, 0, "+5V", "v" to 5.0)
+        part("rail", "VN", 5, 5, 0, "-5V", "v" to -5.0)
+        wire("VP", 0, "U1", 3); wire("VN", 0, "U1", 4)
+        cap("C1", -8, -1, 100e-12); cap("C2", -5, -1, 100e-12); cap("C3", -2, -1, 100e-12)
+        r("R1", -7, 3, 2_200.0, 90); r("R2", -4, 3, 2_200.0, 90); r("R3", -1, 1, 2_200.0)
+        r("RB", 2, -8, 18_000.0); r("RA", 5, -8, 54_000.0)
+        part("diode", "D1", 4, -12, 0); part("diode", "D2", 4, -10, 180)
+        r("R6", 8, 1, 10_000.0, 90)
+        part("noise_source", "VNS", 5, 8, 0, "start-up", "amp" to 0.001); wire("VNS", 1, "GND1", 0)
+        wire("U1", 2, "C1", 0); wire("C1", 1, "C2", 0); wire("C2", 1, "C3", 0)
+        wire("C1", 1, "R1", 0); wire("C2", 1, "R2", 0)
+        wire("R1", 1, "GND1", 0); wire("R2", 1, "GND1", 0)
+        wire("C3", 1, "R3", 0); wire("R3", 1, "U1", 1)
+        wire("U1", 1, "RB", 0); wire("RB", 1, "RA", 0); wire("RA", 1, "U1", 2)
+        wire("D1", 0, "RB", 0); wire("D1", 1, "RB", 1); wire("D2", 0, "RB", 1); wire("D2", 1, "RB", 0)
+        wire("U1", 2, "R6", 0); wire("R6", 1, "GND1", 0)
+        wire("U1", 0, "VNS", 0)
+        probe("U1", 2)
+    },
+    example(
         "astable_555_manual", "28. 555 Astable (Lab Manual)", "RA = RB = 10 kΩ, C = 0.1 µF",
         "Measure on time, off time and duty cycle.",
         "\$\$T_{on}=0.69(R_A+R_B)C=1.38\\,\\text{ms}, \\quad T_{off}=0.69R_BC=0.69\\,\\text{ms}\$\$",
