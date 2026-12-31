@@ -56,6 +56,29 @@ As the output grows, the diodes conduct and shunt $R_B$. The effective $R_F$ fal
 
 Without a limiter, any $R_F$ above about $62\,\text{k}\Omega$ clips at the rails, and any value below it dies out.
 
+## How to kick-start it
+
+A simulator has no real noise. Everything starts at exactly zero volts, and a perfectly balanced circuit at zero stays at zero. The scope then shows a flat line. The circuit needs one small push to start. The example has a push built in: a $1\,\text{V}$ DC source named KICK and a switch named SW1, which starts open.
+
+**Where the switch goes**
+
+$$\begin{array}{l|l} \text{Connection} & \text{Goes to} \\ \hline \text{KICK pin 0 (+)} & \text{SW1 pin 0 (labelled 1)} \\ \text{KICK pin 1 (−)} & \text{GND1} \\ \text{SW1 pin 1 (labelled 2)} & C_1 \text{ pin 1, the first ladder node} \end{array}$$
+
+The first ladder node is the point where $C_1$, $C_2$ and $R_1$ meet. If you build the circuit by hand, wire it exactly there.
+
+**What to do**
+
+1. Press Run. The scope shows a flat line at first. This is normal.
+2. Tap SW1 to **close** it. A $1\,\text{V}$ step now enters the first ladder node.
+3. Wait about $2\,\mu\text{s}$ of simulated time. That is less than one period.
+4. Tap SW1 again to **open** it. Leave it open.
+5. The ripple from the step starts to grow every trip around the loop. After a few hundred microseconds of simulated time the output reaches a steady sine.
+6. If the line is still flat after the kick, close and open SW1 once more.
+
+**Why it works.** The step is a sudden change, and a sudden change contains energy at every frequency, including $f_o$. The loop amplifies the part at $f_o$, since the gain there is above $29$, and the other frequencies fade away. The step is only a seed. Once SW1 is open the circuit keeps going by itself.
+
+**Do not leave SW1 closed.** A steady $1\,\text{V}$ pushes the output to one side and no sine appears.
+
 ## Why 300 kHz needs care
 
 **Bandwidth.** A gain of about $29$ at $300\,\text{kHz}$ needs a gain-bandwidth product of at least $8.7\,\text{MHz}$. In practice use $10$ times that, so the op-amp's own phase lag stays small.
@@ -72,11 +95,12 @@ Any fast op-amp passes this easily.
 
 1. Open the example. CH1 is on the output.
 2. Set CH1 to $1\,\text{V/div}$ and time to $2\,\mu\text{s/div}$, then press Run.
-3. The period is $T = 1/300\,\text{kHz} = 3.33\,\mu\text{s}$, so about $6$ periods fit across the screen.
-4. The first sweeps show the amplitude growing from noise. It takes about $0.6\,\text{ms}$ of simulated time to reach $90\%$ of final.
-5. Once settled, the peak is near $1.9\,\text{V}$ and the period reads about $3.4\,\mu\text{s}$.
-6. Short out $D_1$ and $D_2$ by removing them. The output grows until it clips flat.
-7. Reduce $R_A$ to $30\,\text{k}\Omega$. The gain falls below the threshold and the oscillation dies away.
+3. Kick-start it: close SW1, wait about $2\,\mu\text{s}$, open SW1 (see the section above).
+4. The period is $T = 1/300\,\text{kHz} = 3.33\,\mu\text{s}$, so about $6$ periods fit across the screen.
+5. The amplitude grows from the kick. It takes about $0.6\,\text{ms}$ of simulated time to reach $90\%$ of final.
+6. Once settled, the peak is near $1.9\,\text{V}$ and the period reads about $3.4\,\mu\text{s}$.
+7. Remove $D_1$ and $D_2$. The output grows until it clips flat.
+8. Reduce $R_A$ to $30\,\text{k}\Omega$. The gain falls below the threshold and the oscillation dies away.
 
 ## Worked examples
 
@@ -104,6 +128,8 @@ Then lower $R$ to about $2.1\,\text{k}\Omega$ to allow for the op-amp, and set $
 
 ## Mistakes to watch for
 
+- Forgetting to kick-start it. The scope shows a flat line and the circuit looks dead.
+- Leaving SW1 closed. The output sits at a DC level and no sine appears.
 - Using unequal $R$ or $C$ in the ladder. The formulas no longer hold.
 - Forgetting that $R_3$ is the third ladder resistor. The ladder is loaded by the op-amp input.
 - Setting $R_F$ to exactly $29R$. A real circuit then dies out, so it needs extra gain.
@@ -126,3 +152,6 @@ Double all three $R$ values, or all three $C$ values.
 
 **5. Why is $R$ chosen below the ideal value?**
 The real op-amp adds an inductive term at the inverting input, which lowers the frequency.
+
+**6. Why does the scope show a flat line before the kick?**
+The simulator starts every node at zero, and a balanced loop at zero has nothing to amplify. The step from SW1 supplies the first disturbance.
