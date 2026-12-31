@@ -49,7 +49,11 @@ private const val MAX_EMPTY_ATTEMPTS = 8
  * it stopped, and the download keeps retrying while data still arrives. A saved copy is deleted only when the server
  * clearly refuses it, never because the access check could not be completed.
  *
- * STATUS: the 2026-12-29 change is NOT compiled and NOT tested on a device.
+ * 2026-12-31 (never stuck): every server answer except 401, 403, 404 and 410 counts as temporary and is retried;
+ * leftover pieces from another file size are removed before a download; a joined file with the wrong size throws
+ * away its pieces so the next try starts clean instead of failing forever on the same bad piece.
+ *
+ * STATUS: NOT compiled and NOT tested on a device.
  */
 object BookFileStore {
     // HTTP/1.1 gives each part its own connection; HTTP/2 would put them all on one
@@ -192,7 +196,7 @@ object BookFileStore {
     /**
      * Returns the local file for [key], downloading [url] first when it is not on the phone yet.
      * [onProgress] gets 0..1 while the size is known. Throws `java.io.IOException` for network trouble and
-     * `IllegalStateException` for any other problem (bad HTTP status, file is not a PDF).
+     * `IllegalStateException` for any other problem (file missing, file is not a PDF).
      * S5b: when [url] is the paid-file marker (`wtpaid://`), the real address is asked from
      * [LearningContentRepository.paidBookUrl] with [key] as the resource id, only after the saved-file check, so a saved
      * paid PDF opens offline. A refused paid file throws [BookLockedException] (an IllegalStateException).
@@ -258,8 +262,8 @@ object BookFileStore {
             if (n > 0) String(bytes, 0, n) else ""
         }
         if (!header.startsWith("%PDF")) {
-            part.delete()
-            throw IllegalStateException("Not a PDF")
+            unfinished(dir, safe).forEach { it.delete() }
+            throw IOException("Not a PDF yet, will retry clean")
         }
         if (!part.renameTo(target)) {
             part.copyTo(target, overwrite = true)
@@ -277,10 +281,9 @@ object BookFileStore {
     private fun checkStatus(resp: Response) {
         val code = resp.code
         if (code == 401 || code == 403) throw LinkRefused(code)
-        if (code in 500..599 || code == 408 || code == 416 || code == 429) {
-            throw IOException("Temporary server response: HTTP $code")
-        }
-        if (!resp.isSuccessful) throw IllegalStateException("HTTP $code")
+        // only a missing file is final; every other bad answer is treated as temporary and retried
+        if (code == 404 || code == 410) throw IllegalStateException("HTTP $code")
+        if (!resp.isSuccessful) throw IOException("Temporary server response: HTTP $code")
     }
 
     private suspend fun copy(input: InputStream, out: FileOutputStream, onRead: (Int) -> Unit) {
@@ -315,13 +318,20 @@ object BookFileStore {
                         }
                     }
                 }
-                if (length > 0L && part.length() != length) throw IOException("Cut off")
+                if (length > 0L && part.length() != length) {
+                    part.delete()
+                    throw IOException("Cut off")
+                }
             }
         }
         val total = rangeTotal ?: return
 
         val streams = if (total < 512L * 1024) 1 else STREAMS
         val pieces = (0 until streams).map { File(dir, "$safe.$total.p$it") }
+        // leftovers from an earlier file size (or an older download) can never be joined: remove them
+        unfinished(dir, safe)
+            .filter { it.name != part.name && it !in pieces }
+            .forEach { it.delete() }
         val got = AtomicLong(0)
         val lock = Any()
         var lastPct = -1
@@ -374,7 +384,12 @@ object BookFileStore {
         FileOutputStream(part).use { out ->
             pieces.forEach { piece -> piece.inputStream().use { it.copyTo(out) } }
         }
-        if (part.length() != total) throw IOException("Cut off")
+        if (part.length() != total) {
+            // a bad piece would fail the same way forever: throw everything away so the next try starts clean
+            pieces.forEach { it.delete() }
+            part.delete()
+            throw IOException("Cut off")
+        }
         pieces.forEach { it.delete() }
     }
 }
