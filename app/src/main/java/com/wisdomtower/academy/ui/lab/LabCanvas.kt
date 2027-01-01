@@ -1165,7 +1165,7 @@ fun LabCanvas(
                     }
                 }
                 val text = labelParts.joinToString(" ")
-                if (text.isNotEmpty() && cellPx >= 15f) {
+                if (text.isNotEmpty()) {
                     textPaint.textSize = (cellPx * 0.34f).coerceIn(10f, 14f)
                     textPaint.color = (if (isSelected) palette.selectionAccent else palette.labelText.copy(alpha = alpha)).toArgb()
                     val rot90 = ((part.rotation % 180) + 180) % 180 == 90
