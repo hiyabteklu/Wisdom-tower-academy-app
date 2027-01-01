@@ -676,7 +676,9 @@ function busy(on) {
   clearTimeout(loadTimer);
   if (!loader) return;
   if (!on) return loader.classList.remove("on");
-  loadTimer = setTimeout(function () { loader.classList.add("on"); }, 250);
+  /* LOADER_DELAY: only a real wait shows the spinner */
+  loader.classList.remove("on");
+  loadTimer = setTimeout(function () { loader.classList.add("on"); }, 1500);
 }
 function loaderHtml() {
   var t = "";
@@ -814,6 +816,7 @@ function playAt(i, scroll) {
       began = Date.now();
       startCues();
     };
+    busy(false);
     busy(true);
     capTimer = setTimeout(function () { if (mine === "w" + token) { busy(false); startCues(); } }, 4500);
     window.WTVoice.speak(mine, b.text, rate);
