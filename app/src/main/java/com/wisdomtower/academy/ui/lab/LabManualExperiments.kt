@@ -227,7 +227,6 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         wire("VNS", 0, "U1", 0); wire("VNS", 1, "GND4", 0); wire("P1", 0, "JO", 0)
         wire("JO", 0, "JL1", 0); wire("JL1", 0, "JL2", 0)
         wire("JL2", 0, "JL3", 0); wire("JL3", 0, "C1", 0)
-        probe("U1", 2)
     },
     example(
         "wien_bridge", "27. Wien Bridge Oscillator", "R = 10 kΩ, C = 0.1 µF",
@@ -256,7 +255,6 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         wire("Rs", 1, "Cs", 0); wire("Cs", 1, "U1", 0)
         wire("Rp", 1, "Cs", 1); wire("Cp", 1, "U1", 0)
         wire("Rp", 0, "Cp", 0); wire("Rp", 0, "VNS", 0); wire("VNS", 1, "GND2", 0)
-        probe("U1", 2)
     },
     example(
         "wien_bridge_3mhz", "27b. Wien Bridge Oscillator (3 MHz)", "R = 530 Ω, C = 100 pF, diode limiter, kick-start switch",
@@ -300,7 +298,6 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         wire("Rs", 1, "Cs", 0); wire("Cs", 1, "U1", 0)
         wire("Rp", 1, "Cs", 1); wire("Cp", 1, "U1", 0)
         wire("Rp", 0, "Cp", 0); wire("Rp", 0, "VNS", 0); wire("VNS", 1, "GND2", 0)
-        probe("U1", 2)
     },
     example(
         "phase_shift_300khz", "26b. Phase Shift Oscillator (300 kHz)", "R = 2.2 kΩ, C = 100 pF, diode limiter, ±5 V, kick-start switch",

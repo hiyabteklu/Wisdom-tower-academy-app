@@ -43,7 +43,7 @@ object LabExperimentsOscillator {
         answer = answer,
         defaultTimeDivSec = timeDiv,
         defaultProbes = listOf(ProbePreset(0, "P1", 0, 5.0)),
-        builder = circuit
+        build = circuit
     )
 
     private val fromManual = setOf("phase_shift", "phase_shift_300khz", "wien_bridge", "wien_bridge_3mhz")
