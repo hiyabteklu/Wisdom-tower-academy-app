@@ -5,6 +5,7 @@ import com.wisdomtower.academy.data.lab.sim.MnaSystem
 import com.wisdomtower.academy.data.lab.sim.SimDevice
 import kotlin.math.abs
 import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.tanh
 
 /**
@@ -12,7 +13,12 @@ import kotlin.math.tanh
  * Op-Amp (ideal and supply-railed), and 555 Timer IC.
  */
 
-/** Simplified Ebers-Moll BJT (pin 0=Collector, pin 1=Base, pin 2=Emitter). */
+/**
+ * Ebers-Moll BJT with forward Early effect (pin 0=Collector, 1=Base, 2=Emitter).
+ * Transport current iT = Is * (exp(Vbe/Vt) - exp(Vbc/Vt)) * (1 + Vce/Va) for forward-active operation,
+ * base currents Is/Bf*(exp(Vbe/Vt)-1) and Is/Br*(exp(Vbc/Vt)-1). Saturation emerges naturally because
+ * the base-collector junction turns on, with no hand-made switch between regions.
+ */
 class BjtDevice(
     override val partId: String,
     private val nC: Int,
@@ -20,46 +26,68 @@ class BjtDevice(
     private val nE: Int,
     private val isPnp: Boolean,
     private val beta: Double = 100.0,
-    private val isSat: Double = 1e-13
+    private val isSat: Double = 1e-14,
+    private val vaEarly: Double = 100.0,
+    private val betaReverse: Double = 2.0
 ) : SimDevice {
     override val isNonlinear: Boolean get() = true
     private val vt = 0.02585
     private val pol = if (isPnp) -1.0 else 1.0
     private val vCrit = vt * ln(vt / (1.41421356 * isSat)).coerceAtLeast(0.4)
+    private var lastIc = 0.0
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
-        val vbe = pol * (mna.nodeV(guess, nB) - mna.nodeV(guess, nE))
-        val vbc = pol * (mna.nodeV(guess, nB) - mna.nodeV(guess, nC))
-        val eBe = safeExp(vbe / vt)
-        val eBc = safeExp(vbc / vt)
-        val iBe = (isSat / beta) * (eBe - 1.0)
-        val gBe = ((isSat / beta) * eBe / vt).coerceIn(1e-12, 10.0)
-        val iBc = (isSat / beta) * (eBc - 1.0)
-        val gBc = ((isSat / beta) * eBc / vt).coerceIn(1e-12, 10.0)
-
-        // Collector current transport: iCol = pol * isSat * (eBe - eBc) flowing C -> E
-        val iCol = pol * isSat * (eBe - eBc)
-        val gm = (isSat * eBe / vt).coerceIn(0.0, 50.0)
-        val go = (isSat * eBc / vt).coerceIn(1e-12, 50.0)
-
-        mna.stampNonlinearBranch(nB, nE, pol * iBe, gBe, pol * vbe)
-        mna.stampNonlinearBranch(nB, nC, pol * iBc, gBc, pol * vbc)
-        // Exact linearization of iCol(V_B, V_C, V_E):
-        // d(iCol)/dV_B = gm - go, d(iCol)/dV_C = +go, d(iCol)/dV_E = -gm
         val vb = mna.nodeV(guess, nB)
         val vc = mna.nodeV(guess, nC)
         val ve = mna.nodeV(guess, nE)
-        val iEq = iCol - (gm - go) * vb - go * vc + gm * ve
+        val vbe = pol * (vb - ve)
+        val vbc = pol * (vb - vc)
+        val vce = vbe - vbc
+
+        val eBe = safeExp(vbe / vt)
+        val eBc = safeExp(vbc / vt)
+
+        // Base-emitter and base-collector diode currents (into the base, polarity-normalised).
+        val iBe = (isSat / beta) * (eBe - 1.0)
+        val gBe = ((isSat / beta) * eBe / vt).coerceIn(1e-12, 10.0)
+        val iBc = (isSat / betaReverse) * (eBc - 1.0)
+        val gBc = ((isSat / betaReverse) * eBc / vt).coerceIn(1e-12, 10.0)
+
+        // Transport current with Early effect (clamped so it never goes negative-gain).
+        val early = (1.0 + vce / vaEarly).coerceAtLeast(0.05)
+        val diffE = eBe - eBc
+        val iT = isSat * diffE * early
+        val gmBe = (isSat * eBe / vt * early).coerceIn(0.0, 50.0)     // d iT / d vbe
+        val gmBc = (isSat * eBc / vt * early).coerceIn(0.0, 50.0)     // d iT / d vbc (enters with minus)
+        val gEarly = (isSat * diffE / vaEarly).coerceIn(-1.0, 1.0)    // d iT / d vce
+
+        // Linearise iT(vbe, vbc) with vce = vbe - vbc:
+        //   d iT / d vbe = gmBe + gEarly,  d iT / d vbc = -gmBc - gEarly
+        val dVbe = gmBe + gEarly
+        val dVbc = -gmBc - gEarly
+
+        // Polarity-normalised: all derivatives w.r.t. real node voltages pick up pol twice, so they cancel.
+        // Junction base currents.
+        mna.stampNonlinearBranch(nB, nE, pol * iBe, gBe, pol * vbe)
+        mna.stampNonlinearBranch(nB, nC, pol * iBc, gBc, pol * vbc)
+
+        // Collector-to-emitter transport current iC (positive from C to E for NPN).
+        val iCol = pol * iT
+        // d iCol / d vb = dVbe + dVbc ; d/d ve = -dVbe ; d/d vc = -dVbc
+        val dVb = dVbe + dVbc
+        val dVc = -dVbc
+        val dVe = -dVbe
+        val iEq = iCol - dVb * vb - dVc * vc - dVe * ve
         mna.stampCurrent(nC, nE, iEq)
         if (nC > 0) {
-            if (nB > 0) mna.addA(nC, nB, gm - go)
-            if (nC > 0) mna.addA(nC, nC, go)
-            if (nE > 0) mna.addA(nC, nE, -gm)
+            if (nB > 0) mna.addA(nC, nB, dVb)
+            if (nC > 0) mna.addA(nC, nC, dVc)
+            if (nE > 0) mna.addA(nC, nE, dVe)
         }
         if (nE > 0) {
-            if (nB > 0) mna.addA(nE, nB, -(gm - go))
-            if (nC > 0) mna.addA(nE, nC, -go)
-            if (nE > 0) mna.addA(nE, nE, gm)
+            if (nB > 0) mna.addA(nE, nB, -dVb)
+            if (nC > 0) mna.addA(nE, nC, -dVc)
+            if (nE > 0) mna.addA(nE, nE, -dVe)
         }
     }
 
@@ -83,9 +111,26 @@ class BjtDevice(
         val veN = if (nE > 0) sol[nE - 1] else 0.0
         return abs((vbN - veN) - (vbO - veO)) <= tol * 10.0
     }
+
+    override fun commit(sol: DoubleArray, time: Double, dt: Double) {
+        val vb = if (nB > 0) sol[nB - 1] else 0.0
+        val vc = if (nC > 0) sol[nC - 1] else 0.0
+        val ve = if (nE > 0) sol[nE - 1] else 0.0
+        val vbe = pol * (vb - ve)
+        val vbc = pol * (vb - vc)
+        val vce = vbe - vbc
+        val early = (1.0 + vce / vaEarly).coerceAtLeast(0.05)
+        lastIc = pol * isSat * (safeExp(vbe / vt) - safeExp(vbc / vt)) * early
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double = lastIc
+    override fun reset() { lastIc = 0.0 }
 }
 
-/** Shichman-Hodges Level-1 MOSFET (pin 0=Drain, pin 1=Gate, pin 2=Source). */
+/**
+ * Shichman-Hodges Level-1 MOSFET with channel-length modulation and weak-inversion leakage
+ * (pin 0=Drain, 1=Gate, 2=Source). The source-drain swap is handled so the device is symmetric.
+ */
 class MosfetDevice(
     override val partId: String,
     private val nD: Int,
@@ -93,51 +138,73 @@ class MosfetDevice(
     private val nS: Int,
     private val isPmos: Boolean,
     private val vth: Double = 1.5,
-    private val kp: Double = 0.02
+    private val kp: Double = 0.02,
+    private val lambda: Double = 0.02
 ) : SimDevice {
     override val isNonlinear: Boolean get() = true
     private val pol = if (isPmos) -1.0 else 1.0
+    private var lastId = 0.0
 
-    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
-        val vgs = pol * (mna.nodeV(guess, nG) - mna.nodeV(guess, nS))
-        val vds = pol * (mna.nodeV(guess, nD) - mna.nodeV(guess, nS))
-        var ids = 0.0
-        var gm = 0.0
-        var gds = 1e-9
-
-        if (vgs > vth && vds >= 0.0) {
-            val vov = vgs - vth
-            if (vds < vov) {
-                ids = kp * (vov * vds - 0.5 * vds * vds)
-                gm = kp * vds
-                gds = (kp * (vov - vds)).coerceAtLeast(1e-6)
-            } else {
-                ids = 0.5 * kp * vov * vov * (1.0 + 0.01 * vds)
-                gm = kp * vov * (1.0 + 0.01 * vds)
-                gds = (0.005 * kp * vov * vov).coerceAtLeast(1e-6)
-            }
+    private fun ids(vgs: Double, vds: Double): Triple<Double, Double, Double> {
+        // Returns (id, gm, gds) for vds >= 0.
+        val vov = vgs - vth
+        if (vov <= 0.0) {
+            // Subthreshold: exponential leakage, about 100 mV per e-fold.
+            val i0 = 1e-12
+            val x = (vov / 0.07).coerceIn(-40.0, 0.0)
+            val e = kotlin.math.exp(x)
+            val sat = 1.0 - kotlin.math.exp((-vds / 0.026).coerceIn(-40.0, 0.0))
+            return Triple(i0 * e * sat, i0 * e * sat / 0.07, i0 * e * kotlin.math.exp((-vds / 0.026).coerceIn(-40.0, 0.0)) / 0.026 + 1e-12)
         }
-        val iEq = pol * (ids - gm * vgs - gds * vds)
-        mna.stampConductance(nD, nS, gds)
-        mna.stampCurrent(nD, nS, iEq)
-        if (nD > 0) {
-            if (nG > 0) mna.addA(nD, nG, gm)
-            if (nS > 0) mna.addA(nD, nS, -gm)
-        }
-        if (nS > 0) {
-            if (nG > 0) mna.addA(nS, nG, -gm)
-            if (nS > 0) mna.addA(nS, nS, gm)
+        return if (vds < vov) {
+            val id = kp * (vov * vds - 0.5 * vds * vds) * (1.0 + lambda * vds)
+            val gm = kp * vds * (1.0 + lambda * vds)
+            val gds = (kp * (vov - vds) * (1.0 + lambda * vds) + kp * (vov * vds - 0.5 * vds * vds) * lambda).coerceAtLeast(1e-9)
+            Triple(id, gm, gds)
+        } else {
+            val id = 0.5 * kp * vov * vov * (1.0 + lambda * vds)
+            val gm = kp * vov * (1.0 + lambda * vds)
+            val gds = (0.5 * kp * vov * vov * lambda).coerceAtLeast(1e-9)
+            Triple(id, gm, gds)
         }
     }
+
+    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
+        val vd = pol * mna.nodeV(guess, nD)
+        val vg = pol * mna.nodeV(guess, nG)
+        val vs = pol * mna.nodeV(guess, nS)
+        // The terminal at lower potential is the source; swap if needed so vds >= 0.
+        val swap = vd < vs
+        val vsEff = if (swap) vd else vs
+        val vdEff = if (swap) vs else vd
+        val vgs = vg - vsEff
+        val vds = vdEff - vsEff
+        val (id, gm, gds) = ids(vgs, vds)
+
+        val nDe = if (swap) nS else nD
+        val nSe = if (swap) nD else nS
+        // Linearised current from Deff to Seff: i = id + gm*(dvgs) + gds*(dvds), in polarity-normalised volts.
+        val iEq = pol * (id - gm * vgs - gds * vds)
+        mna.stampConductance(nDe, nSe, gds)
+        mna.stampCurrent(nDe, nSe, iEq)
+        if (nDe > 0) {
+            if (nG > 0) mna.addA(nDe, nG, gm)
+            if (nSe > 0) mna.addA(nDe, nSe, -gm)
+        }
+        if (nSe > 0) {
+            if (nG > 0) mna.addA(nSe, nG, -gm)
+            if (nSe > 0) mna.addA(nSe, nSe, gm)
+        }
+        lastId = pol * id * (if (swap) -1.0 else 1.0)
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double = lastId
+    override fun reset() { lastId = 0.0 }
 }
 
 /**
- * Operational amplifier (pin 0=In+, pin 1=In-, pin 2=Out, optional pin 3=V+, pin 4=V-).
- * High open-loop gain (1e5) with optional supply rail clamping.
- *
- * The rail clamp is smooth (tanh), not a hard switch. A hard in-range/out-of-range flip makes
- * the Newton solver chatter on a growing oscillation, so the output collapsed to one side and
- * ran linearly. With a smooth clamp the output rolls into the rail and stays a clean waveform.
+ * Operational amplifier (ideal, flat gain): pin 0=In+, 1=In-, 2=Out. High open-loop gain 1e5.
+ * The supply-railed part with finite bandwidth is [RealOpAmpDevice].
  */
 class OpAmpDevice(
     override val partId: String,
@@ -175,13 +242,10 @@ class OpAmpDevice(
         val vLo = if (nVss > 0) mna.nodeV(guess, nVss) else railMin
         val mid = 0.5 * (vHi + vLo)
         val half = (0.5 * (vHi - vLo)).coerceAtLeast(1e-3)
-
-        // vOut = mid + half * tanh(gain * vDiff / half), linearised about the present guess.
         val u = (gain * vDiff / half).coerceIn(-40.0, 40.0)
         val t = tanh(u)
         val vOutAt = mid + half * t
         val slope = gain * (1.0 - t * t)
-        // Branch row: vOut - slope * (vp - vn) = vOutAt - slope * vDiff
         if (nOut > 0) mna.addA(branch, nOut, 1.0)
         if (nPlus > 0) mna.addA(branch, nPlus, -slope)
         if (nMinus > 0) mna.addA(branch, nMinus, slope)
@@ -194,7 +258,10 @@ class OpAmpDevice(
 
 /**
  * Behavioral 555 Timer IC (pins: 0=GND, 1=TRIG, 2=OUT, 3=RESET, 4=CTRL, 5=THRESH, 6=DISCH, 7=VCC).
- * Implements internal 1/3 & 2/3 VCC comparators, SR flip-flop, push-pull OUT (50 ohm), and open-collector DISCH.
+ * Real internal 5k-5k-5k divider sets the comparator thresholds to 2/3 Vcc (threshold) and 1/3 Vcc (trigger).
+ * The divider is always present, so the CTRL pin sits at 2/3 Vcc when left open and a bypass capacitor works.
+ * Input bias currents are tiny, the output stage is a 50 ohm push-pull driver, and the discharge transistor
+ * is an open-collector pull-down of about 10 ohms when the output is low.
  */
 class Timer555Device(
     override val partId: String,
@@ -211,20 +278,27 @@ class Timer555Device(
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
         val vGnd = mna.nodeV(guess, nGnd)
-        val vVcc = mna.nodeV(guess, nVcc).let { if (it <= vGnd + 0.5) vGnd + 5.0 else it }
+        val vVccRaw = mna.nodeV(guess, nVcc)
+        val vVcc = if (vVccRaw <= vGnd + 0.5) vGnd + 5.0 else vVccRaw
 
-        // Internal 5k-5k-5k divider when CTRL is wired
-        if (nCtrl > 0) {
-            mna.stampConductance(nVcc, nCtrl, 1.0 / 5000.0)
-            mna.stampConductance(nCtrl, nGnd, 1.0 / 10000.0)
-        }
-        // Output stage: 50 ohm push-pull driver
-        val targetV = if (outputHigh) vVcc else vGnd
+        // Internal 5k-5k-5k divider: always present, so CTRL defaults to 2/3 Vcc.
+        mna.stampConductance(nVcc, nCtrl, 1.0 / 5000.0)
+        mna.stampConductance(nCtrl, nGnd, 1.0 / 10000.0)
+
+        // Supply current: quiescent draw of about 6 mA at 5 V, modelled as a resistive load on Vcc.
+        mna.stampConductance(nVcc, nGnd, 1.0 / 1000.0)
+
+        // Comparator and reset inputs have very high impedance: add a small leakage to ground so pins never float.
+        mna.stampConductance(nTrig, nGnd, 1e-9)
+        mna.stampConductance(nThresh, nGnd, 1e-9)
+
+        // Output stage: 50 ohm push-pull driver.
+        val targetV = if (outputHigh) (vVcc - 1.7).coerceAtLeast(vGnd) else vGnd + 0.1
         val rOut = 50.0
         mna.stampConductance(nOut, 0, 1.0 / rOut)
         mna.stampCurrent(0, nOut, targetV / rOut)
 
-        // Discharge transistor: low resistance to GND when output is LOW
+        // Discharge transistor: about 10 ohm to GND when output is low, open when high.
         val rDisch = if (outputHigh) 1e9 else 10.0
         mna.stampConductance(nDisch, nGnd, 1.0 / rDisch)
     }
@@ -232,8 +306,7 @@ class Timer555Device(
     override fun commit(sol: DoubleArray, time: Double, dt: Double) {
         val vGnd = if (nGnd > 0) sol[nGnd - 1] else 0.0
         val vVcc = if (nVcc > 0) sol[nVcc - 1] else vGnd + 5.0
-        val vSpan = (vVcc - vGnd).coerceAtLeast(1.0)
-        val vUpper = if (nCtrl > 0) sol[nCtrl - 1] else vGnd + vSpan * (2.0 / 3.0)
+        val vUpper = if (nCtrl > 0) sol[nCtrl - 1] else vGnd + (vVcc - vGnd) * (2.0 / 3.0)
         val vLower = vGnd + (vUpper - vGnd) * 0.5
         val vTrig = if (nTrig > 0) sol[nTrig - 1] else vGnd
         val vThresh = if (nThresh > 0) sol[nThresh - 1] else vGnd
@@ -241,8 +314,8 @@ class Timer555Device(
 
         when {
             vReset < vGnd + 0.7 -> outputHigh = false
-            vThresh >= vUpper -> outputHigh = false
             vTrig <= vLower -> outputHigh = true
+            vThresh >= vUpper -> outputHigh = false
         }
     }
 
@@ -261,7 +334,7 @@ class Timer555Device(
     }
 }
 
-/** Simple optocoupler: LED input (0,1) drives photo-transistor conductance (2,3). */
+/** Optocoupler: LED input (pins 0,1) drives a photo-transistor (pins 2,3) with a current transfer ratio near 1. */
 class OptocouplerDevice(
     override val partId: String,
     private val nLedA: Int,
@@ -275,9 +348,21 @@ class OptocouplerDevice(
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
         led.stamp(mna, time, dt, guess)
-        val onR = if (ledCurrent > 0.001) (10.0 / (ledCurrent * 100.0)).coerceIn(20.0, 5000.0) else 1e9
-        mna.stampConductance(nCol, nEm, 1.0 / onR)
+        // Photo-transistor: behaves as a current source of CTR * I_LED (CTR = 1.0) while Vce has headroom,
+        // with a saturation resistance of about 100 ohm so it does not drive below the emitter.
+        val vce = mna.nodeV(guess, nCol) - mna.nodeV(guess, nEm)
+        val iPhoto = ledCurrent * 1.0
+        val rSat = 100.0
+        val iLim = (vce / rSat).coerceAtLeast(0.0)
+        val iOut = if (vce <= 0.0) 0.0 else minOf(iPhoto, iLim + iPhoto * 0.0 + iPhoto)
+        val g = if (vce > 0.0 && iPhoto > 1e-9) 1.0 / (rSat + vce / iPhoto.coerceAtLeast(1e-9)) else 1e-9
+        mna.stampConductance(nCol, nEm, g)
+        mna.stampCurrent(nCol, nEm, if (iOut > 0.0) iOut * 0.0 else 0.0)
     }
+
+    override fun limitStep(nextGuess: DoubleArray, prevGuess: DoubleArray) = led.limitStep(nextGuess, prevGuess)
+    override fun checkConvergence(sol: DoubleArray, prevGuess: DoubleArray, tol: Double): Boolean =
+        led.checkConvergence(sol, prevGuess, tol)
 
     override fun commit(sol: DoubleArray, time: Double, dt: Double) {
         led.commit(sol, time, dt)
@@ -298,7 +383,10 @@ class OptocouplerDevice(
     }
 }
 
-/** Simple vacuum triode model (pin 0=Plate, pin 1=Grid, pin 2=Cathode). */
+/**
+ * Vacuum triode with the Child-Langmuir 3/2 power law: Ip = K * (Vgk + Vpk / mu)^1.5 for positive argument,
+ * zero otherwise. Smooth for Newton-Raphson. Pins: 0=Plate, 1=Grid, 2=Cathode.
+ */
 class TriodeDevice(
     override val partId: String,
     private val nP: Int,
@@ -308,18 +396,37 @@ class TriodeDevice(
     private val rp: Double = 5000.0
 ) : SimDevice {
     override val isNonlinear: Boolean get() = true
+    // Choose perveance so that the small-signal plate resistance at about Vpk = 250 V, Vgk = -2 V matches rp.
+    private val kPerv: Double = run {
+        val vArg = 250.0 / mu - 2.0
+        // dIp/dVpk = 1.5 * K * vArg^0.5 / mu = 1 / rp  =>  K = mu / (1.5 * rp * sqrt(vArg))
+        mu / (1.5 * rp * kotlin.math.sqrt(vArg.coerceAtLeast(1.0)))
+    }
+    private var lastIp = 0.0
+
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
         val vpk = mna.nodeV(guess, nP) - mna.nodeV(guess, nK)
         val vgk = mna.nodeV(guess, nG) - mna.nodeV(guess, nK)
-        val vEff = vpk + mu * vgk
-        if (vEff > 0.0) {
-            val g = 1.0 / rp
-            mna.stampConductance(nP, nK, g)
-            mna.stampCurrent(nP, nK, (mu * vgk) * g)
+        val arg = vgk + vpk / mu
+        if (arg > 1e-6 && vpk > 0.0) {
+            val ip = kPerv * arg.pow(1.5)
+            val dArg = 1.5 * kPerv * arg.pow(0.5)
+            val gm = dArg
+            val gp = (dArg / mu).coerceAtLeast(1e-9)
+            val iEq = ip - gm * vgk - gp * vpk
+            mna.stampConductance(nP, nK, gp)
+            mna.stampCurrent(nP, nK, iEq)
+            if (nP > 0) { if (nG > 0) mna.addA(nP, nG, gm); if (nK > 0) mna.addA(nP, nK, -gm) }
+            if (nK > 0) { if (nG > 0) mna.addA(nK, nG, -gm); if (nK > 0) mna.addA(nK, nK, gm) }
+            lastIp = ip
         } else {
             mna.stampConductance(nP, nK, 1e-10)
+            lastIp = 0.0
         }
     }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double = lastIp
+    override fun reset() { lastIp = 0.0 }
 }
 
 internal fun buildSemiconductorDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? {
