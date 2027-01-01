@@ -56,8 +56,8 @@ object LabExperimentsOscillator {
         ) {
             build(
                 "Op-Amp Relaxation Oscillator", 5e-6,
-                BASE + "resistor R3 2 -8 0 r=10000;capacitor C1 -5 3 90 c=1e-7;resistor R1 7 2 90 r=10000;resistor R2 7 7 90 r=10000",
-                POWER + "U1.2-R3.1 R3.0-U1.1 U1.1-C1.0 C1.1-G.0 U1.2-R1.0 R1.1-U1.0 R1.1-R2.0 R2.1-N.0 U1.2-P1.0"
+                "opamp_railed U1 10 0 0;rail VP 10 -4 0 v=12;rail VN 10 4 180 v=-12;resistor R3 12 7 0 r=10000;capacitor C1 4 4 90 c=1e-7;resistor R1 15 -7 180 r=10000;resistor R2 5 -4 270 r=10000;noise_source N 5 -10 180 amp=0.001;ground G 4 8 0;ground G2 5 -15 180;junction JO 16 0 0;probe P1 18 -3 0",
+                "VP.0-U1.3 VN.0-U1.4 U1.2-JO.0 JO.0-R1.0 R1.1-U1.0 U1.0-R2.0 R2.1-N.0 N.1-G2.0 JO.0-R3.1 R3.0-U1.1 U1.1-C1.0 C1.1-G.0 JO.0-P1.0"
             )
         },
         osc(
@@ -67,9 +67,8 @@ object LabExperimentsOscillator {
         ) {
             build(
                 "Colpitts Oscillator", 2e-8,
-                BASE + "resistor R1 -3 -8 0 r=1000;resistor RF 2 -8 0 r=12000;resistor RL 7 0 0 r=10000;" +
-                    "capacitor A -5 4 90 c=1e-8;capacitor B 7 4 90 c=1.27e-9;inductor L 1 7 0 l=0.001",
-                LC + "A.0-L.0 L.1-B.0"
+                "opamp_railed U1 16 0 0;rail VP 16 -4 0 v=12;rail VN 16 4 180 v=-12;noise_source N 11 -6 180 amp=0.001;ground G3 11 -11 180;resistor R1 8 1 0 r=1000;resistor RF 18 7 0 r=12000;resistor RL 25 0 0 r=10000;capacitor A 34 4 90 c=1e-8;capacitor B 28 4 90 c=1.27e-9;inductor X 31 0 180 l=0.001;ground G 28 8 0;ground G2 34 8 0;junction JO 20 0 0;junction JP 36 0 0;junction JQ 36 12 0;junction JR 3 12 0;junction JS 3 1 0;probe P1 27 -3 0",
+                "VP.0-U1.3 VN.0-U1.4 N.1-G3.0 U1.0-N.0 U1.2-JO.0 JO.0-RL.0 JO.0-RF.1 U1.1-RF.0 U1.1-R1.1 RL.1-X.1 RL.1-B.0 B.1-G.0 X.0-A.0 A.1-G2.0 X.0-JP.0 JP.0-JQ.0 JQ.0-JR.0 JR.0-JS.0 JS.0-R1.0 RL.1-P1.0"
             )
         },
         osc(
@@ -79,9 +78,8 @@ object LabExperimentsOscillator {
         ) {
             build(
                 "Hartley Oscillator", 1e-8,
-                BASE + "resistor R1 -3 -8 0 r=10000;resistor RF 2 -8 0 r=22000;resistor RL 7 0 0 r=1000;" +
-                    "inductor A -5 4 90 l=0.0001;inductor B 7 4 90 l=0.0001;capacitor C 1 7 0 c=1e-9",
-                LC + "A.0-C.0 C.1-B.0"
+                "opamp_railed U1 16 0 0;rail VP 16 -4 0 v=12;rail VN 16 4 180 v=-12;noise_source N 11 -6 180 amp=0.001;ground G3 11 -11 180;resistor R1 8 1 0 r=10000;resistor RF 18 7 0 r=22000;resistor RL 25 0 0 r=1000;inductor A 34 4 90 l=0.0001;inductor B 28 4 90 l=0.0001;capacitor X 31 0 180 c=1e-9;ground G 28 8 0;ground G2 34 8 0;junction JO 20 0 0;junction JP 36 0 0;junction JQ 36 12 0;junction JR 3 12 0;junction JS 3 1 0;probe P1 27 -3 0",
+                "VP.0-U1.3 VN.0-U1.4 N.1-G3.0 U1.0-N.0 U1.2-JO.0 JO.0-RL.0 JO.0-RF.1 U1.1-RF.0 U1.1-R1.1 RL.1-X.1 RL.1-B.0 B.1-G.0 X.0-A.0 A.1-G2.0 X.0-JP.0 JP.0-JQ.0 JQ.0-JR.0 JR.0-JS.0 JS.0-R1.0 RL.1-P1.0"
             )
         }
     )
