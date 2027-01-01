@@ -11,5 +11,5 @@ package com.wisdomtower.academy
  * To change the mode, edit ONLY the value below and ship a build. Do not touch the other files.
  */
 object ScreenProtection {
-    const val ENABLED: Boolean = false
+    const val ENABLED: Boolean = true
 }

@@ -48,4 +48,4 @@ Reason: marketing posts use home, onboarding and My Status, and login and update
 2. Update the line below with the date and mode.
 3. Push to main.
 
-Last mode set: MARKETING MODE (ENABLED = false), 2026-12-31.
+Last mode set: RELEASE MODE (ENABLED = true), 2027-01-01.
