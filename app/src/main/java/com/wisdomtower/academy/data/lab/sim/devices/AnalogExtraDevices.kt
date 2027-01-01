@@ -1,6 +1,5 @@
 package com.wisdomtower.academy.data.lab.sim.devices
 
-import com.wisdomtower.academy.data.lab.model.IntegrationMethod
 import com.wisdomtower.academy.data.lab.model.LabPart
 import com.wisdomtower.academy.data.lab.sim.MnaSystem
 import com.wisdomtower.academy.data.lab.sim.SimDevice
@@ -88,19 +87,19 @@ class CccsDevice(
 /**
  * Transformer with turns ratio N = Ns / Np (pins: 0=P+, 1=P-, 2=S+, 3=S-).
  *
- * Real behaviour modelled:
- *  - Finite magnetising inductance Lm across the primary, so DC is blocked and the primary draws
- *    magnetising current at no load.
- *  - Winding resistances Rp (primary, in series) and Rs (secondary, in series), so the secondary
- *    voltage sags under load and the primary sees copper loss.
+ * Real behaviour: finite magnetising inductance Lm across the internal primary (so DC is blocked and the
+ * primary draws magnetising current at no load), plus primary and secondary winding resistance (so the
+ * secondary sags under load).
  *
- * Unknown branches: bP = primary terminal current (into P+), bM = magnetising current, bS = secondary current.
- * The ideal-transformer constraint is applied to the internal winding voltages (after Rp and Rs).
- * To keep the matrix small, Rp and Rs are folded into the branch equations.
+ * Unknowns: bP = current into P+ (out of P-), bS = current out of S+ (into the load, back into S-).
+ * Sign convention: positive bS means the secondary is delivering power.
  *
- *   Primary loop:    V(P+,P-) = Rp * bP + Vp_int,  bP = bM + ip_ideal
- *   Ideal coupling:  Vs_int = N * Vp_int,          ip_ideal = -N * is   (is flows out of S+)
- *   Secondary loop:  Vs_int = V(S+,S-) + Rs * is
+ *   Internal primary voltage:   Vp = V(P+) - V(P-) - Rp * bP
+ *   Magnetising current:        im = im_prev + (dt / Lm) * Vp        (backward Euler)
+ *   Ampere turns:               bP = im + N * bS
+ *   Ideal voltage coupling:     V(S+) - V(S-) = N * Vp - Rs * bS
+ *
+ * Substituting im into the ampere-turn row gives a single linear row per unknown.
  */
 class TransformerDevice(
     override val partId: String,
@@ -112,43 +111,32 @@ class TransformerDevice(
     private val rSec: Double = 0.5
 ) : SimDevice {
     private val lMag = lm.coerceAtLeast(1e-6)
-    private var bP = -1   // primary terminal current
-    private var bS = -1   // secondary terminal current (flows S+ -> external load)
+    private var bP = -1
+    private var bS = -1
     override val extraBranches: Int get() = 2
     override fun assignBranches(firstBranch: Int) { bP = firstBranch; bS = firstBranch + 1 }
 
-    private var prevIm = 0.0   // magnetising current
-    private var prevVm = 0.0   // voltage across Lm
+    private var prevIm = 0.0
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
-        val h = dt.coerceAtLeast(1e-12)
-        val trap = mna.integration == IntegrationMethod.TRAPEZOIDAL
-        val geqLm = (if (trap) h / (2.0 * lMag) else h / lMag) // dim: A per V of the inductor companion
+        val k = dt.coerceAtLeast(1e-12) / lMag
 
-        // Primary terminal current bP enters P+ and leaves P-.
-        if (nPp > 0) { mna.addA(nPp, bP, 1.0) }
-        if (nPn > 0) { mna.addA(nPn, bP, -1.0) }
-        // Secondary terminal current bS leaves S+ through the winding toward the load: KCL at S+ sees +bS out of the part.
-        if (nSp > 0) { mna.addA(nSp, bS, 1.0) }
-        if (nSn > 0) { mna.addA(nSn, bS, -1.0) }
+        // KCL: bP flows into P+ and out of P-. bS flows out of S+ into the load and back into S-.
+        // Node equations sum currents leaving the node through devices, so the part draws +bP at P+, -bP at P-,
+        // and supplies bS at S+ (draws -bS) and takes bS at S- (draws +bS).
+        if (nPp > 0) mna.addA(nPp, bP, 1.0)
+        if (nPn > 0) mna.addA(nPn, bP, -1.0)
+        if (nSp > 0) mna.addA(nSp, bS, -1.0)
+        if (nSn > 0) mna.addA(nSn, bS, 1.0)
 
-        // Row bP: terminal-primary equation. Vp_int = V(P+,P-) - Rp * bP.
-        // Ideal power balance: Vp_int * (bP - im) + Vs_int * (-bS)... use the ampere-turn form directly:
-        //   bP - im = -N * (-bS) is wrong sign-wise, so express ampere turns on terminal currents:
-        //   Np * (bP - im) = Ns * (-bS') with bS' = current leaving S+ into the load, i.e. bP - im = -N * (-bS) * -1
-        // Final relation used: (bP - im) = -ratio * bS  where im = magnetising current (from Lm companion).
-        // im = prevIm + geqLm * (Vp_int - histTerm), expressed via Vp_int = V(P+,P-) - Rp*bP.
-        val hist = if (trap) prevVm else 0.0
-        // im = prevIm + geqLm * (Vp_int + hist)  (trap uses average of old and new voltage)
-        // Row: bP - [prevIm + geqLm*(Vpp - Vpn - Rp*bP + hist)] + ratio*bS = 0
-        mna.addA(bP, bP, 1.0 + geqLm * rPri)
-        if (nPp > 0) mna.addA(bP, nPp, -geqLm)
-        if (nPn > 0) mna.addA(bP, nPn, geqLm)
-        mna.addA(bP, bS, ratio)
-        mna.addB(bP, prevIm + geqLm * hist)
+        // Row bP:  bP - N*bS - k*(Vpp - Vpn - Rp*bP) = prevIm
+        mna.addA(bP, bP, 1.0 + k * rPri)
+        mna.addA(bP, bS, -ratio)
+        if (nPp > 0) mna.addA(bP, nPp, -k)
+        if (nPn > 0) mna.addA(bP, nPn, k)
+        mna.addB(bP, prevIm)
 
-        // Row bS: secondary voltage. Vs_int = N * Vp_int ; V(S+,S-) = Vs_int - Rs * bS
-        //   V(S+) - V(S-) - N*(V(P+) - V(P-) - Rp*bP) + Rs*bS = 0
+        // Row bS:  V(S+) - V(S-) - N*(Vpp - Vpn - Rp*bP) + Rs*bS = 0
         if (nSp > 0) mna.addA(bS, nSp, 1.0)
         if (nSn > 0) mna.addA(bS, nSn, -1.0)
         if (nPp > 0) mna.addA(bS, nPp, -ratio)
@@ -158,18 +146,14 @@ class TransformerDevice(
     }
 
     override fun commit(sol: DoubleArray, time: Double, dt: Double) {
-        val h = dt.coerceAtLeast(1e-12)
-        val trap = false
         val vpp = if (nPp > 0) sol[nPp - 1] else 0.0
         val vpn = if (nPn > 0) sol[nPn - 1] else 0.0
         val ip = if (bP > 0 && bP <= sol.size) sol[bP - 1] else 0.0
         val vInt = (vpp - vpn) - rPri * ip
-        prevIm += (h / lMag) * vInt
-        prevVm = vInt
-        if (trap) prevIm += 0.0
+        prevIm += (dt.coerceAtLeast(1e-12) / lMag) * vInt
     }
 
-    override fun reset() { prevIm = 0.0; prevVm = 0.0 }
+    override fun reset() { prevIm = 0.0 }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double =
         if (bP > 0 && bP <= sol.size) sol[bP - 1] else 0.0
@@ -180,16 +164,14 @@ class TransformerDevice(
         return ip * ip * rPri + isec * isec * rSec
     }
 
-    override fun exportState(): DoubleArray = doubleArrayOf(prevIm, prevVm)
+    override fun exportState(): DoubleArray = doubleArrayOf(prevIm)
 
     override fun importState(state: DoubleArray) {
-        if (state.size >= 2 && state[0].isFinite() && state[1].isFinite()) {
-            prevIm = state[0]; prevVm = state[1]
-        }
+        if (state.isNotEmpty() && state[0].isFinite()) prevIm = state[0]
     }
 }
 
-/** Center-tapped transformer (0=P+, 1=P-, 2=S+, 3=CT, 4=S-): two real half-secondaries sharing one core. */
+/** Center-tapped transformer (0=P+, 1=P-, 2=S+, 3=CT, 4=S-): two half-secondaries on one core. */
 class CenterTapTransformerDevice(
     override val partId: String,
     nPp: Int, nPn: Int, nSp: Int, nCt: Int, nSn: Int,
@@ -212,15 +194,13 @@ class CenterTapTransformerDevice(
     }
     override fun reset() { top.reset(); bot.reset() }
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = top.current(sol, time, dt)
-    override fun exportState(): DoubleArray? {
-        val a = top.exportState() ?: return null
-        val b = bot.exportState() ?: return null
-        return a + b
+    override fun exportState(): DoubleArray {
+        return (top.exportState() ?: DoubleArray(1)) + (bot.exportState() ?: DoubleArray(1))
     }
     override fun importState(state: DoubleArray) {
-        if (state.size >= 4) {
-            top.importState(state.copyOfRange(0, 2))
-            bot.importState(state.copyOfRange(2, 4))
+        if (state.size >= 2) {
+            top.importState(doubleArrayOf(state[0]))
+            bot.importState(doubleArrayOf(state[1]))
         }
     }
 }
@@ -228,7 +208,7 @@ class CenterTapTransformerDevice(
 /**
  * Electromagnetic relay (0=Coil+, 1=Coil-, 2=COM, 3=NC, 4=NO).
  * The coil is a real R-L branch, so its current rises with time constant L/R instead of jumping.
- * Contacts have hysteresis (pull-in vs drop-out) and a closed-contact resistance of 0.1 ohm.
+ * Contacts have hysteresis (pull-in vs drop-out).
  */
 class RelayDevice(
     override val partId: String,
@@ -256,8 +236,8 @@ class RelayDevice(
     override fun reset() { coil.reset(); energized = false }
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = coil.current(sol, time, dt)
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String = if (energized) "ON" else "OFF"
-    override fun exportState(): DoubleArray? {
-        val s = coil.exportState() ?: return null
+    override fun exportState(): DoubleArray {
+        val s = coil.exportState() ?: doubleArrayOf(0.0, 0.0)
         return doubleArrayOf(s[0], s[1], if (energized) 1.0 else 0.0)
     }
     override fun importState(state: DoubleArray) {
@@ -270,37 +250,40 @@ class RelayDevice(
 
 /**
  * Permanent-magnet DC motor. Electrical side: armature resistance Ra in series with armature
- * inductance La and the back-EMF Ke * omega. Mechanical side: J domega/dt = Kt * i - B * omega,
- * with Kt = Ke in SI units. A motor that is stalled draws V / Ra, and a free-running motor
- * settles where back-EMF nearly equals the supply.
+ * inductance La, with back-EMF Ke * omega opposing the supply. Mechanical side:
+ * J d(omega)/dt = Kt * i - B * omega, with Kt = Ke in SI units. A stalled motor draws V / Ra, and a
+ * free-running motor settles where the back-EMF nearly equals the supply.
+ *
+ * The armature branch equation is  V(n+) - V(n-) = Ra*i + La*di/dt + Ke*omega, so the back-EMF
+ * is moved to the right-hand side of the inductor branch row as a known voltage each step.
  */
 class DcMotorDevice(
     override val partId: String,
     private val nPos: Int, private val nNeg: Int,
-    private val rArm: Double = 5.0,
+    rArm: Double = 5.0,
     private val ke: Double = 0.05
 ) : SimDevice {
     private val ra = rArm.coerceAtLeast(0.1)
     private val la = 2e-3
-    private val inertia = 2e-5       // kg m^2
-    private val viscous = 1e-5       // N m s
+    private val inertia = 2e-5
+    private val viscous = 1e-5
     private val coil = InductorDevice("${partId}_arm", nPos, nNeg, la, ra)
-    private var omega = 0.0          // rad/s
+    private var branch = -1
+    private var omega = 0.0
     private var lastI = 0.0
 
     override val extraBranches: Int get() = 1
-    override fun assignBranches(firstBranch: Int) { coil.assignBranches(firstBranch) }
+    override fun assignBranches(firstBranch: Int) {
+        branch = firstBranch
+        coil.assignBranches(firstBranch)
+    }
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
         coil.stamp(mna, time, dt, guess)
-        // Back-EMF opposes the applied voltage: an EMF of Ke*omega in series with the armature.
-        // In the branch row it appears as an extra RHS term Ke*omega (voltage the winding must overcome).
-        val emf = ke * omega
-        coil.let { mna.addB(coilBranch(), -emf) }
+        // Inductor branch row reads: V(n+) - V(n-) - Req*i = rhs. The back-EMF is part of the drop, so
+        // V(n+) - V(n-) - Req*i = rhs + Ke*omega.
+        mna.addB(branch, ke * omega)
     }
-
-    private var branchIdx = -1
-    private fun coilBranch(): Int = branchIdx
 
     override fun commit(sol: DoubleArray, time: Double, dt: Double) {
         coil.commit(sol, time, dt)
@@ -312,9 +295,10 @@ class DcMotorDevice(
 
     override fun reset() { coil.reset(); omega = 0.0; lastI = 0.0 }
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = lastI
+    override fun powerWatts(sol: DoubleArray, time: Double, dt: Double): Double = lastI * lastI * ra
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String = "${(omega * 9.549).toInt()} RPM"
-    override fun exportState(): DoubleArray? {
-        val s = coil.exportState() ?: return null
+    override fun exportState(): DoubleArray {
+        val s = coil.exportState() ?: doubleArrayOf(0.0, 0.0)
         return doubleArrayOf(s[0], s[1], omega)
     }
     override fun importState(state: DoubleArray) {
@@ -323,9 +307,6 @@ class DcMotorDevice(
             omega = state[2]
         }
     }
-
-    init { /* branchIdx is set when branches are assigned */ }
-    fun bindBranch(first: Int) { branchIdx = first }
 }
 
 internal fun buildAnalogExtraDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? {
