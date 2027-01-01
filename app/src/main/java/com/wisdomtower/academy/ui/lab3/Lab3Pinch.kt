@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import com.wisdomtower.academy.data.lab.view.BoardViewport
@@ -50,10 +51,49 @@ fun lab3GenGndRest(viewport: BoardViewport, bench: Lab3BenchLayout) = lab3Panel(
     viewport, bench.generator, bench.generatorZoom, GEN_OUT_X.toFloat() + 75f, bench.generatorHeightDp * 2f + 210f
 )
 
+/** Which instrument a pinch belongs to. */
+private enum class PinchTarget { SCOPE, GENERATOR, METER, WORKSPACE }
+
+/** Screen rectangle of one instrument (handle plus case), from its grid position and own zoom. */
+private fun instrumentRect(
+    viewport: BoardViewport,
+    position: Offset,
+    zoom: Float,
+    widthDp: Float,
+    heightDp: Float
+): Rect {
+    val left = viewport.gridToScreenX(position.x)
+    val top = viewport.gridToScreenY(position.y)
+    val right = viewport.gridToScreenX(position.x + zoom * widthDp / BENCH_CELL_DP)
+    val bottom = viewport.gridToScreenY(position.y + zoom * (BENCH_HANDLE_DP + heightDp) / BENCH_CELL_DP)
+    return Rect(left, top, right, bottom)
+}
+
+/** The instrument that holds a screen point, front-most first. Null means the bare workspace. */
+private fun instrumentAt(
+    viewport: BoardViewport,
+    bench: Lab3BenchLayout,
+    scopeShown: Boolean,
+    at: Offset
+): PinchTarget? {
+    val hits = mutableListOf<Pair<Float, PinchTarget>>()
+    if (scopeShown &&
+        instrumentRect(viewport, bench.scope, bench.scopeZoom, BENCH_WIDTH_DP, BENCH_SCOPE_HEIGHT_DP).contains(at)
+    ) hits += bench.z(0) to PinchTarget.SCOPE
+    if (instrumentRect(viewport, bench.generator, bench.generatorZoom, BENCH_WIDTH_DP, bench.generatorHeightDp).contains(at)
+    ) hits += bench.z(1) to PinchTarget.GENERATOR
+    if (instrumentRect(viewport, bench.meter, bench.meterZoom, METER_WIDTH_DP, METER_WIDTH_DP * 1279f / 885f).contains(at)
+    ) hits += bench.z(2) to PinchTarget.METER
+    return hits.maxByOrNull { it.first }?.second
+}
+
 /**
- * Any pinch zooms the whole workspace as one piece: the board, every instrument and every lead
- * share the same camera, so a probe tip can never drift off its socket. Instruments are no
- * longer resized on their own.
+ * Pinch rule:
+ * - BOTH fingers on the same instrument: only that instrument is resized (about its own centre).
+ * - Anything else (both on the bare board, or one finger on an instrument and one on the board,
+ *   or fingers on two different instruments): the whole workspace zooms as one piece, so every
+ *   instrument and lead shares the same camera and probe tips never leave their sockets.
+ * The target is decided once, when the second finger lands, and stays for the whole gesture.
  */
 fun Modifier.lab3Pinch(
     viewport: BoardViewport,
@@ -65,18 +105,34 @@ fun Modifier.lab3Pinch(
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         var pinching = false
+        var target = PinchTarget.WORKSPACE
+        var instrumentChanged = false
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val down = event.changes.filter { it.pressed }
             if (down.size > 1) {
-                pinching = true
+                if (!pinching) {
+                    pinching = true
+                    val a = instrumentAt(viewport, bench, scopeShown, down[0].position)
+                    val b = instrumentAt(viewport, bench, scopeShown, down[1].position)
+                    target = if (a != null && a == b) a else PinchTarget.WORKSPACE
+                }
                 val zoom = event.calculateZoom()
-                val c = event.calculateCentroid()
-                val pan = event.calculatePan()
-                viewport.zoomAt(c.x, c.y, zoom, pan.x, pan.y)
-                onCamera()
+                when (target) {
+                    PinchTarget.SCOPE -> { bench.zoomScope(zoom); instrumentChanged = true; onCamera() }
+                    PinchTarget.GENERATOR -> { bench.zoomGenerator(zoom); instrumentChanged = true; onCamera() }
+                    PinchTarget.METER -> { bench.zoomMeter(zoom); instrumentChanged = true; onCamera() }
+                    PinchTarget.WORKSPACE -> {
+                        val c = event.calculateCentroid()
+                        val pan = event.calculatePan()
+                        viewport.zoomAt(c.x, c.y, zoom, pan.x, pan.y)
+                        onCamera()
+                    }
+                }
             }
             if (pinching) event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
+        // Instrument sizes feed the board bounds, so refresh them once the gesture ends.
+        if (instrumentChanged) onResized()
     }
 }
