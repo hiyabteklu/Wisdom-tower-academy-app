@@ -102,9 +102,8 @@ import java.util.Locale
  *
  * STATUS: the 2026-12-29 change is NOT compiled, NOT tested on a device.
  */
-private val HOUR_HEIGHT = 72.dp
-private val COLUMN_WIDTH = 108.dp
-private val RAIL_WIDTH = 48.dp
+private val HOUR_HEIGHT = 44.dp
+private val RAIL_WIDTH = 34.dp
 
 private val PLANNER_DAYS = listOf(
     "Mon" to "Monday", "Tue" to "Tuesday", "Wed" to "Wednesday", "Thu" to "Thursday",
@@ -202,7 +201,6 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         delay(150L)
         val currentH = (nowMinutes / 60 - 1).coerceIn(6, 20)
         scrollToHour(currentH)
-        sideScroll.animateScrollTo(with(density) { (COLUMN_WIDTH * today).toPx() }.toInt())
     }
 
     // Editor state
@@ -335,7 +333,8 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     .border(BorderStroke(1.dp, PlGridBorder), RoundedCornerShape(16.dp))
             ) {
                 // One day fills the screen; a week keeps readable columns and scrolls sideways.
-                val columnWidth = maxOf(COLUMN_WIDTH, (maxWidth - RAIL_WIDTH) / visibleDays.size)
+                val columnWidth = (maxWidth - RAIL_WIDTH) / visibleDays.size
+                val compactWeek = visibleDays.size > 1
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Day headers (stay in place while the hours scroll)
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -346,7 +345,7 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                 .background(PlHeadFill),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("GMT+3", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = PlSlate400, maxLines = 1)
+                            Text("GMT+3", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = PlSlate400, maxLines = 1)
                         }
                         Row(modifier = Modifier.weight(1f).horizontalScroll(sideScroll)) {
                             visibleDays.forEach { d ->
@@ -359,7 +358,7 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                         .border(BorderStroke(0.5.dp, PlGridBorder)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(PLANNER_DAYS[d].second, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (isToday) PlAccentText else WisdomInk, maxLines = 1)
+                                    Text(if (compactWeek) PLANNER_DAYS[d].first else PLANNER_DAYS[d].second, fontSize = if (compactWeek) 11.sp else 13.sp, fontWeight = FontWeight.Bold, color = if (isToday) PlAccentText else WisdomInk, maxLines = 1)
                                 }
                             }
                         }
@@ -370,10 +369,10 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         Column(modifier = Modifier.width(RAIL_WIDTH).background(PlRailFill)) {
                             for (h in 0 until 24) {
                                 Box(
-                                    modifier = Modifier.fillMaxWidth().height(HOUR_HEIGHT).padding(end = 6.dp),
+                                    modifier = Modifier.fillMaxWidth().height(HOUR_HEIGHT).padding(end = 3.dp),
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
-                                    Text(plannerHourLabel(h), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PlSlate400, maxLines = 1)
+                                    Text(plannerHourLabel(h), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = PlSlate400, maxLines = 1)
                                 }
                             }
                         }
@@ -408,30 +407,20 @@ fun NativePlannerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                         val durationM = maxOf(15, endM - startM)
                                         val pal = paletteFor(b.color)
                                         val blockHeight = maxOf(18.dp, HOUR_HEIGHT * (durationM / 60f))
-                                        val lines = ((blockHeight.value - 6f) / 17f).toInt().coerceAtLeast(1)
                                         Box(
                                             modifier = Modifier.wisdomTouchFeel()
                                                 .offset(y = HOUR_HEIGHT * (startM / 60f))
-                                                .padding(horizontal = 3.dp)
+                                                .padding(horizontal = 1.dp)
                                                 .fillMaxWidth()
                                                 .height(blockHeight)
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .background(pal.fill.copy(alpha = 0.22f))
                                                 .border(BorderStroke(1.dp, pal.line.copy(alpha = 0.80f)), RoundedCornerShape(10.dp))
                                                 .clickable { openEdit(b) }
-                                                .padding(horizontal = 6.dp),
+                                                .padding(horizontal = 2.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                b.title,
-                                                fontSize = 13.sp,
-                                                lineHeight = 16.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                textAlign = TextAlign.Center,
-                                                color = WisdomInk,
-                                                maxLines = lines,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            PlannerBlockTitle(b.title)
                                         }
                                     }
 
@@ -780,5 +769,25 @@ private fun PlannerTimeField(label: String, value: String, modifier: Modifier = 
             Text(value, fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = WisdomInk)
         }
         Text(plannerFormat12(value), fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = PlAccentText, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Block title at the largest size (11sp down to 6sp) that fits the box without splitting the longest word. */
+@Composable
+private fun PlannerBlockTitle(title: String) {
+    val base = androidx.compose.material3.LocalTextStyle.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val maxW = constraints.maxWidth
+        val maxH = constraints.maxHeight
+        val longest = title.split(" ").maxByOrNull { it.length }.orEmpty()
+        val styles = listOf(11, 10, 9, 8, 7, 6).map {
+            base.merge(TextStyle(fontSize = it.sp, lineHeight = (it + 1).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+        }
+        val style = styles.firstOrNull { s ->
+            measurer.measure(text = longest, style = s, softWrap = false).size.width <= maxW &&
+                measurer.measure(text = title, style = s, constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxW)).size.height <= maxH
+        } ?: styles.last()
+        Text(title, style = style, color = WisdomInk, overflow = TextOverflow.Ellipsis)
     }
 }
