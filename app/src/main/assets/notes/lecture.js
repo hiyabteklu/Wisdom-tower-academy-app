@@ -10,7 +10,7 @@ if (window.wtLectureInit) return;
 var beats = [], at = 0, built = -1, playing = false, waiting = false, ended = false, following = true;
 var lo = 0, hi = -1, held = null, sums = null, loader = null, loadTimer = 0, capTimer = 0;
 var peak = 0, token = 0, rate = 1, silent = false, sfx = true, began = 0, timer = 0, clock = 0, hideTimer = 0, frame = 0;
-var quizEl = null, quizTick = 0, mid;
+var quizEl = null, quizTick = 0, mid, wtListenMode = false, listenBtn;
 var host, ui, stage, scroller, lesson, hud, top1, fill, knob, nowT, allT, playBtn, liveBtn, note1, startBtn, watcher;
 var pending = [], audio = null, out = null, noise = null, box = null, variant = 0, dragging = false;
 var scenes = window.wtArtScenes = {};
@@ -507,6 +507,7 @@ function draw(spec) {
 }
 function visual(c) {
   var k = c.kind, t = c.text;
+  if (k === "question" && wtListenMode) return;
   if (k === "question") { add(el("div", "question", t)); choices(c.beat); if (moving()) { openQuiz(c.beat); sound("riser"); } }
   else if (k === "title") title(t);
   else if (k === "section") add(el("div", "section", t));
@@ -821,6 +822,10 @@ function playAt(i, scroll) {
 function done(b) {
   var took = (Date.now() - began) / 1000 * rate;
   if (b.text && took > 0.4) { b.dur = took; sums = null; }
+  if (b.kind === "ask" && wtListenMode) {
+    if (at < beats.length - 1) return playAt(at + 1);
+    return finish();
+  }
   if (b.kind === "ask") {
     flush();
     waiting = true;
@@ -983,19 +988,19 @@ var CSS = ":host{all:initial}*{box-sizing:border-box}" +
   ".choices button.right{background:#15803d;border-color:#15803d;color:#fff}.choices button.bad{background:#b91c1c;border-color:#b91c1c;color:#fff}" +
   ".qz{position:absolute;inset:0;z-index:10;overflow-y:auto;background:transparent;animation:wtqzin .25s ease-out both}" +
   ".qzin{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px 16px;max-width:560px;margin:0 auto;color:#eef1f6}" +
-  ".gauge{position:relative;width:104px;height:104px;flex:none;--g:#5fc6d6}.gauge.hurry{--g:#f08a6c}.gauge.yes{--g:#4ade80}.gauge.no{--g:#f87171}" +
+  ".gauge{position:relative;width:104px;height:104px;flex:none;--g:#22d3ee}.gauge.hurry{--g:#f59e0b}.gauge.yes{--g:#4ade80}.gauge.no{--g:#f87171}" +
   ".gauge svg{width:100%;height:100%;transform:rotate(-90deg)}.gauge circle{fill:none;stroke-width:8}.gauge .track{stroke:rgba(148,163,184,.18)}" +
   ".gauge .arc{stroke:var(--g);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;transition:stroke-dashoffset 1s linear,stroke .3s}" +
   ".gauge b{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font:800 38px Roboto,sans-serif;color:var(--g)}" +
-  ".card{width:100%;border-radius:24px;padding:18px 14px 14px;border:1px solid transparent;background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,.03)) padding-box,linear-gradient(150deg,#e9c46a,rgba(95,198,214,.35) 38%,rgba(95,198,214,.08) 70%,rgba(233,196,106,.5)) border-box;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}" +
-  ".qztag{width:max-content;margin:0 auto 12px;padding:3px 14px;border-radius:20px;font:700 12px Roboto,sans-serif;color:#e9c46a;background:rgba(233,196,106,.12)}" +
+  ".card{width:100%;border-radius:24px;padding:18px 14px 14px;border:1px solid transparent;background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,.03)) padding-box,linear-gradient(150deg,rgba(14,116,144,.9),rgba(14,116,144,.35) 45%,rgba(14,116,144,.12) 75%,rgba(14,116,144,.6)) border-box;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}" +
+  ".qztag{width:max-content;margin:0 auto 12px;padding:3px 14px;border-radius:20px;font:700 12px Roboto,sans-serif;color:#0e7490;background:rgba(14,116,144,.16)}" +
   ".qzq{text-align:center;font-size:21px;line-height:1.45;margin-bottom:16px;" + NOTE_FONT + "}" +
   ".opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:9px;padding:11px 12px;border-radius:16px;border:1px solid rgba(148,163,184,.22);background:rgba(255,255,255,.04);color:inherit;font:600 15px Roboto,sans-serif}" +
-  ".opt i{flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:800 13px Roboto,sans-serif;font-style:normal;color:#5fc6d6;background:rgba(95,198,214,.13)}" +
+  ".opt i{flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:800 13px Roboto,sans-serif;font-style:normal;color:#22d3ee;background:rgba(14,116,144,.3)}" +
   ".opt:active{transform:scale(.98)}.opt.right{background:rgba(22,163,74,.28);border-color:#4ade80}.opt.right i{background:#16a34a;color:#fff}.opt.bad{background:rgba(220,38,38,.26);border-color:#f87171}.opt.bad i{background:#dc2626;color:#fff}" +
   ".verdict{min-height:30px;text-align:center;font:800 19px Roboto,sans-serif}.verdict.yes{color:#4ade80;animation:wtbounce .45s both}.verdict.no{color:#fca5a5;animation:wtin .3s both}" +
-  ".go{border:0;border-radius:24px;padding:11px 34px;font:700 14px Roboto,sans-serif;background:#0e7490;color:#fff}" +
-  ".stage.asking .scroll,.stage.asking .hud,.stage.asking .mid,.stage.asking .top,.stage.asking .golive{visibility:hidden}.day .qzin{color:#0b1b33}.day .card{background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.5)) padding-box,linear-gradient(150deg,#b7791f,rgba(3,105,161,.3) 45%,rgba(183,121,31,.45)) border-box;box-shadow:none}.day .qztag{color:#8a5a0a}.day .opt i{color:#0e7490}.day .verdict.yes{color:#15803d}.day .verdict.no{color:#b91c1c}" +
+  ".go{border:0;border-radius:24px;padding:11px 34px;font:700 14px Roboto,sans-serif;background:#0e7490;color:#fff;box-shadow:0 2px 10px rgba(14,116,144,.4)}" +
+  ".stage.asking .scroll,.stage.asking .hud,.stage.asking .mid,.stage.asking .top,.stage.asking .golive{visibility:hidden}.day .qzin{color:#0b1b33}.day .card{background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.5)) padding-box,linear-gradient(150deg,rgba(14,116,144,.8),rgba(14,116,144,.3) 50%,rgba(14,116,144,.5)) border-box;box-shadow:none}.day .qztag{color:#0e7490}.day .opt i{color:#0e7490}.day .verdict.yes{color:#15803d}.day .verdict.no{color:#b91c1c}" +
   "@keyframes wtqzin{from{opacity:0}}@keyframes wtcount{from{opacity:.2;transform:scale(1.5)}}" +
   "button{cursor:pointer}.top{position:absolute;right:0;top:0;padding:8px 10px;transition:opacity .35s}" +
   ".top.off{opacity:0;pointer-events:none}.top .chip{background:var(--dock)}" +
@@ -1039,7 +1044,33 @@ function dayCss() {
   }).join("");
 }
 
+/* listen mode: the player closes, the lecture goes on as audio only (service + notification) */
+function listenStart() {
+  wtListenMode = true;
+  closeQuiz();
+  silent = false;
+  host.style.display = "none";
+  var root = document.getElementById("root");
+  if (root) root.style.visibility = "";
+  startBtn.style.display = "";
+  startBtn.textContent = "\u25B6 Listening... tap to open";
+  if (!playing) { if (ended) playAt(0, false); else playAt(at, false); }
+  if (window.WTVoice && window.WTVoice.listenStart) window.WTVoice.listenStart(document.title || "Lecture", true);
+}
+function listenStop() {
+  if (!wtListenMode) return;
+  wtListenMode = false;
+  pause();
+  halt();
+  if (window.WTVoice && window.WTVoice.listenStop) window.WTVoice.listenStop();
+  startBtn.textContent = at > 0 ? "\u25B6 Resume lecture" : "\u25B6 Play lecture";
+}
+window.wtListenCommand = function (cmd) {
+  if (cmd === "stop") return listenStop();
+  if (cmd === "toggle") { if (playing) pause(); else toggle(); }
+};
 function close() {
+  if (wtListenMode) return;
   pause();
   halt();
   host.style.display = "none";
@@ -1053,6 +1084,7 @@ function close() {
   }
 }
 function open() {
+  if (wtListenMode) { wtListenMode = false; if (window.WTVoice && window.WTVoice.listenStop) window.WTVoice.listenStop(); }
   if (window.WTVoice && window.WTVoice.needsVoice && window.WTVoice.needsVoice()) return window.WTVoice.askVoice();
   var root = document.getElementById("root");
   if (root) root.style.visibility = "hidden";
@@ -1098,6 +1130,7 @@ function build_ui() {
   loader.innerHTML = loaderHtml();
 
   top1 = stage.appendChild(el("div", "top"));
+listenBtn = top1.appendChild(button("chip", "\uD83D\uDD0A", function () { listenStart(); }, "Listen in background"));
 top1.appendChild(button("chip", "Change voice", function () { pause(); silent = false; if (window.WTVoice) window.WTVoice.openVoiceSettings(); }));
 
 liveBtn = stage.appendChild(button("golive", "", function () {
@@ -1191,7 +1224,7 @@ liveBtn = stage.appendChild(button("golive", "", function () {
   }, { root: scroller });
 
   document.body.append(startBtn, host);
-  document.addEventListener("visibilitychange", function () { if (document.hidden) pause(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && !wtListenMode) pause(); });
 }
 
 window.wtLectureInit = function (src) {

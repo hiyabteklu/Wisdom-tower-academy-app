@@ -21,6 +21,8 @@ import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
 import com.wisdomtower.academy.ui.study.voice.LectureAudio
 import com.wisdomtower.academy.ui.study.voice.LectureMusic
+import com.wisdomtower.academy.ui.study.voice.ListenBridge
+import com.wisdomtower.academy.ui.study.voice.ListenService
 import com.wisdomtower.academy.ui.study.voice.NaturalVoice
 import com.wisdomtower.academy.ui.study.voice.Speakable
 import com.wisdomtower.academy.ui.study.voice.VoiceDialog
@@ -156,6 +158,26 @@ class LectureVoice(private val web: WebView) {
         }
     }
 
+    /** Listen mode: keep the lecture going as audio only, with a notification (foreground service). */
+    @JavascriptInterface
+    fun listenStart(title: String, playing: Boolean) {
+        main.post {
+            val c = web.context.applicationContext
+            ListenBridge.onCommand = { cmd ->
+                main.post { web.evaluateJavascript("window.wtListenCommand&&window.wtListenCommand('$cmd')", null) }
+            }
+            ListenService.start(c, title, playing)
+        }
+    }
+
+    @JavascriptInterface
+    fun listenStop() {
+        main.post {
+            ListenBridge.onCommand = null
+            ListenService.stop(web.context.applicationContext)
+        }
+    }
+
     @JavascriptInterface
     fun needsTour(): Boolean = VoiceStore.needsTour(web.context.applicationContext)
 
@@ -238,6 +260,8 @@ class LectureVoice(private val web: WebView) {
     fun release() {
         current = null
         pending = null
+        ListenBridge.onCommand = null
+        ListenService.stop(web.context.applicationContext)
         LectureMusic.release()
         NaturalVoice.stop()
         tts?.stop()
