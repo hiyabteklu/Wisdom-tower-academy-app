@@ -1,5 +1,13 @@
 package com.wisdomtower.academy
 
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.animation.core.RepeatMode
 import android.annotation.SuppressLint
 import android.view.View
 import android.webkit.WebResourceRequest
@@ -203,54 +211,39 @@ fun VideoLessonsPage(animate: Boolean, active: Boolean) {
     }
 }
 
-// 3D lab: real GLB parts from the simulator rotate inside a transparent web viewer, served from app assets.
-@SuppressLint("SetJavaScriptEnabled")
+// Lab: still renders of the real simulator parts, floating gently.
 @Composable
 fun LabPage(animate: Boolean, active: Boolean) {
     val p = obEntrance(active, animate, 800)
     val context = LocalContext.current
-    val loader = remember {
-        WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-            .build()
+    // Rendered off the main thread; cached for as long as the onboarding is on screen.
+    val parts by produceState<ImageBitmap?>(initialValue = null) {
+        value = withContext(Dispatchers.Default) {
+            runCatching { renderObLabParts(context.applicationContext).asImageBitmap() }.getOrNull()
+        }
     }
+    val float by rememberInfiniteTransition(label = "obLab").animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Reverse),
+        label = "obLabFloat"
+    )
     ObFrame(title = "A real lab. In your pocket.", progress = p) {
-        Box(
-            modifier = Modifier
-                .size(300.dp)
-                .graphicsLayer {
-                    val s = 0.85f + 0.15f * p
-                    scaleX = s
-                    scaleY = s
-                    alpha = p
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (active) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                            overScrollMode = View.OVER_SCROLL_NEVER
-                            isVerticalScrollBarEnabled = false
-                            isHorizontalScrollBarEnabled = false
-                            settings.javaScriptEnabled = true
-                            settings.allowFileAccess = false
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldInterceptRequest(
-                                    view: WebView,
-                                    request: WebResourceRequest
-                                ): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
-                            }
-                            loadUrl("https://appassets.androidplatform.net/assets/onboarding_lab.html")
-                        }
-                    },
-                    onRelease = { it.destroy() }
-                )
-                // Transparent overlay so swipes go to the pager, not the web view.
-                Box(modifier = Modifier.matchParentSize().pointerInput(Unit) {})
-            }
+        parts?.let {
+            Image(
+                bitmap = it,
+                contentDescription = "Electronic components from the lab",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1.5f)
+                    .graphicsLayer {
+                        val s = 0.85f + 0.15f * p
+                        scaleX = s
+                        scaleY = s
+                        alpha = p
+                        translationY = if (animate) float * 6.dp.toPx() else 0f
+                    }
+            )
         }
     }
 }
