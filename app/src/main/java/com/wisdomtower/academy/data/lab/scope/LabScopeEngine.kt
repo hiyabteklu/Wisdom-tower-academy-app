@@ -242,9 +242,31 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
     val buffers = Array(4) { ChannelRingBuffer(capacityPerChannel) }
     private val lock = Any()
 
+    /**
+     * Peak-detect bin width in seconds. While it is above zero, every bin of this width is stored
+     * as its lowest and highest sample, so the buffer always covers several whole screens however
+     * fast the simulation steps. Zero stores every sample as it arrives.
+     */
+    @Volatile
+    var binSec: Double = 0.0
+
+    private class Bin {
+        var active = false
+        var start = 0.0
+        var minV = 0.0
+        var minT = 0.0
+        var maxV = 0.0
+        var maxT = 0.0
+    }
+
+    private val bins = Array(4) { Bin() }
+
     companion object {
         /** Where the newest sample sits across the screen. */
         const val LEAD_FRACTION = 0.97
+
+        /** Peak-detect bins per screen window. Two stored samples each, so about four screens fit. */
+        const val BINS_PER_WINDOW = 2000
 
         val VOLT_DIV_STEPS = doubleArrayOf(0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0)
         val TIME_DIV_STEPS = doubleArrayOf(
@@ -277,15 +299,56 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
     }
 
     fun clearAll() = synchronized(lock) {
-        for (i in 0..3) buffers[i].clear()
+        for (i in 0..3) {
+            buffers[i].clear()
+            bins[i].active = false
+        }
     }
 
     fun clearChannel(channel: Int) = synchronized(lock) {
-        buffers[channel.coerceIn(0, 3)].clear()
+        val idx = channel.coerceIn(0, 3)
+        buffers[idx].clear()
+        bins[idx].active = false
     }
 
-    fun record(channel: Int, timeSec: Double, voltage: Double) = synchronized(lock) {
-        buffers[channel.coerceIn(0, 3)].push(timeSec, voltage)
+    fun record(channel: Int, timeSec: Double, voltage: Double) {
+        synchronized(lock) {
+            val idx = channel.coerceIn(0, 3)
+            val buf = buffers[idx]
+            val width = binSec
+            if (width <= 0.0 || !timeSec.isFinite() || !voltage.isFinite()) {
+                buf.push(timeSec, voltage)
+                return@synchronized
+            }
+            val b = bins[idx]
+            if (b.active && timeSec - b.start >= width) {
+                flushBin(buf, b)
+                b.active = false
+            }
+            if (!b.active) {
+                b.active = true
+                b.start = timeSec
+                b.minV = voltage
+                b.minT = timeSec
+                b.maxV = voltage
+                b.maxT = timeSec
+            } else {
+                if (voltage < b.minV) { b.minV = voltage; b.minT = timeSec }
+                if (voltage > b.maxV) { b.maxV = voltage; b.maxT = timeSec }
+            }
+        }
+    }
+
+    private fun flushBin(buf: ChannelRingBuffer, b: Bin) {
+        if (b.minT == b.maxT) {
+            buf.push(b.minT, b.minV)
+        } else if (b.minT < b.maxT) {
+            buf.push(b.minT, b.minV)
+            buf.push(b.maxT, b.maxV)
+        } else {
+            buf.push(b.maxT, b.maxV)
+            buf.push(b.minT, b.minV)
+        }
     }
 
     fun latestTime(): Double = synchronized(lock) { latestNoLock() }
