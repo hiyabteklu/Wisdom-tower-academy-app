@@ -6,81 +6,83 @@ import com.wisdomtower.academy.data.lab.model.LabSettings
 import com.wisdomtower.academy.data.lab.model.PinRef
 
 object LabExperimentsOscillator {
-    private fun p(id: String, pin: Int) = PinRef(id, pin)
+    private const val BASE = "opamp_railed U1 2 0 0;rail VP 2 -5 0 v=12;rail VN 5 5 0 v=-12;" +
+        "ground G -9 7 0;probe P1 10 -2 0;noise_source N -6 9 0 amp=0.001;"
+    private const val POWER = "VP.0-U1.3 VN.0-U1.4 N.1-G.0 "
+    private const val LC = POWER + "U1.2-RL.0 A.0-R1.0 R1.1-U1.1 U1.1-RF.0 RF.1-U1.2 U1.0-N.0 RL.1-P1.0 " +
+        "A.1-G.0 RL.1-B.0 B.1-G.0 "
 
-    val all = listOf(
-        LabExperiment(
-            id = "phase_shift_300khz",
-            title = "31. 300 kHz Phase-Shift Oscillator",
-            summary = "Three 2.2 kΩ / 100 pF sections with an op-amp limiter",
-            goal = "Start and observe a roughly 300 kHz RC phase-shift oscillator.",
-            steps = listOf(
-                "Tap Run with SW1 open. The scope is flat because the simulator has no noise.",
-                "Tap SW1 once to close it, wait about 2 µs of simulated time, then tap once to open it.",
-                "Leave SW1 open and watch CH1 grow into a sine wave; CH2 shows the first ladder node."
-            ),
-            theory = "\$\$f_o = \\frac{1}{2\\pi\\sqrt{6}RC} \\approx 295\\,\\text{kHz}, \\qquad A_v = \\frac{R_A + R_B}{R_3} \\approx 32.7\$\$",
-            instrumentReadings = "CH1 (output): about 300 kHz, limited near 1.9 V peak. CH2: the first RC ladder node.",
-            expected = "A growing output sine near 300 kHz after the kick; SW1 ends open.",
-            question = "Why must SW1 be opened again after the initial kick?",
-            answer = "Leaving the 1 V source connected adds DC to the oscillator and prevents a clean sine wave.",
-            defaultTimeDivSec = 2e-6,
-            defaultProbes = listOf(
-                ProbePreset(0, "P1", 0, 1.0),
-                ProbePreset(1, "C1", 1, 2.0)
-            )
+    /** parts: "type id x y rotation key=value;..."  wires: "part.pin-part.pin ..." */
+    private fun build(name: String, dt: Double, parts: String, wires: String): LabCircuit {
+        var c = LabCircuit(name = name, settings = LabSettings(timeStepSec = dt))
+        parts.split(";").forEach { spec ->
+            val t = spec.trim().split(" ")
+            val params = t.drop(5).associate { it.substringBefore('=') to it.substringAfter('=').toDouble() }
+            c = LabEditorOps.addPart(c, t[0], t[2].toInt(), t[3].toInt(), rotation = t[4].toInt(), id = t[1], params = params).first
+        }
+        fun pin(s: String) = PinRef(s.substringBefore('.'), s.substringAfter('.').toInt())
+        wires.trim().split(" ").forEach {
+            c = LabEditorOps.addWire(c, pin(it.substringBefore('-')), pin(it.substringAfter('-')))
+        }
+        return c
+    }
+
+    private fun osc(
+        id: String, title: String, summary: String, theory: String, reading: String,
+        question: String, answer: String, timeDiv: Double, circuit: () -> LabCircuit
+    ) = LabExperiment(
+        id = id,
+        title = title,
+        summary = summary,
+        goal = "Observe: $reading.",
+        steps = listOf("Tap Run and open the scope.", "Wait for the output to build up, then compare with: $reading."),
+        theory = theory,
+        instrumentReadings = reading,
+        expected = reading,
+        question = question,
+        answer = answer,
+        defaultTimeDivSec = timeDiv,
+        defaultProbes = listOf(ProbePreset(0, "P1", 0, 5.0)),
+        builder = circuit
+    )
+
+    private val fromManual = setOf("phase_shift", "phase_shift_300khz", "wien_bridge", "wien_bridge_3mhz")
+
+    val all: List<LabExperiment> = manualLabExperiments.filter { it.id in fromManual } + listOf(
+        osc(
+            "relaxation_opamp", "33. Op-Amp Relaxation Oscillator", "R = 10 kΩ, C = 0.1 µF",
+            "\$\$T = 2R_3C\\ln\\left(1+\\frac{2R_2}{R_1}\\right) \\approx 2.2\\,\\text{ms}\$\$",
+            "Square wave of about 455 Hz", "What sets the switching points?", "The R1-R2 divider.", 1e-3
         ) {
-            var c = LabCircuit(
-                name = "300 kHz RC Phase-Shift Oscillator",
-                settings = LabSettings(timeStepSec = 1e-8)
+            build(
+                "Op-Amp Relaxation Oscillator", 5e-6,
+                BASE + "resistor R3 2 -8 0 r=10000;capacitor C1 -5 3 90 c=1e-7;resistor R1 7 2 90 r=10000;resistor R2 7 7 90 r=10000",
+                POWER + "U1.2-R3.1 R3.0-U1.1 U1.1-C1.0 C1.1-G.0 U1.2-R1.0 R1.1-U1.0 R1.1-R2.0 R2.1-N.0 U1.2-P1.0"
             )
-            c = LabEditorOps.addPart(c, "opamp_railed", 4, 0, id = "OP1").first
-            c = LabEditorOps.addPart(c, "capacitor", 8, 7, rotation = 90, id = "C1", params = mapOf("c" to 100e-12)).first
-            c = LabEditorOps.addPart(c, "capacitor", 2, 7, rotation = 90, id = "C2", params = mapOf("c" to 100e-12)).first
-            c = LabEditorOps.addPart(c, "capacitor", -4, 7, rotation = 90, id = "C3", params = mapOf("c" to 100e-12)).first
-            c = LabEditorOps.addPart(c, "resistor", 4, 12, rotation = 90, id = "R1", params = mapOf("r" to 2200.0)).first
-            c = LabEditorOps.addPart(c, "resistor", -2, 12, rotation = 90, id = "R2", params = mapOf("r" to 2200.0)).first
-            c = LabEditorOps.addPart(c, "resistor", -6, 4, id = "R3", params = mapOf("r" to 2200.0)).first
-            c = LabEditorOps.addPart(c, "resistor", 8, -7, id = "RB", params = mapOf("r" to 18_000.0)).first
-            c = LabEditorOps.addPart(c, "resistor", 14, -7, id = "RA", params = mapOf("r" to 54_000.0)).first
-            c = LabEditorOps.addPart(c, "diode", 8, -11, id = "D1").first
-            c = LabEditorOps.addPart(c, "diode", 8, -14, rotation = 180, id = "D2").first
-            c = LabEditorOps.addPart(c, "resistor", 11, 4, rotation = 90, id = "R6", params = mapOf("r" to 10_000.0)).first
-            c = LabEditorOps.addPart(c, "dc_source", -12, 13, id = "KICK", params = mapOf("v" to 1.0)).first
-            c = LabEditorOps.addPart(c, "spst_switch", -7, 13, id = "SW1", params = mapOf("closed" to 0.0)).first
-            c = LabEditorOps.addPart(c, "dc_source", 10, -13, id = "V1", params = mapOf("v" to 5.0)).first
-            c = LabEditorOps.addPart(c, "dc_source", 16, -13, id = "V3", params = mapOf("v" to 5.0)).first
-            c = LabEditorOps.addPart(c, "probe", 11, 0, id = "P1", label = "Vout").first
-            c = LabEditorOps.addPart(c, "ground", -2, 18, id = "GND1").first
-
-            c = LabEditorOps.addWire(c, p("OP1", 2), p("P1", 0))
-            c = LabEditorOps.addWire(c, p("OP1", 2), p("C1", 0))
-            c = LabEditorOps.addWire(c, p("OP1", 2), p("RA", 1))
-            c = LabEditorOps.addWire(c, p("OP1", 2), p("R6", 0))
-            c = LabEditorOps.addWire(c, p("C1", 1), p("C2", 0))
-            c = LabEditorOps.addWire(c, p("C1", 1), p("R1", 0))
-            c = LabEditorOps.addWire(c, p("C1", 1), p("SW1", 1))
-            c = LabEditorOps.addWire(c, p("C2", 1), p("C3", 0))
-            c = LabEditorOps.addWire(c, p("C2", 1), p("R2", 0))
-            c = LabEditorOps.addWire(c, p("C3", 1), p("R3", 0))
-            c = LabEditorOps.addWire(c, p("R3", 1), p("OP1", 1))
-            c = LabEditorOps.addWire(c, p("OP1", 1), p("RB", 0))
-            c = LabEditorOps.addWire(c, p("RB", 1), p("RA", 0))
-            c = LabEditorOps.addWire(c, p("RB", 0), p("D1", 0))
-            c = LabEditorOps.addWire(c, p("RB", 1), p("D1", 1))
-            c = LabEditorOps.addWire(c, p("RB", 0), p("D2", 1))
-            c = LabEditorOps.addWire(c, p("RB", 1), p("D2", 0))
-            c = LabEditorOps.addWire(c, p("OP1", 0), p("GND1", 0))
-            c = LabEditorOps.addWire(c, p("R1", 1), p("GND1", 0))
-            c = LabEditorOps.addWire(c, p("R2", 1), p("GND1", 0))
-            c = LabEditorOps.addWire(c, p("KICK", 0), p("SW1", 0))
-            c = LabEditorOps.addWire(c, p("KICK", 1), p("GND1", 0))
-            c = LabEditorOps.addWire(c, p("V1", 0), p("OP1", 3))
-            c = LabEditorOps.addWire(c, p("V1", 1), p("GND1", 0))
-            c = LabEditorOps.addWire(c, p("V3", 0), p("GND1", 0))
-            c = LabEditorOps.addWire(c, p("V3", 1), p("OP1", 4))
-            c = LabEditorOps.addWire(c, p("R6", 1), p("GND1", 0))
-            c
+        },
+        osc(
+            "colpitts_150khz", "34. Colpitts Oscillator", "L = 1 mH, C1 = 10 nF, C2 = 1.27 nF",
+            "\$\$f_o = \\frac{1}{2\\pi\\sqrt{LC_T}} \\approx 150\\,\\text{kHz}\$\$",
+            "Sine wave of about 150 kHz", "Which capacitance sets the frequency?", "C1 and C2 in series.", 5e-6
+        ) {
+            build(
+                "Colpitts Oscillator", 2e-8,
+                BASE + "resistor R1 -3 -8 0 r=1000;resistor RF 2 -8 0 r=12000;resistor RL 7 0 0 r=10000;" +
+                    "capacitor A -5 4 90 c=1e-8;capacitor B 7 4 90 c=1.27e-9;inductor L 1 7 0 l=0.001",
+                LC + "A.0-L.0 L.1-B.0"
+            )
+        },
+        osc(
+            "hartley_356khz", "35. Hartley Oscillator", "L1 = L2 = 100 µH, C = 1 nF",
+            "\$\$f_o = \\frac{1}{2\\pi\\sqrt{C(L_1+L_2)}} \\approx 356\\,\\text{kHz}\$\$",
+            "Sine wave of about 356 kHz", "Which inductance sets the frequency?", "L1 + L2.", 2e-6
+        ) {
+            build(
+                "Hartley Oscillator", 1e-8,
+                BASE + "resistor R1 -3 -8 0 r=10000;resistor RF 2 -8 0 r=22000;resistor RL 7 0 0 r=1000;" +
+                    "inductor A -5 4 90 l=0.0001;inductor B 7 4 90 l=0.0001;capacitor C 1 7 0 c=1e-9",
+                LC + "A.0-C.0 C.1-B.0"
+            )
         }
     )
 }
