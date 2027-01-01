@@ -50,7 +50,11 @@ fun lab3GenGndRest(viewport: BoardViewport, bench: Lab3BenchLayout) = lab3Panel(
     viewport, bench.generator, bench.generatorZoom, GEN_OUT_X.toFloat() + 75f, bench.generatorHeightDp * 2f + 210f
 )
 
-/** Both fingers on one instrument resize it; any other pinch zooms the whole board. */
+/**
+ * Any pinch zooms the whole workspace as one piece: the board, every instrument and every lead
+ * share the same camera, so a probe tip can never drift off its socket. Instruments are no
+ * longer resized on their own.
+ */
 fun Modifier.lab3Pinch(
     viewport: BoardViewport,
     bench: Lab3BenchLayout,
@@ -58,47 +62,21 @@ fun Modifier.lab3Pinch(
     onCamera: () -> Unit,
     onResized: () -> Unit
 ) = pointerInput(viewport, bench, scopeShown) {
-    fun inside(p: Offset, at: Offset, zoom: Float, width: Float, height: Float): Boolean {
-        val unit = viewport.cellPx / BENCH_CELL_DP * zoom
-        val x = p.x - viewport.gridToScreenX(at.x)
-        val y = p.y - viewport.gridToScreenY(at.y)
-        return x in 0f..width * unit && y in 0f..(height + BENCH_HANDLE_DP) * unit
-    }
-    fun hit(p: Offset): Int? = listOf(0, 1, 2).sortedByDescending { bench.z(it) }.firstOrNull {
-        when (it) {
-            0 -> scopeShown && inside(p, bench.scope, bench.scopeZoom, BENCH_WIDTH_DP, BENCH_SCOPE_HEIGHT_DP)
-            1 -> inside(p, bench.generator, bench.generatorZoom, BENCH_WIDTH_DP, bench.generatorHeightDp)
-            else -> inside(p, bench.meter, bench.meterZoom, METER_WIDTH_DP, METER_WIDTH_DP * 1279f / 885f)
-        }
-    }
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         var pinching = false
-        var target: Int? = null
         do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val down = event.changes.filter { it.pressed }
             if (down.size > 1) {
-                if (!pinching) {
-                    pinching = true
-                    val a = hit(down[0].position)
-                    target = if (a == hit(down[1].position)) a else null
-                }
+                pinching = true
                 val zoom = event.calculateZoom()
-                when (target) {
-                    0 -> bench.zoomScope(zoom)
-                    1 -> bench.zoomGenerator(zoom)
-                    2 -> bench.zoomMeter(zoom)
-                    else -> {
-                        val c = event.calculateCentroid()
-                        val pan = event.calculatePan()
-                        viewport.zoomAt(c.x, c.y, zoom, pan.x, pan.y)
-                        onCamera()
-                    }
-                }
+                val c = event.calculateCentroid()
+                val pan = event.calculatePan()
+                viewport.zoomAt(c.x, c.y, zoom, pan.x, pan.y)
+                onCamera()
             }
             if (pinching) event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
-        if (target != null) onResized()
     }
 }
