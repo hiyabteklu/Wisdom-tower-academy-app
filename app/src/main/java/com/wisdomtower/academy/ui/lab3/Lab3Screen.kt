@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.wisdomtower.academy.data.lab.NodeBuilder
 import com.wisdomtower.academy.data.lab.PartCatalog
 import com.wisdomtower.academy.data.lab.manual.LabManualCatalog
 import com.wisdomtower.academy.data.lab.model.LabCircuit
@@ -418,6 +419,19 @@ fun Lab3Screen(
                             showLibrary = true
                         }
                     )
+                    // Quick value gauge: appears the moment a single component with a value is selected.
+                    val gaugePart = circuit.parts.firstOrNull {
+                        it.id == partId && it.type != NodeBuilder.JUNCTION_TYPE
+                    }
+                    if (gaugePart != null && editor.selectedPartIds.isEmpty() &&
+                        editor.wireStart == null && knobPartId == null
+                    ) {
+                        Lab3ValuePanel(
+                            part = gaugePart,
+                            onValueChange = { key, value -> vm.updateParam(gaugePart.id, key, value) },
+                            onMore = { knobPartId = gaugePart.id }
+                        )
+                    }
                     Row(
                         Modifier.align(Alignment.TopEnd).padding(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
