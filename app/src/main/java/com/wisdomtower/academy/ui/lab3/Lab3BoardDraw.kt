@@ -175,18 +175,22 @@ fun DrawScope.lab3DrawParts(
             val (px, py) = pinGridPos(part, pin)
             drawCircle(Lab2Colors.pinFill, (cell * 0.11f).coerceIn(2.6f, 7f), viewport.at(px.toFloat(), py.toFloat()))
         }
-        if (part.type == "ground" || cell < 13f * density) continue
+        // Labels and values are ALWAYS drawn, at every zoom level. Only the ground symbol has none.
+        if (part.type == "ground") continue
+        // Text never shrinks below 10 dp, so it stays readable however far the circuit is zoomed out.
         textPaint.textSize = (cell * 0.45f).coerceIn(10f * density, 13f * density)
+        // When zoomed out, the chips sit a little further from the part so they clear its symbol.
+        val spread = if (cell < 22f * density) 1.6f else 1f
         if (isBurned) {
-            chip(if (part.type == "fuse") "BLOWN" else "BURNED", at.x, at.y - cell * 1.15f, BurnColor, textPaint)
+            chip(if (part.type == "fuse") "BLOWN" else "BURNED", at.x, at.y - cell * 1.15f * spread, BurnColor, textPaint)
         } else if (circuit.settings.showLabels) {
-            chip(part.label.ifEmpty { part.id }, at.x, at.y - cell * 1.15f, Lab2Colors.title, textPaint)
+            chip(part.label.ifEmpty { part.id }, at.x, at.y - cell * 1.15f * spread, Lab2Colors.title, textPaint)
         }
         val key = def.primaryParamKey
         val param = key?.let { def.paramDef(it) }
         if (circuit.settings.showValues && key != null && param != null && !param.isBoolean && !isBurned) {
             val value = formatEngineering(part.param(key, param.defaultValue), param.unit)
-            chip(value, at.x, at.y + cell * 1.55f, Lab2Colors.secondary, textPaint)
+            chip(value, at.x, at.y + cell * 1.55f * spread, Lab2Colors.secondary, textPaint)
         }
     }
 }
