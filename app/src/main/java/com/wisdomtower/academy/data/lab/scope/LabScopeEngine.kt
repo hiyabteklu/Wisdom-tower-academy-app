@@ -2,6 +2,7 @@ package com.wisdomtower.academy.data.lab.scope
 
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.sqrt
 
 enum class TriggerEdge { RISING, FALLING }
@@ -261,6 +262,11 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
 
     private val bins = Array(4) { Bin() }
 
+    /** Full-resolution recent samples, kept only while peak-detect is on, so readouts stay exact. */
+    private val raw = Array(4) { ChannelRingBuffer(8192) }
+    private val rawStep = DoubleArray(4)
+    private val rawLastT = DoubleArray(4)
+
     companion object {
         /** Where the newest sample sits across the screen. */
         const val LEAD_FRACTION = 0.97
@@ -301,14 +307,20 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
     fun clearAll() = synchronized(lock) {
         for (i in 0..3) {
             buffers[i].clear()
+            raw[i].clear()
             bins[i].active = false
+            rawStep[i] = 0.0
+            rawLastT[i] = 0.0
         }
     }
 
     fun clearChannel(channel: Int) = synchronized(lock) {
         val idx = channel.coerceIn(0, 3)
         buffers[idx].clear()
+        raw[idx].clear()
         bins[idx].active = false
+        rawStep[idx] = 0.0
+        rawLastT[idx] = 0.0
     }
 
     fun record(channel: Int, timeSec: Double, voltage: Double) {
@@ -320,6 +332,9 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
                 buf.push(timeSec, voltage)
                 return@synchronized
             }
+            raw[idx].push(timeSec, voltage)
+            if (rawLastT[idx] > 0.0 && timeSec > rawLastT[idx]) rawStep[idx] = timeSec - rawLastT[idx]
+            rawLastT[idx] = timeSec
             val b = bins[idx]
             if (b.active && timeSec - b.start >= width) {
                 flushBin(buf, b)
@@ -402,7 +417,11 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         }
     }
 
-    /** Measures the samples inside the given window. */
+    /**
+     * Measures the samples inside the given window. When the display is peak-detected and the
+     * simulation step is much finer than a bin, the readout comes from the full-resolution
+     * samples instead, so frequency, period, duty, RMS and Vpp stay exact at any time/div.
+     */
     fun measureChannel(
         channel: Int,
         startTime: Double,
@@ -410,9 +429,19 @@ class LabScopeEngine(capacityPerChannel: Int = 8192) {
         coupling: ScopeCoupling = ScopeCoupling.DC,
         inverted: Boolean = false
     ): ScopeMeasurements = synchronized(lock) {
-        val buf = buffers[channel.coerceIn(0, 3)]
+        val idx = channel.coerceIn(0, 3)
+        val buf = buffers[idx]
         if (coupling == ScopeCoupling.GND) return@synchronized ScopeMeasurements(sampleCount = buf.size)
-        val m = buf.measure(startTime, windowSec)
+        val fine = raw[idx]
+        val useRaw = binSec > 0.0 && fine.size >= 16 && rawStep[idx] > 0.0 && rawStep[idx] < binSec / 4.0
+        val m = if (useRaw) {
+            val from = maxOf(startTime, fine.oldestTime())
+            val to = min(startTime + windowSec, fine.latestTime())
+            if (to > from) fine.measure(from, to - from)
+            else fine.measure(fine.oldestTime(), fine.latestTime() - fine.oldestTime())
+        } else {
+            buf.measure(startTime, windowSec)
+        }
         if (m.sampleCount < 2) return@synchronized m
         if (coupling == ScopeCoupling.AC) {
             val lo = m.vMin - m.vAvg
