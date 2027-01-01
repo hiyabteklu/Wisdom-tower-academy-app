@@ -55,6 +55,11 @@ data class Lab2ProbePreset(
  * - Every single `stepSingle()` records `pinVoltage(part, pin) - pinVoltage(refPart, refPin)` into [scopeEngine].
  * - Disconnecting a probe stops recording its channel and clears its trace buffer.
  * - Pausing freezes `timeSec`; resuming continues from the exact same `timeSec`.
+ *
+ * Scope display rule: the scope is a peak-detect acquisition. Each bin of `time/div * 10 / 2000`
+ * keeps its lowest and highest sample, so the buffer always holds several whole screens and the
+ * trace fills the screen at any frequency. To fill it quickly, the sweep is sped up whenever more
+ * than ten source cycles fit on the screen. The physics step [chooseDtSec] is never changed.
  */
 class Lab2SimCore(
     initialCircuit: LabCircuit = LabCircuit(),
@@ -333,9 +338,13 @@ class Lab2SimCore(
     }
 
     /**
-     * Advances simulation strictly by [realDtSec] * [simTimePerRealSec].
+     * Advances simulation strictly by [realDtSec] * sweep speed.
      * Records every single step into [scopeEngine] for every connected channel.
      * Enforces [maxSteps] and [wallBudgetNs] so a heavy circuit can never stall the UI.
+     *
+     * Sweep speed is [simTimePerRealSec], except when more than ten source cycles fit on the
+     * screen: then it is at least half a screen per real second, so a fast signal fills the
+     * screen in a couple of seconds instead of creeping in from the right edge.
      */
     fun advanceByRealSeconds(
         realDtSec: Double,
@@ -346,8 +355,14 @@ class Lab2SimCore(
         val dt = simulator.currentTimeStepSec
         if (dt <= 0.0 || !dt.isFinite()) return@synchronized false
 
+        val windowSec = scopeState.timeDivSec * 10.0
+        scopeEngine.binSec = windowSec / LabScopeEngine.BINS_PER_WINDOW
+        val period = simulator.shortestSourcePeriodSec()
+        val floorSpeed = if (period != null && period > 0.0 && windowSec / period > 10.0) windowSec * 0.5 else 0.0
+        val speed = maxOf(simTimePerRealSec, floorSpeed)
+
         val clampedReal = realDtSec.coerceIn(0.0, 0.05)
-        simDebtSec = (simDebtSec + clampedReal * simTimePerRealSec).coerceAtMost(dt * maxSteps * 2.0)
+        simDebtSec = (simDebtSec + clampedReal * speed).coerceAtMost(dt * maxSteps * 2.0)
 
         val stepsWanted = (simDebtSec / dt).toInt().coerceIn(0, maxSteps)
         if (stepsWanted <= 0) return@synchronized false
@@ -738,7 +753,7 @@ class Lab2SimController(initialCircuit: LabCircuit) {
             if (dt > 0.0 && core.running) {
                 val stepped = core.advanceByRealSeconds(
                     realDtSec = dt,
-                    maxSteps = 2200,
+                    maxSteps = 20000,
                     wallBudgetNs = 11_000_000L
                 )
                 if (stepped || !core.running) {
