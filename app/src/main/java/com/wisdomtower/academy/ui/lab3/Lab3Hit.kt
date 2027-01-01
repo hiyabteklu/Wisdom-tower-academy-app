@@ -34,7 +34,16 @@ private fun segmentDistance(p: Offset, a: Offset, b: Offset): Float {
     return (p - Offset(a.x + ab.x * t, a.y + ab.y * t)).getDistance()
 }
 
-/** Pins win over part bodies, part bodies over wires. [routes] are in grid units. */
+/**
+ * Part bodies win over pins, except right on top of a pin dot.
+ *
+ * The old rule gave pins a radius of up to 22 dp. On a zoomed-out board the two pins of a small
+ * part sit closer together than that, so the pin zones swallowed the whole body and every tap
+ * started a wire instead of selecting the component. Now a pin only wins inside a small zone
+ * around its dot (about 40% of a grid cell, never more than 12 dp and never less than 8 dp),
+ * and everywhere else on the part's body the component is selected.
+ * [routes] are in grid units.
+ */
 fun lab3HitTest(
     circuit: LabCircuit,
     viewport: BoardViewport,
@@ -43,22 +52,25 @@ fun lab3HitTest(
     density: Float
 ): Lab3Hit {
     val cell = viewport.cellPx
-    var bestPin: PinRef? = null
-    var bestDistance = min(22f * density, max(cell * 0.9f, 14f * density))
+
+    // 1. Tight pin zone: only a tap right on the pin dot starts wiring.
+    var tightPin: PinRef? = null
+    var tightDistance = (cell * 0.4f).coerceIn(8f * density, 12f * density)
     for (part in circuit.parts) {
         val def = PartCatalog.get(part.type) ?: continue
         for (pin in def.pins) {
             val ref = PinRef(part.id, pin.index)
             val pos = lab3PinOffset(circuit, viewport, ref) ?: continue
             val d = (pos - at).getDistance()
-            if (d <= bestDistance) {
-                bestDistance = d
-                bestPin = ref
+            if (d <= tightDistance) {
+                tightDistance = d
+                tightPin = ref
             }
         }
     }
-    bestPin?.let { return Lab3Hit.Pin(it) }
+    tightPin?.let { return Lab3Hit.Pin(it) }
 
+    // 2. Part bodies (front-most first). The touch box is never smaller than 22 dp each way.
     for (part in circuit.parts.asReversed()) {
         val def = PartCatalog.get(part.type) ?: continue
         val turned = ((part.rotation % 180) + 180) % 180 == 90
@@ -68,6 +80,23 @@ fun lab3HitTest(
         val dy = abs(at.y - viewport.gridToScreenY(part.y.toFloat()))
         if (dx <= max(halfW, 22f * density) && dy <= max(halfH, 22f * density)) return Lab3Hit.Part(part.id)
     }
+
+    // 3. Wider pin zone, used only when no part body is under the finger (easier wiring from empty space).
+    var widePin: PinRef? = null
+    var wideDistance = min(22f * density, max(cell * 0.9f, 14f * density))
+    for (part in circuit.parts) {
+        val def = PartCatalog.get(part.type) ?: continue
+        for (pin in def.pins) {
+            val ref = PinRef(part.id, pin.index)
+            val pos = lab3PinOffset(circuit, viewport, ref) ?: continue
+            val d = (pos - at).getDistance()
+            if (d <= wideDistance) {
+                wideDistance = d
+                widePin = ref
+            }
+        }
+    }
+    widePin?.let { return Lab3Hit.Pin(it) }
 
     val gx = viewport.screenToGridX(at.x).roundToInt()
     val gy = viewport.screenToGridY(at.y).roundToInt()
