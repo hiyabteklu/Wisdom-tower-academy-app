@@ -66,7 +66,8 @@ private fun voltStepIndex(value: Double): Int {
 
 /**
  * One shared volts/div for all connected channels, so their sizes compare honestly.
- * With [force] false it only acts when a trace would leave the screen.
+ * With [force] false it runs continuously and only ever steps volts/div UP, as soon as a trace
+ * passes about 90% of the screen height (4 divisions each side), so a growing signal is never clipped.
  * Returns false while there is not yet enough signal.
  */
 fun lab3AutoScale(controller: Lab2SimController, force: Boolean): Boolean {
@@ -74,21 +75,26 @@ fun lab3AutoScale(controller: Lab2SimController, force: Boolean): Boolean {
     val state = core.scopeState
     val connected = state.channels.filter { it.isConnected }
     if (connected.isEmpty()) return false
-    val window = state.windowSec
+    // Only the newest part of the screen counts, so growth is caught at once.
+    val recent = state.windowSec * 0.1
     var peak = 0.0
     for (ch in connected) {
         val buf = core.scopeEngine.buffers[ch.index]
-        if (buf.size < 2 || buf.latestTime() - buf.oldestTime() < window * 0.33) return false
-        val start = max(0.0, buf.latestTime() - window)
-        val m = core.scopeEngine.measureChannel(ch.index, start, window, ch.coupling, ch.inverted)
+        if (buf.size < 2) return false
+        if (force && buf.latestTime() - buf.oldestTime() < state.windowSec * 0.33) return false
+        val span = if (force) state.windowSec else recent
+        val start = max(0.0, buf.latestTime() - span)
+        val m = core.scopeEngine.measureChannel(ch.index, start, span, ch.coupling, ch.inverted)
         peak = max(peak, max(abs(m.vMin), abs(m.vMax)))
     }
-    if (!force && peak <= 4.0 * connected.minOf { it.voltDiv }) return true
     val steps = LabScopeEngine.VOLT_DIV_STEPS
+    val current = connected.maxOf { it.voltDiv }
+    if (!force && peak <= 3.6 * current) return true
     val target = voltStepIndex(steps.firstOrNull { it >= peak / 3.5 } ?: steps.last())
-    if (connected.any { voltStepIndex(it.voltDiv) != target }) {
+    val floor = if (force) target else max(target, connected.maxOf { voltStepIndex(it.voltDiv) })
+    if (connected.any { voltStepIndex(it.voltDiv) != floor }) {
         controller.mutateScope {
-            connected.forEach { stepVoltDiv(it.index, target - voltStepIndex(it.voltDiv)) }
+            connected.forEach { stepVoltDiv(it.index, floor - voltStepIndex(it.voltDiv)) }
         }
     }
     return true
