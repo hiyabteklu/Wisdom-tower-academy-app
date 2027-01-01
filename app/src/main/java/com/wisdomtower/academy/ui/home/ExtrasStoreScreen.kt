@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -22,20 +23,25 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,8 +51,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.wisdomtower.academy.BuildConfig
 import com.wisdomtower.academy.data.auth.AuthStateManager
+import com.wisdomtower.academy.data.content.LectureLesson
+import com.wisdomtower.academy.data.content.LectureListResult
+import com.wisdomtower.academy.data.content.LectureOfflineStore
+import com.wisdomtower.academy.data.content.LectureRepository
 import com.wisdomtower.academy.data.content.PackagePrices
+import com.wisdomtower.academy.ui.study.DownloadGauge
+import com.wisdomtower.academy.ui.study.DownloadState
 import com.wisdomtower.academy.ui.study.PaidPurchaseScreen
+import com.wisdomtower.academy.ui.study.SavedMark
 import com.wisdomtower.academy.ui.theme.AtmosphereBackground
 import com.wisdomtower.academy.ui.theme.WisdomAccentAmber
 import com.wisdomtower.academy.ui.theme.WisdomCyan
@@ -54,7 +67,9 @@ import com.wisdomtower.academy.ui.theme.WisdomGlassBorder
 import com.wisdomtower.academy.ui.theme.WisdomGlassFill
 import com.wisdomtower.academy.ui.theme.WisdomInk
 import com.wisdomtower.academy.ui.theme.WisdomMuted
+import com.wisdomtower.academy.ui.theme.WisdomPopupFill
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -109,7 +124,7 @@ private fun extraSizeLabel(bytes: Long): String? {
     return if (mb >= 1.0) String.format("%.1f MB", mb) else String.format("%d KB", (bytes / 1024L).coerceAtLeast(1L))
 }
 
-/** One list of Extras items. Each item is free or sold on its own. */
+/** One list of Extras items. Each item is free or sold on its own. Videos can be saved for offline use. */
 @Composable
 internal fun ExtrasStoreScreen(
     hub: String,
@@ -122,10 +137,32 @@ internal fun ExtrasStoreScreen(
     var loading by remember(hub) { mutableStateOf(true) }
     var reload by remember { mutableIntStateOf(0) }
     var buying by remember { mutableStateOf<ExtraItem?>(null) }
+    var lessons by remember(hub) { mutableStateOf<Map<String, LectureLesson>>(emptyMap()) }
+    var removing by remember { mutableStateOf<ExtraItem?>(null) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isVideo = hub == "videos"
+    val progressMap by LectureOfflineStore.progress.collectAsState()
+    val failedSet by LectureOfflineStore.failed.collectAsState()
+    val savedMap by LectureOfflineStore.saved.collectAsState()
 
     LaunchedEffect(hub, reload) {
         loading = true
-        items = fetchExtras(hub)
+        val fresh = fetchExtras(hub)
+        if (isVideo) {
+            LectureOfflineStore.refreshSaved(context)
+            val catalog = (LectureRepository.listForScope(context, "extras") as? LectureListResult.Success)
+                ?.items.orEmpty()
+            lessons = catalog.associateBy { it.resourceId }
+            // Offline: still show the videos already saved on this phone.
+            items = fresh ?: catalog
+                .filter { it.resourceId in LectureOfflineStore.saved.value }
+                .map { ExtraItem(it.resourceId, it.title, it.sizeBytes, null, true) }
+                .ifEmpty { null }
+        } else {
+            items = fresh
+        }
         loading = false
     }
     val owner = LocalLifecycleOwner.current
@@ -170,9 +207,14 @@ internal fun ExtrasStoreScreen(
             items(list.orEmpty(), key = { it.id }) { row ->
                 val shape = RoundedCornerShape(18.dp)
                 val accent = if (row.owned) WisdomCyan else WisdomAccentAmber
-                val isVideo = hub == "videos"
+                val lesson = if (isVideo && row.owned) lessons[row.id] else null
+                val savedMeta = if (lesson != null) savedMap[row.id] else null
+                val progress = if (lesson != null) progressMap[row.id] else null
+                val outdated = lesson != null && savedMeta != null &&
+                    LectureRepository.isLectureOutdated(savedMeta.updatedAt, lesson.updatedAt)
                 val actionLabel = when {
                     !row.owned -> "Unlock"
+                    outdated -> "Update"
                     isVideo -> "Watch"
                     else -> "Read"
                 }
@@ -183,9 +225,18 @@ internal fun ExtrasStoreScreen(
                 }
                 val price = row.price
                 val priceText = when {
+                    outdated -> "Update available"
+                    savedMeta != null -> "Saved on phone"
                     price == null -> "Free"
                     row.owned -> "Owned"
                     else -> PackagePrices.format(price)
+                }
+                val onMain: () -> Unit = {
+                    when {
+                        !row.owned -> buying = row
+                        outdated && lesson != null -> LectureOfflineStore.startDownload(context, lesson)
+                        else -> onOpen(row)
+                    }
                 }
                 Column(
                     modifier = Modifier
@@ -194,7 +245,7 @@ internal fun ExtrasStoreScreen(
                         .clip(shape)
                         .background(WisdomGlassFill)
                         .border(1.dp, WisdomGlassBorder, shape)
-                        .clickable { if (row.owned) onOpen(row) else buying = row }
+                        .clickable { onMain() }
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -246,14 +297,45 @@ internal fun ExtrasStoreScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        val sizeText = extraSizeLabel(row.sizeBytes)
+                        val sizeText = extraSizeLabel(lesson?.sizeBytes ?: row.sizeBytes)
                         Text(
                             text = if (sizeText != null) "$priceText  \u00B7  $sizeText" else priceText,
-                            color = accent,
+                            color = if (outdated) WisdomAccentAmber else accent,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
+                        if (lesson != null) {
+                            if (progress == null && savedMeta != null) {
+                                SavedMark(
+                                    outdated = outdated,
+                                    onUpdate = { LectureOfflineStore.startDownload(context, lesson) },
+                                    onRemove = { removing = row }
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            if (progress != null) LectureOfflineStore.cancel(row.id)
+                                            else LectureOfflineStore.startDownload(context, lesson)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    DownloadGauge(
+                                        state = when {
+                                            progress != null -> DownloadState.DOWNLOADING
+                                            row.id in failedSet -> DownloadState.FAILED
+                                            else -> DownloadState.IDLE
+                                        },
+                                        progress = progress,
+                                        size = 28.dp,
+                                        strokeWidth = 2.5.dp
+                                    )
+                                }
+                            }
+                        }
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
@@ -275,6 +357,26 @@ internal fun ExtrasStoreScreen(
                 }
             }
         }
+    }
+
+    removing?.let { row ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            containerColor = WisdomPopupFill,
+            title = { Text("Remove offline copy?", color = WisdomInk, fontWeight = FontWeight.Bold) },
+            text = { Text("You can download it again anytime.", color = WisdomMuted) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        removing = null
+                        scope.launch { LectureOfflineStore.delete(context, row.id) }
+                    }
+                ) { Text("Remove", color = WisdomCyan, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removing = null }) { Text("Cancel", color = WisdomMuted) }
+            }
+        )
     }
 
     val target = buying
