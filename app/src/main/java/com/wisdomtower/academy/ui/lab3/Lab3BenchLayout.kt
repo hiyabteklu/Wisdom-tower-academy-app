@@ -174,10 +174,17 @@ class Lab3BenchLayout {
 /**
  * One instrument on the board: follows pan and zoom, moved by its top grip, resized by pinching it.
  *
- * The touch area must be as big as the instrument looks on screen. The old wrapper clamped its
- * size to the board box and scaled the content inside it, so any part of a zoomed-in instrument
- * beyond that box (the right-hand wave keys, knobs and scope controls) received no touches.
- * Here the scale is applied in the layout step, so the node reports the scaled size.
+ * POSITION RULE (do not change): the layout box is sized from the instrument alone, never from its
+ * screen position. The old version sized the box as "board origin to far edge", so when an
+ * instrument went off the top or left of the screen that size collapsed and Compose clamped the
+ * body against the screen edge, while the probe leads (drawn from true grid coordinates) kept
+ * moving. Bodies and leads then separated and overlapped. Now the body is placed at the origin of
+ * its own box and moved to (x, y) with a graphics-layer translation, which may be negative and is
+ * never clamped. The box is also positioned with an offset that ignores the parent size, so it
+ * can sit anywhere, including outside the screen.
+ *
+ * The touch area still matches the scaled body: the box reports the scaled size, and the layer
+ * translation moves the hit area with it.
  */
 @Composable
 fun Lab3Instrument(
@@ -198,8 +205,9 @@ fun Lab3Instrument(
     val density = LocalDensity.current.density
     val cellPx = BENCH_CELL_DP * density
     val scale = viewport.cellPx / cellPx * zoom
-    val x = viewport.gridToScreenX(position.x).roundToInt()
-    val y = viewport.gridToScreenY(position.y).roundToInt()
+    // True screen position of the instrument's top-left corner. May be negative or beyond the screen.
+    val x = viewport.gridToScreenX(position.x)
+    val y = viewport.gridToScreenY(position.y)
     val move by rememberUpdatedState(onMove)
     val moveEnd by rememberUpdatedState(onMoveEnd)
     val pinch by rememberUpdatedState(onZoom)
@@ -212,16 +220,16 @@ fun Lab3Instrument(
             .layout { measurable, _ ->
                 val placeable = measurable.measure(Constraints())
                 val s = scale * if (held) 1.025f else 1f
-                val scaledW = (placeable.width * s).roundToInt()
-                val scaledH = (placeable.height * s).roundToInt()
-                // Cover everything from the board origin to the far edge of the scaled instrument.
-                val w = max(0, x + scaledW + 1)
-                val h = max(0, y + scaledH + 1)
-                layout(w, h) {
-                    placeable.placeWithLayer(x, y) {
+                val scaledW = max(1, (placeable.width * s).roundToInt())
+                val scaledH = max(1, (placeable.height * s).roundToInt())
+                // Box size depends only on the instrument, never on where it is on screen.
+                layout(scaledW, scaledH) {
+                    // Place at the box origin and move with a layer translation, which is never clamped.
+                    placeable.placeWithLayer(0, 0) {
                         scaleX = s
                         scaleY = s
-                        translationY = if (held) -6.dp.toPx() * scale else 0f
+                        translationX = x
+                        translationY = y + (if (held) -6.dp.toPx() * scale else 0f)
                         transformOrigin = TransformOrigin(0f, 0f)
                     }
                 }
