@@ -81,7 +81,8 @@ data class LabSettings(
     val timeStepSec: Double = 5e-6,
     val simSpeed: Double = 1.0,
     val currentSpeed: Double = 1.0,
-    val integration: IntegrationMethod = IntegrationMethod.BACKWARD_EULER
+    // Trapezoidal keeps oscillator amplitude and frequency accurate; backward Euler damps them.
+    val integration: IntegrationMethod = IntegrationMethod.TRAPEZOIDAL
 )
 
 data class LabCircuit(
