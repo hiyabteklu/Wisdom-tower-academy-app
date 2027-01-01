@@ -235,3 +235,46 @@ button:active, [role="button"]:active, .clickable:active {
 .pic > svg {
   max-height: 420px !important;
 }
+
+/* NOTES-READER (2026-12-31, owner: notes look like a website copy; tables get crushed). Colours are untouched.
+ * TABLES: #root in notes/index.html sets overflow-wrap:anywhere, which lets every table cell shrink to a few letters
+ * ("Astabl" / "e"). Cells now keep whole words, have a minimum width, and the table scrolls sideways inside a rounded
+ * frame. This also fixes tables inside the AI tutor bubbles (same renderer). To go back: delete this whole block.
+ * NOTE LOOK: the note text is upright (not italic), lists become bullet cards, sections get a divider. Only #note. */
+.scroll-x { -webkit-overflow-scrolling: touch; border: 1px solid var(--wt-border); border-radius: 12px; margin: 1em 0; }
+table.study-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: .88rem; }
+table.study-table th, table.study-table td {
+  border: 0; border-bottom: 1px solid var(--wt-border); border-right: 1px solid var(--wt-border);
+  min-width: 118px; max-width: 280px; padding: 10px 12px; line-height: 1.5;
+  overflow-wrap: normal !important; word-break: normal !important; hyphens: none; white-space: normal;
+  font-style: normal !important;
+}
+table.study-table th:last-child, table.study-table td:last-child { border-right: 0; }
+table.study-table tr:last-child td { border-bottom: 0; }
+table.study-table th { font-weight: 700; white-space: nowrap; }
+table.study-table tbody tr:nth-child(even) td { background: var(--wt-glass-quiet); }
+table.study-table td:first-child { font-weight: 600; color: var(--wt-ink); }
+
+#note { --wt-content-font-style: normal; }
+#note .study-p { margin: .75em 0; line-height: 1.75; }
+#note .study-h2 { margin-top: 1.9em; padding-top: .9em; border-top: 1px solid var(--wt-border); }
+#note .study-h3 { margin-top: 1.4em; }
+#note .study-list { list-style: none; padding-left: 0; margin: .6em 0 1em; }
+#note .study-list li {
+  position: relative; margin: 7px 0; padding: 10px 12px 10px 34px; line-height: 1.6;
+  background: var(--wt-glass-quiet); border: 1px solid var(--wt-border); border-radius: 12px;
+}
+#note .study-list li::before {
+  content: ""; position: absolute; left: 13px; top: 1.05em; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--wt-cyan);
+}
+#note ol.study-list { counter-reset: wtn; }
+#note ol.study-list li { counter-increment: wtn; }
+#note ol.study-list li::before {
+  content: counter(wtn); width: auto; height: auto; border-radius: 0; background: none; top: 10px; left: 12px;
+  color: var(--wt-cyan); font: 700 .85em/1.6 "WT Jakarta", sans-serif;
+}
+#note .study-list .study-list { margin: .5em 0 .2em; }
+#note .study-list .study-list li { background: transparent; border-color: transparent; padding: 4px 4px 4px 22px; margin: 2px 0; }
+#note .study-list .study-list li::before { left: 6px; top: .8em; width: 6px; height: 6px; background: var(--wt-gold); }
+#note .study-callout { border: 1px solid var(--wt-border); border-left: 4px solid var(--wt-cyan); border-radius: 12px; padding: 14px 16px; line-height: 1.65; }
