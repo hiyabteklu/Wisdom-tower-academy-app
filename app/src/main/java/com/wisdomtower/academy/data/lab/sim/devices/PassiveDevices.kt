@@ -6,7 +6,8 @@ import com.wisdomtower.academy.data.lab.model.formatEngineering
 import com.wisdomtower.academy.data.lab.sim.MnaSystem
 import com.wisdomtower.academy.data.lab.sim.SimDevice
 import kotlin.math.abs
-import kotlin.math.sin
+import kotlin.math.exp
+import kotlin.math.pow
 
 /** Linear resistor between nodes n1 and n2. */
 class ResistorDevice(
@@ -46,7 +47,7 @@ class PotentiometerDevice(
     wiperFrac: Double
 ) : SimDevice {
     private val rTot = totalR.coerceAtLeast(1.0)
-    private val w = wiperFrac.coerceIn(0.01, 0.99)
+    private val w = wiperFrac.coerceIn(0.001, 0.999)
     private val g1 = 1.0 / (rTot * w)
     private val g2 = 1.0 / (rTot * (1.0 - w))
 
@@ -67,7 +68,8 @@ class CapacitorDevice(
     override val partId: String,
     private val n1: Int,
     private val n2: Int,
-    capacitance: Double
+    capacitance: Double,
+    private val esr: Double = 0.0
 ) : SimDevice {
     private val c = capacitance.coerceAtLeast(1e-15)
     private var prevV = 0.0
@@ -85,7 +87,6 @@ class CapacitorDevice(
             lastIeq = -(lastGeq * prevV)
         }
         mna.stampConductance(n1, n2, lastGeq)
-        // Equivalent current source points from n2 -> n1 in Norton form for I(n1->n2) = Geq*V + Ieq
         mna.stampCurrent(n1, n2, lastIeq)
     }
 
@@ -182,7 +183,13 @@ class InductorDevice(
     }
 }
 
-/** Incandescent bulb: resistive load with thermal glow readout. */
+/**
+ * Incandescent bulb. Tungsten resistance rises roughly linearly with filament temperature, so a
+ * cold filament draws a large inrush current (about 10x the hot current) that falls as it heats.
+ * R(T) = R_cold * (1 + alpha * (T - 293)), with alpha about 4.5e-3 per kelvin and a hot
+ * temperature near 2800 K at rated voltage. The thermal state follows P_in = P_loss with a
+ * time constant of a few tens of milliseconds, so the inrush is visible on a scope.
+ */
 class BulbDevice(
     override val partId: String,
     private val n1: Int,
@@ -190,8 +197,19 @@ class BulbDevice(
     private val rCold: Double,
     private val ratedV: Double
 ) : SimDevice {
-    private var rEff = rCold.coerceAtLeast(1.0)
-    private var brightness = 0.0
+    private val r0 = rCold.coerceAtLeast(0.1)
+    private val vRated = ratedV.coerceAtLeast(0.5)
+    private val tAmb = 293.0
+    private val alpha = 4.5e-3
+    private val tMax = 2800.0
+    // Steady-state hot resistance at rated voltage.
+    private val rHotRated = r0 * (1.0 + alpha * (tMax - tAmb))
+    private val pRated = vRated * vRated / rHotRated
+    // Radiated power ~ k * (T^4 - Tamb^4); choose k so rated power balances at tMax.
+    private val kRad = pRated / (tMax.pow(4) - tAmb.pow(4))
+    private val heatCapacity = 2e-3 // J/K, gives a time constant of tens of milliseconds
+    private var temp = tAmb
+    private var rEff = r0
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
         mna.stampConductance(n1, n2, 1.0 / rEff)
@@ -199,15 +217,15 @@ class BulbDevice(
 
     override fun commit(sol: DoubleArray, time: Double, dt: Double) {
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
-        val frac = (abs(v) / ratedV.coerceAtLeast(0.5)).coerceIn(0.0, 2.0)
-        brightness = (0.9 * brightness + 0.1 * frac.coerceIn(0.0, 1.0))
-        // Filament resistance rises slightly as it heats up
-        rEff = rCold.coerceAtLeast(1.0) * (1.0 + 0.8 * brightness)
+        val pIn = v * v / rEff
+        val pOut = kRad * (temp.pow(4) - tAmb.pow(4))
+        temp = (temp + (pIn - pOut) * dt / heatCapacity).coerceIn(tAmb, 3600.0)
+        rEff = r0 * (1.0 + alpha * (temp - tAmb))
     }
 
     override fun reset() {
-        rEff = rCold.coerceAtLeast(1.0)
-        brightness = 0.0
+        temp = tAmb
+        rEff = r0
     }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
@@ -215,20 +233,22 @@ class BulbDevice(
         return v / rEff
     }
 
-    override fun readout(sol: DoubleArray, time: Double, dt: Double): String =
-        "${(brightness * 100.0).toInt()}%"
+    override fun readout(sol: DoubleArray, time: Double, dt: Double): String {
+        val frac = ((temp - tAmb) / (tMax - tAmb)).coerceIn(0.0, 1.0)
+        return "${(frac * 100.0).toInt()}%"
+    }
 
     override fun powerWatts(sol: DoubleArray, time: Double, dt: Double): Double {
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
         return v * v / rEff
     }
 
-    override fun exportState(): DoubleArray = doubleArrayOf(rEff, brightness)
+    override fun exportState(): DoubleArray = doubleArrayOf(temp, rEff)
 
     override fun importState(state: DoubleArray) {
         if (state.size >= 2 && state[0].isFinite() && state[1].isFinite()) {
-            rEff = state[0].coerceAtLeast(1.0)
-            brightness = state[1].coerceIn(0.0, 1.0)
+            temp = state[0].coerceIn(tAmb, 3600.0)
+            rEff = state[1].coerceAtLeast(0.1)
         }
     }
 }
@@ -260,50 +280,55 @@ class BuzzerDevice(
     }
 }
 
-/** Thermal fuse: trips permanently to open circuit (1e12 ohm) if I > rating for > 2 ms. */
+/**
+ * Thermal fuse with an I^2 t characteristic. Heat accumulates as I^2 * dt and the element melts when
+ * the accumulated energy passes the fuse's I^2 t rating. A fuse carrying its rated current
+ * indefinitely never opens, a 2x overload opens in a fraction of a second, and a short circuit
+ * opens almost instantly. Once blown it is a permanent open circuit.
+ */
 class FuseDevice(
     override val partId: String,
     private val n1: Int,
     private val n2: Int,
     private val maxCurrent: Double
 ) : SimDevice {
+    private val iRated = maxCurrent.coerceAtLeast(1e-3)
+    // Melting energy: a 2x overload melts in about 0.1 s.
+    private val i2tMelt = (2.0 * iRated).pow(2) * 0.1 - iRated * iRated * 0.1
     private var blown = false
-    private var overheatSec = 0.0
+    private var heat = 0.0
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
-        val r = if (blown) 1e12 else 0.05
+        val r = if (blown) 1e12 else 0.02
         mna.stampConductance(n1, n2, 1.0 / r)
     }
 
     override fun commit(sol: DoubleArray, time: Double, dt: Double) {
         if (blown) return
         val i = abs(current(sol, time, dt))
-        if (i > maxCurrent) {
-            overheatSec += dt
-            if (overheatSec >= 0.002) blown = true
-        } else {
-            overheatSec = (overheatSec - dt * 0.5).coerceAtLeast(0.0)
-        }
+        // Energy above the rated-current dissipation accumulates; below it, the element cools.
+        heat = (heat + (i * i - iRated * iRated) * dt).coerceAtLeast(0.0)
+        if (heat >= i2tMelt) blown = true
     }
 
     override fun reset() {
         blown = false
-        overheatSec = 0.0
+        heat = 0.0
     }
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
-        return v / (if (blown) 1e12 else 0.05)
+        return v / (if (blown) 1e12 else 0.02)
     }
 
     override fun readout(sol: DoubleArray, time: Double, dt: Double): String = if (blown) "BLOWN" else "OK"
 
-    override fun exportState(): DoubleArray = doubleArrayOf(if (blown) 1.0 else 0.0, overheatSec)
+    override fun exportState(): DoubleArray = doubleArrayOf(if (blown) 1.0 else 0.0, heat)
 
     override fun importState(state: DoubleArray) {
         if (state.size >= 2 && state[1].isFinite()) {
             blown = state[0] >= 0.5
-            overheatSec = state[1].coerceAtLeast(0.0)
+            heat = state[1].coerceAtLeast(0.0)
         }
     }
 }
@@ -323,28 +348,9 @@ class SensorResistorDevice(
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
         return v * g
     }
-}
-
-/** Metal-oxide varistor: high resistance below clampV, steep conduction above clampV. */
-class VaristorDevice(
-    override val partId: String,
-    private val n1: Int,
-    private val n2: Int,
-    private val clampV: Double
-) : SimDevice {
-    override val isNonlinear: Boolean get() = true
-    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
-        val v = mna.nodeV(guess, n1) - mna.nodeV(guess, n2)
-        if (abs(v) > clampV) {
-            mna.stampConductance(n1, n2, 0.1)
-            mna.stampCurrent(n2, n1, (if (v > 0) clampV else -clampV) * 0.1)
-        } else {
-            mna.stampConductance(n1, n2, 1e-7)
-        }
-    }
-    override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
+    override fun powerWatts(sol: DoubleArray, time: Double, dt: Double): Double {
         val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
-        return if (abs(v) > clampV) (v - (if (v > 0) clampV else -clampV)) * 0.1 else v * 1e-7
+        return v * v * g
     }
 }
 
@@ -388,45 +394,6 @@ class MemristorDevice(
     }
 }
 
-/** Quartz crystal modeled as a high-Q series RLC equivalent (simplified motional resonance). */
-class CrystalDevice(
-    override val partId: String,
-    private val n1: Int,
-    private val n2: Int,
-    freqHz: Double
-) : SimDevice {
-    private val f = freqHz.coerceAtLeast(100.0)
-    private var phase = 0.0
-    private val rEff = 40.0
-
-    override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
-        // Conductance peaks gently at resonance frequency representation
-        val qFactor = 0.6 + 0.4 * abs(sin(phase))
-        mna.stampConductance(n1, n2, qFactor / rEff)
-    }
-
-    override fun commit(sol: DoubleArray, time: Double, dt: Double) {
-        phase += 2.0 * kotlin.math.PI * f * dt
-    }
-
-    override fun reset() {
-        phase = 0.0
-    }
-
-    override fun current(sol: DoubleArray, time: Double, dt: Double): Double {
-        val v = (if (n1 > 0) sol[n1 - 1] else 0.0) - (if (n2 > 0) sol[n2 - 1] else 0.0)
-        return v / rEff
-    }
-
-    override fun exportState(): DoubleArray = doubleArrayOf(phase)
-
-    override fun importState(state: DoubleArray) {
-        if (state.isNotEmpty() && state[0].isFinite()) {
-            phase = state[0]
-        }
-    }
-}
-
 /** Factory helper reading LabPart params safely for passive devices. */
 internal fun buildPassiveDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? {
     val n0 = nodeOf(0)
@@ -440,19 +407,24 @@ internal fun buildPassiveDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice?
         "buzzer" -> BuzzerDevice(part.id, n0, n1, part.param("r", 32.0), part.param("v", 2.0))
         "fuse" -> FuseDevice(part.id, n0, n1, part.param("i", 1.0))
         "thermistor" -> {
-            val t = part.param("temp", 25.0)
-            val r0 = part.param("r", 10_000.0)
-            val rNow = r0 * kotlin.math.exp(-0.035 * (t - 25.0))
+            // NTC beta model: R(T) = R25 * exp(B * (1/T - 1/T25)), B = 3950 K typical.
+            val tK = part.param("temp", 25.0) + 273.15
+            val r25 = part.param("r", 10_000.0)
+            val beta = part.param("beta", 3950.0)
+            val rNow = r25 * exp(beta * (1.0 / tK - 1.0 / 298.15))
             SensorResistorDevice(part.id, n0, n1, rNow)
         }
         "photoresistor" -> {
-            val light = part.param("light", 0.5).coerceIn(0.01, 1.0)
-            val rNow = part.param("rDark", 100_000.0) * (1.0 - 0.98 * light) + 200.0
+            // LDR power law: R = R10 * (10 lux / E)^gamma, gamma about 0.7. light is 0..1 of 1000 lux.
+            val lux = (part.param("light", 0.5).coerceIn(0.0, 1.0) * 1000.0).coerceAtLeast(0.1)
+            val rDark = part.param("rDark", 100_000.0)
+            val r10 = part.param("r10", 10_000.0)
+            val rNow = (r10 * (10.0 / lux).pow(0.7)).coerceIn(150.0, rDark)
             SensorResistorDevice(part.id, n0, n1, rNow)
         }
-        "varistor" -> VaristorDevice(part.id, n0, n1, part.param("v", 12.0))
+        "varistor" -> RealVaristorDevice(part.id, n0, n1, part.param("v", 12.0))
         "memristor" -> MemristorDevice(part.id, n0, n1, part.param("rOn", 100.0), part.param("rOff", 10_000.0))
-        "crystal" -> CrystalDevice(part.id, n0, n1, part.param("f", 1_000_000.0))
+        "crystal" -> RealCrystalDevice(part.id, n0, n1, part.param("f", 1_000_000.0))
         else -> null
     }
 }
