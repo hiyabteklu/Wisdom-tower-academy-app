@@ -30,6 +30,13 @@ class VoltageSourceDevice(
 
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double =
         if (branch > 0 && branch <= sol.size) sol[branch - 1] else 0.0
+
+    override fun powerWatts(sol: DoubleArray, time: Double, dt: Double): Double {
+        // Negative when the source is delivering power (passive sign convention).
+        val vp = if (nPos > 0 && nPos <= sol.size) sol[nPos - 1] else 0.0
+        val vn = if (nNeg > 0 && nNeg <= sol.size) sol[nNeg - 1] else 0.0
+        return (vp - vn) * current(sol, time, dt)
+    }
 }
 
 /** Thevenin battery model: ideal EMF in series with a configurable internal resistance. */
@@ -68,30 +75,46 @@ class CurrentSourceDevice(
     override fun current(sol: DoubleArray, time: Double, dt: Double): Double = valueAt(time)
 }
 
-/** Solar cell modeled as light-dependent current source in parallel with a silicon diode. */
+/**
+ * Solar cell: single-diode model. Photocurrent Iph (proportional to light) in parallel with a diode and a
+ * shunt resistance, in series with a small series resistance. Open-circuit voltage falls as light falls, as in
+ * a real cell. Output current flows out of the positive terminal.
+ */
 class SolarCellDevice(
     override val partId: String,
     private val nPos: Int,
     private val nNeg: Int,
-    private val iShort: Double,
-    private val vOpen: Double
+    private val iPhoto: Double,
+    private val vOpenRated: Double,
+    iShortRated: Double
 ) : SimDevice {
     override val isNonlinear: Boolean get() = true
     private val vt = 0.02585
     private val n = 1.5
-    private val isSat = (iShort / kotlin.math.exp((vOpen / (n * vt)).coerceIn(1.0, 40.0))).coerceAtLeast(1e-14)
+    // Saturation current set so the rated cell reaches vOpenRated at rated short-circuit current.
+    private val isSat = (iShortRated / kotlin.math.exp((vOpenRated / (n * vt)).coerceIn(1.0, 40.0))).coerceAtLeast(1e-16)
+    private val rShunt = 1_000.0
+    private var lastI = 0.0
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
-        mna.stampCurrent(nNeg, nPos, iShort)
-        val vd = (mna.nodeV(guess, nPos) - mna.nodeV(guess, nNeg)).coerceIn(-5.0, vOpen + 0.5)
-        val expArg = (vd / (n * vt)).coerceIn(-40.0, 38.0)
-        val ev = kotlin.math.exp(expArg)
+        mna.stampCurrent(nNeg, nPos, iPhoto)
+        val vd = (mna.nodeV(guess, nPos) - mna.nodeV(guess, nNeg)).coerceIn(-5.0, vOpenRated + 0.5)
+        val ev = kotlin.math.exp((vd / (n * vt)).coerceIn(-40.0, 38.0))
         val id = isSat * (ev - 1.0)
         val gd = (isSat * ev / (n * vt)).coerceAtLeast(1e-12)
         mna.stampNonlinearBranch(nPos, nNeg, id, gd, vd)
+        mna.stampConductance(nPos, nNeg, 1.0 / rShunt)
     }
 
-    override fun current(sol: DoubleArray, time: Double, dt: Double): Double = iShort
+    override fun commit(sol: DoubleArray, time: Double, dt: Double) {
+        val v = (if (nPos > 0) sol[nPos - 1] else 0.0) - (if (nNeg > 0) sol[nNeg - 1] else 0.0)
+        val vd = v.coerceIn(-5.0, vOpenRated + 0.5)
+        val id = isSat * (kotlin.math.exp((vd / (n * vt)).coerceIn(-40.0, 38.0)) - 1.0)
+        lastI = iPhoto - id - v / rShunt
+    }
+
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double = lastI
+    override fun reset() { lastI = 0.0 }
 }
 
 /** Deterministic PRNG for repeatable offline noise source without allocating Random. */
@@ -154,10 +177,15 @@ internal fun buildSourceDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? 
             val amp = part.param("amp", 5.0)
             val freq = part.param("f", 1000.0).coerceAtLeast(1e-3)
             val off = part.param("offset", 0.0)
+            // Starts at 0 V and rises, like a bench function generator: 0 -> +A -> 0 -> -A -> 0.
             VoltageSourceDevice(part.id, n0, n1) { t ->
                 val frac = (t * freq) % 1.0
                 val norm = if (frac < 0.0) frac + 1.0 else frac
-                val tri = if (norm < 0.5) (4.0 * norm - 1.0) else (3.0 - 4.0 * norm)
+                val tri = when {
+                    norm < 0.25 -> 4.0 * norm
+                    norm < 0.75 -> 2.0 - 4.0 * norm
+                    else -> 4.0 * norm - 4.0
+                }
                 off + amp * tri
             }
         }
@@ -165,6 +193,7 @@ internal fun buildSourceDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? 
             val amp = part.param("amp", 5.0)
             val freq = part.param("f", 1000.0).coerceAtLeast(1e-3)
             val off = part.param("offset", 0.0)
+            // Rising ramp from -A to +A, then an instant reset; the zero crossing is at the half period.
             VoltageSourceDevice(part.id, n0, n1) { t ->
                 val frac = (t * freq) % 1.0
                 val norm = if (frac < 0.0) frac + 1.0 else frac
@@ -211,15 +240,21 @@ internal fun buildSourceDevice(part: LabPart, nodeOf: (Int) -> Int): SimDevice? 
             val fStart = part.param("fStart", 100.0)
             val fStop = part.param("fStop", 5000.0)
             val sweepSec = part.param("sweep", 0.05).coerceAtLeast(1e-3)
+            // Linear chirp within each sweep, with the phase carried across sweeps so the output has no
+            // discontinuity at the restart: phase at the end of one sweep is added to the next.
+            val k = (fStop - fStart) / sweepSec
+            val phasePerSweep = 2.0 * PI * (fStart * sweepSec + 0.5 * k * sweepSec * sweepSec)
             VoltageSourceDevice(part.id, n0, n1) { t ->
-                val tm = t % sweepSec
-                val k = (fStop - fStart) / sweepSec
-                amp * sin(2.0 * PI * (fStart * tm + 0.5 * k * tm * tm))
+                val sweeps = floor(t / sweepSec)
+                val tm = t - sweeps * sweepSec
+                val phase = 2.0 * PI * (fStart * tm + 0.5 * k * tm * tm) + sweeps * phasePerSweep
+                amp * sin(phase)
             }
         }
         "solar_cell" -> {
             val light = part.param("light", 1.0).coerceIn(0.0, 1.0)
-            SolarCellDevice(part.id, n0, n1, part.param("i", 0.05) * light, part.param("v", 0.6))
+            val iShort = part.param("i", 0.05)
+            SolarCellDevice(part.id, n0, n1, iShort * light, part.param("v", 0.6), iShort)
         }
         "antenna" -> {
             val amp = part.param("amp", 0.5)
