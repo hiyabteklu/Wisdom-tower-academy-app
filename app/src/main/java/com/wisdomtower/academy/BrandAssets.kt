@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -195,4 +196,40 @@ fun BrandLoader(
             modifier = Modifier.size(size),
         )
     }
+}
+
+/**
+ * The logo without its black square. logo.png is white + cyan on black, so the blue channel is the coverage
+ * and the red channel tells white from cyan. [markOnly] keeps just the two bars and the dot.
+ */
+@Composable
+fun BrandWordmark(width: Dp, modifier: Modifier = Modifier, markOnly: Boolean = false) {
+    val context = LocalContext.current
+    val dark = AppThemeMode.isDark
+    val image = remember(dark, markOnly) {
+        val bytes = BrandBytes.logo(context)
+        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.let { src ->
+            val x = (src.width * 0.128f).toInt()
+            val y = (src.height * 0.373f).toInt()
+            val w = (src.width * if (markOnly) 0.091f else 0.749f).toInt()
+            val h = (src.height * 0.255f).toInt()
+            val px = IntArray(w * h)
+            src.getPixels(px, 0, w, x, y, w, h)
+            val ink = if (dark) 0xF1F5F9 else 0x0F172A
+            val dot = if (dark) 0x00E5FF else 0x0891B2
+            for (i in px.indices) {
+                val a = px[i] and 0xFF
+                val r = (px[i] shr 16) and 0xFF
+                px[i] = (a shl 24) or (if (r * 2 > a) ink else dot)
+            }
+            android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+        }
+    } ?: return
+    androidx.compose.foundation.Image(
+        bitmap = image,
+        contentDescription = "Wisdom Tower Academy",
+        contentScale = ContentScale.Fit,
+        modifier = modifier.size(width = width, height = width * (image.height.toFloat() / image.width)),
+    )
 }

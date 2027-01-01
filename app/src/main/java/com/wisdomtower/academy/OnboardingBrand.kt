@@ -10,17 +10,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,45 +61,24 @@ val ObLogoSize = 168.dp
 /** Entrance timing shared by all pages. */
 const val ObEntranceMs = 700
 
-/**
- * The brand logo exactly as the splash draws it: the still logo breathing gently inside one thin silver hairline ring.
- * No GIF, no spinner arc (onboarding is not waiting for anything), no glow.
- * [ringed] false draws only the breathing logo.
- */
+/** The wordmark straight on the page, breathing gently. No square, no ring. */
 @Composable
-fun ObBrandMark(size: Dp = ObLogoSize, animate: Boolean = true, ringed: Boolean = true) {
-    val transition = rememberInfiniteTransition(label = "obBrandMark")
-    val breathe by transition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
+fun ObBrandMark(size: Dp = ObLogoSize, animate: Boolean = true) {
+    val breathe by rememberInfiniteTransition(label = "obBrandMark").animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.03f,
         animationSpec = infiniteRepeatable(
             animation = tween(1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "obBreathe"
     )
-    val scale = if (animate) breathe else 1f
-    val hairline = ObBrand.hairline
-    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
-        if (ringed) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val c = Offset(this.size.width / 2f, this.size.height / 2f)
-                drawCircle(
-                    color = hairline,
-                    radius = this.size.width / 2f - 4.dp.toPx(),
-                    center = c,
-                    style = Stroke(width = 1.dp.toPx())
-                )
-            }
+    BrandWordmark(
+        width = size,
+        modifier = Modifier.graphicsLayer {
+            val s = if (animate) breathe else 1f
+            scaleX = s
+            scaleY = s
         }
-        Box(
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
-            contentAlignment = Alignment.Center
-        ) {
-            BrandLogo(size = size * 0.50f)
-        }
-    }
+    )
 }

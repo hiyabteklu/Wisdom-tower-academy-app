@@ -447,25 +447,8 @@ private fun UniversityPage(animate: Boolean, active: Boolean) {
 @Composable
 private fun LetsGoPage(animate: Boolean, active: Boolean) {
     val p = rememberEntrance(active, animate, 600)
-    val infinite = rememberInfiniteTransition(label = "v2ring")
-    val wave by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing)),
-        label = "v2wave"
-    )
     PageFrame(title = "Let's go.", progress = p) {
-        Box(modifier = Modifier.size(240.dp), contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val ph = if (animate) wave else 0.5f
-                val maxR = size.minDimension / 2f
-                drawCircle(
-                    color = ObBrand.accent.copy(alpha = (1f - ph) * 0.5f * p),
-                    radius = maxR * (0.5f + 0.5f * ph),
-                    center = center,
-                    style = Stroke(width = 2.dp.toPx())
-                )
-            }
+        Box(modifier = Modifier.size(280.dp), contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier.graphicsLayer {
                     val s = 0.6f + 0.4f * p
@@ -474,7 +457,7 @@ private fun LetsGoPage(animate: Boolean, active: Boolean) {
                     alpha = p
                 }
             ) {
-                ObBrandMark(size = ObLogoSize, animate = animate)
+                ObBrandMark(size = 240.dp, animate = animate)
             }
         }
     }
