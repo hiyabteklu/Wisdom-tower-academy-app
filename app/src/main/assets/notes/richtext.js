@@ -1,10 +1,14 @@
 /*
  * Local rich-text renderer (plan step N6), shared by the notes page, the flashcards page and later the quiz page.
  * A direct port of the website's components/learning/RichContent.tsx (blocks, inline syntax) and
- * components/MathText.tsx (math). Syntax: # ## ###, > callouts, - / * lists, tables, ``` code, ---,
+ * components/MathText.tsx (math). Syntax: # ## ###, > callouts, - / * lists, 1. lists, tables, ``` code, ---,
  * **bold**, *italic*, `code`, ==highlight==, [[key term]], math $..$, $$..$$, \(..\), \[..\].
  * Needs katex/katex.min.js loaded BEFORE this file (without it formulas show as plain code text).
  * Use: WTRich.render(text) -> HTML of blocks; WTRich.renderInline(text) -> HTML of one line.
+ * NOTES-READER-2 (2027-01-01): a callout is tagged by its first words ("Misconception:", "NB:", "Tip:", "Note:",
+ * "Warning:", "Key point:") as .co-misconception / .co-nb / .co-tip / .co-note / .co-warning / .co-key with a small label;
+ * a paragraph starting "Worked example:" / "Example:" becomes .study-example with a badge; "1." lists become <ol>.
+ * Author syntax does not change. To go back: restore the previous version of this file.
  * F3 (2026-10-12): at the end of this file, a small confetti + vibration effect for the quiz page (see there).
  */
 (function () {
@@ -117,6 +121,25 @@
   }
   function looksLikeHeader(line) { return line.indexOf("|") !== -1 && splitRow(line).length >= 2; }
 
+  // NOTES-READER-2: callout kind from its first words. Returns { cls, label, rest } or null.
+  var CALLOUT_RE = /^\**\s*(misconception|common mistake|common error|nb|n\.b\.|note|tip|hint|warning|caution|watch out|key point|key idea|key fact|remember|important)\s*\**\s*:\s*\**\s*/i;
+  var CALLOUT_KIND = {
+    "misconception": ["co-misconception", "Misconception"], "common mistake": ["co-misconception", "Common mistake"],
+    "common error": ["co-misconception", "Common error"], "nb": ["co-nb", "NB"], "n.b.": ["co-nb", "NB"],
+    "note": ["co-note", "Note"], "tip": ["co-tip", "Tip"], "hint": ["co-tip", "Hint"],
+    "warning": ["co-warning", "Warning"], "caution": ["co-warning", "Caution"], "watch out": ["co-warning", "Watch out"],
+    "key point": ["co-key", "Key point"], "key idea": ["co-key", "Key idea"], "key fact": ["co-key", "Key fact"],
+    "remember": ["co-key", "Remember"], "important": ["co-key", "Important"]
+  };
+  function calloutKind(text) {
+    var m = text.match(CALLOUT_RE);
+    if (!m) return null;
+    var k = CALLOUT_KIND[m[1].toLowerCase()];
+    if (!k) return null;
+    return { cls: k[0], label: k[1], rest: text.slice(m[0].length) };
+  }
+  var EXAMPLE_RE = /^\**\s*(worked example|example)(\s*\d+)?\s*\**\s*[:.]\s*\**\s*/i;
+
   function render(raw) {
     var p = protectMath(raw || "");
     var math = p.math;
@@ -125,7 +148,15 @@
     function restore(s) { return restoreMath(s, math); }
     function flush() {
       var t = para.join(" ").trim();
-      if (t) out.push('<p class="study-p">' + renderInline(restore(t)) + "</p>");
+      if (t) {
+        var ex = t.match(EXAMPLE_RE);
+        if (ex) {
+          var badge = /worked/i.test(ex[1]) ? "Worked example" : ("Example" + (ex[2] ? " " + ex[2].trim() : ""));
+          out.push('<p class="study-p study-example"><span class="ex-badge">' + badge + "</span>" + renderInline(restore(t.slice(ex[0].length))) + "</p>");
+        } else {
+          out.push('<p class="study-p">' + renderInline(restore(t)) + "</p>");
+        }
+      }
       para = [];
     }
     while (i < lines.length) {
@@ -164,7 +195,10 @@
         flush();
         var parts = [];
         while (i < lines.length && (lines[i].trim().charAt(0) === ">")) { parts.push(lines[i].replace(/^>\s?/, "")); i++; }
-        out.push('<aside class="study-callout">' + renderInline(restore(parts.join(" ").trim())) + "</aside>");
+        var ctext = restore(parts.join(" ").trim());
+        var ck = calloutKind(ctext);
+        if (ck) out.push('<aside class="study-callout ' + ck.cls + '"><span class="co-label">' + ck.label + "</span>" + renderInline(ck.rest) + "</aside>");
+        else out.push('<aside class="study-callout">' + renderInline(ctext) + "</aside>");
         continue;
       }
       if (/^[-*]\s+/.test(t)) {
@@ -172,6 +206,13 @@
         var items = [];
         while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) { items.push(restore(lines[i].trim().replace(/^[-*]\s+/, ""))); i++; }
         out.push('<ul class="study-list">' + items.map(function (it) { return "<li>" + renderInline(it) + "</li>"; }).join("") + "</ul>");
+        continue;
+      }
+      if (/^\d+[.)]\s+/.test(t)) {
+        flush();
+        var oitems = [];
+        while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) { oitems.push(restore(lines[i].trim().replace(/^\d+[.)]\s+/, ""))); i++; }
+        out.push('<ol class="study-list">' + oitems.map(function (it) { return "<li>" + renderInline(it) + "</li>"; }).join("") + "</ol>");
         continue;
       }
       para.push(t); i++;
