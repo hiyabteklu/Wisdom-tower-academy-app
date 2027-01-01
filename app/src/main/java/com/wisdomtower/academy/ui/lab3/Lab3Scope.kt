@@ -140,7 +140,7 @@ private fun ScopeFaceShell(
 ) {
     BenchFace(SCOPE_FACE_WIDTH, SCOPE_FACE_HEIGHT) {
         BenchLabel("WISDOM TOWER", 175, 42, 290, 16f, Teal, TextAlign.Start)
-        BenchLabel("TECHNOLOGY", 465, 42, 250, 14f, Color(0xFF9A9D93), TextAlign.Start)
+        BenchLabel("TECHNOLOGY • Z2", 465, 42, 250, 14f, Color(0xFF9A9D93), TextAlign.Start)
         BenchLabel("100MHz • 1GSa/s", 1030, 42, 260, 10f, align = TextAlign.End)
         IconButton(
             onClick = { controller?.mutateScope { setScopeVisible(false) } },
