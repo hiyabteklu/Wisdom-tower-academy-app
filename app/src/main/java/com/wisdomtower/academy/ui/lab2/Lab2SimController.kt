@@ -190,6 +190,25 @@ class Lab2SimCore(
         return if (best.isFinite() && best > 1e-12) best else null
     }
 
+    /**
+     * A circuit with no periodic source but with an amplifier and a capacitor or inductor may
+     * oscillate on its own. Its RC-based speed is so slow that start-up takes tens of real
+     * seconds, so keep a minimum speed for it. Independent of scope time/div.
+     */
+    private fun oscillatorFloorSpeed(target: LabCircuit, period: Double?): Double {
+        if (period != null) return 0.0
+        val amplifiers = listOf("opamp", "npn", "pnp", "nmos", "pmos", "jfet", "mosfet", "bjt")
+        val hasAmplifier = target.parts.any { part -> amplifiers.any { part.type.contains(it) } }
+        val hasReactive = target.parts.any { it.type == "capacitor" || it.type == "inductor" }
+        if (!hasAmplifier || !hasReactive) return 0.0
+        val tau = estimateMinTimeConstantSec(target) ?: return 0.0
+        return when {
+            tau < 1e-5 -> 2e-4
+            tau < 1e-2 -> tau * 20.0
+            else -> 0.0
+        }
+    }
+
     fun setSimSpeed(simSecondsPerRealSec: Double) = synchronized(lock) {
         if (simSecondsPerRealSec.isFinite() && simSecondsPerRealSec > 0.0) {
             simTimePerRealSec = simSecondsPerRealSec.coerceIn(1e-6, 10.0)
@@ -359,7 +378,7 @@ class Lab2SimCore(
         scopeEngine.binSec = windowSec / LabScopeEngine.BINS_PER_WINDOW
         val period = simulator.shortestSourcePeriodSec()
         val floorSpeed = if (period != null && period > 0.0 && windowSec / period > 10.0) windowSec * 0.5 else 0.0
-        val speed = maxOf(simTimePerRealSec, floorSpeed)
+        val speed = maxOf(simTimePerRealSec, floorSpeed, oscillatorFloorSpeed(circuit, period))
 
         val clampedReal = realDtSec.coerceIn(0.0, 0.05)
         simDebtSec = (simDebtSec + clampedReal * speed).coerceAtMost(dt * maxSteps * 2.0)

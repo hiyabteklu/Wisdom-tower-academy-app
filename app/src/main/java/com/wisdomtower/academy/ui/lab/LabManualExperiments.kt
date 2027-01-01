@@ -300,17 +300,16 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         wire("Rp", 0, "Cp", 0); wire("Rp", 0, "VNS", 0); wire("VNS", 1, "GND2", 0)
     },
     example(
-        "phase_shift_300khz", "26b. Phase Shift Oscillator (300 kHz)", "R = 2.2 kΩ, C = 100 pF, diode limiter, ±5 V, kick-start switch",
+        "phase_shift_300khz", "26b. Phase Shift Oscillator (300 kHz)", "R = 2.1 kΩ, C = 100 pF, RA = 43 kΩ, RB = 33 kΩ, diode limiter, ±5 V",
         "Generate a sine wave of about 300 kHz.",
-        "\$\$f_0 = \\frac{1}{2\\pi RC\\sqrt{6}} = \\frac{1}{2\\pi\\sqrt{6}\\times 2200 \\times 100\\times10^{-12}} \\approx 295\\,\\text{kHz}, \\quad R_F \\ge 29R\$\$",
-        "Oscillation near 300 kHz, period about 3.4 µs, about 1.9 V peak", "Why is a gain of 29 needed?", "The three-section RC ladder passes only 1/29 of the signal at f0.",
+        "\$\$f_0 = \\frac{1}{2\\pi RC\\sqrt{6}} = \\frac{1}{2\\pi\\sqrt{6}\\times 2100 \\times 100\\times10^{-12}} \\approx 309\\,\\text{kHz}, \\quad R_F \\ge 29R\$\$",
+        "About 303 kHz, period 3.3 µs, about 2.1 V peak", "Why is a gain of 29 needed?", "The three-section RC ladder passes only 1/29 of the signal at f0.",
         timeDiv = 2e-6, dt = 5e-9, probes = outOnly,
         steps = listOf(
             "Tap Run and open the on-board scope on the output.",
-            "KICK-START: tap switch SW1 to close it. SW1 pin 1 is wired to the + pin of the 1 V source KICK, and SW1 pin 2 is wired to the first ladder node, where C1, C2 and R1 meet.",
-            "Wait about 2 microseconds, then tap SW1 again to open it. The step you injected is the disturbance the loop needs.",
-            "The sine grows from that disturbance over about 0.6 ms of simulated time, and the diodes settle it near 1.9 V peak. If the scope is flat, repeat the kick.",
-            "Compare the reading with: Oscillation near 300 kHz, period about 3.4 µs."
+            "The oscillator starts by itself from a 1 mV noise source on the + input and settles within a few seconds.",
+            "The ideal formula gives 309 kHz. The finite op-amp gain lowers it to about 303 kHz.",
+            "Compare the reading with: about 303 kHz, about 2.1 V peak."
         )
     ) {
         part("opamp_railed", "U1", 17, 0)
@@ -318,22 +317,21 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         part("rail", "VN", 17, 4, 180, "-5V", "v" to -5.0)
         wire("VP", 0, "U1", 3); wire("VN", 0, "U1", 4)
         cap("C1", -14, 1, 100e-12); cap("C2", -4, 1, 100e-12); cap("C3", 6, 1, 100e-12)
-        r("R1", -9, 3, 2_200.0, 90); r("R2", 1, 3, 2_200.0, 90); r("R3", 12, 1, 2_200.0)
-        r("RB", 18, -7, 18_000.0); r("RA", 24, -7, 54_000.0)
+        r("R1", -9, 3, 2_100.0, 90); r("R2", 1, 3, 2_100.0, 90); r("R3", 12, 1, 2_100.0)
+        r("RB", 18, -7, 33_000.0); r("RA", 24, -7, 43_000.0)
         part("diode", "D1", 18, -10, 0); part("diode", "D2", 18, -13, 180)
         r("R6", 30, 0, 10_000.0)
-        part("ground", "GND2", 1, 7); part("ground", "GND3", -13, -4)
-        part("ground", "GND4", 12, -4, 180); part("ground", "GND5", 32, 3)
+        part("ground", "GND2", 1, 7);
+        part("ground", "GND4", 12, -9, 180)
+        part("noise_source", "VNS", 12, -4, 180, "start-up", "amp" to 0.001); part("ground", "GND5", 32, 3)
         part("junction", "JO", 26, 0); part("junction", "JL1", 26, 12)
         part("junction", "JL2", -19, 12); part("junction", "JL3", -19, 1)
         part("probe", "P1", 28, -3, 0, "Vout")
-        part("dc_source", "KICK", -13, -8, 0, "KICK", "v" to 1.0)
-        part("spst_switch", "SW1", -9, -3, 90, "SW1", "closed" to 0.0)
         wire("C1", 1, "R1", 0); wire("R1", 0, "C2", 0)
         wire("C2", 1, "R2", 0); wire("R2", 0, "C3", 0)
         wire("C3", 1, "R3", 0); wire("R3", 1, "U1", 1)
         wire("R1", 1, "GND1", 0); wire("R2", 1, "GND2", 0)
-        wire("U1", 0, "GND4", 0)
+        wire("VNS", 0, "U1", 0); wire("VNS", 1, "GND4", 0)
         wire("R3", 1, "RB", 0); wire("RB", 1, "RA", 0)
         wire("D1", 0, "RB", 0); wire("D1", 1, "RB", 1)
         wire("D2", 0, "D1", 1); wire("D2", 1, "D1", 0)
@@ -341,7 +339,6 @@ internal val manualLabExperiments: List<LabExperiment> = listOf(
         wire("JO", 0, "R6", 0); wire("R6", 1, "GND5", 0); wire("P1", 0, "R6", 0)
         wire("JO", 0, "JL1", 0); wire("JL1", 0, "JL2", 0)
         wire("JL2", 0, "JL3", 0); wire("JL3", 0, "C1", 0)
-        wire("KICK", 1, "GND3", 0); wire("KICK", 0, "SW1", 0); wire("SW1", 1, "R1", 0)
     },
     example(
         "astable_555_manual", "28. 555 Astable (Lab Manual)", "RA = RB = 10 kΩ, C = 0.1 µF",
