@@ -32,6 +32,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wisdomtower.academy.data.lab.model.LabCircuit
@@ -183,8 +185,14 @@ class Lab3BenchLayout {
  * never clamped. The box is also positioned with an offset that ignores the parent size, so it
  * can sit anywhere, including outside the screen.
  *
- * The touch area still matches the scaled body: the box reports the scaled size, and the layer
- * translation moves the hit area with it.
+ * SIZE RULE (do not change): the size reported to the parent must stay inside the parent's
+ * constraints. If a zoomed instrument reports a box wider or taller than the screen, Compose
+ * centres it on the space allowed, which shifts the body away from its leads and the plugs leave
+ * their sockets. For the same reason nothing may scale or lift the body on its own (for example
+ * while it is held), because the leads are drawn from the grid position and zoom only.
+ *
+ * The touch area still matches the scaled body: the layer scale and translation move the hit area
+ * with it.
  */
 @Composable
 fun Lab3Instrument(
@@ -217,19 +225,18 @@ fun Lab3Instrument(
     val front by rememberUpdatedState(onFront)
     Column(
         modifier
-            .layout { measurable, _ ->
+            .layout { measurable, constraints ->
                 val placeable = measurable.measure(Constraints())
-                val s = scale * if (held) 1.025f else 1f
-                val scaledW = max(1, (placeable.width * s).roundToInt())
-                val scaledH = max(1, (placeable.height * s).roundToInt())
-                // Box size depends only on the instrument, never on where it is on screen.
-                layout(scaledW, scaledH) {
+                val scaledW = max(1, (placeable.width * scale).roundToInt())
+                val scaledH = max(1, (placeable.height * scale).roundToInt())
+                // Never report more than the parent allows, or Compose re-centres the body.
+                layout(constraints.constrainWidth(scaledW), constraints.constrainHeight(scaledH)) {
                     // Place at the box origin and move with a layer translation, which is never clamped.
                     placeable.placeWithLayer(0, 0) {
-                        scaleX = s
-                        scaleY = s
+                        scaleX = scale
+                        scaleY = scale
                         translationX = x
-                        translationY = y + (if (held) -6.dp.toPx() * scale else 0f)
+                        translationY = y
                         transformOrigin = TransformOrigin(0f, 0f)
                     }
                 }
