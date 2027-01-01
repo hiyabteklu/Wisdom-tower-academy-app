@@ -66,7 +66,6 @@ class BjtDevice(
         val dVbe = gmBe + gEarly
         val dVbc = -gmBc - gEarly
 
-        // Polarity-normalised: all derivatives w.r.t. real node voltages pick up pol twice, so they cancel.
         // Junction base currents.
         mna.stampNonlinearBranch(nB, nE, pol * iBe, gBe, pol * vbe)
         mna.stampNonlinearBranch(nB, nC, pol * iBc, gBc, pol * vbc)
@@ -288,7 +287,7 @@ class Timer555Device(
         // Supply current: quiescent draw of about 6 mA at 5 V, modelled as a resistive load on Vcc.
         mna.stampConductance(nVcc, nGnd, 1.0 / 1000.0)
 
-        // Comparator and reset inputs have very high impedance: add a small leakage to ground so pins never float.
+        // Comparator inputs have very high impedance: a tiny leakage keeps pins from floating.
         mna.stampConductance(nTrig, nGnd, 1e-9)
         mna.stampConductance(nThresh, nGnd, 1e-9)
 
@@ -334,7 +333,12 @@ class Timer555Device(
     }
 }
 
-/** Optocoupler: LED input (pins 0,1) drives a photo-transistor (pins 2,3) with a current transfer ratio near 1. */
+/**
+ * Optocoupler: LED input (pins 0=Anode, 1=Cathode) drives a photo-transistor (pins 2=Collector, 3=Emitter).
+ * The output is a current source of CTR * I_LED (CTR = 1.0) flowing collector to emitter. The source is
+ * smoothly limited as Vce approaches zero (saturation knee of about 0.3 V) and shuts off for negative Vce,
+ * so the transistor cannot pull the collector below the emitter and a pull-up load sees the right voltage.
+ */
 class OptocouplerDevice(
     override val partId: String,
     private val nLedA: Int,
@@ -344,20 +348,29 @@ class OptocouplerDevice(
 ) : SimDevice {
     private val led = DiodeDevice("${partId}_led", nLedA, nLedK, isSat = 1e-20, emissionN = 1.6)
     override val isNonlinear: Boolean get() = true
+    private val ctr = 1.0
+    private val vKnee = 0.3
     private var ledCurrent = 0.0
+    private var lastIout = 0.0
 
     override fun stamp(mna: MnaSystem, time: Double, dt: Double, guess: DoubleArray) {
         led.stamp(mna, time, dt, guess)
-        // Photo-transistor: behaves as a current source of CTR * I_LED (CTR = 1.0) while Vce has headroom,
-        // with a saturation resistance of about 100 ohm so it does not drive below the emitter.
+
+        // Photo-current with a smooth saturation knee: iOut = Iph * tanh(Vce / vKnee) for Vce > 0.
         val vce = mna.nodeV(guess, nCol) - mna.nodeV(guess, nEm)
-        val iPhoto = ledCurrent * 1.0
-        val rSat = 100.0
-        val iLim = (vce / rSat).coerceAtLeast(0.0)
-        val iOut = if (vce <= 0.0) 0.0 else minOf(iPhoto, iLim + iPhoto * 0.0 + iPhoto)
-        val g = if (vce > 0.0 && iPhoto > 1e-9) 1.0 / (rSat + vce / iPhoto.coerceAtLeast(1e-9)) else 1e-9
-        mna.stampConductance(nCol, nEm, g)
-        mna.stampCurrent(nCol, nEm, if (iOut > 0.0) iOut * 0.0 else 0.0)
+        val iPh = ledCurrent * ctr
+        if (iPh > 1e-9) {
+            val x = (vce / vKnee).coerceIn(-20.0, 20.0)
+            val t = tanh(x)
+            val iOut = iPh * t
+            val gOut = (iPh * (1.0 - t * t) / vKnee).coerceAtLeast(1e-9)
+            // Linearised branch: i(vce) = iOut + gOut * (vce' - vce)
+            mna.stampNonlinearBranch(nCol, nEm, iOut, gOut, vce)
+            lastIout = iOut
+        } else {
+            mna.stampConductance(nCol, nEm, 1e-12)
+            lastIout = 0.0
+        }
     }
 
     override fun limitStep(nextGuess: DoubleArray, prevGuess: DoubleArray) = led.limitStep(nextGuess, prevGuess)
@@ -369,9 +382,12 @@ class OptocouplerDevice(
         ledCurrent = led.current(sol, time, dt).coerceAtLeast(0.0)
     }
 
+    override fun current(sol: DoubleArray, time: Double, dt: Double): Double = lastIout
+
     override fun reset() {
         led.reset()
         ledCurrent = 0.0
+        lastIout = 0.0
     }
 
     override fun exportState(): DoubleArray = doubleArrayOf(ledCurrent)
@@ -442,7 +458,7 @@ internal fun buildSemiconductorDevice(part: LabPart, nodeOf: (Int) -> Int): SimD
         "opamp_railed" -> RealOpAmpDevice(part.id, n0, n1, n2, nodeOf(3), nodeOf(4), gbwHz = part.param("gbw", 100e6))
         "timer_555" -> Timer555Device(part.id, n0, n1, n2, nodeOf(3), nodeOf(4), nodeOf(5), nodeOf(6), nodeOf(7))
         "optocoupler" -> OptocouplerDevice(part.id, n0, n1, n2, nodeOf(3))
-        "triode" -> TriodeDevice(part.id, n0, n1, n2, part.param("mu", 20.0), part.param("rp", 5000.0))
+        "triode" -> TriodeDevice(part.id, n0, n1, n2, part.param("vth", 20.0).let { part.param("mu", it) }, part.param("rp", 5000.0))
         else -> null
     }
 }
