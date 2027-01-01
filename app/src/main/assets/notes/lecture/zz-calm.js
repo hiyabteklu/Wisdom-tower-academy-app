@@ -98,7 +98,10 @@ function setup() {
   /* one gear at the top right: it pauses and opens the app's lecture settings screen */
   var top = ui.querySelector(".top");
   if (top) {
-    var voice = top.querySelector(".chip");
+    /* "Change voice" is the last chip. Any chip before it (listen mode) is removed. */
+    var chips = Array.prototype.slice.call(top.querySelectorAll(".chip"));
+    var voice = chips.pop();
+    chips.forEach(function (c) { c.remove(); });
     var gear = document.createElement("button");
     gear.className = "gear";
     gear.setAttribute("aria-label", "Lecture settings");
