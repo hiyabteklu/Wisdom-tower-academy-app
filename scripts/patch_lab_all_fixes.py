@@ -18,3 +18,25 @@ for name in SCRIPTS:
         if e.code not in (None, 0):
             print("FAILED:", name)
             sys.exit(e.code)
+
+LAB = "app/src/main/java/com/wisdomtower/academy/ui/lab/"
+
+
+def edit(file, old, new):
+    with open(LAB + file, encoding="utf-8") as f:
+        src = f.read()
+    print(file, "replacements:", src.count(old))
+    with open(LAB + file, "w", encoding="utf-8") as f:
+        f.write(src.replace(old, new))
+
+
+# Compile error: LabExperiment's parameter is called "build".
+edit("LabExperimentsOscillator.kt", "builder = circuit", "build = circuit")
+
+# The new layouts already place probe P1, so drop the extra probe() call.
+PROBE = '        probe("U1", 2)\n'
+for last in (
+    '        wire("JL2", 0, "JL3", 0); wire("JL3", 0, "C1", 0)\n',
+    '        wire("Rp", 0, "Cp", 0); wire("Rp", 0, "VNS", 0); wire("VNS", 1, "GND2", 0)\n',
+):
+    edit("LabManualExperiments.kt", last + PROBE, last)
