@@ -27,6 +27,10 @@ data class GridBounds(
  * Pure Kotlin viewport & camera controller for the Virtual Lab board.
  * Owns ALL board bounds, fit, zoom, pan-clamping, and grid/screen coordinate math.
  * Zero Android dependencies so it is unit-tested directly on the JVM.
+ *
+ * Workspace zoom rule: pinching changes ONLY the scale and keeps the point under the fingers
+ * fixed. It never re-centres or re-fits, so instruments, cables and probe tips (which are all
+ * placed from gridToScreenX/Y) move and scale together and never drift off their sockets.
  */
 class BoardViewport {
     companion object {
@@ -36,6 +40,8 @@ class BoardViewport {
         const val MIN_DEFAULT_CELL_DP = 22f
         const val MAX_DEFAULT_CELL_DP = 44f
         const val MAX_ZOOM_FACTOR = 2f
+        /** Fraction of the screen that must keep some board in view while panning. */
+        const val KEEP_VISIBLE_FRACTION = 0.25f
     }
 
     var viewWidthPx: Float = 0f
@@ -58,7 +64,7 @@ class BoardViewport {
     var defaultCellPx: Float = 32f
         private set
 
-    /** Minimum cell size in pixels so the entire board fits on screen. */
+    /** Minimum cell size in pixels. Loose on purpose so the whole workspace can be zoomed out. */
     var minCellPx: Float = 10f
         private set
 
@@ -171,7 +177,8 @@ class BoardViewport {
 
     /**
      * Applies a pinch zoom factor [zoomMultiplier] anchored at ([centroidX], [centroidY]),
-     * keeping the grid point beneath the fingers fixed, and clamps zoom and pan.
+     * keeping the grid point beneath the fingers fixed. Only the scale changes: there is no
+     * re-centring, so every instrument, cable and probe tip scales as one piece.
      */
     fun zoomAt(centroidX: Float, centroidY: Float, zoomMultiplier: Float, panDx: Float = 0f, panDy: Float = 0f) {
         if (!zoomMultiplier.isFinite() || zoomMultiplier <= 0f) {
@@ -187,27 +194,24 @@ class BoardViewport {
         clampPan()
     }
 
-    /** Clamps pan so the board cannot be lost; centers any axis where the board is smaller than the view. */
+    /**
+     * Keeps the board from being lost WITHOUT ever re-centring it. The old version snapped the
+     * board to the screen centre whenever it was smaller than the screen, which made the
+     * instruments slide (and their probes leave the sockets) while zooming out.
+     * Now the camera is free, and only stops once less than [KEEP_VISIBLE_FRACTION] of the
+     * screen would still show the board.
+     */
     fun clampPan() {
-        val boardW = boardBounds.width * cellPx
-        val boardH = boardBounds.height * cellPx
+        val keepX = viewWidthPx * KEEP_VISIBLE_FRACTION
+        val keepY = freeHeightPx * KEEP_VISIBLE_FRACTION
 
-        panX = if (boardW <= viewWidthPx) {
-            viewWidthPx * 0.5f - boardBounds.centerX * cellPx
-        } else {
-            val minPanX = viewWidthPx - boardBounds.maxX * cellPx
-            val maxPanX = -boardBounds.minX * cellPx
-            panX.coerceIn(min(minPanX, maxPanX), max(minPanX, maxPanX))
-        }
+        val minPanX = keepX - boardBounds.maxX * cellPx
+        val maxPanX = viewWidthPx - keepX - boardBounds.minX * cellPx
+        panX = panX.coerceIn(min(minPanX, maxPanX), max(minPanX, maxPanX))
 
-        val usableH = freeHeightPx
-        panY = if (boardH <= usableH) {
-            freeCenterY - boardBounds.centerY * cellPx
-        } else {
-            val minPanY = (viewHeightPx - safeBottomPx) - boardBounds.maxY * cellPx
-            val maxPanY = safeTopPx - boardBounds.minY * cellPx
-            panY.coerceIn(min(minPanY, maxPanY), max(minPanY, maxPanY))
-        }
+        val minPanY = safeTopPx + keepY - boardBounds.maxY * cellPx
+        val maxPanY = (viewHeightPx - safeBottomPx) - keepY - boardBounds.minY * cellPx
+        panY = panY.coerceIn(min(minPanY, maxPanY), max(minPanY, maxPanY))
     }
 
     private fun unionBounds(a: GridBounds, b: GridBounds): GridBounds = GridBounds(
@@ -221,7 +225,7 @@ class BoardViewport {
         val usableW = max(1f, viewWidthPx - 24f * density)
         val usableH = max(1f, freeHeightPx - 24f * density)
 
-        // Minimum zoom fits the entire board inside the free view area.
+        // Minimum zoom lets the whole board fit, but never forces a re-fit while pinching.
         val fitBoardX = usableW / boardBounds.width.coerceAtLeast(1f)
         val fitBoardY = usableH / boardBounds.height.coerceAtLeast(1f)
         minCellPx = max(4f, min(fitBoardX, fitBoardY))
