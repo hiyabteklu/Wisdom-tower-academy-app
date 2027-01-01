@@ -278,3 +278,50 @@ table.study-table td:first-child { font-weight: 600; color: var(--wt-ink); }
 #note .study-list .study-list li { background: transparent; border-color: transparent; padding: 4px 4px 4px 22px; margin: 2px 0; }
 #note .study-list .study-list li::before { left: 6px; top: .8em; width: 6px; height: 6px; background: var(--wt-gold); }
 #note .study-callout { border: 1px solid var(--wt-border); border-left: 4px solid var(--wt-cyan); border-radius: 12px; padding: 14px 16px; line-height: 1.65; }
+
+/* NOTES-READER-2 (2026-12-31 → 2027-01-01, owner: notes are flat, long paragraphs; paid users should get textbook-style notes).
+ * Colours are untouched: every rule below reuses the existing --wt-* tokens (so Day mode follows automatically).
+ * richtext.js now tags a callout by its first words (.co-misconception, .co-nb, .co-tip, .co-note, .co-warning, .co-key) and
+ * a paragraph that starts with "Worked example" / "Example" as .study-example, and emits <ol> for "1." lists.
+ * Author syntax in the notes does not change. To go back: delete this whole block. */
+.study-callout .co-label {
+  display: block; margin-bottom: 4px; font: 800 .7rem/1.2 "WT Jakarta", sans-serif !important; font-style: normal !important;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--wt-cyan);
+}
+#note .study-callout.co-misconception { border-color: var(--wt-rose-edge); border-left-color: var(--wt-rose); background: var(--wt-rose-soft); }
+#note .study-callout.co-misconception .co-label { color: var(--wt-rose); }
+#note .study-callout.co-warning { border-color: var(--wt-rose-edge); border-left-color: var(--wt-rose); background: var(--wt-rose-soft); }
+#note .study-callout.co-warning .co-label { color: var(--wt-rose); }
+#note .study-callout.co-nb { border-color: var(--wt-amber-edge); border-left-color: var(--wt-amber); background: var(--wt-amber-soft); }
+#note .study-callout.co-nb .co-label { color: var(--wt-amber); }
+#note .study-callout.co-tip { border-color: var(--wt-emerald-edge); border-left-color: var(--wt-emerald); background: var(--wt-emerald-soft); }
+#note .study-callout.co-tip .co-label { color: var(--wt-emerald); }
+#note .study-callout.co-key { border-color: var(--wt-gold-edge); border-left-color: var(--wt-gold); background: var(--wt-gold-soft); }
+#note .study-callout.co-key .co-label { color: var(--wt-gold); }
+#note .study-callout.co-note { border-color: var(--wt-purple-edge); border-left-color: var(--wt-purple); background: var(--wt-purple-soft); }
+#note .study-callout.co-note .co-label { color: var(--wt-purple); }
+
+/* Worked example: a framed card with a badge, so a solved problem stands out from the explanation around it. */
+#note .study-example {
+  position: relative; margin: 1.4em 0 .5em; padding: 16px 14px 12px; line-height: 1.7;
+  background: var(--wt-glass); border: 1px solid var(--wt-cyan-soft); border-top: 3px solid var(--wt-cyan);
+  border-radius: 14px 14px 4px 4px;
+}
+#note .study-example .ex-badge {
+  display: inline-block; margin-right: .5em; padding: 2px 9px; border-radius: 999px;
+  background: var(--wt-cyan-soft); border: 1px solid var(--wt-btn-edge); color: var(--wt-cyan);
+  font: 800 .7rem/1.5 "WT Jakarta", sans-serif !important; font-style: normal !important; letter-spacing: .06em; text-transform: uppercase;
+}
+/* The steps of the example (the list that follows it) sit inside the same frame look. */
+#note .study-example + .study-list {
+  margin-top: 0; padding: 8px 10px 10px; background: var(--wt-glass); border: 1px solid var(--wt-cyan-soft); border-top: 0;
+  border-radius: 0 0 14px 14px;
+}
+#note .study-example + .study-list li { background: transparent; border-color: transparent; padding: 6px 6px 6px 30px; margin: 2px 0; }
+#note .study-example + .study-list li::before { left: 10px; }
+
+/* Definitions and the last line of a bullet group breathe a little more; key terms read like a glossary chip. */
+#note mark.key-term { box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: .05em .35em; border: 1px solid var(--wt-gold-edge); }
+#note .study-h3 { display: flex; align-items: center; gap: .5em; }
+#note .study-h3::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 2px; background: var(--wt-gold); transform: rotate(45deg); }
+#note .study-h1 { text-align: left; padding-bottom: .5em; border-bottom: 2px solid var(--wt-cyan-soft); }
