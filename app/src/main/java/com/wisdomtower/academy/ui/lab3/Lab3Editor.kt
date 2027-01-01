@@ -11,6 +11,11 @@ import com.wisdomtower.academy.ui.lab.LabViewModel
 import com.wisdomtower.academy.ui.lab2.Lab2SimController
 import kotlin.math.roundToInt
 
+/** Part types that flip state with one tap on the board. */
+private val TAP_TOGGLE_TYPES = setOf(
+    "spst_switch", "push_switch", "spdt_switch", "dpdt_switch", "logic_in"
+)
+
 /**
  * Turns taps, long presses and drags into selection, multi-selection, wiring, moving and probing.
  * Instrument probes are handled in their own z-ordered lead layers so touch follows visibility.
@@ -126,6 +131,16 @@ class Lab3Editor(
         selectedPartIds = if (id in selectedPartIds) selectedPartIds - id else selectedPartIds + id
     }
 
+    /** True when [id] is a switch-like part that one tap should flip. */
+    private fun isTapToggle(id: String): Boolean =
+        vm.circuit.value.parts.any { it.id == id && it.type in TAP_TOGGLE_TYPES }
+
+    /** Flips the part with one tap and keeps it selected so its action bar stays available. */
+    private fun toggleByTap(id: String) {
+        vm.toggleSelectedOrPart(id)
+        vm.selectPart(id)
+    }
+
     fun tap(hit: Lab3Hit) {
         // In multi-select mode, tapping a part toggles it; tapping empty clears.
         if (selectedPartIds.isNotEmpty()) {
@@ -168,7 +183,10 @@ class Lab3Editor(
                 vm.tapPin(hit.ref)
                 wireStart = hit.ref
             }
-            is Lab3Hit.Part -> vm.selectPart(hit.id)
+            is Lab3Hit.Part -> {
+                // One tap flips a switch, push button or logic input. Other parts are just selected.
+                if (isTapToggle(hit.id)) toggleByTap(hit.id) else vm.selectPart(hit.id)
+            }
             is Lab3Hit.Wire -> vm.selectWire(hit.id)
             is Lab3Hit.Empty -> vm.clearSelection()
         }
