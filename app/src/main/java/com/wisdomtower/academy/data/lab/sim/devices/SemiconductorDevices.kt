@@ -332,7 +332,7 @@ internal fun buildSemiconductorDevice(part: LabPart, nodeOf: (Int) -> Int): SimD
         "nmos" -> MosfetDevice(part.id, n0, n1, n2, isPmos = false, vth = part.param("vth", 1.5), kp = part.param("kp", 0.02))
         "pmos" -> MosfetDevice(part.id, n0, n1, n2, isPmos = true, vth = part.param("vth", 1.5), kp = part.param("kp", 0.02))
         "opamp" -> OpAmpDevice(part.id, n0, n1, n2, hasRails = false)
-        "opamp_railed" -> OpAmpDevice(part.id, n0, n1, n2, nodeOf(3), nodeOf(4), hasRails = true)
+        "opamp_railed" -> RealOpAmpDevice(part.id, n0, n1, n2, nodeOf(3), nodeOf(4), gbwHz = part.param("gbw", 100e6))
         "timer_555" -> Timer555Device(part.id, n0, n1, n2, nodeOf(3), nodeOf(4), nodeOf(5), nodeOf(6), nodeOf(7))
         "optocoupler" -> OptocouplerDevice(part.id, n0, n1, n2, nodeOf(3))
         "triode" -> TriodeDevice(part.id, n0, n1, n2, part.param("mu", 20.0), part.param("rp", 5000.0))
