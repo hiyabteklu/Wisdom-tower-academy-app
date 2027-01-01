@@ -1,6 +1,7 @@
 package com.wisdomtower.academy.ui.lab3
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -41,6 +42,7 @@ data class Lab3Marks(
 
 private val BurnColor = Color(0xFFD32F2F)
 private val ScorchColor = Color(0xFF4E1B16)
+private val LabelFace: Typeface by lazy { Typeface.create("sans-serif-light", Typeface.NORMAL) }
 
 private fun BoardViewport.at(gx: Float, gy: Float) = Offset(gridToScreenX(gx), gridToScreenY(gy))
 
@@ -94,12 +96,12 @@ fun DrawScope.lab3DrawWires(
 }
 
 private fun DrawScope.chip(text: String, x: Float, baseline: Float, color: Color, paint: Paint) {
-    val half = paint.measureText(text) / 2f + paint.textSize * 0.4f
+    val half = paint.measureText(text) / 2f + paint.textSize * 0.25f
     drawRoundRect(
-        color = Lab2Colors.symbolFill.copy(alpha = 0.85f),
-        topLeft = Offset(x - half, baseline - paint.textSize * 1.1f),
-        size = Size(half * 2f, paint.textSize * 1.5f),
-        cornerRadius = CornerRadius(paint.textSize * 0.5f)
+        color = Lab2Colors.symbolFill.copy(alpha = 0.7f),
+        topLeft = Offset(x - half, baseline - paint.textSize * 0.95f),
+        size = Size(half * 2f, paint.textSize * 1.2f),
+        cornerRadius = CornerRadius(paint.textSize * 0.35f)
     )
     paint.color = color.toArgb()
     drawContext.canvas.nativeCanvas.drawText(text, x, baseline, paint)
@@ -177,20 +179,20 @@ fun DrawScope.lab3DrawParts(
         }
         // Labels and values are ALWAYS drawn, at every zoom level. Only the ground symbol has none.
         if (part.type == "ground") continue
-        // Text never shrinks below 10 dp, so it stays readable however far the circuit is zoomed out.
-        textPaint.textSize = (cell * 0.45f).coerceIn(10f * density, 13f * density)
-        // When zoomed out, the chips sit a little further from the part so they clear its symbol.
-        val spread = if (cell < 22f * density) 1.6f else 1f
+        // Text scales with the workspace zoom, like the symbols. No fixed minimum or maximum.
+        textPaint.textSize = cell * 0.4f
+        textPaint.typeface = LabelFace
+        textPaint.isFakeBoldText = false
         if (isBurned) {
-            chip(if (part.type == "fuse") "BLOWN" else "BURNED", at.x, at.y - cell * 1.15f * spread, BurnColor, textPaint)
+            chip(if (part.type == "fuse") "BLOWN" else "BURNED", at.x, at.y - cell * 0.9f, BurnColor, textPaint)
         } else if (circuit.settings.showLabels) {
-            chip(part.label.ifEmpty { part.id }, at.x, at.y - cell * 1.15f * spread, Lab2Colors.title, textPaint)
+            chip(part.label.ifEmpty { part.id }, at.x, at.y - cell * 0.9f, Lab2Colors.title, textPaint)
         }
         val key = def.primaryParamKey
         val param = key?.let { def.paramDef(it) }
         if (circuit.settings.showValues && key != null && param != null && !param.isBoolean && !isBurned) {
             val value = formatEngineering(part.param(key, param.defaultValue), param.unit)
-            chip(value, at.x, at.y + cell * 1.55f * spread, Lab2Colors.secondary, textPaint)
+            chip(value, at.x, at.y + cell * 1.2f, Lab2Colors.secondary, textPaint)
         }
     }
 }
