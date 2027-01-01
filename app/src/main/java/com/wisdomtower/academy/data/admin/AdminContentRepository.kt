@@ -112,7 +112,7 @@ object AdminContentRepository {
     /** The website's own hint for the hub, except where it talks about choosing a file (the app has no file chooser yet). */
     fun hubHint(hub: String): String = when (hub) {
         "books" ->
-            "Choose the PDF from your phone. It is paid until you unlock it."
+            "Tap Add item and paste the lesson script."
         "life-savers" ->
             "Choose the PDF from your phone. It is paid until you unlock it. " +
                 "Saved in the private bucket paid-pdfs as appwrite-paid automatically."
@@ -278,7 +278,32 @@ object AdminContentRepository {
             val packageId = if (ece.groupValues[1] == "sem-1") "ece-y3-sem-1" else "ece-y3-sem-2"
             items = items.map { it.copy(scopePath = scopePath, packageId = packageId) }
         }
+        if (hub == "books") {
+            val lessons = AdminSupabase.get("lecture_lessons?select=resource_id,published")
+            if (!lessons.ok) return failure(lessons)
+            val live = runCatching {
+                val a = JSONArray(lessons.body)
+                (0 until a.length()).associate {
+                    val o = a.getJSONObject(it)
+                    o.getString("resource_id") to o.getBoolean("published")
+                }
+            }.getOrNull() ?: return AdminContentResult.Failure("Unexpected reply from the server")
+            if (live.isNotEmpty()) {
+                val notes = AdminSupabase.get(
+                    "learning_resources_admin?select=*&order=sort_order.asc&hub=eq.short-notes&id=in.(" +
+                        live.keys.joinToString(",") + ")&scope_path=" + scopeFilter(scopePath)
+                )
+                if (!notes.ok) return failure(notes)
+                items = items + parse(notes.body).orEmpty().map { it.copy(published = live[it.id] == true) }
+            }
+        }
         return AdminContentResult.Success(items)
+    }
+
+    /** Removes only the video. The note it is attached to stays. */
+    suspend fun deleteLesson(itemId: String): GrantOutcome {
+        val reply = AdminSupabase.delete("lecture_lessons?resource_id=eq." + Uri.encode(itemId))
+        return if (reply.ok) GrantOutcome(true, "Video removed") else GrantOutcome(false, reply.errorText())
     }
 
     // ---- writing ----

@@ -180,7 +180,11 @@ internal fun CourseContentScreen(modifier: Modifier = Modifier) {
     fun doDelete(item: AdminContentItem) {
         scope.launch {
             busyId = item.id
-            val outcome = AdminContentRepository.delete(item.id)
+            val outcome = if (hubId == "books" && item.hub == "short-notes") {
+                AdminContentRepository.deleteLesson(item.id)
+            } else {
+                AdminContentRepository.delete(item.id)
+            }
             busyId = ""
             toast = outcome.message
             if (outcome.ok) reloadKey += 1
@@ -194,7 +198,19 @@ internal fun CourseContentScreen(modifier: Modifier = Modifier) {
         (if (node == null) ADMIN_CONTENT_TREE else node.children).chunked(2)
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (editTarget != null) {
+        if (editTarget != null && hubId == "books" && (editTarget.id.isEmpty() || editTarget.contentType != "pdf")) {
+            VideoLessonEditor(
+                resourceId = editTarget.id,
+                initialTitle = editTarget.title,
+                packageId = editTarget.packageId,
+                scopePath = editTarget.scopePath,
+                hub = editTarget.hub,
+                chapter = editTarget.chapter,
+                sortOrder = editTarget.sortOrder,
+                onBack = { editing = null },
+                onSaved = { toast = it; editing = null; reloadKey += 1 }
+            )
+        } else if (editTarget != null) {
             ContentEditor(
                 initial = editTarget,
                 saving = saving,

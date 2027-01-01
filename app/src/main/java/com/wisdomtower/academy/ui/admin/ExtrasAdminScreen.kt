@@ -86,6 +86,19 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
     var message by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<SaleRow?>(null) }
 
+    var lesson by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val open = lesson
+    if (open != null) {
+        VideoLessonEditor(
+            resourceId = open.first, initialTitle = open.second,
+            packageId = "extras", scopePath = "extras", hub = "videos", chapter = null, sortOrder = 0,
+            onBack = { lesson = null },
+            onSaved = { message = it; lesson = null },
+            modifier = modifier
+        )
+        return
+    }
+
     BackHandler { if (!busy) onBack() }
     LaunchedEffect(reload) {
         rows = loadRows()
@@ -152,6 +165,9 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
             AdminChoiceChip(label = "PDF", selected = !video, onClick = { video = false }, modifier = Modifier.weight(1f), tone = WisdomCyan)
             AdminChoiceChip(label = "Video lesson", selected = video, onClick = { video = true }, modifier = Modifier.weight(1f), tone = WisdomCyan)
         }
+        if (video) {
+            AdminActionButton("New video lesson", WisdomAccentEmerald, true, !busy, { lesson = "" to "" }, Modifier.fillMaxWidth())
+        } else {
         AdminTextField(value = title, onValueChange = { title = it }, placeholder = "Title")
         AdminTextField(value = price, onValueChange = { price = it }, placeholder = "Price in ETB (empty = free)", keyboardType = KeyboardType.Decimal)
         if (video) {
@@ -168,6 +184,7 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
             onClick = { add() },
             modifier = Modifier.fillMaxWidth()
         )
+        }
         if (message.isNotBlank()) Text(message, color = WisdomMuted, fontSize = 12.sp)
 
         rows.orEmpty().forEach { row ->
@@ -185,7 +202,9 @@ internal fun ExtrasAdminScreen(onBack: () -> Unit, modifier: Modifier = Modifier
                     AdminActionButton("Save price", WisdomCyan, false, !busy, {
                         scope.launch { message = savePrice(row.id, newPrice) ?: "Price saved"; reload += 1 }
                     }, Modifier.weight(1f))
-                    AdminActionButton(if (row.published) "Hide" else "Show", WisdomMuted, false, !busy, {
+                    if (row.hub == "videos") {
+                        AdminActionButton("Edit", WisdomCyan, false, !busy, { lesson = row.id to row.title }, Modifier.weight(1f))
+                    } else AdminActionButton(if (row.published) "Hide" else "Show", WisdomMuted, false, !busy, {
                         scope.launch {
                             val reply = AdminSupabase.patch("learning_resources?id=eq.${row.id}&select=id", JSONObject().put("published", !row.published).toString())
                             message = if (reply.ok) "Saved" else reply.errorText()
