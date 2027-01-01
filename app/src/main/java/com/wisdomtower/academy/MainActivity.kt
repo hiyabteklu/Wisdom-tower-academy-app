@@ -3459,7 +3459,7 @@ fun MainScreen(
                     },
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = webRevealAlpha }
+                        .graphicsLayer { alpha = if (selectedIndex == 1 && activeStudyUrl != null) webRevealAlpha else 0f }
                 )
 
                 // V2 push depth: recede all native tabs beneath full-screen overlays.
@@ -3833,22 +3833,8 @@ fun MainScreen(
         val overlayReduceMotion = LocalReduceMotion.current
         AnimatedVisibility(
             visible = activeToolOverlayUrl != null,
-            enter = if (overlayReduceMotion) {
-                fadeIn(snap())
-            } else {
-                scaleIn(
-                    initialScale = 0.96f,
-                    animationSpec = tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing)
-                ) + fadeIn(tween(WisdomMotion.StandardMs, easing = WisdomMotion.EnterEasing))
-            },
-            exit = if (overlayReduceMotion) {
-                fadeOut(snap())
-            } else {
-                scaleOut(
-                    targetScale = 0.96f,
-                    animationSpec = tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing)
-                ) + fadeOut(tween(WisdomMotion.QuickMs, easing = WisdomMotion.ExitEasing))
-            },
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = androidx.compose.animation.ExitTransition.None,
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(130f)

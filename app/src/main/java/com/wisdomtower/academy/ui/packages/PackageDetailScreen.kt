@@ -132,6 +132,7 @@ fun PackageDetailScreen(
     backEnabled: Boolean = true, // BACKFIX-S7
     modifier: Modifier = Modifier
 ) {
+    val toastContext = androidx.compose.ui.platform.LocalContext.current
     val isFreshman = pkg.id == "freshman"
     val isEce = pkg.id.startsWith("ece")
     val isGrade = pkg.group == "grades"
@@ -287,11 +288,15 @@ fun PackageDetailScreen(
                 } else if (eceStream != null) {
                     openGrid("ece_sc_${eceSemester.id}_${eceStream.id}", eceStream.courses) { course ->
                         OpenCard(course.title, eceCourseCover(course.id, course.title)) {
-                            onOpenSubjectWorkspace(
-                                course.title,
-                                "ECE $eceYearLabel · ${eceSemester.label} · ${eceStream.label}",
-                                course.path
-                            )
+                            if (course.id == "eceg5271") {
+                                android.widget.Toast.makeText(toastContext, "Under development", android.widget.Toast.LENGTH_SHORT).show()
+                            } else {
+                                onOpenSubjectWorkspace(
+                                    course.title,
+                                    "ECE $eceYearLabel · ${eceSemester.label} · ${eceStream.label}",
+                                    course.path
+                                )
+                            }
                         }
                     }
                 } else {

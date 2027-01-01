@@ -84,20 +84,6 @@ fun WisdomTabLayer(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            val p = fade.value.coerceIn(0f, 1f)
-                            alpha = if (wanted) p else 1f
-                            if (wanted && !reduceMotion) {
-                                translationY = (1f - p) * 6.dp.toPx()
-                                val s = 0.992f + 0.008f * p
-                                scaleX = s
-                                scaleY = s
-                            } else {
-                                translationY = 0f
-                                scaleX = 1f
-                                scaleY = 1f
-                            }
-                        }
                         .wisdomPushRecede(recede)
                 ) {
                     content()

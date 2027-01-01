@@ -118,15 +118,8 @@ private fun WisdomToolSheetBody(onDismiss: () -> Unit, content: @Composable () -
                 .fillMaxSize()
                 .onSizeChanged { heightPx = it.height.toFloat().coerceAtLeast(1f) }
                 .nestedScroll(connection)
-                .graphicsLayer {
-                    val p = enter.value.coerceIn(0f, 1f)
-                    alpha = p
-                    val s = if (reduceMotion) 1f else 0.97f + 0.03f * p
-                    scaleX = s
-                    scaleY = s
-                    val enterRise = if (reduceMotion) 0f else (1f - p) * (heightPx * 0.03f)
-                    translationY = dragY + enterRise
-                }
+                .graphicsLayer { translationY = dragY }
+                .appBackdrop()
         ) {
             content()
         }
