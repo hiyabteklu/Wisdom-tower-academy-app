@@ -1,20 +1,11 @@
 package com.wisdomtower.academy
 
 // OB_BRAND: one place for the brand look shared by the splash and the onboarding.
-// Same canvas, same silver + emerald accent, same Outfit Bold headline, same still breathing logo in a thin ring.
+// Same canvas, same silver + emerald accent, same Outfit Bold headline, same animated logo.
 // The splash (LaunchScreen.kt, BrandSplashLoader.kt) is the reference. Change the values here, not in each page.
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.wisdomtower.academy.ui.theme.AppThemeMode
@@ -61,24 +52,12 @@ val ObLogoSize = 168.dp
 /** Entrance timing shared by all pages. */
 const val ObEntranceMs = 700
 
-/** The wordmark straight on the page, breathing gently. No square, no ring. */
+/** The animated logo (animation.gif). With reduced motion ([animate] false) the still wordmark is shown. */
 @Composable
 fun ObBrandMark(size: Dp = ObLogoSize, animate: Boolean = true) {
-    val breathe by rememberInfiniteTransition(label = "obBrandMark").animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.03f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "obBreathe"
-    )
-    BrandWordmark(
-        width = size,
-        modifier = Modifier.graphicsLayer {
-            val s = if (animate) breathe else 1f
-            scaleX = s
-            scaleY = s
-        }
-    )
+    if (animate) {
+        WisdomTowerGifLoader(size = size)
+    } else {
+        BrandWordmark(width = size)
+    }
 }

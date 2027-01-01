@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Android 12+ splash: flat night colour + logo mark (matches the Compose launch screen) -->
+    <!-- Android 12+ splash: flat night colour only, so the animated logo is the one logo the user sees -->
     <style name="Theme.MyApplication.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_night</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="windowSplashScreenIconBackgroundColor">@color/splash_night</item>
         <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
     </style>
