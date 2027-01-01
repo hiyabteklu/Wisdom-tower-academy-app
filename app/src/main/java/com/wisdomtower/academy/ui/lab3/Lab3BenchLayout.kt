@@ -126,8 +126,9 @@ class Lab3BenchLayout {
         Offset(BENCH_WIDTH_DP, heightDp + BENCH_HANDLE_DP) * (change / 2f / BENCH_CELL_DP)
 
     /**
-     * Puts the instruments above the circuit, once per circuit. The generator sits lower and
-     * to the right so it never covers the scope sockets and both stay large on a phone.
+     * Puts the instruments above the circuit, once per circuit, stacked so each stays full size:
+     * the function generator on top, the scope directly under it, and the multimeter at the
+     * top right beside them. Nothing overlaps.
      */
     fun placeIfNeeded(target: GridBounds, circuit: LabCircuit) {
         if (placedFor == circuit.name) return
@@ -135,16 +136,16 @@ class Lab3BenchLayout {
         val width = BENCH_WIDTH_DP / BENCH_CELL_DP
         val meterWidth = METER_WIDTH_DP / BENCH_CELL_DP
         val gap = 1f
-        val height = maxOf(
-            BENCH_SCOPE_HEIGHT_DP,
-            generatorHeightDp,
-            METER_WIDTH_DP * 1572f / 885f
-        ).plus(BENCH_HANDLE_DP) / BENCH_CELL_DP
-        val left = target.centerX - (width * 2f + meterWidth + gap * 2f) / 2f
+        val genHeight = (generatorHeightDp + BENCH_HANDLE_DP) / BENCH_CELL_DP
+        val scopeHeight = (BENCH_SCOPE_HEIGHT_DP + BENCH_HANDLE_DP) / BENCH_CELL_DP
+        val meterHeight = (METER_WIDTH_DP * 1572f / 885f + BENCH_HANDLE_DP) / BENCH_CELL_DP
+        val stackHeight = genHeight + gap + scopeHeight
+        val height = max(stackHeight, meterHeight)
+        val left = target.centerX - (width + meterWidth + gap) / 2f
         val top = target.minY - height - 6f
-        scope = Offset(left, top)
-        generator = Offset(left + width + gap, top)
-        meter = Offset(left + (width + gap) * 2f, top)
+        generator = Offset(left, top)
+        scope = Offset(left, top + genHeight + gap)
+        meter = Offset(left + width + gap, top)
     }
 
     fun bounds(scopeShown: Boolean): GridBounds? {
