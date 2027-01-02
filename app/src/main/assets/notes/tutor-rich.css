@@ -1,0 +1,19 @@
+/* AI tutor answers use the notes reader look. The NOTES-READER-2 rules in richtext.css are scoped to #note,
+   which tutor.html does not have, so the same cards are repeated here for chat bubbles. */
+.bub .body .study-callout { margin: 12px 0; padding: 11px 13px; line-height: 1.6; border: 1px solid var(--wt-border); border-left: 4px solid var(--wt-cyan); border-radius: 12px; }
+.bub .body .study-callout.co-misconception, .bub .body .study-callout.co-warning { border-color: var(--wt-rose-edge); border-left-color: var(--wt-rose); background: var(--wt-rose-soft); }
+.bub .body .co-misconception .co-label, .bub .body .co-warning .co-label { color: var(--wt-rose); }
+.bub .body .study-callout.co-nb { border-color: var(--wt-amber-edge); border-left-color: var(--wt-amber); background: var(--wt-amber-soft); }
+.bub .body .co-nb .co-label { color: var(--wt-amber); }
+.bub .body .study-callout.co-tip { border-color: var(--wt-emerald-edge); border-left-color: var(--wt-emerald); background: var(--wt-emerald-soft); }
+.bub .body .co-tip .co-label { color: var(--wt-emerald); }
+.bub .body .study-callout.co-key { border-color: var(--wt-gold-edge); border-left-color: var(--wt-gold); background: var(--wt-gold-soft); }
+.bub .body .co-key .co-label { color: var(--wt-gold); }
+.bub .body .study-callout.co-note { border-color: var(--wt-purple-edge); border-left-color: var(--wt-purple); background: var(--wt-purple-soft); }
+.bub .body .co-note .co-label { color: var(--wt-purple); }
+
+.bub .body .study-example { margin: 14px 0 0; padding: 12px 13px 10px; background: var(--wt-glass); border: 1px solid var(--wt-cyan-soft); border-top: 3px solid var(--wt-cyan); border-radius: 14px 14px 4px 4px; }
+.bub .body .study-example .ex-badge { display: inline-block; margin-right: .5em; padding: 2px 9px; border-radius: 999px; background: var(--wt-cyan-soft); border: 1px solid var(--wt-btn-edge); color: var(--wt-cyan); font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.bub .body .study-example + .study-list { margin-top: 0; padding-top: 8px; padding-bottom: 10px; background: var(--wt-glass); border: 1px solid var(--wt-cyan-soft); border-top: 0; border-radius: 0 0 14px 14px; }
+
+.bub .body mark.key-term { box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: .05em .35em; border: 1px solid var(--wt-gold-edge); }
