@@ -1,5 +1,10 @@
 /* AI tutor answers use the notes reader look. The NOTES-READER-2 rules in richtext.css are scoped to #note,
    which tutor.html does not have, so the same cards are repeated here for chat bubbles. */
+
+/* Chat text is upright sans, even if the reading font of the notes is italic serif. KaTeX and <em> keep their own style. */
+#root .bub .body, #root .bub .body p, #root .bub .body li, #root .bub .body h1, #root .bub .body h2, #root .bub .body h3, #root .bub .body .study-callout, #root .bub .body .study-example { font-family: -apple-system, Roboto, "Segoe UI", sans-serif !important; font-style: normal !important; }
+#root .bub .body em { font-style: italic !important; }
+
 .bub .body .study-callout { margin: 12px 0; padding: 11px 13px; line-height: 1.6; border: 1px solid var(--wt-border); border-left: 4px solid var(--wt-cyan); border-radius: 12px; }
 .bub .body .study-callout.co-misconception, .bub .body .study-callout.co-warning { border-color: var(--wt-rose-edge); border-left-color: var(--wt-rose); background: var(--wt-rose-soft); }
 .bub .body .co-misconception .co-label, .bub .body .co-warning .co-label { color: var(--wt-rose); }
